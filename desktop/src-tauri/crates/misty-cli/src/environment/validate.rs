@@ -39,7 +39,7 @@ pub fn problems(workspace: &Workspace) -> Result<Vec<String>> {
     for name in EMAIL_SECRETS {
         if email && blank(name) {
             problems.push(format!(
-                "{name} is missing: it goes in {} while MISTY_EMAIL=on (misty env set {name})",
+                "{name} is missing: it goes in {} while MISTY_EMAIL=on (misty dev env set {name})",
                 mailjet.display()
             ));
         }
@@ -79,7 +79,7 @@ fn leftover_problems(workspace: &Workspace) -> Result<Vec<String>> {
         let path = base.join(&file);
         if is_server_name(&name) {
             problems.push(format!(
-                "{name} goes in {} under [server], not in {}: misty setup server moves it",
+                "{name} goes in {} under [server], not in {}: misty dev setup server moves it",
                 conf.display(),
                 path.display()
             ));
@@ -207,10 +207,10 @@ fn setting_problems(
     let oauth = base.join("oauth.env").display().to_string();
     match (value("GOOGLE_CLIENT_ID"), value("GOOGLE_CLIENT_SECRET")) {
         (Some(_), None) => problems.push(format!(
-            "GOOGLE_CLIENT_SECRET is missing: it goes in {oauth} when GOOGLE_CLIENT_ID is set (misty env set GOOGLE_CLIENT_SECRET)"
+            "GOOGLE_CLIENT_SECRET is missing: it goes in {oauth} when GOOGLE_CLIENT_ID is set (misty dev env set GOOGLE_CLIENT_SECRET)"
         )),
         (None, Some(_)) => problems.push(format!(
-            "GOOGLE_CLIENT_ID is missing: it goes in {oauth} when GOOGLE_CLIENT_SECRET is set (misty env set GOOGLE_CLIENT_ID)"
+            "GOOGLE_CLIENT_ID is missing: it goes in {oauth} when GOOGLE_CLIENT_SECRET is set (misty dev env set GOOGLE_CLIENT_ID)"
         )),
         _ => {}
     }

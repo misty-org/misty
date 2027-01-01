@@ -186,7 +186,8 @@ pub(super) fn validate_engines(engines: &[String]) -> Result<Vec<String>, String
         if id.is_empty() {
             continue;
         }
-        if !crate::config::engine_support::config::ENGINES.contains(&id) {
+        // A server added with `misty mcp add` is in no agent's own files.
+        if id != "misty" && !crate::config::engine_support::config::ENGINES.contains(&id) {
             return Err(format!("Unknown target engine \"{id}\"."));
         }
         if !out.iter().any(|existing| existing == id) {

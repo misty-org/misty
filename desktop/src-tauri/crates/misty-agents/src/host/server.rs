@@ -316,7 +316,9 @@ pub(crate) fn start_with(
         vault,
         runtime.handle().clone(),
     );
-    api.attach_commands(Commands::new(&remote.mcp_server, runtime.handle().clone()));
+    let commands = Commands::new(&remote.mcp_server, runtime.handle().clone());
+    remote.mcp_server.attach_commands(Arc::clone(&commands));
+    api.attach_commands(commands);
     {
         let remote = remote.clone();
         realtime.on_connected(Arc::new(move |device_id| {

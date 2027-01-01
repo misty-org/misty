@@ -162,6 +162,82 @@ const verbs: Record<string, Verb> = {
   recall: ["Recalling", "Recalled"],
   close: ["Closing", "Closed"],
   use: ["Using", "Used"],
+  show: ["Showing", "Showed"],
+  hide: ["Hiding", "Hid"],
+  focus: ["Going to", "Went to"],
+  split: ["Splitting", "Split"],
+  resize: ["Resizing", "Resized"],
+  reopen: ["Opening again", "Opened again"],
+  goto: ["Going to", "Went to"],
+  reload: ["Reloading", "Reloaded"],
+  hover: ["Pointing at", "Pointed at"],
+  press: ["Pressing", "Pressed"],
+  drag: ["Dragging", "Dragged"],
+  select: ["Choosing", "Chose"],
+  upload: ["Uploading", "Uploaded"],
+  download: ["Downloading", "Downloaded"],
+  eval: run,
+  install: ["Installing", "Installed"],
+  uninstall: ["Uninstalling", "Uninstalled"],
+  launch: ["Starting", "Started"],
+  stop: ["Stopping", "Stopped"],
+  cancel: ["Stopping", "Stopped"],
+  shutdown: ["Turning off", "Turned off"],
+  deploy: ["Putting live", "Put live"],
+  undeploy: ["Taking off", "Took off"],
+  control: ["Changing", "Changed"],
+  share: ["Sharing", "Shared"],
+  unshare: ["Stopping the sharing of", "Stopped the sharing of"],
+  forget: ["Forgetting", "Forgot"],
+  speak: ["Saying", "Said"],
+  clear: ["Clearing", "Cleared"],
+  call: ["Calling", "Called"],
+  sync: ["Syncing", "Synced"],
+  disconnect: ["Disconnecting", "Disconnected"],
+  comment: ["Commenting on", "Commented on"],
+  reply: ["Replying in", "Replied in"],
+  resolve: ["Resolving", "Resolved"],
+  rerun: ["Running again", "Ran again"],
+  duplicates: ["Finding", "Found"],
+  duplicate: ["Copying", "Copied"],
+  leave: ["Leaving", "Left"],
+  join: ["Joining", "Joined"],
+  answer: ["Answering", "Answered"],
+  rsvp: ["Answering", "Answered"],
+  react: ["Reacting to", "Reacted to"],
+  vote: ["Voting in", "Voted in"],
+  resend: ["Resending", "Resent"],
+  forward: ["Forwarding", "Forwarded"],
+  unread: ["Marking unread", "Marked unread"],
+  around: ["Reading around", "Read around"],
+  follow: ["Following", "Followed"],
+  subscribe: ["Following", "Followed"],
+  remind: ["Setting a reminder for", "Set a reminder for"],
+  order: ["Ordering", "Ordered"],
+  place: ["Moving", "Moved"],
+  merge: ["Merging", "Merged"],
+  archive: ["Putting away", "Put away"],
+  switch: ["Switching", "Switched"],
+  fork: ["Forking", "Forked"],
+  sweep: ["Cleaning up", "Cleaned up"],
+  leftovers: ["Finding", "Found"],
+  push: ["Sending", "Sent"],
+  audit: read,
+  analytics: read,
+  history: read,
+  media: read,
+  days: read,
+  blocks: list,
+  runs: list,
+  versions: list,
+  documents: list,
+  items: list,
+  sizes: list,
+  sharing: list,
+  queue: list,
+  trackers: list,
+  take: ["Taking out of", "Took out of"],
+  voice: ["Setting", "Set"],
 };
 
 const uiSubjects: Record<string, string> = {
@@ -195,6 +271,134 @@ const uiSubjects: Record<string, string> = {
   "browser.run": "a program on a page",
   "browser.visual": "a page's picture",
   "browser.wait.for": "a page",
+  workflows: "workflows",
+  "workflows.run": "a workflow",
+  "workflows.run.get": "a workflow run",
+  "workflows.runs": "workflow runs",
+  "workflows.blocks": "the blocks of a workflow",
+  "workflows.versions": "versions of a workflow",
+  tables: "a table",
+  "tables.rows": "rows of a table",
+  "tables.row": "a row",
+  knowledge: "a knowledge base",
+  "knowledge.documents": "documents",
+  jobs: "file work",
+  albums: "an album",
+  "albums.items": "an album",
+  copies: "duplicate files",
+  "copies.sizes": "what takes space",
+  syncs: "synced folders",
+  goals: "a goal",
+  turns: "what a turn changed",
+  "turns.preview": "a turn",
+  background: "background work",
+  processes: "programs",
+  history: "browsing history",
+  voice: "a text aloud",
+  chats: "a chat",
+  "chats.sharing": "who reads a chat",
+  workspaces: "a shared workspace",
+  "workspaces.queue": "a shared workspace",
+  issues: "issues",
+  "issues.trackers": "issue trackers",
+  "forge.pr.diff": "a pull request's changes",
+  "forge.pr.checks": "checks",
+  "forge.check.log": "a check's log",
+  "forge.checks": "checks",
+  "forge.pr.threads": "review threads",
+  "forge.pr.line": "a line",
+  "forge.pr.reviewers": "reviewers",
+  "forge.pr.ready": "a pull request",
+  tabs: "tabs",
+  panes: "a pane",
+  toolkit: "the toolkit",
+  windows: "windows",
+  terminals: "a terminal",
+  inbox: "the Inbox",
+  "inbox.mark": "the Inbox",
+  extensions: "extensions",
+  engines: "agent programs",
+  storage: "storage",
+  git: "Git settings",
+  devices: "your computers",
+  server: "Misty's server",
+  health: "the health of this computer",
+  hub: "the Hub",
+  mcp: "an MCP server",
+  cache: "the cache",
+  "spaces.create": "a Space",
+  "spaces.leave": "a Space",
+  "spaces.bans": "bans",
+  "spaces.invites": "invitations",
+  "spaces.invite": "an invitation",
+  "spaces.invite.links": "invite links",
+  "spaces.invite.link": "an invite link",
+  "spaces.join.requests": "join requests",
+  "spaces.join.request": "a join request",
+  "spaces.pins": "pinned messages",
+  "spaces.threads": "threads",
+  "spaces.posts": "forum posts",
+  "spaces.read.all": "every channel",
+  "spaces.poll": "a poll",
+  "spaces.events": "events",
+  "spaces.event": "an event",
+  "spaces.emoji": "custom emoji",
+  "spaces.stickers": "stickers",
+  "spaces.audit.log": "a Space's audit log",
+  "spaces.analytics": "a Space's activity",
+  "spaces.automod": "moderation rules",
+  "spaces.welcome": "a Space's welcome",
+  "spaces.onboarding": "a Space's onboarding",
+  "spaces.role": "a role",
+  "spaces.role.order": "roles",
+  "spaces.channel": "a channel",
+  "spaces.channel.links": "channel links",
+  "spaces.channel.link": "a channel link",
+  "spaces.shared": "files sent in a channel",
+  "me.status": "your status",
+  "me.saved": "saved messages",
+  "me.scheduled": "scheduled messages",
+  "me.scheduled.now": "a scheduled message",
+  "me.reminders": "message reminders",
+  "me.reminder": "a message reminder",
+  "me.unread": "unread channels",
+  "me.waiting": "what waits for you",
+  "me.notifications": "your notification settings",
+  me: "your messages",
+  "teams.member": "a team member",
+  "teams.cycle": "a cycle",
+  "teams.project.update": "a project update",
+  "teams.project": "a project update",
+  "teams.comment": "a task comment",
+  "teams.favorites": "task favorites",
+  "teams.inbox": "task notifications",
+  "teams.label": "task labels",
+  "teams.resources": "task resources",
+  "teams.resource": "a task resource",
+  "teams.views": "task views",
+  "teams.view": "a task view",
+  "teams.task": "a task",
+  "teams.task.history": "earlier texts of a task",
+  "library.comments": "comments",
+  "calendar.settings": "calendar settings",
+  "bots.job": "a Bot's job",
+  "bots.job.history": "Bot jobs",
+  "bots.groups": "Bot groups",
+  "bots.group": "a Bot group",
+  usage: "usage limits",
+  worktree: "finished worktrees",
+  "build.thread": "a thread",
+  "app.space": "the Space",
+  "spaces.voice.status": "what a voice channel is about",
+  "albums.out": "an album",
+  "app.where": "where you are",
+  "device.apps": "apps on a simulator",
+  "device.logs": "logs of a simulator",
+  "browser.pages": "web pages",
+  "browser.console": "a page's console",
+  "browser.network": "a page's requests",
+  "browser.cookies": "cookies",
+  "browser.storage": "a page's storage",
 };
 
 const uiSubject = (words: string[]) => {
@@ -387,6 +591,46 @@ function wholeName(name: string, args: unknown): string {
   return `${own}.${action}`;
 }
 
+/** The commands of `misty` with a word of their own, and what the word after them is. */
+const shortCommands: Record<string, [action: string, field?: string]> = {
+  open: ["browser.open", "url"],
+  search: ["browser.search", "query"],
+  read: ["browser.read"],
+  look: ["browser.look"],
+  find: ["browser.find", "query"],
+  click: ["browser.click"],
+  type: ["browser.type"],
+  scroll: ["browser.scroll"],
+  screenshot: ["browser.screenshot"],
+  close: ["browser.close"],
+  go: ["app.open", "name"],
+  notify: ["app.notify"],
+  tasks: ["projects.task.list"],
+  spaces: ["spaces.list"],
+  recall: ["memory.recall", "query"],
+  remember: ["memory.save"],
+  help: ["misty.help"],
+};
+
+/** Misty is one tool that takes commands. A step is told as what its first command does, never with what was written. */
+function spelledOut(name: string, args: unknown): [name: string, args: unknown] {
+  const place = placed(name);
+  const { run } = fieldsOf(args);
+  if (place?.server !== "misty" || place.tool !== "misty" || typeof run !== "string")
+    return [name, args];
+  const words = [...run.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map(
+    ([, double, single, bare]) => double ?? single ?? bare ?? "",
+  );
+  if (words[0] === "misty") words.shift();
+  const [first = "", second = ""] = words;
+  const plain = /^[a-z][a-z_-]*$/.test(second) ? second.replace(/-/g, "_") : "";
+  if (first === "task" && plain) return [`mcp__misty__projects.task.${plain}`, null];
+  const short = Object.hasOwn(shortCommands, first) ? shortCommands[first] : undefined;
+  if (short && !(first === "spaces" && plain))
+    return [`mcp__misty__${short[0]}`, short[1] ? { [short[1]]: second } : null];
+  return [/^[a-z]+$/.test(first) && plain ? `mcp__misty__${first}.${plain}` : name, null];
+}
+
 interface ToolWords {
   verb: string;
   subject: string;
@@ -396,7 +640,8 @@ interface ToolWords {
   named?: boolean;
 }
 
-export function toolParts(name: string, running: boolean, args?: unknown): ToolWords {
+export function toolParts(called: string, running: boolean, given?: unknown): ToolWords {
+  const [name, args] = spelledOut(called, given);
   const say = (verb: Verb) => verb[running ? 0 : 1];
   const engine = engineTool(name);
   if (engine) {
@@ -414,6 +659,8 @@ export function toolParts(name: string, running: boolean, args?: unknown): ToolW
   if (/^agent[._]tool[._](use|load)$/.test(whole))
     return { verb: running ? "Getting" : "Got", subject: "more tools" };
   if (/^log[._]work[._]checklist$/.test(whole)) return { verb: say(update), subject: "checklist" };
+  if (whole === "misty.help")
+    return { verb: running ? "Looking up" : "Looked up", subject: "Misty's commands" };
   const parts = whole
     .replace(/^misty[._]/, "")
     .split(/[._]/)
@@ -470,7 +717,8 @@ const kindWords: Array<[ToolKind, RegExp]> = [
   ["send", /(^|[._])(send|invite)($|[._])/],
 ];
 
-export function toolKind(name: string, args?: unknown): ToolKind {
+export function toolKind(called: string, given?: unknown): ToolKind {
+  const [name, args] = spelledOut(called, given);
   const engine = engineTool(name) ?? titledTool(name);
   if (engine) return engine[0];
   const plain = wholeName(name, args)

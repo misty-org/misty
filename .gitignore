@@ -158,7 +158,7 @@
 **/.build/
 **/*.tsbuildinfo
 
-# Live acceptance evidence (misty check acceptance)
+# Live acceptance evidence (misty dev check acceptance)
 /.misty/acceptance/
 
 # Feature source assets and the app's icons.

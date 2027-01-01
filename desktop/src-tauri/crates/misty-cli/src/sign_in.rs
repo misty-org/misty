@@ -32,7 +32,16 @@ struct Session {
     refresh_token: String,
 }
 
+/// Without the desktop's keychain there is nowhere to keep a session, and it would be lost without a word.
+fn has_keychain() -> Result<()> {
+    if cfg!(all(target_os = "linux", not(feature = "linux-keychain"))) {
+        bail!("this copy of misty can't use the system keychain; sign this computer in with: misty host sign-in --server <address>");
+    }
+    Ok(())
+}
+
 pub fn login(options: Login) -> Result<()> {
+    has_keychain()?;
     let origin = origin(&options.server)?;
     let api = format!("{origin}/v1");
     let previous = stored(&origin)?;
@@ -94,6 +103,7 @@ pub fn login(options: Login) -> Result<()> {
 }
 
 pub fn logout(options: Logout) -> Result<()> {
+    has_keychain()?;
     let origin = match options.server {
         Some(server) => origin(&server)?,
         None => {

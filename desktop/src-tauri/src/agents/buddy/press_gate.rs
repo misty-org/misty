@@ -1,39 +1,55 @@
 //! Buddy works the screen without asking about every click. This is what stops it: a press on a button that pays, buys,
 //! sends, publishes or deletes, by the name the app itself gives that button, and Return in a field that sends a message.
-//! Paying is the person's alone. The rest is asked about each time, in every mode.
+//! All of it is asked about each time, in every mode. What a payment comes to can't be read from an app, so no limit
+//! covers one here.
 //!
 //! A button without a name can't be told apart, so it is pressed like any other.
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
 
 use regex::Regex;
 use serde_json::Value;
 
 use super::{ax, driver};
 
+/// There is one pointer. An agent keeps the screen until it has done nothing there for this long.
+const KEEPS_SCREEN: Duration = Duration::from_secs(30);
+
+fn takes(holder: &mut Option<(String, Instant)>, run: &str, now: Instant) -> bool {
+    let busy = holder
+        .as_ref()
+        .is_some_and(|(other, last)| other != run && now.duration_since(*last) < KEEPS_SCREEN);
+    if !busy {
+        *holder = Some((run.to_owned(), now));
+    }
+    !busy
+}
+
+/// Gives a run the screen, unless another one is using it.
+pub(super) fn takes_screen(run: &str) -> bool {
+    static HOLDER: Mutex<Option<(String, Instant)>> = Mutex::new(None);
+    let mut holder = HOLDER.lock().unwrap_or_else(PoisonError::into_inner);
+    takes(&mut holder, run, Instant::now())
+}
+
 /// Longer than this is text on a page, not the name of a button.
 const LONGEST_NAME: usize = 60;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Stop {
-    Pays(String),
-    Asks { kind: &'static str, what: String },
+pub(super) struct Stop {
+    pub(super) kind: &'static str,
+    pub(super) what: String,
 }
 
 impl Stop {
     /// Why a step inside a sequence didn't happen. Nobody can be asked halfway through one.
     pub(super) fn in_sequence(&self) -> String {
-        match self {
-            Self::Pays(name) => pays(name),
-            Self::Asks { what, .. } => format!(
-                "This step would {what}, which the person is asked about first. Send it as a call of its own."
-            ),
-        }
+        format!(
+            "This step would {}, which the person is asked about first. Send it as a call of its own.",
+            self.what
+        )
     }
-}
-
-pub(super) fn pays(name: &str) -> String {
-    format!("“{name}” pays for something, and only the person does that. Nothing was pressed. Tell them it is ready for them.")
 }
 
 fn rules() -> &'static [(&'static str, Regex)] {
@@ -60,13 +76,9 @@ fn stop_for_name(name: &str) -> Option<Stop> {
         return None;
     }
     let (kind, _) = rules().iter().find(|(_, words)| words.is_match(name))?;
-    Some(if *kind == "payment" {
-        Stop::Pays(name.to_owned())
-    } else {
-        Stop::Asks {
-            kind,
-            what: format!("press “{name}”"),
-        }
+    Some(Stop {
+        kind,
+        what: format!("press “{name}”"),
     })
 }
 
@@ -78,7 +90,7 @@ fn stop_for_return(field: &str) -> Option<Stop> {
                 .expect("a fixed pattern")
         })
         .is_match(field)
-        .then(|| Stop::Asks {
+        .then(|| Stop {
             kind: "send",
             what: format!(
                 "press Return in “{}”",
@@ -133,10 +145,7 @@ mod tests {
     use super::*;
 
     fn kind(name: &str) -> Option<&'static str> {
-        stop_for_name(name).map(|stop| match stop {
-            Stop::Pays(_) => "payment",
-            Stop::Asks { kind, .. } => kind,
-        })
+        stop_for_name(name).map(|stop| stop.kind)
     }
 
     #[test]
@@ -160,6 +169,19 @@ mod tests {
         }
         let article = "How to delete a file you no longer need, and what to do when it comes back";
         assert_eq!(kind(article), None);
+    }
+
+    #[test]
+    fn two_agents_never_use_the_screen_at_once() {
+        let mut holder = None;
+        let start = Instant::now();
+        let later = |seconds| start + Duration::from_secs(seconds);
+        assert!(takes(&mut holder, "a", start));
+        assert!(!takes(&mut holder, "b", later(20)));
+        assert!(takes(&mut holder, "a", later(25)));
+        assert!(!takes(&mut holder, "b", later(50)));
+        assert!(takes(&mut holder, "b", later(56)));
+        assert!(!takes(&mut holder, "a", later(57)));
     }
 
     #[test]

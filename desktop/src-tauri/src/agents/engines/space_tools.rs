@@ -1,4 +1,5 @@
-//! What a Misty window lets agents do in it: `app`, `theme` and `preview`, always in the window the run belongs to.
+//! What a Misty window lets agents do in it: its tabs, toolkit, terminals and the like, always in the window the run
+//! belongs to.
 //! Everything in a Space comes from the background program, with no window (`agent_host.rs`).
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
@@ -22,10 +23,13 @@ fn offers() -> MutexGuard<'static, HashMap<String, Vec<Value>>> {
 
 /// `help` describes the other window domains.
 fn is_a_windows_own(tool: &Value) -> bool {
-    matches!(
-        tool["name"].as_str(),
-        Some("app" | "theme" | "preview" | "build" | "help")
-    )
+    let Some(name) = tool["name"].as_str() else {
+        return false;
+    };
+    name == "help"
+        || misty_agents::tools::window_action_specs()
+            .iter()
+            .any(|spec| spec.domain == name)
 }
 
 fn parse(raw: &Value) -> Result<Value, String> {
@@ -191,6 +195,7 @@ mod tests {
             "win-a",
             &[
                 tool("app", &["navigate"]),
+                tool("terminals", &["read"]),
                 tool("spaces", &["info"]),
                 tool("docs", &["read"]),
                 json!({ "name": "memory", "inputSchema": 1 }),
@@ -204,12 +209,16 @@ mod tests {
 
         let own = for_run("r", "acct-1", &context("win-a"), active).unwrap();
         // A Space's tools come from the background program, whatever a window says.
-        assert_eq!(own.tools.len(), 1);
-        assert_eq!(
-            own.route("app.misty.app", &json!({ "action": "navigate" }))
-                .as_deref(),
-            Some("win-a")
-        );
+        assert_eq!(own.tools.len(), 2);
+        for (name, action) in [
+            ("app.misty.app", "navigate"),
+            ("app.misty.terminals", "read"),
+        ] {
+            assert_eq!(
+                own.route(name, &json!({ "action": action })).as_deref(),
+                Some("win-a")
+            );
+        }
         for (name, action) in [
             ("app.misty.app", "ui_state"),
             ("app.misty.spaces", "info"),

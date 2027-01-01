@@ -43,31 +43,87 @@ pub fn right_of_rule(page: Page, rule: &str) -> &'static str {
 /// The right of a tool that needs another one than its page's rule, or has no page. None leaves it to the rule.
 pub fn own_right(spec: &ActionSpec) -> Option<&'static str> {
     let named = match (spec.domain, spec.action) {
-        ("spaces", "message_send" | "message_edit") => "messages.write",
-        ("spaces", "react") => "messages.react",
+        (
+            "spaces",
+            "message_send" | "message_edit" | "message_forward" | "poll_create" | "event_create"
+            | "channel_link_add" | "voice_status",
+        )
+        | (
+            "me",
+            "scheduled_create" | "scheduled_update" | "scheduled_delete" | "scheduled_send_now",
+        ) => "messages.write",
+        ("spaces", "react" | "poll_vote" | "event_rsvp") => "messages.react",
         ("spaces", "pin") => "messages.pin",
-        ("spaces", "mark_read") => "messages.read",
-        ("spaces", "invite_create" | "invite_revoke") => "space.invite",
+        (
+            "spaces",
+            "mark_read" | "read_all" | "message_unread" | "thread_follow" | "channel_join",
+        )
+        | ("me", "saved_add" | "saved_remove" | "reminder_add" | "reminder_delete") => {
+            "messages.read"
+        }
+        ("me", "status_get" | "notifications_get") => "settings.read",
+        ("me", "waiting_list") => "chats.read",
+        (
+            "spaces",
+            "invite_create"
+            | "invite_revoke"
+            | "invite_resend"
+            | "invite_link_create"
+            | "invite_link_delete"
+            | "join_request_answer",
+        ) => "space.invite",
+        ("spaces", "leave") => "space.leave",
+        ("spaces", "thread_create") => "threads.create",
+        ("spaces", "thread_update") => "threads.manage",
+        ("spaces", "poll_close" | "poll_delete") => "polls.manage",
+        ("spaces", "emoji_delete") => "emoji.manage",
+        ("spaces", "audit_log") => "audit_log.view",
+        ("spaces", "analytics") => "analytics.view",
         ("spaces", "delete") => "space.delete",
-        ("spaces", "rename") => "space.rename",
+        ("spaces", "rename" | "welcome_set") => "space.rename",
         ("spaces", "channel_archive") => "channels.archive",
-        ("spaces", "message_delete") => "messages.manage",
+        ("spaces", "message_delete" | "event_delete" | "automod_save" | "automod_delete") => {
+            "messages.manage"
+        }
         ("spaces", "member_remove") => "members.remove",
         ("spaces", "member_ban") => "members.ban",
         ("spaces", "member_timeout") => "members.timeout",
-        ("spaces", "member_roles" | "role_save" | "role_delete") => "roles.manage",
+        (
+            "spaces",
+            "member_roles" | "role_save" | "role_delete" | "role_duplicate" | "role_order"
+            | "onboarding_set",
+        ) => "roles.manage",
         ("teams", "create") => "teams.create",
         (
             "teams",
-            "task_comment_add" | "comment_edit" | "comment_delete" | "project_update_add",
+            "task_comment_add"
+            | "comment_edit"
+            | "comment_delete"
+            | "comment_react"
+            | "project_update_add"
+            | "project_update_edit"
+            | "project_update_delete",
         )
-        | ("library", "comments_reply" | "comments_delete") => "comments.write",
+        | ("library", "comments_add" | "comments_reply" | "comments_delete") => "comments.write",
         ("forge", "issue_create" | "issue_comment" | "pr_review") => "forge.write",
         ("forge", "pr_merge") => "git.push_main",
+        (
+            "forge",
+            "checks_rerun" | "pr_comment" | "pr_reply" | "pr_resolve" | "pr_line_comment"
+            | "pr_update" | "pr_ready" | "pr_close" | "pr_reopen" | "pr_reviewers" | "issue_update",
+        ) => "forge.write",
         ("files", "delete") => "files.delete",
+        ("chats", "share" | "unshare") => "space.invite",
         ("chats", _) | ("build", "list_threads") => "chats.read",
+        ("build", "fork_thread") => "agents.start",
+        ("worktree", "leftovers") => "files.read",
+        ("worktree", "sweep") => "worktrees.change",
+        ("workspaces", "queue") => "workspaces.read",
+        ("workspaces", "send" | "cancel") => "workspaces.run",
         ("memory", "remember") => "memory.write",
         ("bots", "delegate") => "agents.start",
+        ("mcp", "call") => "apps.use",
+        ("browser", "show") => "sites.read",
         _ => "",
     };
     if !named.is_empty() {
@@ -78,13 +134,28 @@ pub fn own_right(spec: &ActionSpec) -> Option<&'static str> {
     }
     let (looks, does) = match spec.domain {
         "spaces" => ("messages.read", "channels.manage"),
+        "me" => ("messages.read", "settings.change"),
         "agents" | "orchestration" | "swarm" | "wake" => ("chats.read", "agents.start"),
         "browser" | "preview" => ("sites.read", "sites.use"),
         "computer" | "device" => ("apps.see", "apps.use"),
-        "app" | "permissions" => ("settings.read", "apps.use"),
+        "app" | "permissions" | "tabs" | "panes" | "toolkit" | "windows" => {
+            ("settings.read", "apps.use")
+        }
+        "inbox" => ("messages.read", "apps.use"),
+        "extensions" | "engines" | "storage" | "git" | "devices" | "server" | "health" | "hub"
+        | "mcp" | "cache" => ("hub.read", "hub.change"),
         "bots" => ("bots.read", "bots.change"),
         "build" | "proof" | "proposals" => ("files.read", "files.write"),
         "ports" | "terminals" => ("files.read", "commands.run"),
+        "workflows" | "tables" | "knowledge" => ("bots.read", "automations.change"),
+        "jobs" | "albums" | "copies" | "syncs" | "turns" => ("files.read", "files.write"),
+        "goals" => ("chats.read", "agents.start"),
+        "background" => ("chats.read", "commands.run"),
+        "processes" => ("apps.see", "commands.run"),
+        "usage" => ("settings.read", "settings.change"),
+        "history" => ("sites.read", "sites.use"),
+        "voice" => ("apps.see", "apps.use"),
+        "issues" => ("files.read", "forge.write"),
         "secrets" => ("secrets.use", "secrets.use"),
         _ => return None,
     };

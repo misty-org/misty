@@ -28,7 +28,7 @@ pub(super) fn development_api_url() -> String {
 
 pub(super) fn ensure_active_development_api_url(workspace: &Workspace) -> Result<String> {
     if development_tunnel_hostname().is_empty() {
-        bail!("configure a hostname with misty setup cloudflare");
+        bail!("configure a hostname with misty dev setup cloudflare");
     }
     wait_for_development_tunnel(workspace)
 }

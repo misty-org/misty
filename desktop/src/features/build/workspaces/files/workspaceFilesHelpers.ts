@@ -20,6 +20,8 @@ export interface FileTarget {
   relative: string;
   line?: number;
   column?: number;
+  /** Opens behind the pane in front of the person. */
+  behind?: boolean;
 }
 export interface WorkspaceFile {
   kind: "text" | "image" | "binary";

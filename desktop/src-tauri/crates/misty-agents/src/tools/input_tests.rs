@@ -92,13 +92,11 @@ fn a_wrong_input_says_what_is_wrong_with_it() {
     );
 }
 
-/// An agent sees one line for each field at most, so a schema stays small enough to be sent with every tool.
+/// An agent reads a command when it needs it, so each has to be short and all of them together needn't be.
 #[test]
 fn every_schema_is_plain_and_small() {
-    let mut whole = 0;
     for spec in catalog() {
         let schema = input_schema(spec).to_string();
-        whole += schema.len();
         assert!(
             schema.len() < 6_000,
             "{} takes {} characters",
@@ -106,7 +104,6 @@ fn every_schema_is_plain_and_small() {
             schema.len()
         );
     }
-    assert!(whole < 140_000, "all schemas take {whole} characters");
 }
 
 #[test]

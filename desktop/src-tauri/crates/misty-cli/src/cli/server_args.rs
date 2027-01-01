@@ -48,7 +48,7 @@ pub(super) enum ServerCommand {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         arguments: Vec<String>,
     },
-    /// Run goose on the server's migrations, e.g. `misty server goose up`.
+    /// Run goose on the server's migrations, e.g. `misty dev server goose up`.
     Goose {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         arguments: Vec<String>,

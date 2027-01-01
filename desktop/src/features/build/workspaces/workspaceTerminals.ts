@@ -64,9 +64,15 @@ export function forgetExpectedShell(id: string) {
   if (askedFor === id) askedFor = undefined;
 }
 
-export function showWorkspaceShell(scope: string, workspace: string, shell: WorkspaceShell) {
+/** `behind` adds it without taking the place of the one in front. */
+export function showWorkspaceShell(
+  scope: string,
+  workspace: string,
+  shell: WorkspaceShell,
+  behind = false,
+) {
   const key = sessionKey(scope, workspace);
-  if (asking === key) {
+  if (!behind && asking === key) {
     asking = undefined;
     askedFor = shell.id;
   }
@@ -74,9 +80,16 @@ export function showWorkspaceShell(scope: string, workspace: string, shell: Work
     const items = before?.items ?? none;
     return {
       items: items.some((item) => item.id === shell.id) ? items : [...items, shell],
-      active: shell.id,
+      active: behind ? (before?.active ?? items.at(-1)?.id) : shell.id,
     };
   });
+}
+
+export function renameWorkspaceShell(scope: string, workspace: string, id: string, title: string) {
+  saved.set(sessionKey(scope, workspace), (before) => ({
+    items: (before?.items ?? none).map((item) => (item.id === id ? { ...item, title } : item)),
+    active: before?.active,
+  }));
 }
 
 export function selectWorkspaceShell(scope: string, workspace: string, id: string) {

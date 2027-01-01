@@ -102,7 +102,7 @@ impl Repo {
         runner::run(name, || self.suite(root, name))
     }
 
-    /// The suites `misty hook run all` stands for.
+    /// The suites `misty dev hook run all` stands for.
     fn expand(self, name: &str) -> Vec<&str> {
         match (self, name) {
             (Self::App, "all") => app::ALL.to_vec(),
@@ -128,6 +128,8 @@ pub fn dispatch(workspace: &Workspace, command: HookCommand) -> Result<()> {
         "GIT_INDEX_FILE",
         "GIT_PREFIX",
         "GIT_COMMON_DIR",
+        // The guard holds what it can't check, and it trusts no git that was pointed elsewhere.
+        "GIT_EXEC_PATH",
         "GIT_OBJECT_DIRECTORY",
         "GIT_ALTERNATE_OBJECT_DIRECTORIES",
         "GIT_AUTHOR_NAME",
@@ -195,7 +197,7 @@ pub fn dispatch(workspace: &Workspace, command: HookCommand) -> Result<()> {
 }
 
 fn install(workspace: &Workspace) -> Result<()> {
-    let program = std::env::current_exe().context("could not find the misty binary")?;
+    let (program, before) = crate::myself::program()?;
     let checked = [
         workspace.misty.clone(),
         workspace.server.clone(),
@@ -232,7 +234,7 @@ fn install(workspace: &Workspace) -> Result<()> {
         }
         for (hook, arguments) in &names {
             let path = hooks.join(hook);
-            fs::write(&path, hook_script(&program, hook, arguments))?;
+            fs::write(&path, hook_script(&program, before, hook, arguments))?;
             make_executable(&path)?;
         }
         let listed: Vec<&str> = names.iter().map(|(hook, _)| *hook).collect();
@@ -245,9 +247,10 @@ fn install(workspace: &Workspace) -> Result<()> {
     Ok(())
 }
 
-fn hook_script(program: &Path, hook: &str, arguments: &str) -> String {
+fn hook_script(program: &Path, before: &[&str], hook: &str, arguments: &str) -> String {
+    let before: String = before.iter().map(|word| format!(" {word}")).collect();
     format!(
-        "#!/bin/sh\n# Installed by `misty hook install`; the checks live in misty's misty-cli crate.\nexec '{}' hook {hook}{arguments}\n",
+        "#!/bin/sh\n# Installed by `misty dev hook install`; the checks live in misty's misty-cli crate.\nexec '{}'{before} hook {hook}{arguments}\n",
         program.display().to_string().replace('\'', "'\\''")
     )
 }

@@ -35,8 +35,10 @@ export function cliEntrySummary(entry: McpConfigEntry): string {
 }
 
 export function managedServerSummary(server: McpManagedServer): string {
-  const engineNames = server.engines.map(
-    (id) => ENGINE_NAMES[id as keyof typeof ENGINE_NAMES] ?? id,
+  const engineNames = server.engines.map((id) =>
+    id === "misty"
+      ? "All agents, with misty mcp"
+      : (ENGINE_NAMES[id as keyof typeof ENGINE_NAMES] ?? id),
   );
   const parts: string[] = [];
   if (engineNames.length > 0) parts.push(engineNames.join(", "));

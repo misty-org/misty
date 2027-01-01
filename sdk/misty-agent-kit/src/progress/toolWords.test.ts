@@ -53,6 +53,18 @@ describe("what a step says it did", () => {
     );
   });
 
+  it("names what a command given to Misty's one tool did", () => {
+    const did = (run: string) => toolLabel("mcp__misty__misty", false, { run });
+    expect(did("open https://www.a.dev/docs && read")).toBe("Opened a.dev/docs");
+    expect(did("misty workflows run --workflow-id w1")).toBe("Ran a workflow");
+    expect(did("misty tabs open --page files")).toBe("Opened tabs");
+    expect(did('misty search "best ramen in LA"')).toBe("Searched best ramen in LA");
+    expect(did('task create "Fix the login" --team Web')).toBe("Created a task");
+    expect(did('spaces message-send general "hi"')).toBe("Sent a message");
+    expect(did("help teams")).toBe("Looked up Misty's commands");
+    expect(toolKind("mcp__misty__misty", { run: "click a" })).toBe("browser");
+  });
+
   it("shows a command without the shell or the folder it was run through", () => {
     const ran = (command: unknown) => stepView(step("Bash", { command })).target;
     expect(ran("/bin/zsh -lc 'python3 -c \"print(2+3)\"'")).toBe('python3 -c "print(2+3)"');

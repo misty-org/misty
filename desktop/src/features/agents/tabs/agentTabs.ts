@@ -54,6 +54,7 @@ export function trackAgentTab(
         url: tab.url ?? "",
         title: "",
         viewId: tab.viewId,
+        runId: tab.runId,
       },
     );
   timer ??= setInterval(() => void sleepIdleAgentTabs(), CHECK_MS);
@@ -96,6 +97,7 @@ export function noteAgentTabJob(scopeId: string, runId: string, busy: boolean) {
   tab.lastUsed = Date.now();
   tab.runId = runId || tab.runId;
   tab.busy = Math.max(0, tab.busy + (busy ? 1 : -1));
+  updateBrowserTab(scopeId, { runId: tab.runId });
   if (busy) browserTabActed(scopeId);
 }
 

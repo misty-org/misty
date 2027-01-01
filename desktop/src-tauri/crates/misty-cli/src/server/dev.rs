@@ -22,7 +22,7 @@ pub fn up(workspace: &Workspace, build: bool, verbose: bool) -> Result<()> {
         if started.elapsed() > Duration::from_secs(120) {
             status(workspace)?;
             bail!(
-                "server was not ready within 120 seconds; run misty server logs SERVICE --tail 100"
+                "server was not ready within 120 seconds; run misty dev server logs SERVICE --tail 100"
             );
         }
         thread::sleep(Duration::from_secs(2));
@@ -93,7 +93,7 @@ pub fn old_database_password(workspace: &Workspace) -> Option<String> {
         .any(|name| values.get(*name).map(String::as_str) == Some(OLD_DATABASE_PASSWORD))
         .then(|| {
             format!(
-                "The development database still uses the old password {OLD_DATABASE_PASSWORD:?}, kept in {} because its volume was made with it. To rotate it, change both roles' passwords in Postgres (ALTER ROLE) and in that file, or start over with misty server down --volumes and delete the file.",
+                "The development database still uses the old password {OLD_DATABASE_PASSWORD:?}, kept in {} because its volume was made with it. To rotate it, change both roles' passwords in Postgres (ALTER ROLE) and in that file, or start over with misty dev server down --volumes and delete the file.",
                 environment::root(workspace).join("database.env").display()
             )
         })

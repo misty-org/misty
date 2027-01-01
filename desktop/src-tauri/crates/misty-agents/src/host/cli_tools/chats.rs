@@ -156,7 +156,7 @@ fn reachable(paths: &SessionPaths) -> bool {
     crate::host::terminal::ipc::connect_local_stream(&paths.client_socket).is_ok()
 }
 
-fn running() -> Result<Vec<SessionPaths>, String> {
+pub(crate) fn running() -> Result<Vec<SessionPaths>, String> {
     let root = misty_core::protocol::paths::misty_root().ok_or("no home folder was found")?;
     let shared = misty_core::protocol::paths::host_root(&root, "x");
     let shared = shared.parent().ok_or("no home folder was found")?;

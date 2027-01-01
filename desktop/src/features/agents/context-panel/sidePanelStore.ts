@@ -100,6 +100,8 @@ interface SidePanelState {
   threadWide?: boolean;
   open(pane: ChatPane, alternate?: boolean): void;
   spawn(pane: ChatPane, alternate?: boolean): string;
+  /** Adds a pane behind the one in front, and leaves a shut panel shut. */
+  add(pane: ChatPane): string;
   toggle(pane: ChatPane): void;
   close(pane: ChatPane): void;
   closeTab(id: string): void;
@@ -170,6 +172,18 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
       };
     });
     return createdId;
+  },
+  add: (pane) => {
+    const state = get();
+    const current = sidePanelTabs(state);
+    const open = current.tabs.find((tab) => tab.pane === pane);
+    if (open) return open.id;
+    const id = nextTabId(current.tabs, pane);
+    set({
+      ...derive([...current.tabs, { id, pane }], current.activeTabId),
+      parked: !sidePanelShown(state),
+    });
+    return id;
   },
   toggle: (pane) => {
     const { panes, active, parked } = get();

@@ -1486,8 +1486,9 @@ ${"#".repeat(Math.min(6, Number((child.props.find((p) => p.startsWith("level="))
   var question = (el) => {
     let [name, ...others] = wordsOf(el), shows2 = others.filter((word2) => !name.includes(word2) && !word2.includes(name));
     return P.describe(el) + (shows2.length ? ` (it shows \u201C${P.clip(shows2.join("\u201D and \u201C"), 120)}\u201D)` : "");
-  }, sealOf = (kind, reached) => JSON.stringify([
+  }, totalOf = (kind, reached) => kind === "payment" ? P.total(reached.flatMap((el) => wordsOf(el))) : null, sealOf = (kind, reached) => JSON.stringify([
     kind,
+    totalOf(kind, reached),
     reached.map((el) => {
       let form = formOf(el);
       return [P.fingerprint(el), wordsOf(el), form ? addressOf(form, el) : "", kindOfIcon(el)];
@@ -1499,6 +1500,7 @@ ${"#".repeat(Math.min(6, Number((child.props.find((p) => p.startsWith("level="))
       kind,
       unclear: !kind && !named3 && !reached.some(isFieldOnly),
       control: question(kind ? reached[kinds.indexOf(kind)] : named3 ?? el),
+      total: totalOf(kind, reached),
       seal: sealOf(kind, reached)
     };
   };
@@ -1524,20 +1526,54 @@ ${"#".repeat(Math.min(6, Number((child.props.find((p) => p.startsWith("level="))
     return besideSendButton(el) || multiline && (composerWords.test(label) || composerWordsInside.test(label));
   };
   P.judgeKey = (el, key) => {
-    let judged = (kind, control, reached, unclear = !1) => ({
+    let judged2 = (kind, control, reached, unclear = !1) => ({
       kind,
       unclear,
       control,
+      total: totalOf(kind, reached),
       seal: sealOf(kind, reached)
     });
     if (key === "Enter" || key === "Space") {
       if (fits(el, `a[href],[role=link],${BUTTON},${TOGGLE}`)) return P.judgeClick(el, el);
-      if (key === "Space") return judged("", P.describe(el), [el]);
+      if (key === "Space") return judged2("", P.describe(el), [el]);
       let form = formOf(el), submit = form && submitOf(form), pressed = submit ? kindOfClick(submit) : providersFrame() || form && paysWith(form) ? "payment" : "", sends = el.tagName === "TEXTAREA" && pressed !== "payment" ? "" : pressed, kind = sends || (composerSends(el) ? "send" : ""), control = submit && sends ? `Enter, which presses ${question(submit)}` : `Enter in ${P.describe(el) || "the page"}`, unclear = !kind && submit && !wordsOf(submit).length && !searches(el);
-      return judged(kind, control, submit ? [el, submit] : [el], !!unclear);
+      return judged2(kind, control, submit ? [el, submit] : [el], !!unclear);
     }
     let deletes = (key === "Delete" || key === "Backspace") && !P.editable(el);
-    return judged(deletes ? "delete" : "", `${key} in ${P.describe(el) || "the page"}`, [el]);
+    return judged2(deletes ? "delete" : "", `${key} in ${P.describe(el) || "the page"}`, [el]);
+  };
+
+  // page-script/total.ts
+  var CURRENCIES = {
+    "\u20AC": "EUR",
+    "\xA3": "GBP",
+    "\xA5": "JPY",
+    "\u20B9": "INR",
+    $: "USD"
+  }, SIGN = "(?:US|CA|AU?|NZ|HK|S|R|MX)?\\$|\u20AC|\xA3|\xA5|\u20B9|\\b(?:USD|EUR|GBP|JPY|INR|CAD|AUD|NZD|CHF|SEK|NOK|DKK|PLN|MXN|BRL|SGD|HKD)\\b", NUMBER = "\\d{1,3}(?:[.,'\\u00a0\\u202f ]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?", amountBefore = new RegExp(`(${SIGN})\\s?(${NUMBER})(?![\\d.,]*\\d)`, "g"), amountAfter = new RegExp(`(${NUMBER})\\s?(${SIGN})`, "g"), TOTAL = /(?<!sub[- ]?)total|amount due|due (today|now)|order amount|you(’|'| wi)ll pay|to pay|gesamt|summe|importe|montant|totale|totaal|итого|к оплате|合計|总计|總計|합계/i, REPEATS = /renew|recurring|subscription|free trial|(per|every|each|a|\/) ?(day|week|month|mo|quarter|year|yr)\b|monthly|yearly|annual|weekly|instal?lments?/i, centsOf = (written) => {
+    let decimal = /[.,](\d{1,2})$/.exec(written), whole = (decimal ? written.slice(0, decimal.index) : written).replace(/\D/g, "");
+    return Number(whole) * 100 + (decimal ? Number(decimal[1].padEnd(2, "0")) : 0);
+  }, currencyOf = (sign) => CURRENCIES[sign] ?? sign.toUpperCase(), amountsIn = (text) => {
+    let before = [...text.matchAll(amountBefore)];
+    return (before.length ? before.map(([, sign, number]) => [sign, number]) : [...text.matchAll(amountAfter)].map(([, number, sign]) => [sign, number])).map(([sign, number]) => ({
+      cents: centsOf(number),
+      currency: currencyOf(sign)
+    }));
+  };
+  P.total = (said) => {
+    if (window !== window.top) return null;
+    let shown = document.body?.innerText ?? document.body?.textContent ?? "", lines = shown.slice(0, 2e5).split(`
+`).map((line) => line.trim()).filter(Boolean), amounts = said.flatMap(amountsIn);
+    return lines.forEach((line, at) => {
+      if (!TOTAL.test(line)) return;
+      let beside = amountsIn(line);
+      amounts.push(...beside.length ? beside : amountsIn(lines.slice(at + 1, at + 3).join(`
+`)));
+    }), !amounts.length || amounts.some(({ currency }) => currency !== amounts[0].currency) ? null : {
+      cents: Math.max(...amounts.map(({ cents }) => cents)),
+      currency: amounts[0].currency,
+      repeats: REPEATS.test(shown) || said.some((word2) => REPEATS.test(word2))
+    };
   };
 
   // page-script/act.ts
@@ -1674,9 +1710,11 @@ ${"#".repeat(Math.min(6, Number((child.props.find((p) => p.startsWith("level="))
     if (fits(el, "select"))
       return fail("Choose from this list with browser_type, with the option as its text.");
     let point = reach(el);
-    if (!point.ok) return point;
+    return point.ok ? judged(el, point) : point;
+  };
+  var judged = (el, point) => {
     let reached = P.reached(el, point.hit);
-    return reached.some((each) => fits(each, "input[type=file]")) ? fail("Choosing a file on a website is for the person.") : {
+    return reached.some((each) => fits(each, "input[type=file]")) ? fail("Choose a file on a website with browser_upload.") : {
       ok: !0,
       x: point.x,
       y: point.y,
@@ -1684,8 +1722,7 @@ ${"#".repeat(Math.min(6, Number((child.props.find((p) => p.startsWith("level="))
       ...P.judgeClick(el, point.hit),
       targets: lockTargets(reached, "click")
     };
-  };
-  var fieldIn = (el) => P.editable(el) || el.tagName === "SELECT" || el.tagName === "INPUT" ? el : el.querySelector(
+  }, fieldIn = (el) => P.editable(el) || el.tagName === "SELECT" || el.tagName === "INPUT" ? el : el.querySelector(
     'input:not([type=hidden]),textarea,[contenteditable=""],[contenteditable=true]'
   ) ?? el, typed = (args) => {
     if (args.selector || args.label) {
@@ -1926,6 +1963,229 @@ ${"#".repeat(Math.min(6, Number((child.props.find((p) => p.startsWith("level="))
     };
   };
 
+  // page-script/steps.ts
+  P.prepareAt = ({ x, y }) => {
+    S.acted = !0;
+    let hit = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight ? hitAt(document, x, y) : null;
+    return hit ? fits(hit, FRAME) ? fail(IN_A_FRAME) : judged(hit, { hit, x, y }) : fail("That point isn't on the page's view.");
+  };
+  P.point = (args) => {
+    let found = target(args);
+    if (!found.ok) return found;
+    let at = reach(found.el);
+    return at.ok ? {
+      ok: !0,
+      x: at.x,
+      y: at.y,
+      name: P.describe(found.el),
+      targets: lockTargets([found.el], "click")
+    } : at;
+  };
+  var TICKS = "input[type=checkbox],input[type=radio]", ROLES = "[role=checkbox],[role=radio],[role=switch],[role=menuitemcheckbox],[role=menuitemradio]", ticked = (el) => {
+    if (fits(el, TICKS)) return el.checked;
+    let said = attr(el, "aria-checked") ?? attr(el, "aria-pressed");
+    return said === null ? null : said === "true";
+  };
+  P.tick = (args) => {
+    let found = target(args);
+    if (!found.ok) return found;
+    let box = found.el.control ?? found.el.querySelector(`${TICKS},${ROLES}`) ?? found.el, state = ticked(box) ?? ticked(found.el);
+    return state === null ? fail(`${P.describe(found.el)} isn't a box to tick.`) : {
+      ok: !0,
+      name: P.describe(found.el),
+      ticked: state,
+      stays: fits(box, "input[type=radio],[role=radio],[role=menuitemradio]")
+    };
+  };
+  P.focus = (args) => {
+    let found = target(args);
+    if (!found.ok) return found;
+    let stopped = usable(found.el);
+    if (stopped) return stopped;
+    let el = fieldIn(found.el);
+    return el.focus(), contains(el, activeOf(el.ownerDocument)) ? { ok: !0, name: P.describe(el) } : fail(`${P.describe(el)} didn't take the focus.`);
+  };
+  P.selectAll = (args) => {
+    let found = target(args);
+    if (!found.ok) return found;
+    let el = fieldIn(found.el), secret = P.secret(el);
+    if (secret) return fail(`This is a ${secret} field. The person fills it in themselves.`);
+    let stopped = usable(el);
+    return stopped || (P.editable(el) ? (el.focus(), typeof el.select == "function" ? el.select() : el.ownerDocument.defaultView.getSelection().selectAllChildren(el), { ok: !0, name: P.describe(el) }) : fail(`${P.describe(el)} isn't a field to write in.`));
+  };
+  P.reveal = (args) => {
+    let found = target(args);
+    return found.ok ? (found.el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }), { ok: !0, name: P.describe(found.el), box: boxOf(found.el) }) : found;
+  };
+  P.highlight = (args) => {
+    let found = target(args);
+    if (!found.ok) return found;
+    found.el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+    let doc = found.el.ownerDocument;
+    doc.getElementById("misty-agent-highlight")?.remove();
+    let at = found.el.getBoundingClientRect(), frame = doc.createElement("div");
+    return frame.id = "misty-agent-highlight", frame.setAttribute("aria-hidden", "true"), frame.setAttribute("data-misty-agent-cursor", ""), frame.style.cssText = `position:fixed;left:${at.left - 4}px;top:${at.top - 4}px;width:${at.width + 8}px;height:${at.height + 8}px;box-sizing:border-box;border:2px solid #3b82f6;border-radius:6px;box-shadow:0 0 0 4px rgb(59 130 246 / 25%);pointer-events:none;z-index:2147483646`, doc.documentElement.append(frame), setTimeout(() => frame.remove(), 5e3), { ok: !0, name: P.describe(found.el) };
+  };
+  P.labels = ({ shown }) => {
+    if (document.getElementById("misty-agent-labels")?.remove(), !shown) return { ok: !0 };
+    let sheet = document.createElement("div");
+    sheet.id = "misty-agent-labels", sheet.setAttribute("aria-hidden", "true"), sheet.setAttribute("data-misty-agent-cursor", ""), sheet.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483646";
+    for (let { ref } of P.build(document, { maxRefs: 300 }).interactive) {
+      let el = S.refs.get(ref)?.el;
+      if (!el || el.ownerDocument !== document || !visible(el)) continue;
+      let at = el.getBoundingClientRect();
+      if (at.bottom < 0 || at.right < 0 || at.top > innerHeight || at.left > innerWidth) continue;
+      let frame = document.createElement("div");
+      frame.style.cssText = `position:absolute;left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px;box-sizing:border-box;outline:1px solid #e11d48`;
+      let name = document.createElement("span");
+      name.textContent = ref, name.style.cssText = `position:absolute;left:0;top:${at.top < 14 ? 0 : -13}px;font:600 11px/13px ui-monospace,monospace;color:#fff;background:#e11d48;padding:0 3px;border-radius:2px;white-space:nowrap`, frame.append(name), sheet.append(frame);
+    }
+    return document.documentElement.append(sheet), { ok: !0 };
+  };
+  var boxOf = (el) => {
+    let box = el.getBoundingClientRect(), [x, y, width, height] = [box.left, box.top, box.width, box.height].map(Math.round);
+    return { x, y, width, height };
+  }, MOST = 2e4, cut = (text) => ({ value: text.slice(0, MOST), truncated: text.length > MOST }), STYLES = [
+    "display",
+    "position",
+    "color",
+    "background-color",
+    "font-family",
+    "font-size",
+    "font-weight",
+    "line-height",
+    "margin",
+    "padding",
+    "border",
+    "border-radius",
+    "width",
+    "height",
+    "gap",
+    "opacity",
+    "z-index",
+    "overflow",
+    "visibility"
+  ], htmlOf = (el) => {
+    let copy = el.cloneNode(!0), fieldsOf2 = (root) => [root, ...root.querySelectorAll("input,textarea")], copies = fieldsOf2(copy);
+    fieldsOf2(el).forEach((real, at) => {
+      !fits(real, "input[type=hidden]") && !P.secret(real) || (copies[at].removeAttribute("value"), copies[at].tagName === "TEXTAREA" && (copies[at].textContent = ""));
+    });
+    for (let script of copy.querySelectorAll(
+      "script:not([src]),meta[name*=csrf i],meta[name*=token i]"
+    ))
+      script.remove();
+    return copy.outerHTML;
+  };
+  P.get = (args) => {
+    let { what, name } = args;
+    if (what === "count")
+      try {
+        return { ok: !0, value: every(String(args.selector ?? "")).length };
+      } catch {
+        return fail("Counting takes a CSS selector.");
+      }
+    let found = args.selector ? P.pick(args) : { ok: !0, el: document.documentElement };
+    if (!found.ok) return found;
+    let el = found.el;
+    if (what === "text") return { ok: !0, ...cut(el.innerText ?? el.textContent ?? "") };
+    if (what === "html") return { ok: !0, ...cut(htmlOf(el)) };
+    if (what === "box") return { ok: !0, value: boxOf(el) };
+    if (what === "styles") {
+      let style = el.ownerDocument.defaultView.getComputedStyle(el), wanted = name ? [String(name)] : STYLES;
+      return {
+        ok: !0,
+        value: Object.fromEntries(wanted.map((one2) => [one2, style.getPropertyValue(one2)]))
+      };
+    }
+    let secret = P.secret(el) || fits(el, "input[type=hidden]") && "hidden";
+    if (what === "value") {
+      let field = fieldIn(el), kept = P.secret(field) || fits(field, "input[type=hidden]") && "hidden";
+      return kept ? fail(`This is a ${kept} field, so its value stays on the page.`) : "value" in field ? { ok: !0, ...cut(String(field.value ?? "")) } : fail(`${P.describe(el) || "That"} holds no value.`);
+    }
+    if (what === "attribute") {
+      if (!name) return fail("Say which attribute with name.");
+      if (secret && String(name).toLowerCase() === "value")
+        return fail(`This is a ${secret} field, so its value stays on the page.`);
+      let value = attr(el, String(name));
+      return value === null ? { ok: !0, value: null } : { ok: !0, ...cut(value) };
+    }
+    return fail("Say what to get: text, html, value, attribute, count, box or styles.");
+  };
+  var visible = (el) => {
+    let box = el.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 && !P.hidden(el);
+  };
+  P.is = (args) => {
+    let found = target(args);
+    if (!found.ok) return found;
+    let el = found.el, answer = {
+      visible: () => visible(el),
+      enabled: () => {
+        for (let node = el; node; node = up(node))
+          if (fits(node, ":disabled,[aria-disabled=true]")) return !1;
+        return !0;
+      },
+      checked: () => ticked(el.control ?? el) === !0,
+      focused: () => contains(el, activeOf(el.ownerDocument))
+    }[args.state];
+    return answer ? { ok: !0, name: P.describe(el), value: answer() } : fail("Say which state: visible, enabled, checked or focused.");
+  };
+  P.waitFor = ({ selector, documentId, text, gone }) => {
+    let met = [];
+    if (selector) {
+      let found = P.pick({ selector, documentId });
+      if (found.notASelector) return found;
+      met.push((found.ok && visible(found.el)) !== !!gone);
+    }
+    if (text) {
+      let words2 = (document.body?.innerText ?? "").replace(/\s+/g, " ").toLowerCase();
+      met.push(words2.includes(String(text).replace(/\s+/g, " ").trim().toLowerCase()) !== !!gone);
+    }
+    return { ok: !0, met: met.every(Boolean) };
+  };
+  P.prepareInsert = () => {
+    let found = P.prepareType({});
+    return found.ok ? P.editable(activeOf(document)) || activeOf(document)?.shadowRoot ? found : fail("The cursor isn't in a field. Click the field or use browser_focus first.") : found;
+  };
+  P.prepareUpload = (args) => {
+    let found = args.selector || args.label ? target(args) : { ok: !0, el: document.body };
+    if (!found.ok) return found;
+    let FILES = "input[type=file]", near = (el2) => {
+      for (let node = el2, depth = 0; node && depth < 5; node = up(node), depth++) {
+        let fields = node.querySelectorAll(FILES);
+        if (fields.length === 1) return fields[0];
+        if (fields.length) return null;
+      }
+      return null;
+    }, el = fits(found.el, FILES) ? found.el : fits(found.el.control ?? found.el, FILES) ? found.el.control : near(found.el);
+    return el ? el.disabled ? fail("This file field is turned off on the page.") : (S.chosen = el, {
+      ok: !0,
+      name: P.describe(el) || P.describe(found.el) || "a file field",
+      multiple: el.multiple,
+      accept: attr(el, "accept") ?? ""
+    }) : fail("No single file field is there. Name it with its ref or a CSS selector.");
+  };
+  P.storage = ({ op, area, name, text, values }) => {
+    let store = area === "session" ? sessionStorage : localStorage, size = (key) => (store.getItem(key) ?? "").length;
+    if (op === "list")
+      return {
+        ok: !0,
+        entries: Object.keys(store).slice(0, 200).map((key) => ({
+          name: key,
+          size: size(key),
+          ...values ? { value: (store.getItem(key) ?? "").slice(0, 2e3) } : {}
+        }))
+      };
+    if (op === "clear")
+      return store.clear(), { ok: !0 };
+    if (!name) return fail("Say which entry with name.");
+    if (op === "get") {
+      let held = store.getItem(name);
+      return held === null ? fail("Nothing is stored under that name.") : values ? { ok: !0, ...cut(held) } : { ok: !0, size: held.length };
+    }
+    return op === "set" ? typeof text != "string" ? fail("Say what to store with text.") : (store.setItem(name, text), { ok: !0 }) : op === "delete" ? (store.removeItem(name), { ok: !0 }) : fail("Say what to do with op: list, get, set, delete or clear.");
+  };
+
   // page-script/index.ts
   var OPERATIONS = [
     "snapshot",
@@ -1941,7 +2201,21 @@ ${"#".repeat(Math.min(6, Number((child.props.find((p) => p.startsWith("level="))
     "dismissPopup",
     "prepareClick",
     "prepareType",
-    "write"
+    "write",
+    "prepareAt",
+    "point",
+    "tick",
+    "focus",
+    "selectAll",
+    "reveal",
+    "highlight",
+    "labels",
+    "get",
+    "is",
+    "waitFor",
+    "prepareInsert",
+    "prepareUpload",
+    "storage"
   ];
   P.call = async (operation, args = {}) => {
     try {

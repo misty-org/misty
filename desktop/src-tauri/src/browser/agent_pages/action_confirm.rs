@@ -17,11 +17,6 @@ pub(in crate::browser) const KINDS: [&str; 4] = ["payment", "delete", "publish",
 /// A step that would change something for others in another way. It is asked about each time.
 pub(in crate::browser) const OTHER_KIND: &str = "action";
 
-/// Payments and checkout flows are permanently blocked for agents in every mode.
-pub(in crate::browser) fn is_permanently_blocked(kind: &str) -> bool {
-    kind == "payment"
-}
-
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GrantSet {
@@ -139,7 +134,9 @@ pub(in crate::browser) async fn ask_about_page(
             reason: "",
             site: asked.site,
             origin: asked.origin,
-            rememberable: KINDS.contains(&asked.kind) && asked.origin.starts_with("https://"),
+            rememberable: KINDS.contains(&asked.kind)
+                && asked.kind != "payment"
+                && asked.origin.starts_with("https://"),
             agent_id: &facts.agent_id,
             task_id: &facts.task_id,
             conversation_id: &facts.conversation_id,
@@ -154,9 +151,6 @@ async fn wait_for_answer<R: Runtime>(
     account: &str,
     question: Question<'_>,
 ) -> Answer {
-    if is_permanently_blocked(question.kind) {
-        return Answer::Refused;
-    }
     let id = question.id.to_owned();
     let (send, receive) = oneshot::channel();
     if let Ok(mut map) = pending().lock() {
@@ -187,9 +181,6 @@ pub(crate) struct ToolAsk<'a> {
 }
 
 pub(crate) async fn ask_tool<R: Runtime>(app: &AppHandle<R>, ask: ToolAsk<'_>) -> Answer {
-    if is_permanently_blocked(ask.kind) {
-        return Answer::Refused;
-    }
     let id = uuid::Uuid::new_v4().to_string();
     wait_for_answer(
         app,

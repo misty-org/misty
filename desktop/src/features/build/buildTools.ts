@@ -1,13 +1,29 @@
 import { agentAccountId, type TerminalAgentId } from "@features/agents";
-import { buildThreadPath, createBuildThread, getBuildThreadsState } from "./buildThreads";
+import { useSessionRegistry } from "@features/agents/sessions";
+import { toggleBuildThreadPin } from "./buildThreadActions";
+import {
+  archiveBuildThread,
+  buildThreadPath,
+  createBuildThread,
+  getBuildThread,
+  getBuildThreadsState,
+  MOST_NOTE_CHARACTERS,
+  removeThreadsForFolder,
+  restoreBuildThread,
+  THREAD_LABEL_PRESETS,
+  updateBuildThread,
+  type BuildThread,
+} from "./buildThreads";
 import {
   getLocalRepositories,
   normalizeRepositoryPath,
+  removeLocalRepository,
   updateLocalRepository,
   usualCheckout,
   type LocalRepositoryEntry,
 } from "./repositoryRegistry";
 import { admitLocalFolder } from "./RepositoryTreeSection";
+import { useWorkspaceStructuredSessionStore } from "./workspaces/workspaceStructuredSessionStore";
 
 type Input = Record<string, unknown>;
 interface Here {
@@ -26,6 +42,23 @@ const describeFolder = ({ id, name, path, isGit, executionHostId }: LocalReposit
   isGit,
   executionHostId,
 });
+
+/** Whether an agent is at work in a thread, or waits there for its owner. */
+function atWork({ id }: BuildThread): boolean {
+  const status = useSessionRegistry.getState().sessionsById[id]?.status;
+  return (
+    Boolean(useWorkspaceStructuredSessionStore.getState().sessions[id]?.activeRunId) ||
+    (status !== undefined && status !== "idle")
+  );
+}
+
+function folderNamed(input: Input, scope: string): LocalRepositoryEntry {
+  const id = text(input.folderId);
+  const folder = shownFolders(scope).find((repo) => repo.id === id);
+  if (!folder)
+    throw new Error(`Build has no folder "${id ?? ""}". Get IDs with build_list_folders.`);
+  return folder;
+}
 
 /** What agents can do in Build: its folders and threads. The schemas are in the background program's catalog. */
 export const buildTools = {
@@ -144,5 +177,83 @@ export const buildTools = {
       route,
       navigation: here.open(route, input.newTab === true),
     };
+  },
+
+  updateThread(input: Input, here: Here) {
+    const scope = scopeOf(here);
+    const id = text(input.threadId) ?? "";
+    const thread = getBuildThread(scope, id);
+    if (!thread) throw new Error(`Build has no thread "${id}". Get IDs with build_list_threads.`);
+    const { title, note, labels, pinned, archived } = input;
+    if (typeof title === "string" && !title.trim()) throw new Error("A title can't be empty.");
+    if (typeof note === "string" && note.length > MOST_NOTE_CHARACTERS)
+      throw new Error(`A note has ${MOST_NOTE_CHARACTERS} characters at most.`);
+    if (archived === true && !thread.archived && atWork(thread))
+      throw new Error(`An agent still works in "${thread.title}". Archive it once that is done.`);
+
+    if (typeof title === "string")
+      updateBuildThread(scope, id, { title, customTitle: true }, false);
+    if (typeof note === "string")
+      updateBuildThread(scope, id, { note: note.trim() || undefined }, false);
+    if (Array.isArray(labels)) {
+      const next = THREAD_LABEL_PRESETS.filter(({ name }) => labels.includes(name));
+      updateBuildThread(scope, id, { labels: next.length ? next : undefined }, false);
+    }
+    if (typeof pinned === "boolean" && pinned !== Boolean(thread.pinned))
+      toggleBuildThreadPin(scope, id);
+    if (typeof archived === "boolean" && archived !== Boolean(thread.archived))
+      (archived ? archiveBuildThread : restoreBuildThread)(scope, id);
+
+    const after = getBuildThread(scope, id) ?? thread;
+    return {
+      thread: {
+        id,
+        title: after.title,
+        pinned: Boolean(after.pinned),
+        archived: Boolean(after.archived),
+        labels: (after.labels ?? []).map(({ name }) => name),
+        note: after.note ?? null,
+      },
+    };
+  },
+
+  updateFolder(input: Input, here: Here) {
+    const scope = scopeOf(here);
+    const folder = folderNamed(input, scope);
+    const { name, pinned, worktrees } = input;
+    if (typeof name === "string" && !name.trim()) throw new Error("A name can't be empty.");
+    if (worktrees === true && !folder.isGit)
+      throw new Error(
+        `"${folder.name}" is not a Git repository, so its chats can't get worktrees.`,
+      );
+    updateLocalRepository(scope, folder.id, {
+      ...(typeof name === "string" ? { name } : {}),
+      ...(typeof pinned === "boolean" ? { pinned } : {}),
+      ...(typeof worktrees === "boolean" ? { chatsInWorktree: worktrees } : {}),
+    });
+    const after = folderNamed(input, scope);
+    return {
+      folder: {
+        ...describeFolder(after),
+        pinned: Boolean(after.pinned),
+        worktrees: Boolean(after.chatsInWorktree),
+      },
+    };
+  },
+
+  removeFolder(input: Input, here: Here) {
+    const scope = scopeOf(here);
+    const folder = folderNamed(input, scope);
+    const threads = getBuildThreadsState(scope).threads.filter(
+      (thread) => thread.folderId === folder.id,
+    );
+    const busy = threads.find(atWork);
+    if (busy)
+      throw new Error(
+        `An agent still works in "${busy.title}" of this folder. Remove it once that is done.`,
+      );
+    removeThreadsForFolder(scope, folder.id);
+    removeLocalRepository(scope, folder.id);
+    return { removed: folder.name, threads: threads.length, filesKept: folder.path };
   },
 };

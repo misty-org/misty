@@ -51,7 +51,9 @@ pub fn release(workspace: &Workspace, dry_run: bool) -> Result<()> {
 
 fn guided(flow: impl FnOnce() -> Result<()>) -> Result<()> {
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
-        bail!("this step asks questions, so it needs a terminal; run `misty --help` for the rest");
+        bail!(
+            "this step asks questions, so it needs a terminal; run `misty dev --help` for the rest"
+        );
     }
     cliclack::intro("Misty")?;
     match flow() {

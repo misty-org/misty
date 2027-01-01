@@ -242,6 +242,28 @@ describe("the stop before sending, deleting, publishing or paying", () => {
     );
   });
 
+  it("says what a purchase comes to, and nothing when that isn't plain", async () => {
+    const total = async (page: string, button = "Place order") =>
+      (await click(`${page}<button>${button}</button>`, "button")).total;
+    const lines = (...text: string[]) => text.map((line) => `<p>${line}</p>\n`).join("");
+    expect(await total(lines("Subtotal $18.00", "Shipping $4.50", "Order total: $22.50"))).toEqual({
+      cents: 2250,
+      currency: "USD",
+      repeats: false,
+    });
+    expect(await total(lines("Gesamt", "1.234,50 €"))).toMatchObject({
+      cents: 123450,
+      currency: "EUR",
+    });
+    expect(await total(lines("Nothing here"), "Pay $1,299")).toMatchObject({ cents: 129900 });
+    // The higher one counts, whatever the button says.
+    expect(await total(lines("Total $90.00"), "Pay $5")).toMatchObject({ cents: 9000 });
+    expect(await total(lines("Total $9.00", "Renews each month"))).toMatchObject({ repeats: true });
+    expect(await total(lines("Total $9.00", "Total €8.00"))).toBeNull();
+    expect(await total(lines("Subtotal $18.00"))).toBeNull();
+    expect(await total(lines("Total $9.00"), "Next")).toBeNull();
+  });
+
   it("lets a plain link named buy open its page, but asks about a link that deletes", async () => {
     const link = (name: string) => kindOf(`<a href="https://store.test/x">${name}</a>`, "a");
     expect(await link("Buy Christmas Forever Stamps Now")).toBe("");
@@ -530,5 +552,96 @@ describe("what covers a page", () => {
     cover(document.getElementById("edit")!);
     await page.call("prepareClick", { selector: "button" });
     expect((await page.call("dismissPopup")).done).toBe("");
+  });
+});
+
+describe("looking one thing up, and the smaller steps", () => {
+  const form = `<form><label for="pin">Password</label><input id="pin" type="password" value="hunter2">
+    <input id="csrf" type="hidden" value="t0ken"><input id="city" value="Oslo"></form>`;
+
+  it("gives a field's value, and never that of a secret or hidden one", async () => {
+    const page = load(form);
+    const value = (selector: string) => page.call("get", { what: "value", selector });
+    expect(await value("#city")).toMatchObject({ ok: true, value: "Oslo" });
+    for (const selector of ["#pin", "#csrf"]) {
+      expect((await value(selector)).ok, selector).toBe(false);
+      const byName = await page.call("get", { what: "attribute", name: "VALUE", selector });
+      expect(byName.ok, selector).toBe(false);
+    }
+  });
+
+  it("leaves secrets out of the HTML, and the page as it was", async () => {
+    const page = load(`${form}<script>window.session = "s3cret"</script>`);
+    for (const selector of [undefined, "form", "#pin"]) {
+      const html = await page.call("get", { what: "html", selector });
+      expect(html.ok, html.error).toBe(true);
+      expect(html.value).not.toMatch(/hunter2|t0ken|s3cret/);
+    }
+    expect(document.querySelector<HTMLInputElement>("#pin")!.value).toBe("hunter2");
+    expect(document.querySelector("#csrf")!.getAttribute("value")).toBe("t0ken");
+  });
+
+  it("counts, and says so when it isn't given a selector", async () => {
+    const page = load("<p></p><p></p>");
+    expect(await page.call("get", { what: "count", selector: "p" })).toMatchObject({ value: 2 });
+    expect((await page.call("get", { what: "count", selector: "p[" })).ok).toBe(false);
+  });
+
+  it("knows a ticked box, and a choice that a click can't take back", async () => {
+    const page = load(`<input id="a" type="checkbox" checked><input id="b" type="radio">
+      <div id="c" role="switch" aria-checked="false">Dark</div><p id="d">Text</p>`);
+    const tick = (selector: string) => page.call("tick", { selector });
+    expect(await tick("#a")).toMatchObject({ ok: true, ticked: true, stays: false });
+    expect(await tick("#b")).toMatchObject({ ok: true, ticked: false, stays: true });
+    expect(await tick("#c")).toMatchObject({ ok: true, ticked: false });
+    expect((await tick("#d")).ok).toBe(false);
+  });
+
+  it("selects nothing in a secret field", async () => {
+    const page = load(form);
+    expect((await page.call("selectAll", { selector: "#pin" })).ok).toBe(false);
+    expect((await page.call("selectAll", { selector: "#city" })).ok).toBe(true);
+  });
+
+  it("finds the one file field beside a button, and doesn't guess between two", async () => {
+    const one = load(`<div><button id="up">Upload</button><input type="file" multiple></div>`);
+    expect(await one.call("prepareUpload", { selector: "#up" })).toMatchObject({
+      ok: true,
+      multiple: true,
+    });
+    const two = load(
+      `<div><button id="up">Upload</button><input type="file"><input type="file"></div>`,
+    );
+    expect((await two.call("prepareUpload", { selector: "#up" })).ok).toBe(false);
+  });
+
+  it("gives the names and sizes of what a page stores, and values only when allowed", async () => {
+    const page = load("");
+    localStorage.clear();
+    localStorage.setItem("token", "s3cret");
+    const listed = await page.call("storage", { op: "list", area: "local" });
+    expect(listed.entries).toEqual([{ name: "token", size: 6 }]);
+    const held = await page.call("storage", { op: "get", area: "local", name: "token" });
+    expect(held).toEqual({ ok: true, size: 6 });
+    const open = { op: "get", area: "local", name: "token", values: true };
+    expect(await page.call("storage", open)).toMatchObject({ value: "s3cret" });
+    localStorage.clear();
+  });
+
+  it("waits for what comes and for what goes", async () => {
+    const page = load(`<p id="done">Done</p>`);
+    const met = async (args: Answer) => (await page.call("waitFor", args)).met;
+    expect(await met({ selector: "#done" })).toBe(true);
+    expect(await met({ selector: "#done", gone: true })).toBe(false);
+    expect(await met({ selector: "#busy", gone: true })).toBe(true);
+    expect((await page.call("waitFor", { selector: "p[" })).ok).toBe(false);
+  });
+
+  it("writes refs on the page for a picture, and takes them off again", async () => {
+    const page = load("<button>Save</button>");
+    await page.call("labels", { shown: true });
+    expect(document.querySelector("#misty-agent-labels")?.textContent).toMatch(/e\d+/);
+    await page.call("labels", { shown: false });
+    expect(document.querySelector("#misty-agent-labels")).toBeNull();
   });
 });

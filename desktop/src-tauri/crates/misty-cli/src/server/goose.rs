@@ -10,7 +10,7 @@ const MIGRATIONS: &str = "internal/platform/db/migrations";
 
 pub fn goose(workspace: &Workspace, arguments: &[String]) -> Result<()> {
     if arguments.is_empty() {
-        bail!("Name a goose command, such as: misty server goose status | up | down");
+        bail!("Name a goose command, such as: misty dev server goose status | up | down");
     }
     if !command_exists("goose") {
         bail!("goose is not installed. Install it with:\n  go install github.com/pressly/goose/v3/cmd/goose@latest");

@@ -9,6 +9,20 @@ pub(crate) use crate::browser::agent_pages::cursor::{
     __tauri_command_name_browser_agent_pacing_get, __tauri_command_name_browser_agent_pacing_set,
     browser_agent_pacing_get, browser_agent_pacing_set,
 };
+pub(crate) use crate::browser::agent_pages::live_picture::{
+    __cmd__browser_live_picture_seen, __cmd__browser_live_picture_start,
+    __cmd__browser_live_picture_stop, __tauri_command_name_browser_live_picture_seen,
+    __tauri_command_name_browser_live_picture_start,
+    __tauri_command_name_browser_live_picture_stop, browser_live_picture_seen,
+    browser_live_picture_start, browser_live_picture_stop,
+};
+pub(crate) use crate::browser::agent_pages::picture_window::{
+    __cmd__browser_live_picture_pop_in, __cmd__browser_live_picture_pop_out,
+    __cmd__browser_live_picture_popped, __tauri_command_name_browser_live_picture_pop_in,
+    __tauri_command_name_browser_live_picture_pop_out,
+    __tauri_command_name_browser_live_picture_popped, browser_live_picture_pop_in,
+    browser_live_picture_pop_out, browser_live_picture_popped,
+};
 pub(crate) use crate::browser::cef_commands::{
     __cmd__browser_devtools_toggle, __cmd__browser_download_control, __cmd__browser_downloads_list,
     __cmd__browser_extension_install_web_store, __cmd__browser_extension_set_enabled,

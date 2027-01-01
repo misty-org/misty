@@ -12,12 +12,12 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { AgentSitesSection } from "./AgentSitesSection";
 import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@features/settings";
-import { PaymentsAskSection } from "./PaymentsAskSection";
+import { AppActionsAskSection } from "./AppActionsAskSection";
 import { TurnLimitsSection } from "./TurnLimitsSection";
 export function AgentPermissionsSection() {
   return (
     <AgentSitesSection>
-      <PaymentsAskSection />
+      <AppActionsAskSection />
       <TurnLimitsSection />
     </AgentSitesSection>
   );

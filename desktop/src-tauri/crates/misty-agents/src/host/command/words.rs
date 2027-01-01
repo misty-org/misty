@@ -2,89 +2,20 @@
 
 use serde_json::{json, Map, Value};
 
-use crate::tools::{catalog, input_schema, lookup, ActionSpec};
+use crate::tools::command_line::plain;
+pub(super) use crate::tools::command_line::{action_of, is_domain};
+use crate::tools::{input_schema, ActionSpec};
 
 /// Filled in by Misty when the agent leaves them out.
 const FILLED_IN: [&str; 2] = ["spaceId", "tabId"];
 
-const SHORT: &[(&str, &str, &str)] = &[
-    ("open", "browser", "open"),
-    ("search", "browser", "search"),
-    ("read", "browser", "read"),
-    ("look", "browser", "snapshot"),
-    ("find", "browser", "find"),
-    ("click", "browser", "click"),
-    ("type", "browser", "type"),
-    ("scroll", "browser", "scroll"),
-    ("screenshot", "browser", "visual"),
-    ("close", "browser", "close"),
-    ("go", "app", "navigate"),
-    ("notify", "app", "notify"),
-    ("tasks", "teams", "task_list"),
-    ("spaces", "spaces", "list"),
-    ("recall", "memory", "recall"),
-    ("remember", "memory", "remember"),
-];
-
 pub(super) struct Asked {
     pub spec: &'static ActionSpec,
     pub input: Map<String, Value>,
-    pub as_json: bool,
-}
-
-fn plain(word: &str) -> String {
-    word.chars()
-        .filter(|c| *c != '-' && *c != '_')
-        .flat_map(char::to_lowercase)
-        .collect()
-}
-
-fn in_domain(domain: &str, action: &str) -> Option<&'static ActionSpec> {
-    let action = plain(action);
-    catalog()
-        .iter()
-        .find(|spec| spec.domain == domain && plain(spec.action) == action)
-}
-
-pub(super) fn is_domain(word: &str) -> bool {
-    catalog().iter().any(|spec| spec.domain == word)
-}
-
-/// The action the first words name, and how many of them did.
-pub(super) fn action_of(words: &[String]) -> Result<(&'static ActionSpec, usize), String> {
-    let first = words.first().map(String::as_str).unwrap_or_default();
-    if let Some(next) = words.get(1) {
-        if let Some(spec) = in_domain(first, next) {
-            return Ok((spec, 2));
-        }
-        if first == "task" {
-            if let Some(spec) = in_domain("teams", &format!("task{next}")) {
-                return Ok((spec, 2));
-            }
-        }
-    }
-    if let Some(spec) = first
-        .split_once(['.', '_'])
-        .and_then(|(domain, action)| in_domain(domain, action))
-    {
-        return Ok((spec, 1));
-    }
-    let short = SHORT
-        .iter()
-        .find(|(word, _, _)| *word == first)
-        .and_then(|(_, domain, action)| lookup(domain, action));
-    // `misty spaces` lists them, but `misty spaces mesages-read` is a mistake.
-    let mistyped = is_domain(first) && words.get(1).is_some_and(|next| !next.starts_with('-'));
-    match short {
-        Some(spec) if !mistyped => Ok((spec, 1)),
-        _ if is_domain(first) => Err(match words.get(1) {
-            Some(next) => format!("{first} has no command \"{next}\". Run `misty help {first}`."),
-            None => format!("Say what to do with {first}. Run `misty help {first}`."),
-        }),
-        _ => Err(format!(
-            "There is no command \"{first}\". Run `misty help` to see them all."
-        )),
-    }
+    /// Only say what would happen.
+    pub dry_run: bool,
+    /// Not from what Misty kept.
+    pub fresh: bool,
 }
 
 /// The field a flag means: `--due-on`, `--dueOn` and `--due` are all `dueOn`, and `--space` is `spaceId`.
@@ -204,7 +135,7 @@ pub(super) fn read(words: &[String], typed: Option<&str>, here: &str) -> Result<
     let schema = input_schema(spec);
     let mut input = Map::new();
     let mut loose: Vec<&str> = Vec::new();
-    let mut as_json = false;
+    let (mut dry_run, mut fresh) = (false, false);
     let mut rest = words[used..].iter().map(String::as_str).peekable();
     let text = |raw: &str| match (raw, typed) {
         ("-", Some(typed)) => typed.to_owned(),
@@ -225,9 +156,20 @@ pub(super) fn read(words: &[String], typed: Option<&str>, here: &str) -> Result<
             Some((name, value)) => (name, Some(value)),
             None => (flag, None),
         };
-        if name == "json" && field_of(spec, name).is_none() {
-            as_json = true;
-            continue;
+        if joined.is_none() && field_of(spec, name).is_none() {
+            match name {
+                // Every answer can be had that way, so it is looked for before this.
+                "json" => continue,
+                "dry-run" => {
+                    dry_run = true;
+                    continue;
+                }
+                "fresh" => {
+                    fresh = true;
+                    continue;
+                }
+                _ => {}
+            }
         }
         if name == "args" {
             let raw = text(joined.or_else(|| rest.next()).unwrap_or_default());
@@ -292,7 +234,8 @@ pub(super) fn read(words: &[String], typed: Option<&str>, here: &str) -> Result<
     Ok(Asked {
         spec,
         input,
-        as_json,
+        dry_run,
+        fresh,
     })
 }
 
@@ -409,6 +352,15 @@ mod tests {
     fn the_last_places_are_filled_from_words_when_they_are_given() {
         assert_eq!(input(&["close"]).1, json!({}));
         assert_eq!(input(&["close", "tab_1"]).1, json!({ "tabId": "tab_1" }));
+    }
+
+    #[test]
+    fn every_command_takes_the_same_flags_of_its_own() {
+        let listed = asked(&["tasks", "--dry-run", "--json", "--fresh"]).unwrap();
+        assert!(listed.dry_run && listed.fresh && listed.input.is_empty());
+        // Where a command has a field of that name, it is the field.
+        let tools = asked(&["mcp", "tools", "x", "--fresh"]).unwrap();
+        assert_eq!(tools.input["fresh"], true);
     }
 
     #[test]

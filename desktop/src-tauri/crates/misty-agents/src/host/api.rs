@@ -1,6 +1,6 @@
-//! The socket an agent's own programs reach Misty through. It takes one thing: a `misty` command typed in the agent's
-//! chat, which goes through the same tools, permits and checks as every other call. Nothing else is here, terminals
-//! least of all: a shell the person has open runs outside the agent's sandbox, so no agent may read it or type in it.
+//! The socket `misty` reaches the running Misty through. An agent's command comes with the token of its run and goes
+//! through the same tools, permits and checks as every other call. A command without one is the person's, and only when
+//! the system shows that they typed it in a terminal of their own (`command::person`). Nothing else is here.
 
 use std::io::{BufRead, BufReader, Read as _, Write};
 use std::path::Path;
@@ -9,12 +9,12 @@ use std::sync::{Arc, OnceLock};
 use interprocess::TryClone as _;
 use serde_json::{json, Value};
 
-use crate::host::command::{Commands, Typed};
+use crate::host::command::{outside, person, terminal, Commands, Typed};
 use crate::host::runs::run_table::{Runs, Scope};
 use crate::host::terminal::ipc::{self, LocalStream};
 
 /// Enough for a page of text or a small file given to a command.
-pub(crate) const MOST_LINE: usize = 4 * 1024 * 1024;
+const MOST_LINE: usize = 4 * 1024 * 1024;
 pub(crate) const SOCKET_ENV: &str = "MISTY_HOST_API";
 pub(crate) const TOKEN_ENV: &str = "MISTY_HOST_TOKEN";
 
@@ -108,6 +108,20 @@ impl Api {
             let id = request.get("id").cloned().unwrap_or(Value::Null);
             let method = request["method"].as_str().unwrap_or("").to_owned();
             let params = request.get("params").cloned().unwrap_or(Value::Null);
+            if method == "person" && request["token"].is_null() {
+                // Looked at anew for every command: what runs in the terminal changes.
+                let result = match person::check(reader.get_ref()) {
+                    Ok(person) => self.person(&mut writer, person, &params),
+                    Err(why) => match outside::check(reader.get_ref()) {
+                        Some(agent) => self.outside(&mut writer, &agent, &params),
+                        None => Err(failure("not_allowed", why)),
+                    },
+                };
+                if answer(&mut writer, id, result).is_err() {
+                    return;
+                }
+                continue;
+            }
             let scope = request["token"]
                 .as_str()
                 .and_then(|token| self.runs.scope_of(token));
@@ -133,35 +147,67 @@ impl Api {
         }
     }
 
+    fn commands(&self) -> Result<&Arc<Commands>, Failure> {
+        self.commands.get().ok_or_else(|| {
+            failure(
+                "too_soon",
+                "Misty is still starting. Try again in a moment.",
+            )
+        })
+    }
+
     fn command(
         &self,
         writer: &mut LocalStream,
         scope: &Scope,
         params: &Value,
     ) -> Result<Value, Failure> {
-        let commands = self.commands.get().ok_or_else(|| {
-            failure(
-                "too_soon",
-                "Misty is still starting. Try again in a moment.",
-            )
-        })?;
         let typed = Typed {
-            words: params["words"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|word| word.as_str().map(str::to_owned))
-                .collect(),
-            input: params["input"].as_str().map(str::to_owned),
-            folder: params["folder"].as_str().unwrap_or_default().to_owned(),
+            // Nobody says yes for the person in an agent's run.
+            yes: None,
+            ..terminal::read(params)
         };
-        let said = commands.run(&scope.tools, typed, || {
-            writeln!(writer, "{}", json!({ "waiting": true }))
-                .and_then(|()| writer.flush())
-                .is_ok()
-        });
+        let said = self
+            .commands()?
+            .run(&scope.tools, typed, || still_there(writer));
         Ok(said.wire())
     }
+
+    fn person(
+        &self,
+        writer: &mut LocalStream,
+        person: person::Person,
+        params: &Value,
+    ) -> Result<Value, Failure> {
+        let typed = terminal::read(params);
+        let said = self
+            .commands()?
+            .run_for_person(person, typed, || still_there(writer));
+        Ok(said.wire())
+    }
+
+    fn outside(
+        &self,
+        writer: &mut LocalStream,
+        agent: &outside::Agent,
+        params: &Value,
+    ) -> Result<Value, Failure> {
+        let typed = Typed {
+            yes: None,
+            ..terminal::read(params)
+        };
+        let said = self
+            .commands()?
+            .run_for_outside(agent, typed, || still_there(writer));
+        Ok(said.wire())
+    }
+}
+
+/// Whether whoever asked still waits for the answer.
+fn still_there(writer: &mut LocalStream) -> bool {
+    writeln!(writer, "{}", json!({ "waiting": true }))
+        .and_then(|()| writer.flush())
+        .is_ok()
 }
 
 fn answer(
@@ -178,19 +224,6 @@ fn answer(
     };
     writeln!(writer, "{line}")?;
     writer.flush()
-}
-
-pub fn cli(args: &[std::ffi::OsString]) -> i32 {
-    let args: Vec<String> = args
-        .iter()
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect();
-    crate::host::command::client::run(&args)
-        .or_else(|| crate::host::cli_tools::try_user_cli(&args))
-        .unwrap_or_else(|| {
-            eprintln!("usage: misty start|list|resume|follow|hand-over, misty host, misty link-phone, misty worktree, misty comments, misty accounts, misty profiles or misty data");
-            2
-        })
 }
 
 #[cfg(test)]

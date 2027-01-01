@@ -15,7 +15,15 @@ export interface ThreadBranchOwner {
   engine?: string;
 }
 
+export interface ThreadSummary {
+  id: string;
+  title: string;
+  folderPath: string;
+}
+
 export interface ThreadFoldersPort {
+  /** Every open thread, the one used last first. */
+  threads?(): ThreadSummary[];
   getPrimaryFolder?(conversationId: string): string | undefined;
   getExtraFolders(conversationId: string): ThreadExtraFolderSummary[];
   openManageFolders(conversationId: string): void;
@@ -23,3 +31,5 @@ export interface ThreadFoldersPort {
 }
 
 export const threadFoldersPort = createPort<ThreadFoldersPort>("threadFolders");
+
+export const openThreads = () => threadFoldersPort.maybe()?.threads?.() ?? [];

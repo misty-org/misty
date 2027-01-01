@@ -8,10 +8,10 @@ import {
   Textarea,
   type SourceControlToolStatus,
 } from "@misty-ui/desktop";
-import { invoke } from "@api/native/invoke";
 import { DesktopSettingsRow as SettingsRow, type SettingsContentProps } from "@features/settings";
 import { DropdownControl, SwitchControl } from "@features/settings/SettingsControls";
 import { sourceControlValues } from "@features/settings/sourceControl";
+import { readSourceControlTools } from "./sourceControlTools";
 import {
   maxInstructions,
   readInstructions,
@@ -32,13 +32,7 @@ function LocalTools() {
     setPending(true);
     setFailed(false);
     try {
-      const result = await invoke<SourceControlToolStatus>("repo_source_control_status");
-      for (const name of ["git", "github", "gitlab"] as const) {
-        const values = name === "git" ? ["available"] : ["verified"];
-        if (![...values, "missing", "unverified", "timed-out"].includes(result[name]))
-          throw Error();
-      }
-      setStatus({ git: result.git, github: result.github, gitlab: result.gitlab });
+      setStatus(await readSourceControlTools());
     } catch {
       setFailed(true);
     } finally {

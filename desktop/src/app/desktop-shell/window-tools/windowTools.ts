@@ -17,19 +17,41 @@ import {
 import type { WindowAction } from "@misty/agent-kit/tools/windowActionsGenerated";
 import { notify } from "@misty-ui/desktop";
 import { errorText } from "@shared/lib/format";
-import { allLayoutViews, layoutTabs, useWorkspaceStore, type WorkspaceDockNode } from "@app/windows";
+import {
+  allLayoutViews,
+  layoutTabs,
+  useWorkspaceStore,
+  type WorkspaceDockNode,
+} from "@app/windows";
 import { isLocalOrigin, livePreviews, previewAt } from "./livePreviews";
-import { openPage } from "./openPage";
+import { hubTools } from "./hubTools";
+import { inboxTools } from "./inboxTools";
+import { openPage, routeOfPage } from "./openPage";
+import { ownTools } from "./ownTools";
+import { tabTools } from "./tabTools";
+import { terminalTools } from "./terminalTools";
+import { toolkitTools } from "./toolkitTools";
+import { windowsTools } from "./windowsTools";
 
 /** What the window shows when an agent asks. */
-export interface Here {
+export interface Shown {
   spaceId: string | undefined;
   buildScope: string;
 }
 
+/** What the window shows, and who asks. */
+export interface Here extends Shown {
+  /** The run that asks. */
+  runId: string;
+  /** Nobody waits for the answer anymore. */
+  cancelled(): boolean;
+}
+
 type Input = Record<string, unknown>;
 /** Carries out one action and gives what the agent reads. What it throws, the agent reads as an error. */
-type WindowTool = (input: Input, here: Here) => unknown;
+export type WindowTool = (input: Input, here: Here) => unknown;
+/** The actions of one part of the window. */
+export type WindowTools = Partial<Record<WindowAction, WindowTool>>;
 
 function paneTree(node: WorkspaceDockNode, paneIds: string[], splitIds: string[]): unknown {
   if (node.type === "leaf") {
@@ -43,24 +65,12 @@ function paneTree(node: WorkspaceDockNode, paneIds: string[], splitIds: string[]
   return { type, id, direction, ratio, first, second: paneTree(node.second, paneIds, splitIds) };
 }
 
-const SPACE_PAGES: Record<string, string> = {
-  tasks: "tasks",
-  social: "chat",
-  library: "artifacts",
-};
-
 function openNamedPage(page: string, spaceId: string | undefined, newTab: boolean) {
   if (page === "settings") {
     openSettings();
     return { opened: "/settings", newTab: false, modal: "settings", section: null };
   }
-  const inSpace = SPACE_PAGES[page];
-  if (!inSpace) return openPage(`/${page}`, newTab);
-  if (!spaceId)
-    throw new Error(
-      `Cannot open "${page}": no Space is active in this window. Switch to a Space first.`,
-    );
-  return openPage(`/spaces/${encodeURIComponent(spaceId)}/${inSpace}`, newTab);
+  return openPage(routeOfPage(page, spaceId), newTab);
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -69,8 +79,14 @@ const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 function valuesOf(key: string): string {
   const setting = settingDefinitions.find(({ id }) => id === key);
   if (setting?.enum) return setting.enum.map((value) => JSON.stringify(value)).join(", ");
-  return setting?.type === "number" ? `a number from ${setting.min} to ${setting.max}` : "true or false";
+  if (setting?.type === "number") return `a number from ${setting.min} to ${setting.max}`;
+  return setting?.type === "string"
+    ? `text of up to ${setting.maxLength ?? 100} characters`
+    : "true or false";
 }
+
+/** Settings that the app keeps outside its own list. They load with the first call. */
+const otherSettings = async () => (await import("./hub/moreSettings")).moreSettings;
 
 const NO_SERVER =
   "No terminal of the project open in Build runs a dev server that Misty can see. A server you started yourself opens with browser_open.";
@@ -149,7 +165,7 @@ export const windowTools: Record<WindowAction, WindowTool> = {
   "app.navigate": ({ page, newTab }, { spaceId }) =>
     openNamedPage(String(page), spaceId, newTab !== false),
 
-  "app.settings_get": ({ key }) => {
+  "app.settings_get": async ({ key }) => {
     const { state } = useDevicePreferences.getState();
     if (!state) return { ready: false, values: {} };
     const section = text(key);
@@ -158,14 +174,42 @@ export const windowTools: Record<WindowAction, WindowTool> = {
         .filter(({ id }) => id.toLowerCase().includes(section.toLowerCase()))
         .map(({ id }) => [id, resolveSetting(state, id).value]),
     );
-    return { ready: true, ...(section ? { section } : {}), values };
+    const others = await otherSettings();
+    await Promise.all(
+      Object.entries(others)
+        .filter(([id]) => id.toLowerCase().includes(section.toLowerCase()))
+        // One that can't be read now doesn't keep the others back.
+        .map(async ([id, setting]) => {
+          values[id] = (await Promise.resolve(setting.read()).catch(() => null)) as never;
+        }),
+    );
+    const whole =
+      Object.hasOwn(others, section) || settingDefinitions.some(({ id }) => id === section);
+    return {
+      ready: true,
+      ...(section ? { section } : {}),
+      values,
+      ...(whole ? { takes: others[section]?.takes ?? valuesOf(section) } : {}),
+    };
   },
 
   "app.settings_update": async (input) => {
     const key = text(input.key);
     const { value } = input;
+    const others = await otherSettings();
+    const other = Object.hasOwn(others, key) ? others[key] : undefined;
+    if (other) {
+      if (!other.fits(value))
+        throw new Error(
+          `${JSON.stringify(value)} is not a value of ${key}. It takes ${other.takes}.`,
+        );
+      await other.write(value);
+      return { updated: [key] };
+    }
     if (!settingFits(key, value))
-      throw new Error(`${JSON.stringify(value)} is not a value of ${key}. It takes ${valuesOf(key)}.`);
+      throw new Error(
+        `${JSON.stringify(value)} is not a value of ${key}. It takes ${valuesOf(key)}.`,
+      );
     await writeDevicePreference(key, value as never);
     return { updated: [key] };
   },
@@ -206,4 +250,15 @@ export const windowTools: Record<WindowAction, WindowTool> = {
   "build.list_threads": build("listThreads"),
   "build.create_thread": build("createThread"),
   "build.open_thread": build("openThread"),
+  "build.update_thread": build("updateThread"),
+  "build.update_folder": build("updateFolder"),
+  "build.remove_folder": build("removeFolder"),
+
+  ...tabTools,
+  ...toolkitTools,
+  ...windowsTools,
+  ...terminalTools,
+  ...inboxTools,
+  ...hubTools,
+  ...ownTools,
 };

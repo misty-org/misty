@@ -3,27 +3,9 @@ import { Button, ErrorState, notify, PaneLoading, useConfirmDelete } from "@mist
 import { disk, type BackupSettings } from "@features/files/access";
 import { DesktopSettingsRow as SettingsRow, type SettingsContentProps } from "@features/settings";
 import { DropdownControl, SwitchControl } from "@features/settings/SettingsControls";
-import { createDeviceSetting } from "@shared/lib/deviceSetting";
 import { pickPaths } from "@shared/lib/filePick";
 import { formatDate, messageOf } from "@features/files/format";
-
-const GB = 1024 * 1024 * 1024;
-const versionChoices = [
-  { value: "1", label: "1 GB" },
-  { value: "5", label: "5 GB" },
-  { value: "10", label: "10 GB" },
-  { value: "25", label: "25 GB" },
-  { value: "none", label: "No limit" },
-];
-
-const useSavedVersionsChoice = createDeviceSetting<string>({
-  scope: "files-versions-choice",
-  defaults: "10",
-  normalize: (stored) =>
-    typeof stored === "string" && versionChoices.some((item) => item.value === stored)
-      ? stored
-      : "10",
-});
+import { chooseVersionsLimit, useSavedVersionsChoice, versionChoices } from "./versionsLimit";
 
 export function FilesVersionsSection(props: SettingsContentProps) {
   const chosen = useSavedVersionsChoice((state) => state.value);
@@ -37,13 +19,9 @@ export function FilesVersionsSection(props: SettingsContentProps) {
         options={versionChoices}
         disabled={props.working}
         onValueChange={(value) => {
-          const bytes = value === "none" ? null : Number(value) * GB;
-          disk
-            .setVersionsLimit(bytes)
-            .then(() => useSavedVersionsChoice.getState().set(value))
-            .catch(() =>
-              notify({ message: "The size couldn't be changed. Try again.", tone: "error" }),
-            );
+          chooseVersionsLimit(value).catch(() =>
+            notify({ message: "The size couldn't be changed. Try again.", tone: "error" }),
+          );
         }}
       />
     </SettingsRow>

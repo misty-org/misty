@@ -324,6 +324,35 @@ impl NetworkGuard {
     }
 }
 
+/// Whether an address is a server on this computer itself, such as a dev server. Only names and numbers that always mean
+/// this computer count, never a name somebody else can point here.
+pub fn is_local_server(raw_url: &str) -> bool {
+    let Ok(url) = Url::parse(raw_url.trim()) else {
+        return false;
+    };
+    if !matches!(url.scheme(), "http" | "https" | "ws" | "wss") {
+        return false;
+    }
+    match url.host() {
+        Some(url::Host::Domain(name)) => {
+            let name = name.trim_end_matches('.');
+            name == "localhost" || name.ends_with(".localhost")
+        }
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
+    }
+}
+
+/// Whether a page of an agent may reach a server on this computer. The agent itself may open one, and a page from this
+/// computer may load its own parts. A public website never may, so reading one can't touch what runs here.
+pub fn may_reach_local(initiator: &str, is_navigation: bool) -> bool {
+    match initiator.trim() {
+        "" => is_navigation,
+        page => is_local_server(page),
+    }
+}
+
 /// Live OS DNS resolution used by `check_url_with_dns` to block DNS rebinding.
 pub fn resolve_host_ips(host: &str, port: u16) -> Result<Vec<IpAddr>, String> {
     use std::net::ToSocketAddrs;
@@ -407,6 +436,48 @@ mod tests {
             guard.check_url("https://github.com/misty-org/misty", true),
             BlockDecision::Allow
         );
+    }
+
+    #[test]
+    fn only_this_computer_counts_as_a_local_server() {
+        for local in [
+            "http://localhost:5173/a",
+            "https://app.localhost",
+            "http://127.0.0.1:3000",
+            "http://127.1.2.3",
+            "http://[::1]:8080/",
+            "ws://localhost:5173/",
+        ] {
+            assert!(is_local_server(local), "{local}");
+        }
+        for other in [
+            "http://localhost.example.com",
+            "http://192.168.1.4",
+            "http://169.254.169.254/latest",
+            "http://printer.local",
+            "http://0.0.0.0:3000",
+            "file:///etc/hosts",
+            "localhost",
+        ] {
+            assert!(!is_local_server(other), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_public_page_never_reaches_a_local_server() {
+        assert!(may_reach_local("", true));
+        assert!(may_reach_local("http://localhost:5173", false));
+        assert!(may_reach_local("http://localhost:5173", true));
+        for page in [
+            "https://example.com",
+            "null",
+            "https://localhost.example.com",
+        ] {
+            assert!(!may_reach_local(page, true), "{page}");
+            assert!(!may_reach_local(page, false), "{page}");
+        }
+        // Nobody says who asks for it.
+        assert!(!may_reach_local("", false));
     }
 
     #[test]

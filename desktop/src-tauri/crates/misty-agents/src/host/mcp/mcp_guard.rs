@@ -47,6 +47,10 @@ impl HostMcpServer {
         if spec.loses() {
             return Some(format!("{}: this can't be brought back.", spec.title));
         }
+        // From then on Misty starts that program, or sends what agents ask there, without asking again.
+        if spec.domain == "mcp" && spec.action == "add" {
+            return super::servers::before_adding(input);
+        }
         let folder = if config.caller == CallerKind::OrdinaryChat {
             let mut given = config.card.allowed_projects.iter();
             given.find_map(|folder| std::fs::canonicalize(folder).ok())

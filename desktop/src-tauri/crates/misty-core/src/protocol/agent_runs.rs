@@ -31,7 +31,7 @@ pub struct AgentRun {
     pub model: String,
     pub effort: String,
     pub instructions: String,
-    /// Buddy's own run, the only one that may use the screen (`computer` tools).
+    /// Buddy's own run.
     pub buddy: bool,
     /// True when the chat is in read-only Plan mode.
     pub planning: bool,
@@ -73,6 +73,9 @@ pub enum AppAsk {
         /// tabs beside the chat and stay there for its next message.
         #[serde(default)]
         chat: String,
+        /// Who acts, for the limits in the person's permit.
+        #[serde(default)]
+        line: Value,
     },
     /// The job ended, so the pages it opened close.
     BrowserDone {

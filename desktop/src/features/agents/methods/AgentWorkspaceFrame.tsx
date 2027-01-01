@@ -25,6 +25,7 @@ import { ChatSidePanel, ChatSidePanelHeader } from "@features/agents/context-pan
 import { ChatActivity, ChatActivityHeader } from "@features/agents/context-panel/ChatActivity";
 import { OverviewReadsProvider } from "@features/agents/context-panel/OverviewReads";
 import { ChatDialogs } from "@features/agents/context-panel/ChatDialogs";
+import { ChatPicture } from "@features/agents/agent-browser/AgentBrowserPip";
 import { TurnReviewOwner } from "@features/agents/turns/turnReviewContext";
 import { FramedPage, type FramedPageColumn } from "@misty-ui/desktop";
 
@@ -149,6 +150,7 @@ export function AgentWorkspaceFrame({
                       {children}
                     </TaskParentContext.Provider>
                   </TurnReviewOwner.Provider>
+                  <ChatPicture conversationId={conversationId} frame={transcript} />
                 </div>
               </div>
             </FramedPage>

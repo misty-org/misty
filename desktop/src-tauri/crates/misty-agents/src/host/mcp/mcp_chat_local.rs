@@ -1281,8 +1281,8 @@ mod tests {
         assert_eq!(r_ok.status(), reqwest::StatusCode::OK);
         let listed_text = r_ok.text().await.unwrap();
         assert!(
-            listed_text.contains("files_read"),
-            "valid Bearer token must list files_read: {listed_text}"
+            listed_text.contains(r#""name":"misty""#),
+            "valid Bearer token must list the tool: {listed_text}"
         );
 
         // Revoking run A immediately invalidates token A while token B keeps working.
@@ -1299,7 +1299,7 @@ mod tests {
             .unwrap();
         let revoked_text = r_revoked.text().await.unwrap();
         assert!(
-            !revoked_text.contains("files_read"),
+            !revoked_text.contains(r#""name":"misty""#),
             "revoked token must not list tools: {revoked_text}"
         );
         // Nothing of a finished run stays open, however many runs there are.
@@ -1341,7 +1341,7 @@ mod tests {
         assert_eq!(r_b.status(), reqwest::StatusCode::OK);
         let listed_b = r_b.text().await.unwrap();
         assert!(
-            listed_b.contains("files_read"),
+            listed_b.contains(r#""name":"misty""#),
             "active run B token must keep working: {listed_b}"
         );
     }

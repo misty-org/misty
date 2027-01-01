@@ -97,6 +97,8 @@ async function load() {
     set({ items: items.sort((a, b) => a.name.localeCompare(b.name)) });
 }
 
+export { load as loadExtensions };
+
 /** Keeps the list right while a part of the Browser that shows it is open. */
 export function useExtensionsLoaded() {
   const person = useBrowserTabs((state) => state.person);

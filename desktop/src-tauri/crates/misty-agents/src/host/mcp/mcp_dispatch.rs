@@ -179,7 +179,8 @@ impl HostMcpServer {
             return Err("Server connection is unavailable for this action.".into());
         };
         let active_pass = self.current_run_pass(config);
-        if !active_pass.starts_with("mrp_") {
+        // What the person typed goes with their own sign-in instead.
+        if !active_pass.starts_with("mrp_") && !super::person::is_person(config) {
             return Err(
                 "Refused server call: run must authenticate with a capability-limited run pass (mrp_...)."
                     .into(),
@@ -207,6 +208,7 @@ impl HostMcpServer {
                     .await
             }
             HostAction::LibraryRead => self.exec_library_read(config, ctx, args).await,
+            HostAction::Mcp(step) => self.exec_mcp_step(config, step, args).await,
             other => self
                 .dispatch_json_action(config, other, helper_plan, args, ctx)
                 .await
@@ -258,6 +260,8 @@ impl HostMcpServer {
             HostAction::Device(device_action) => {
                 blocking(|| self.exec_device_action(config, device_action, args))
             }
+            HostAction::DeviceStep(step) => blocking(|| self.exec_device_step(config, step, args)),
+            HostAction::ForgeStep(step) => blocking(|| self.exec_forge_step(config, step, args)),
             HostAction::ChatWork(work) => {
                 self.control()?
                     .chat_work(config, work, args, ctx.taint)
@@ -320,7 +324,10 @@ impl HostMcpServer {
             HostAction::AutomationsHistory => {
                 self.control()?.tool_automations_history(config, args).await
             }
-            HostAction::Browser(_) | HostAction::Office(_) | HostAction::LibraryRead => {
+            HostAction::Browser(_)
+            | HostAction::Office(_)
+            | HostAction::LibraryRead
+            | HostAction::Mcp(_) => {
                 unreachable!("handled directly by dispatch_action")
             }
 

@@ -3,7 +3,7 @@
 import { movedPath, PREVIEWABLE, type EditorMove } from "./editorPathMove";
 import type { EditorTabs, EditorTarget } from "./editorTabs";
 
-export type EditorLocation = Required<EditorTarget>;
+export type EditorLocation = Required<Omit<EditorTarget, "behind">>;
 export type Direction = "back" | "forward";
 const MAX_HISTORY_ENTRIES = 60;
 const COALESCE_LINE_DISTANCE = 8;

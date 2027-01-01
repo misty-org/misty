@@ -896,7 +896,7 @@ impl Realtime {
         self.call_method(reqwest::Method::PATCH, path, body).await
     }
 
-    async fn call_method(
+    pub(crate) async fn call_method(
         &self,
         method: reqwest::Method,
         path: &str,

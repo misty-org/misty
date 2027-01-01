@@ -1,4 +1,4 @@
-//! What Buddy sees and does on its owner's screen, and the input each tool takes. Only Buddy's runs are offered these.
+//! What an agent sees and does on its owner's screen, and the input each tool takes. Every agent of the owner is offered these, and a Bot never is.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};

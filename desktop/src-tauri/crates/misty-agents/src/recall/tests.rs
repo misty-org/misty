@@ -336,6 +336,21 @@ fn an_answer_that_could_repeat_a_private_page_or_message_is_left_out() {
         );
     }
     let read = |steps: &[Value]| said_in(&with_steps("a", "b", steps).to_string()).unwrap();
+    let typed = |run: &str| json!({ "type": "tool", "server": "misty", "name": "misty", "input": { "run": run } });
+    let shell = |command: &str| json!({ "type": "command", "command": command });
+    for step in [
+        typed("open example.com && spaces messages-read general"),
+        shell("cd /x && misty library open plan"),
+        tool("misty", "misty"),
+    ] {
+        assert_eq!(read(std::slice::from_ref(&step)).answered, "", "{step}");
+    }
+    for step in [typed("recall x"), shell("misty recall x"), shell("ls")] {
+        let said = read(std::slice::from_ref(&step));
+        assert!(said.answered == "b" && !said.outside, "{step}");
+    }
+    assert!(read(&[typed("open example.com")]).outside);
+    assert!(read(&[shell("misty search ramen")]).outside);
     assert!(!read(&[tool("misty", "memory_recall")]).outside);
     assert_eq!(read(&[tool("misty", "memory_recall")]).answered, "b");
     for web in [

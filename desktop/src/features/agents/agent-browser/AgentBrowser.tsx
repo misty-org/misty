@@ -37,8 +37,8 @@ import { searchEngine, webAddress } from "@features/browser/webAddress";
 import { AgentBrowserStage } from "./AgentBrowserStage";
 import { AgentViewSwitcher } from "./AgentViewSwitcher";
 import { useAgentBrowser } from "./agentBrowserStore";
-import { useAgentBrowserPip } from "./agentBrowserPipStore";
 import { hostAddress } from "./hostAddress";
+import { floatAgentPage } from "./showAgentPage";
 
 /** The pages a chat's agents have open, with the page held while an agent drives it. */
 export function AgentBrowser({ conversationId }: { conversationId: string }) {
@@ -180,16 +180,7 @@ export function AgentBrowser({ conversationId }: { conversationId: string }) {
         {page ? (
           <IconButton
             label="Float in Picture-in-Picture"
-            onClick={() =>
-              useAgentBrowserPip.getState().open({
-                conversationId,
-                scope: view.shownScope,
-                viewId: page,
-                url: shown.url,
-                title: shown.title,
-                runId,
-              })
-            }
+            onClick={() => floatAgentPage({ conversationId, scope: view.shownScope })}
           >
             <PictureInPicture2 />
           </IconButton>

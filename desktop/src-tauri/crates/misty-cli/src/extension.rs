@@ -1,5 +1,5 @@
-//! Commands that live in programs of their own. `misty <name>` runs `misty-<name>` when it is installed, so a command
-//! that only some people need stays with what it is for.
+//! Commands that live in programs of their own. `misty dev <name>` runs `misty-<name>` when it is installed, so a
+//! command that only some people need stays with what it is for. `misty cloud` works without `dev` too.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -30,7 +30,7 @@ pub fn finish(result: Result<()>) -> i32 {
     1
 }
 
-/// Where the program for `misty <name>` is, when there is one.
+/// Where the program for `misty dev <name>` is, when there is one.
 pub(crate) fn find(name: &str) -> Option<PathBuf> {
     let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
     if name.is_empty() || name.starts_with('-') || !name.chars().all(plain) {
@@ -43,10 +43,10 @@ pub(crate) fn find(name: &str) -> Option<PathBuf> {
         .find(|program| program.is_file())
 }
 
-/// Runs `misty <name> …`. Its exit code becomes this one's.
+/// Runs `misty dev <name> …`. Its exit code becomes this one's.
 pub(crate) fn run(workspace: &Workspace, name: &str, arguments: &[OsString]) -> Result<()> {
     let Some(program) = find(name) else {
-        bail!("There is no command {name}. Run misty --help to see them all.");
+        bail!("There is no command {name}. Run misty dev --help to see them all.");
     };
     let status = Command::new(&program)
         .args(arguments)

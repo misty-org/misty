@@ -153,8 +153,8 @@ pub(super) fn notes_of(engine: &str, folder: &Path) -> Option<PathBuf> {
         .filter(|notes| crate::engine::memory_folder::make(notes).is_ok())
 }
 
-/// Whether this agent uses Misty through the `misty` command in its shell. Only with Full access, where commands run
-/// without a question, and only programs whose shell can reach Misty. The others get the same tools as a server.
+/// Whether this agent types `misty` in its own shell. Only with Full access, where commands run without a question, and
+/// only programs whose shell can reach Misty. Every other one gives the same commands to a tool called `misty`.
 pub(crate) fn uses_command(spec: &HostedSpec, ticket: &Ticket) -> bool {
     matches!(spec.engine, EngineKind::Claude | EngineKind::PI)
         && spec.policy.mode() == MistyMode::FullAccess
@@ -175,13 +175,18 @@ pub(crate) fn add_command(spec: &mut HostedSpec, tools: &str, shell_file: Option
         let file = file.to_string_lossy().into_owned();
         spec.env.push((ENV_FILE.to_owned(), file));
     }
-    let told = spec.system.take().unwrap_or_default();
-    let told = command::in_our_words(&told.replace(BROWSER_NOTE, ""));
-    spec.system = system_text([Some(told), Some(command::GUIDE.to_owned())]);
+    spec.system = system_text([told_in_commands(spec), Some(command::GUIDE.to_owned())]);
 }
 
-/// Adds Misty's own tools to the person's servers, for this session only.
+/// What the agent is told for the chat, with Misty's tools named as the commands they are.
+fn told_in_commands(spec: &mut HostedSpec) -> Option<String> {
+    let told = spec.system.take()?;
+    Some(command::in_our_words(&told.replace(BROWSER_NOTE, "")))
+}
+
+/// Adds the tool called `misty` beside the person's own servers, for this session only. It says itself what it takes.
 pub(crate) fn add_tools(spec: &mut HostedSpec, misty: Value) {
+    spec.system = told_in_commands(spec).filter(|told| !told.trim().is_empty());
     let Value::Object(misty) = misty else {
         return;
     };

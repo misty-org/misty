@@ -57,6 +57,14 @@ fn own_labels(all: &HashMap<String, String>, account: &str) -> Vec<String> {
         .collect()
 }
 
+/// The windows of exactly this account.
+pub(crate) fn labels_of(account: &str) -> Vec<String> {
+    own_labels(
+        &windows().lock().unwrap_or_else(PoisonError::into_inner),
+        account,
+    )
+}
+
 /// Whether a window of exactly this account is open.
 pub(crate) fn has_own<R: Runtime>(app: &AppHandle<R>, account: &str) -> bool {
     use tauri::Manager;
@@ -95,6 +103,71 @@ pub fn agent_window_account<R: Runtime>(
     note_window(webview.label(), &account);
     crate::files::agent_ask::show_in(&webview, &account);
     Ok(())
+}
+
+/// An open window of Misty, as an agent of its account sees it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenWindow {
+    window_id: String,
+    space: Option<String>,
+    focused: bool,
+    minimized: bool,
+    /// The one that asks.
+    this: bool,
+}
+
+/// The windows of the account that is signed in to the asking one.
+fn beside<R: Runtime>(webview: &tauri::Webview<R>) -> Result<Vec<String>, String> {
+    if !crate::browser::app_windows::is_person_window(webview.label()) {
+        return Err("Only Misty's own windows can do that.".into());
+    }
+    let account = account_of_window(webview.label()).unwrap_or_default();
+    Ok(own_labels(
+        &windows().lock().unwrap_or_else(PoisonError::into_inner),
+        &account,
+    ))
+}
+
+#[tauri::command]
+pub fn agent_windows_list<R: Runtime>(
+    webview: tauri::Webview<R>,
+) -> Result<Vec<OpenWindow>, String> {
+    use tauri::Manager;
+    let mut open: Vec<OpenWindow> = beside(&webview)?
+        .into_iter()
+        .filter_map(|label| {
+            let window = webview.app_handle().get_webview(&label)?.window();
+            Some(OpenWindow {
+                space: crate::browser::app_windows::window_state(&label)
+                    .and_then(|state| state.space),
+                focused: window.is_focused().unwrap_or(false),
+                minimized: window.is_minimized().unwrap_or(false),
+                this: label == webview.label(),
+                window_id: label,
+            })
+        })
+        .collect();
+    open.sort_by(|a, b| (a.window_id.len(), &a.window_id).cmp(&(b.window_id.len(), &b.window_id)));
+    Ok(open)
+}
+
+/// Brings a window to the front. One that an agent names must belong to the account of the window that asks.
+#[tauri::command]
+pub fn agent_window_focus<R: Runtime>(
+    webview: tauri::Webview<R>,
+    window_id: String,
+) -> Result<(), String> {
+    use tauri::Manager;
+    let window = beside(&webview)?
+        .contains(&window_id)
+        .then(|| webview.app_handle().get_webview(&window_id))
+        .flatten()
+        .ok_or("That window isn't open. Ask windows_list again.")?
+        .window();
+    window.show().map_err(|error| error.to_string())?;
+    window.unminimize().map_err(|error| error.to_string())?;
+    window.set_focus().map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

@@ -34,9 +34,9 @@ fn misty_s_data_and_other_browsers_are_kept_out_and_a_person_s_keys_are_not() {
     for name in ["data", "profiles", "chats", "threads"] {
         assert!(places.contains(&misty.join(name)), "{name}");
     }
-    assert!(places
-        .iter()
-        .any(|place| place.ends_with(".misty/shared/agent-config")));
+    let settings = crate::engine::private_files::home();
+    let settings = misty_core::files::resolve_real_path(&settings).unwrap_or(settings);
+    assert!(places.contains(&settings));
     let home = dirs::home_dir().unwrap();
     assert!(places
         .iter()

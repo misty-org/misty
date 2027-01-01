@@ -1,9 +1,12 @@
+use std::sync::LazyLock;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::tools::action_id::{ActionId, WindowAction};
 use crate::tools::computer::ComputerAction;
 use crate::tools::gate::CallerKind;
+use crate::tools::more;
 use crate::tools::permits::{Need, Page, READ};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,7 +85,7 @@ pub enum FixedLimit {
     /// Words that reach other people. In a chat of the owner's own the mode decides. A Bot, and a run that works for
     /// others, wait for the owner.
     Speaks,
-    /// What no agent does, such as paying.
+    /// What no agent does, such as changing the account's protection.
     Never,
 }
 
@@ -313,25 +316,6 @@ pub fn valid_desktop_pages() -> &'static [&'static str] {
     ]
 }
 
-/// The only settings an agent may change with `app.settings_update`: how Misty looks. The keys are the app's own
-/// preference IDs. Limits, remote control, passwords, 2FA and sign-in are never among them.
-pub fn writable_setting_allowlist() -> &'static [&'static str] {
-    &[
-        "app.appearance.theme",
-        "app.appearance.reduce_motion",
-        "app.zoom",
-        "app.diffs.layout",
-        "app.diffs.wrap",
-        "app.diffs.color_scheme",
-    ]
-}
-
-/// What each of those settings can be, for the agent.
-pub(crate) const SETTING_VALUES: &str = "app.appearance.theme: \"system\", \"dark\" or \"light\". \
-app.appearance.reduce_motion: true or false. app.zoom: a number from 0.5 to 3.3. \
-app.diffs.layout: \"auto\", \"unified\" or \"split\". app.diffs.wrap: true or false. \
-app.diffs.color_scheme: \"red-green\" or \"blue-orange\".";
-
 /// Strict read-only tool allowlist available during a `bots.ask` beside-the-queue turn,
 /// derived directly from the unified action catalog.
 pub fn ask_read_only_tools() -> Vec<String> {
@@ -397,7 +381,7 @@ const fn spec(
     }
 }
 
-/// A row for one of Buddy's own tools, which nothing else gets. They need no page's permission, so the mode of the run
+/// A row for a tool on the owner's own screen, which Bots don't get. The owner's permit may hold it back. They need no page's permission, so the mode of the run
 /// counts for every one that acts.
 const fn on_screen(
     id: ComputerAction,
@@ -452,18 +436,23 @@ impl ActionSpec {
     }
 }
 
+/// Every command: the ones written here, and the newer ones in `more/`.
 pub fn catalog() -> &'static [ActionSpec] {
-    CATALOG
+    static ALL: LazyLock<Vec<ActionSpec>> =
+        LazyLock::new(|| CATALOG.iter().chain(more::all()).cloned().collect());
+    &ALL
 }
 
 const CATALOG: &[ActionSpec] = {
+    use crate::tools::permits::Page::{
+        Bots, Calendar, Hub, Library, Memory, MyWork, Settings, Social, Tasks, Work,
+    };
     use ActionCallers::*;
     use ActionExecution::{DesktopApp, Disallowed, HostBrowser, HostLocal, HostServer};
     use ActionHome::{Browser, Host};
     use ActionId::*;
     use ActionSafety::*;
     use FixedLimit as FL;
-    use Page::*;
     use Permission as Perm;
     use ReadSensitivity::*;
     use ResultAudience::*;
@@ -608,21 +597,21 @@ const CATALOG: &[ActionSpec] = {
         spec(AutomationsHistory, "automations", "history", "Read automation run history", "Get past runs of a workflow in Automations and how they ended, with the ID of each job it gave a Bot. Read what the Bot said with bots.job_history", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["automationId", "limit"], &["automationId"], true, Perm::Rule(Bots, READ)),
 
         // --- BROWSER (M8/M14) ---
-        spec(BrowserOpen, "browser", "open", "Open webpage in browser", "Open a website URL in a browser tab (signed-out temporary profile or Bot's My sites)", Read, false, Outside, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["url", "mode", "tabId"], &["url"], true, Perm::None),
+        spec(BrowserOpen, "browser", "open", "Open webpage in browser", "Open a website in a page of the chat's own, signed out, or on one of a Bot's websites. It opens behind what the owner looks at, and a small live picture shows them the work. `place` shows it to them: in the toolkit beside the chat, on the Browser page, or floating", Read, false, Outside, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["url", "mode", "tabId", "place"], &["url"], true, Perm::None),
         spec(BrowserClose, "browser", "close", "Close browser tab", "Close an open webpage tab in Misty's browser", Write, true, Public, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["tabId"], &["tabId"], true, Perm::None),
         spec(BrowserRead, "browser", "read", "Read webpage text", "Read visible text, headings, and links from an open browser webpage tab", Read, true, Outside, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["tabId", "selector"], &["tabId"], true, Perm::None),
         spec(BrowserSnapshot, "browser", "snapshot", "Snapshot webpage DOM", "Take a structured accessibility and DOM snapshot of an open browser webpage", Read, true, Outside, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["tabId"], &["tabId"], true, Perm::None),
         spec(BrowserFind, "browser", "find", "Find on webpage", "Search for text or elements on an open browser webpage", Read, true, Outside, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["tabId", "query"], &["tabId", "query"], true, Perm::None),
         spec(BrowserScroll, "browser", "scroll", "Scroll webpage", "Scroll an open browser webpage tab up or down", Read, false, Outside, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["tabId", "deltaY"], &["tabId", "deltaY"], true, Perm::None),
-        spec(BrowserVisual, "browser", "visual", "Take webpage screenshot", "Capture a visual screenshot image of an open browser webpage tab", Read, true, Outside, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["tabId"], &["tabId"], true, Perm::None),
-        spec(BrowserWait, "browser", "wait", "Wait for webpage load", "Wait for webpage content or an element selector to finish loading", Read, true, Outside, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["tabId", "selector", "timeoutMs"], &["tabId"], true, Perm::None),
+        spec(BrowserVisual, "browser", "visual", "Take webpage screenshot", "Take a picture of what a webpage shows now, of the whole page with `fullPage`, or of one element with `selector`. `labels` writes the refs to click on it. `view` in the answer is the size that browser_mouse counts in", Read, true, Outside, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["tabId", "selector", "fullPage", "labels"], &["tabId"], true, Perm::None),
+        spec(BrowserWait, "browser", "wait", "Wait for webpage load", "Wait until a webpage has loaded, or shows an element or some words, or is at an address. What you name together has to hold together", Read, true, Outside, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["tabId", "selector", "text", "url", "state", "timeoutMs"], &["tabId"], true, Perm::None),
         spec(BrowserPdf, "browser", "pdf", "Save webpage as PDF", "Save a PDF snapshot of the current browser webpage into the run folder", Write, false, Outside, Browser, Both, HostBrowser, U::Trash, OwnerOnly, FL::None, &["tabId", "filename"], &["tabId"], true, Perm::None),
         spec(BrowserDownloadsList, "browser", "downloads_list", "List browser downloads", "List files and documents downloaded in the browser during this run", Read, true, Private, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::None),
         spec(BrowserSearch, "browser", "search", "Search the web", "Search the open web for websites and pages (signed out)", Read, true, Outside, Browser, Both, HostBrowser, U::None, External, FL::None, &["query"], &["query"], true, Perm::None),
-        spec(BrowserClick, "browser", "click", "Click webpage element", "Click a button or link on a webpage, named by a ref from browser_snapshot, a CSS selector or its label. Misty asks the owner before a click that sends, deletes or publishes, and never pays", Write, false, Outside, Browser, Both, HostBrowser, U::None, External, FL::None, &["tabId", "selector", "label"], &["tabId"], false, Perm::None),
+        spec(BrowserClick, "browser", "click", "Click webpage element", "Click a button or link on a webpage, named by a ref from browser_snapshot, a CSS selector or its label. Misty asks the owner before a click that sends, deletes, publishes or pays. A purchase within the limit of their permit goes ahead by itself", Write, false, Outside, Browser, Both, HostBrowser, U::None, External, FL::None, &["tabId", "selector", "label"], &["tabId"], false, Perm::None),
         spec(BrowserType, "browser", "type", "Type on webpage", "Write text in a field of a webpage in place of what it holds, choose from a list, or press a key there. Never for passwords, codes or payment details. Enter in a form counts as sending it", Write, false, Outside, Browser, Both, HostBrowser, U::None, External, FL::None, &["tabId", "selector", "label", "text", "key"], &["tabId"], false, Perm::None),
         spec(BrowserSignIn, "browser", "sign_in", "Request website sign-in", "Ask the owner to sign in to a website themselves (never ask for a password in chat)", Write, false, Public, Host, BotOnly, HostBrowser, U::None, OwnerOnly, FL::None, &["url", "why"], &["url", "why"], true, Perm::None),
-        spec(BrowserPay, "browser", "pay", "Pay on website", "Perform a payment or checkout (permanently prohibited)", Destructive, false, Public, Browser, Both, Disallowed, U::None, External, FL::Never, &[], &[], false, Perm::None),
+        spec(BrowserPay, "browser", "pay", "Pay on website", "Not a way to pay. A checkout is a browser_click, which the owner's permit decides on", Destructive, false, Public, Browser, Both, Disallowed, U::None, External, FL::Never, &[], &[], false, Perm::None),
 
         // --- LOCKED COMMAND TOOL (M6/M14 — Bot isolated scratch clones only) ---
         spec(CommandClonePrepare, "command", "clone_prepare", "Prepare clean git copy", "Create this job's own clean git clone and working branch before editing files or running commands (never touches the owner's copy)", Write, false, Private, Host, BotOnly, HostLocal, U::Trash, OwnerOnly, FL::None, &["projectId", "baseBranch"], &["projectId"], true, Perm::Rule(MyWork, "commands")),
@@ -635,7 +624,7 @@ const CATALOG: &[ActionSpec] = {
         spec(ForgeIssueList, "forge", "issue_list", "List GitHub/GitLab issues", "List issues in the project's GitHub or GitLab repository", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["projectId", "state", "limit"], &["projectId"], true, Perm::Rule(MyWork, READ)),
         spec(ForgeIssueGet, "forge", "issue_get", "Get GitHub/GitLab issue", "Read one issue and its comments from GitHub or GitLab", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["projectId", "number"], &["projectId", "number"], true, Perm::Rule(MyWork, READ)),
         spec(ForgeIssueCreate, "forge", "issue_create", "Create GitHub/GitLab issue", "Open a new repository issue on GitHub or GitLab", Admin, false, Public, Host, Both, HostLocal, U::ReverseAction, External, FL::Speaks, &["projectId", "title", "body"], &["projectId", "title"], false, Perm::Rule(MyWork, READ)),
-        spec(ForgeIssueComment, "forge", "issue_comment", "Comment on issue or PR", "Post a comment on a GitHub/GitLab issue or pull request", Admin, false, Public, Host, Both, HostLocal, U::ReverseAction, External, FL::Speaks, &["projectId", "number", "body"], &["projectId", "number", "body"], false, Perm::Rule(MyWork, READ)),
+        spec(ForgeIssueComment, "forge", "issue_comment", "Comment on issue", "Post a comment on a GitHub/GitLab issue. forge_pr_comment is for a pull request", Admin, false, Public, Host, Both, HostLocal, U::ReverseAction, External, FL::Speaks, &["projectId", "number", "body"], &["projectId", "number", "body"], false, Perm::Rule(MyWork, READ)),
         spec(ForgePrList, "forge", "pr_list", "List pull requests (PRs)", "List pull requests or merge requests in the Git repository", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["projectId", "state", "limit"], &["projectId"], true, Perm::Rule(MyWork, READ)),
         spec(ForgePrGet, "forge", "pr_get", "Get pull request (PR)", "Read details, checks, and reviews for one pull request or merge request", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["projectId", "number"], &["projectId", "number"], true, Perm::Rule(MyWork, READ)),
         spec(ForgeBranchPush, "forge", "branch_push", "Push git branch", "Push a non-main git working branch to origin (never pushes main or master)", Write, true, Public, Host, Both, HostLocal, U::ReverseAction, External, FL::None, &["projectId", "branch"], &["projectId", "branch"], false, Perm::Rule(MyWork, "push")),
@@ -768,8 +757,8 @@ const CATALOG: &[ActionSpec] = {
         // --- WINDOW / APP / BUILD / COMPUTERS / WORKSPACES / CHATS / RESTRICTED ---
         spec(AppUiState, "app", "ui_state", "Read desktop app UI state", "Read open tabs, active page, and pane tree IDs in the Misty desktop window", Read, true, Private, ActionHome::Window, ChatOnly, ActionExecution::Window, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::None),
         spec(AppNavigate, "app", "navigate", "Open desktop page", "Navigate to or focus a page in the Misty desktop app (build, tasks, social, library, calendar, bots, automations, browser, files, hub, settings)", Write, true, Public, ActionHome::Window, ChatOnly, ActionExecution::Window, U::ReverseAction, OwnerOnly, FL::None, &["page", "newTab"], &["page"], true, Perm::None),
-        spec(AppSettingsGet, "app", "settings_get", "Read app settings", "Read Misty desktop settings and appearance preferences", Read, true, Private, ActionHome::Window, ChatOnly, ActionExecution::Window, U::None, OwnerOnly, FL::None, &["key"], &[], true, Perm::Rule(Settings, READ)),
-        spec(AppSettingsUpdate, "app", "settings_update", "Update appearance setting", "Change how Misty looks on this computer. Only the listed appearance settings can be changed", Write, true, Public, ActionHome::Window, ChatOnly, ActionExecution::Window, U::ReverseAction, OwnerOnly, FL::None, &["key", "value"], &["key", "value"], false, Perm::Rule(Settings, "appearance")),
+        spec(AppSettingsGet, "app", "settings_get", "Read app settings", "Read Misty's settings on this computer. With a whole key, also what that setting takes", Read, true, Private, ActionHome::Window, ChatOnly, ActionExecution::Window, U::None, OwnerOnly, FL::None, &["key"], &[], true, Perm::Rule(Settings, READ)),
+        spec(AppSettingsUpdate, "app", "settings_update", "Change app setting", "Change a setting of Misty on this computer. Only the owner changes what protects them, limits agents or costs money", Write, true, Public, ActionHome::Window, ChatOnly, ActionExecution::Window, U::ReverseAction, OwnerOnly, FL::None, &["key", "value"], &["key", "value"], false, Perm::Rule(Settings, "appearance")),
         spec(AppNotify, "app", "notify", "Show app notification", "Show an in-app toast notification to the owner", Write, false, Public, ActionHome::Window, ChatOnly, ActionExecution::Window, U::None, OwnerOnly, FL::None, &["title", "body"], &["title"], true, Perm::None),
         spec(ThemeGet, "theme", "get", "Get active UI theme", "Read the current Misty desktop light/dark appearance theme", Read, true, Public, ActionHome::Window, ChatOnly, ActionExecution::Window, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::Rule(Settings, READ)),
         spec(ThemeSet, "theme", "set", "Switch UI theme", "Change the active Misty desktop light/dark appearance theme", Write, true, Public, ActionHome::Window, ChatOnly, ActionExecution::Window, U::ReverseAction, OwnerOnly, FL::None, &["theme"], &["theme"], false, Perm::Rule(Settings, "appearance")),
@@ -788,17 +777,17 @@ const CATALOG: &[ActionSpec] = {
         spec(ComputersList, "computers", "list", "List Misty computers", "List the owner's reachable computers, devices, and their capabilities", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::Rule(Hub, READ)),
         spec(AccountSecurityChange, "account", "security_change", "Change account security", "Modify password, 2FA, sign-in, or remote control (permanently prohibited)", Admin, false, Private, Host, Both, Disallowed, U::None, OwnerOnly, FL::Never, &[], &[], false, Perm::None),
 
-        // --- BUDDY: the owner's own screen ---
+        // --- COMPUTER: the owner's own screen ---
         on_screen(ComputerAction::Screenshot, "screenshot", "See the screen", "Capture a screenshot of a display. Returns a JPEG; every coordinate the other tools take is in its pixels.", Read, true, &["display_id"], &[]),
         on_screen(ComputerAction::ListDisplays, "list_displays", "List displays", "List the connected displays with their ids, sizes and scale factors.", Read, false, &[], &[]),
         on_screen(ComputerAction::GetAppState, "get_app_state", "Read the app in front", "Read the frontmost app's accessibility tree (macOS): a short text snapshot of its controls (role, label, position, actions) with refs for computer_press_element and computer_set_element_value. Much cheaper than a screenshot; try it first for app work.", Read, true, &[], &[]),
         on_screen(ComputerAction::Wait, "wait", "Wait for the screen", "Wait for the screen to settle (after opening an app, say), then take a fresh screenshot.", Read, true, &["ms"], &["ms"]),
-        on_screen(ComputerAction::Annotate, "annotate", "Point something out", "Draw Buddy visual guidance on the screen (\"label\" beacon, \"box\" frame, \"highlight\" marker, \"circle\", \"ellipse\", \"line\", \"arrow\", numbered \"step\" badge, floating \"card\", \"math\" LaTeX equation via KaTeX, or sanitized \"svg\" vector diagram). Never clicks or acts. Coordinates are in screenshot pixels.", Read, false, &["kind", "x", "y", "width", "height", "radius", "to_x", "to_y", "step", "color", "text", "latex", "svg", "sketchy", "anchor", "keep", "clear_previous", "display_id"], &["kind", "x", "y"]),
-        on_screen(ComputerAction::ClearAnnotations, "clear_annotations", "Clear drawings", "Clear all active Buddy drawings, labels, equations, and highlights from the screen.", Read, false, &[], &[]),
+        on_screen(ComputerAction::Annotate, "annotate", "Point something out", "Draw visual guidance on the screen (\"label\" beacon, \"box\" frame, \"highlight\" marker, \"circle\", \"ellipse\", \"line\", \"arrow\", numbered \"step\" badge, floating \"card\", \"math\" LaTeX equation via KaTeX, or sanitized \"svg\" vector diagram). Never clicks or acts. Coordinates are in screenshot pixels.", Read, false, &["kind", "x", "y", "width", "height", "radius", "to_x", "to_y", "step", "color", "text", "latex", "svg", "sketchy", "anchor", "keep", "clear_previous", "display_id"], &["kind", "x", "y"]),
+        on_screen(ComputerAction::ClearAnnotations, "clear_annotations", "Clear drawings", "Clear all active drawings, labels, equations, and highlights from the screen.", Read, false, &[], &[]),
         on_screen(ComputerAction::ShowDiagram, "show_diagram", "Show a diagram", "Open a floating draggable card rendering a Mermaid diagram (flowchart, sequence, class, state, erDiagram) with optional Excalidraw sketch toggle.", Read, false, &["title", "mermaid", "sketch", "caption"], &["title", "mermaid"]),
         on_screen(ComputerAction::ShowImage, "show_image", "Show a picture", "Open a floating draggable card showing a rendered raster image (PNG/JPEG/WebP/GIF data URL or local file path).", Read, false, &["title", "data_url", "path", "caption"], &["title"]),
         on_screen(ComputerAction::Show3D, "show_3d", "Show a 3D model", "Open an interactive draggable 3D card using a validated Three.js Scene Spec JSON (orbit, explode slider, click-a-part to ask). Zero arbitrary JS.", Read, false, &["title", "spec", "caption"], &["title", "spec"]),
-        on_screen(ComputerAction::DismissCard, "dismiss_card", "Close the card", "Close and destroy the floating Buddy diagram/image/3D card window.", Read, false, &[], &[]),
+        on_screen(ComputerAction::DismissCard, "dismiss_card", "Close the card", "Close and destroy the floating diagram/image/3D card window.", Read, false, &[], &[]),
         on_screen(ComputerAction::Say, "say", "Say it out loud", "Speak a short helpful reply out loud on-device when the user has Speak replies turned on (no-op when muted; never acts).", Read, false, &["text"], &["text"]),
         on_screen(ComputerAction::MouseMove, "mouse_move", "Move the cursor", "Move the cursor to a point, in screenshot pixels.", Write, false, &["x", "y", "display_id"], &["x", "y"]),
         on_screen(ComputerAction::LeftClick, "left_click", "Click", "Left-click at a point (screenshot pixels), or where the cursor is when x and y are left out.", Write, true, &["x", "y", "display_id"], &[]),
@@ -845,6 +834,9 @@ pub fn window_action_spec(action: WindowAction) -> &'static ActionSpec {
         WindowAction::BuildListThreads => ActionId::BuildListThreads,
         WindowAction::BuildCreateThread => ActionId::BuildCreateThread,
         WindowAction::BuildOpenThread => ActionId::BuildOpenThread,
+        WindowAction::Step(step) => ActionId::WindowStep(step),
+        WindowAction::Hub(step) => ActionId::Hub(step),
+        WindowAction::Own(step) => ActionId::Own(step),
     };
     lookup_id(id)
 }

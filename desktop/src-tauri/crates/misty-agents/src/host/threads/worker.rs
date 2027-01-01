@@ -544,13 +544,10 @@ impl RemoteControl {
             let shell_file = self.runs.shell_file();
             native::add_command(&mut prepared.spec, &run.mcp_token, shell_file);
         } else if let Ok(port) = self.mcp_proxy.port(USUAL_PORT).await {
-            // The programs on the Agent Client Protocol have no search over tools of their own.
-            let tools = if matches!(prepared.spec.engine, crate::engine::EngineKind::Acp(_)) {
-                HostMcpServer::mcp_config_for_bot(port, &run.mcp_token)
-            } else {
-                HostMcpServer::mcp_config_for(port, &run.mcp_token)
-            };
-            native::add_tools(&mut prepared.spec, tools);
+            native::add_tools(
+                &mut prepared.spec,
+                HostMcpServer::mcp_config_for(port, &run.mcp_token),
+            );
         }
         let mut read = prepared.read.clone();
         crate::host::memory::memory_brief::mark(&prepared.run.memory, &mut read);

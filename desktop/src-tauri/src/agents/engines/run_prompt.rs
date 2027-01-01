@@ -174,7 +174,7 @@ mod tests {
         assert!(note.starts_with("# Where you work\n"));
         assert!(note.contains("outputs/"));
         assert!(note.contains("a Space's Library"));
-        assert!(note.contains("library_save"));
+        assert!(note.contains("`misty library save`"));
         assert!(!note.contains("artifacts_save"));
         assert!(!note.contains("artifacts_open"));
         assert!(!note.contains("connected app"));
@@ -189,19 +189,18 @@ mod tests {
     }
 
     #[test]
-    fn every_tool_the_notes_name_is_one_misty_has() {
-        let has: Vec<String> = misty_agents::tools::catalog()
-            .iter()
-            .map(|spec| format!("{}_{}", spec.domain, spec.action))
-            .collect();
+    fn every_command_the_notes_name_is_real() {
         let text = instructions(&json!({}), false).unwrap();
         let named: Vec<&str> = text
-            .split(|c: char| !(c.is_ascii_lowercase() || c == '_'))
-            .filter(|word| word.contains('_'))
+            .split('`')
+            .filter(|words| words.starts_with("misty "))
             .collect();
-        assert!(named.contains(&"browser_open") && named.contains(&"library_save"));
-        for tool in named {
-            assert!(has.iter().any(|name| name == tool), "{tool} doesn't exist");
+        assert!(named.contains(&"misty open") && named.contains(&"misty library save"));
+        for command in named {
+            assert!(
+                misty_agents::tools::command_line::first_action(command).is_some(),
+                "{command} doesn't exist"
+            );
         }
     }
 

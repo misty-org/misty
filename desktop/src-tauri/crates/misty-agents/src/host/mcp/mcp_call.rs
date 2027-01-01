@@ -151,7 +151,7 @@ pub(crate) fn blocking<T>(work: impl FnOnce() -> T) -> T {
 
 /// What the owner said yes to. It covers the same action on the same page, place and website for the same people, as long
 /// as nothing was read since that they weren't told about.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Approved {
     pub action: String,
     pub page: String,
@@ -247,7 +247,6 @@ pub(crate) struct ToolView {
     pub planning: bool,
     pub browser_enabled: bool,
     pub space_id: String,
-    pub buddy: bool,
     /// The chat is part of a swarm, or coordinates one.
     pub in_swarm: bool,
 }

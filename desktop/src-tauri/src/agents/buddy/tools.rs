@@ -499,9 +499,8 @@ pub(crate) async fn call(
         tauri::async_runtime::spawn_blocking(move || press_gate::check(&pressed, &with)).await;
     match stop {
         Ok(None) => {}
-        Ok(Some(Stop::Pays(button))) => return error_result(press_gate::pays(&button)),
-        Ok(Some(Stop::Asks { .. })) if owner_agreed => {}
-        Ok(Some(Stop::Asks { kind, what })) => {
+        Ok(Some(_)) if owner_agreed => {}
+        Ok(Some(Stop { kind, what })) => {
             if let Some(LocalToolOutcome::Rejected { code, message }) =
                 tool_gate::ask_before_press(app, &facts, kind, &what).await
             {
@@ -509,6 +508,12 @@ pub(crate) async fn call(
             }
         }
         Err(error) => return error_result(format!("The action didn't finish: {error}")),
+    }
+    if !press_gate::takes_screen(run_id) {
+        return error_result(
+            "Another agent is using the screen now. Do other work, and try again in half a minute."
+                .to_owned(),
+        );
     }
     let (owner, name) = (run_id.to_string(), name.to_owned());
     let wanted = Wanted::new();

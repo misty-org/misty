@@ -7,6 +7,7 @@
 )]
 pub mod code_work;
 pub(in crate::host) mod forge_cli;
+pub(in crate::host) mod forge_more;
 pub(in crate::host) mod git;
 #[allow(
     clippy::disallowed_methods,

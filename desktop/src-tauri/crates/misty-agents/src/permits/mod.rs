@@ -7,6 +7,8 @@
 
 mod decide;
 mod narrow;
+pub mod person;
+pub mod provider_rules;
 mod rights;
 #[cfg(test)]
 mod tests;

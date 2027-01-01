@@ -221,7 +221,7 @@ export type BotDailyUsage = {
  * of those agents asks for can be allowed until it finishes, but never saved on the Bot's card.
  */
 export const approvalReach = (action: string): "once" | "run" | "always" =>
-  action === "agents.start" || action === "command.install"
+  ["agents.start", "agents.outside", "command.install"].includes(action)
     ? "once"
     : action.startsWith("agents.")
       ? "run"

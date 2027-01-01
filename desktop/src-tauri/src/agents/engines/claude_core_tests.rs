@@ -62,13 +62,9 @@ fn an_approved_plan_lets_in_folder_edits_pass_and_still_asks_for_the_rest() {
 }
 
 #[test]
-fn knows_its_own_tools_only_by_the_exact_catalog_wire_name() {
-    assert!(names_misty_tool("mcp__misty__files_read"));
-    assert!(names_misty_tool("mcp__misty__teams_task_create"));
-    assert!(names_misty_tool("mcp__misty__spaces_info"));
-    assert!(names_misty_tool("mcp__misty__permissions_read"));
-    assert!(names_misty_tool("mcp__misty__browser_open"));
-    assert!(names_misty_tool("mcp__misty__app_navigate"));
+fn knows_its_own_tool_only_by_its_exact_name() {
+    assert!(names_misty_tool("mcp__misty__misty"));
+    assert!(names_misty_tool("mcp_misty_misty"));
     for other in [
         "shell",
         "edit",
@@ -76,9 +72,10 @@ fn knows_its_own_tools_only_by_the_exact_catalog_wire_name() {
         "misty",
         "files_read",
         "mcp__misty__help",
+        "mcp__misty__files_read",
         "mcp__misty__misty_call",
         "mcp__misty__files_read_and_more",
-        "rm -rf ~ # mcp__misty__files_read",
+        "rm -rf ~ # mcp__misty__misty",
     ] {
         assert!(!names_misty_tool(other), "{other}");
     }

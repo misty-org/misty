@@ -156,12 +156,17 @@ wrap_context_menu_handler! {
             params: Option<&mut ContextMenuParams>,
             model: Option<&mut MenuModel>,
         ) {
-            if self.is_agent_tab || is_chrome(&self.tab_id) {
-                return;
-            }
             let Some(model) = model else {
                 return;
             };
+            if self.is_agent_tab && !crate::handlers::owner_has(&self.manager, &self.tab_id) {
+                // An agent's right click is for the website's own menu. A system menu would stop the page.
+                model.clear();
+                return;
+            }
+            if self.is_agent_tab || is_chrome(&self.tab_id) {
+                return;
+            }
             if model.count() > 0 {
                 model.add_separator();
             }

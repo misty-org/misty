@@ -8,6 +8,7 @@ fn step(chat: &str, action: &str, arguments: Value) -> Step {
         action: action.to_owned(),
         arguments,
         folder: PathBuf::from("/nowhere"),
+        line: None,
     }
 }
 

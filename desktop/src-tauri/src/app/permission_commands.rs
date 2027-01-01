@@ -7,7 +7,7 @@ use misty_agents::engine::guard::rules as guard;
 
 const DOWNLOADS_ID: &str = "grant-downloads";
 
-fn require_person_window(webview: &Webview) -> Result<(), String> {
+pub(super) fn require_person_window(webview: &Webview) -> Result<(), String> {
     if app_windows::is_person_window(webview.label()) {
         Ok(())
     } else {
@@ -92,12 +92,12 @@ pub async fn guard_rule_set(
 
 /// An agent that works on the screen could press the switch, so the computer itself asks the person.
 #[cfg(target_os = "macos")]
-async fn person_agrees(_: &tauri::AppHandle) -> Result<(), String> {
+pub(super) async fn person_agrees(_: &tauri::AppHandle) -> Result<(), String> {
     crate::devices::biometrics::authenticate("let agents do this without asking").await
 }
 
 #[cfg(not(target_os = "macos"))]
-async fn person_agrees(app: &tauri::AppHandle) -> Result<(), String> {
+pub(super) async fn person_agrees(app: &tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
     let (send, receive) = tokio::sync::oneshot::channel();
     app.dialog()

@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use crate::agents::run_control::tool_policy::RunFacts;
+use misty_agents::tools::PageStep;
 use misty_cef::bot_click_lock::{
     BotClickLock, BotInteractionKind, ClickLockDecision, ClickLockViolation, ClickTarget,
 };
@@ -14,9 +15,10 @@ use tauri::AppHandle;
 use super::{
     about, check, links, page_of, pages, ready, sign_in, site_of, with, BotPage, Step, CLOSED,
 };
+use crate::browser::agent_pages::page::input::Click;
 use crate::browser::agent_pages::page::AgentPage;
-use crate::browser::agent_pages::page_agent::act::{self, acting_run, Hand};
-use crate::browser::agent_pages::page_agent::{call, call_about};
+use crate::browser::agent_pages::page_agent::act::{self, acting_run, Hand, Pays};
+use crate::browser::agent_pages::page_agent::{call, steps};
 use crate::browser::bot_browser;
 
 const MOST_SCROLL: f64 = 20_000.0;
@@ -71,20 +73,9 @@ pub(in crate::browser) fn how_long(arguments: &Value) -> Duration {
     Duration::from_millis(most)
 }
 
-/// Whether the page has loaded, or shows what was named.
-pub(in crate::browser) async fn shows(view: &AgentPage, selector: &str) -> Result<bool, String> {
-    if !selector.is_empty() {
-        let found = call_about(view, "waitCheck", json!({ "selector": selector })).await?;
-        return Ok(found["shows"] == true);
-    }
-    let found = call(view, "waitCheck", json!({})).await.unwrap_or_default();
-    Ok(found["ready"] == true && found["challenge"] != true)
-}
-
 pub(super) async fn wait(app: &AppHandle, step: &Step) -> Result<Value, String> {
     let (tab, page) = page_of(step)?;
     let view = AgentPage::open(app, &tab).map_err(|_| CLOSED.to_owned())?;
-    let selector = step.text("selector");
     let (started, most) = (Instant::now(), how_long(&step.arguments));
     loop {
         // Nothing is asked of the page before it is known not to be a sign-in page.
@@ -94,7 +85,7 @@ pub(super) async fn wait(app: &AppHandle, step: &Step) -> Result<Value, String> 
             Err(why) if why == sign_in::STILL_LOADING => false,
             Err(why) => return Err(why),
         };
-        let met = readable && shows(&view, selector).await?;
+        let met = readable && steps::arrived(&view, &step.arguments).await?;
         let waited = started.elapsed();
         if met || waited >= most {
             let mut answer = if readable {
@@ -135,6 +126,10 @@ impl Hand for BotHand<'_> {
         &self.facts
     }
 
+    fn pays(&self) -> Pays<'_> {
+        Pays::Never
+    }
+
     fn may(&self, view: &AgentPage, targets: &[ClickTarget]) -> Result<(), String> {
         super::refuse_while_taken(self.step)?;
         let url = view.url().map_err(|_| CLOSED.to_owned())?;
@@ -166,8 +161,31 @@ impl Hand for BotHand<'_> {
     }
 }
 
-/// Clicks a control, or writes in one.
-pub(super) async fn touch(app: &AppHandle, step: &Step, writes: bool) -> Result<Value, String> {
+/// What a step does to a page.
+pub(in crate::browser) enum Touch {
+    Click,
+    Write,
+    Step(PageStep),
+}
+
+impl Touch {
+    /// Does it, under what `hand` allows.
+    pub(in crate::browser) async fn done(
+        &self,
+        view: &AgentPage,
+        hand: &dyn Hand,
+        args: &Value,
+    ) -> Result<Value, String> {
+        match self {
+            Self::Click => act::click(view, hand, args, Click::Once).await,
+            Self::Write => act::write(view, hand, args).await,
+            Self::Step(step) => steps::touch(view, hand, *step, args).await,
+        }
+    }
+}
+
+/// Does one step to what a page shows.
+pub(super) async fn touch(app: &AppHandle, step: &Step, what: Touch) -> Result<Value, String> {
     let (view, page) = match ready(app, step).await? {
         Ok(found) => found,
         Err(answer) => return Ok(answer),
@@ -177,16 +195,32 @@ pub(super) async fn touch(app: &AppHandle, step: &Step, writes: bool) -> Result<
         page: &page,
         facts: acting_run(app, &step.job_id, &step.account).await?,
     };
-    let done = if writes {
-        act::write(&view, &hand, &step.arguments).await?
-    } else {
-        act::click(&view, &hand, &step.arguments).await?
-    };
+    let done = what.done(&view, &hand, &step.arguments).await?;
     if let Some(answer) = check(app, step, &view, &page).await? {
         return Ok(answer);
     }
     links::remember(step, &view).await;
     Ok(with(about(&view), done))
+}
+
+/// One of the newer steps, on a page the Bot has open.
+pub(super) async fn more(app: &AppHandle, step: &Step, action: PageStep) -> Result<Value, String> {
+    if let PageStep::Back | PageStep::Forward | PageStep::Reload = action {
+        return super::open::again(app, step, action).await;
+    }
+    if !steps::looks(action) {
+        return touch(app, step, Touch::Step(action)).await;
+    }
+    let (view, page) = match ready(app, step).await? {
+        Ok(found) => found,
+        Err(answer) => return Ok(answer),
+    };
+    let found = steps::look(&view, action, &step.arguments).await?;
+    if let Some(answer) = check(app, step, &view, &page).await? {
+        return Ok(answer);
+    }
+    links::remember(step, &view).await;
+    Ok(with(about(&view), found))
 }
 
 /// Clicking follows the owner's choice as the step brings it, without forgetting that the page was

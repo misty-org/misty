@@ -110,20 +110,69 @@ pub(super) async fn picture(app: &AppHandle, step: &Step) -> Result<Value, Strin
         Err(answer) => return Ok(answer),
     };
     let before = about(&view);
-    let more = picture_of(&view).await?;
+    let more = picture_of(&view, &step.arguments).await?;
     seen(app, step, &view, &page, &before, more).await
 }
 
-/// A picture of a page, made smaller until it fits in an answer.
-pub(in crate::browser) async fn picture_of(view: &AgentPage) -> Result<Value, String> {
-    for width in [1280.0, 960.0, 640.0] {
-        let taken = view.picture(Some(width)).await?;
+/// A picture of a page, made smaller until it fits in an answer: what it shows now, all of it, or one element.
+pub(in crate::browser) async fn picture_of(
+    view: &AgentPage,
+    args: &Value,
+) -> Result<Value, String> {
+    let selector = args["selector"].as_str().unwrap_or("").trim();
+    let (width, height) = view.size().await?;
+    let region = if selector.is_empty() {
+        None
+    } else if page_agent::in_frame(view, selector) {
+        return Err(
+            "That is in a frame of another website. Take a picture of the page instead.".to_owned(),
+        );
+    } else {
+        let found = call_about(view, "reveal", json!({ "selector": selector })).await?;
+        let at = |name: &str| found["box"][name].as_f64().unwrap_or(0.0);
+        let (left, top) = (at("x").max(0.0), at("y").max(0.0));
+        Some([
+            left,
+            top,
+            at("width").min(width - left),
+            at("height").min(height - top),
+        ])
+    };
+    let labels = args["labels"] == true;
+    if labels {
+        call(view, "labels", json!({ "shown": true })).await?;
+    }
+    let taken = fitting(view, args["fullPage"] == true, region).await;
+    if labels {
+        let _ = call(view, "labels", json!({ "shown": false })).await;
+    }
+    let data = taken?;
+    Ok(json!({
+        "image": { "data": data, "mime": "image/jpeg" },
+        "view": { "width": width, "height": height },
+    }))
+}
+
+async fn fitting(
+    view: &AgentPage,
+    whole: bool,
+    region: Option<[f64; 4]>,
+) -> Result<String, String> {
+    for width in [1280.0, 960.0, 640.0, 400.0] {
+        let taken = match region {
+            Some(region) => {
+                let taken = view.capture(region, region[2].min(width), false).await?;
+                taken["dataUrl"].as_str().unwrap_or("").to_owned()
+            }
+            None if whole => view.whole(width).await?,
+            None => view.picture(Some(width)).await?,
+        };
         let data = taken.strip_prefix(JPEG).unwrap_or("");
         if data.is_empty() {
             return Err("The page gave no picture.".to_owned());
         }
         if data.len() <= MOST_PICTURE {
-            return Ok(json!({ "image": { "data": data, "mime": "image/jpeg" } }));
+            return Ok(data.to_owned());
         }
     }
     Err("The picture of this page is too large. Read the page instead.".to_owned())

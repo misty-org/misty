@@ -282,8 +282,9 @@ impl RemoteControl {
             run.space_id.clone(),
         );
         self.mcp_server.carry_permit(&mcp_token, granted.permit);
-        if run.buddy {
-            self.mcp_server.allow_computer(&mcp_token);
+        if !parent_id.is_empty() {
+            self.mcp_server
+                .work_for(&mcp_token, parent_id, &parent_session);
         }
         if self.build.swarms.has(session) {
             self.mcp_server.join_swarm(&mcp_token);

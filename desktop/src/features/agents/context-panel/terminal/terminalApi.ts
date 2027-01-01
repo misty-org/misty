@@ -28,6 +28,16 @@ export interface KeptTerminal {
   shown: boolean;
 }
 
+/** What a terminal does at this moment. */
+export interface TerminalNow {
+  /** Something runs in front of its shell. */
+  busy: boolean;
+  program: string | null;
+  agent: string | null;
+  /** What is typed doesn't show, as at a password prompt. Null where the system doesn't say. */
+  hidesInput: boolean | null;
+}
+
 interface TerminalHostInfo {
   platform: string;
   shellPath: string;
@@ -63,6 +73,8 @@ export const terminalAPI = {
   close: (id: string) => invoke<void>("project_terminal_close", { id }),
   scrollback: (modeScope: string, id: string) =>
     invoke<string>("project_terminal_scrollback", { modeScope, id }),
+  now: (modeScope: string, id: string) =>
+    invoke<TerminalNow>("project_terminal_now", { modeScope, id }),
   label: (modeScope: string, id: string, name: string) =>
     invoke<void>("project_terminal_label", { modeScope, id, name }),
   list: () => invoke<KeptTerminal[]>("project_terminal_list"),

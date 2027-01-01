@@ -532,13 +532,6 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
     keywords: ["sleep", "power", "screen", "runs"],
   },
   {
-    key: "agents.payments_ask",
-    label: "Ask before paying",
-    page: "agents-permissions",
-    focus: "Ask before paying",
-    keywords: ["billing", "purchase", "auto", "limits"],
-  },
-  {
     key: "agents.app_actions_ask",
     label: "Ask before connected app actions",
     page: "agents-permissions",

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use chrono::Utc;
+use misty_agents::tools::PageStep;
 use misty_cef::bot_network_lock::{
     BotBlockCategory, BotNetworkDecision, BotNetworkPolicy, BotRequestContext, BotResourceKind,
     RequestBodyState,
@@ -97,6 +98,29 @@ pub(super) async fn open(app: &AppHandle, step: &Step) -> Result<Value, String> 
         fresh.keep();
     }
     Ok(answer)
+}
+
+/// Goes back, forward, or to the same address again. It opens the address anew, so a page from before is never shown
+/// under rules that were made for another one.
+pub(super) async fn again(app: &AppHandle, step: &Step, action: PageStep) -> Result<Value, String> {
+    let (tab, page) = super::page_of(step)?;
+    let view = AgentPage::open(app, &tab).map_err(|_| CLOSED.to_owned())?;
+    let mut url = match action {
+        PageStep::Back => view.in_history(-1).await?.1,
+        PageStep::Forward => view.in_history(1).await?.1,
+        _ => view.url().map_err(|_| CLOSED.to_owned())?,
+    };
+    if let Some(why) = blocked(&url) {
+        return Err(why);
+    }
+    if page.open_web && !links::may_open(&step.job(), &url) {
+        return Err("This job hasn't seen that page, so it can't go there.".to_owned());
+    }
+    if !page.open_web && super::site_of(&step.sites, &url).is_none() {
+        return Err("That page isn't on one of this Bot's websites.".to_owned());
+    }
+    url.set_fragment(None);
+    show(app, step, &tab, &url, false).await
 }
 
 pub(super) async fn search(app: &AppHandle, step: &Step) -> Result<Value, String> {

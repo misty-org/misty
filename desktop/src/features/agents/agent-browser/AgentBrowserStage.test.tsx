@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   loadRunEntry: vi.fn(),
   wake: vi.fn(),
   setShown: vi.fn(),
+  onScreen: true,
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: m.invoke }));
@@ -20,13 +21,14 @@ vi.mock("@features/agents/tabs/agentTabs", () => ({
   setShownAgentTab: m.setShown,
   wakeAgentTab: m.wake,
 }));
+vi.mock("@shared/lib/useOnScreen", () => ({ useOnScreen: () => m.onScreen }));
 vi.mock("./useAgentPageGeometry", () => ({
   agentPageKey: (id: string) => `agent-page:${id}`,
   useAgentPageGeometry: () => undefined,
 }));
 
 import { AgentBrowserStage } from "./AgentBrowserStage";
-import { useAgentBrowser } from "./agentBrowserStore";
+import { useAgentBrowser, usePagesLookedAt } from "./agentBrowserStore";
 
 const seedTab = (viewId: string, url = "https://a.test") =>
   useAgentBrowser.setState({ chats: {}, tabs: { s1: { scopeId: "s1", viewId, title: "", url } } });
@@ -34,6 +36,7 @@ const seedTab = (viewId: string, url = "https://a.test") =>
 beforeEach(() => {
   m.invoke.mockReset().mockResolvedValue(undefined);
   m.presented = {};
+  m.onScreen = true;
   m.loadRunEntry.mockReset().mockResolvedValue({ agentId: "agent-7" });
   m.wake.mockReset().mockResolvedValue(true);
   m.setShown.mockReset();
@@ -56,6 +59,15 @@ describe("AgentBrowserStage", () => {
     );
     view.unmount();
     expect(m.setShown).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("counts as looked at only while it is on screen", () => {
+    seedTab("page-1");
+    const view = render(<AgentBrowserStage scopeId="s1" locked={false} />);
+    expect(usePagesLookedAt.getState().scopes).toEqual(["s1"]);
+    m.onScreen = false;
+    view.rerender(<AgentBrowserStage scopeId="s1" locked={false} />);
+    expect(usePagesLookedAt.getState().scopes).toEqual([]);
   });
 
   it("says the page is closed when it can't be woken, and when waking fails", async () => {

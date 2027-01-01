@@ -386,6 +386,10 @@ pub enum ClientMessage {
         area: String,
         ask: String,
     },
+    /// What a terminal does at this moment, as JSON: what runs in it, and whether it hides what is typed.
+    TerminalNow {
+        id: String,
+    },
 }
 
 /// Why the app doesn't do what another device asked: a code for that device's app, and words for its owner.
@@ -444,6 +448,7 @@ impl ClientMessage {
             Self::Threads { .. } => "threads",
             Self::Workflows { .. } => "workflows",
             Self::Build { .. } => "build",
+            Self::TerminalNow { .. } => "terminal.now",
         }
     }
 

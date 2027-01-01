@@ -6,6 +6,7 @@ import {
   FieldError,
   IconButton,
   Input,
+  OverflowFadeText,
   PaneLoading,
   Surface,
   Text,
@@ -214,8 +215,8 @@ export function SideQuestionPanel({
             Side chat
           </Text>
           {session.helper ? (
-            <Text as="span" bare size="caption" tone="muted" className="truncate">
-              {session.helper.title}
+            <Text as="span" bare size="caption" tone="muted" className="min-w-0">
+              <OverflowFadeText>{session.helper.title}</OverflowFadeText>
             </Text>
           ) : null}
           {session.mode === "forked" ? <Badge tone="blue">Forked</Badge> : null}

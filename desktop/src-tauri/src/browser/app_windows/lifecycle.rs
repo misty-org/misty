@@ -193,6 +193,7 @@ pub fn window_event(window: &Window, event: &tauri::WindowEvent) {
             crate::project::terminal::close_window(label);
             crate::voice::close_share_audio_window(window.app_handle(), label);
             crate::devices::simulators::stream::close_window(label);
+            crate::browser::agent_pages::live_picture::close_window(window.app_handle(), label);
             if QUITTING.load(Ordering::SeqCst) {
                 return;
             }

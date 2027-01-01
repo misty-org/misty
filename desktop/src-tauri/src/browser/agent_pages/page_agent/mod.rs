@@ -12,6 +12,7 @@ pub(crate) use consent::answer_consent_after_load;
 mod frames;
 mod judge;
 pub(crate) use judge::scope_site;
+pub(in crate::browser) mod steps;
 
 /// Checks whether an agent may act on `url`, delegating sensitive banking/crypto/payment/adult
 /// domain lists and SSRF protection directly to `misty_cef::network_guard::NetworkGuard`.
@@ -98,4 +99,9 @@ pub(in crate::browser) async fn call_about(
         args["documentId"] = json!(document);
     }
     call_at(view, frame.map(|(frame, _)| frame), operation, args).await
+}
+
+/// Whether a ref is of something in another website's frame, which has points of its own.
+pub(in crate::browser) fn in_frame(view: &AgentPage, selector: &str) -> bool {
+    frames::frame_of(view.id(), selector).is_some()
 }

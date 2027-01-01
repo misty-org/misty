@@ -68,19 +68,22 @@ export function cardAfterAlways(card: BotCardSpec, question: BotApprovalQuestion
 }
 
 /**
- * The answers a question offers, the usual one first. Without a Bot there is no card to save anything on. No answer says
+ * The answers a question offers, the usual one first. No answer says
  * that someone signed in: that happens on the page itself.
  */
 export function answersFor(question: BotApprovalQuestion): { value: BotAnswer; label: string }[] {
   if (question.kind === "sign_in") return [];
   const reach = approvalReach(question.action);
+  // A Bot's card says what it may always do. For other agents the computer that asks says how long a yes may count.
+  const lasts = question.bot_id ? "" : wireText(question.details?.lasts);
   const always =
-    reach === "always" && question.bot_id
+    (reach === "always" && question.bot_id) || lasts === "always"
       ? [{ value: "allowed_always" as const, label: "Always allow" }]
       : [];
+  const forRun = lasts ? "Allow in this chat" : "Allow for this run";
   const run = {
     value: "allowed_run" as const,
-    label: question.bot_id ? "Allow for this job" : "Allow for this run",
+    label: question.bot_id ? "Allow for this job" : forRun,
   };
   if (cardAddition(question)) return [run, ...always];
   const once = { value: "allowed_once" as const, label: "Allow" };
@@ -91,7 +94,7 @@ export function answersFor(question: BotApprovalQuestion): { value: BotAnswer; l
 export const questionDetails = (question: BotApprovalQuestion) =>
   Object.entries(question.details ?? {})
     .filter(
-      ([key, value]) => key !== "add" && value !== "" && value !== null && value !== undefined,
+      ([key, value]) => key !== "add" && key !== "lasts" && value !== "" && value !== null && value !== undefined,
     )
     .map(([key, value]) => ({
       label: key.replace(/_/g, " ").replace(/^./, (letter) => letter.toUpperCase()),

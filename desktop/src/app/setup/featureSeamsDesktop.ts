@@ -54,6 +54,13 @@ botSchedulePort.provide({
     (await import("@features/automations/workflowFiles")).createScheduledBotWorkflow(input),
 });
 threadFoldersPort.provide({
+  threads() {
+    const scope = useUserStore.getState().me?.id || useUserStore.getState().accountId || "local";
+    return getBuildThreadsState(scope)
+      .threads.filter((thread) => !thread.archived)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map(({ id, title, folderPath }) => ({ id, title, folderPath }));
+  },
   getPrimaryFolder(conversationId) {
     const scope = useUserStore.getState().me?.id || useUserStore.getState().accountId || "local";
     const thread = getBuildThread(scope, conversationId);

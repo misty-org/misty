@@ -5,9 +5,11 @@ import "./name";
 import "./core";
 import "./tree";
 import "./consequence";
+import "./total";
 import "./act";
 import "./read";
 import "./sign_in";
+import "./steps";
 import { P } from "./page";
 
 const OPERATIONS = [
@@ -25,6 +27,20 @@ const OPERATIONS = [
   "prepareClick",
   "prepareType",
   "write",
+  "prepareAt",
+  "point",
+  "tick",
+  "focus",
+  "selectAll",
+  "reveal",
+  "highlight",
+  "labels",
+  "get",
+  "is",
+  "waitFor",
+  "prepareInsert",
+  "prepareUpload",
+  "storage",
 ];
 
 P.call = async (operation: string, args = {}) => {

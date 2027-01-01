@@ -6,15 +6,9 @@ use std::path::{Path, PathBuf};
 const CRATES: [&str; 2] = ["files", "file_access"];
 const LAYER: &str = "disk";
 
-/// The places outside `files/` that reach the disk layer themselves, each by its exact path.
-/// `permissions/disk.rs` holds the person's answer and turns the gate for Files on and off.
-/// Storage places put down what they fetch the same way as Files does.
-const ALLOWED: [&str; 4] = [
-    "permissions/disk.rs",
-    "project/terminal/workspace_storage.rs",
-    "sources_app/transfer/copy.rs",
-    "sources_app/transfer/land.rs",
-];
+/// What reaches the disk layer itself from outside `files/`, by its exact path.
+/// `account/permissions/disk.rs` holds the person's answer and turns the gate for Files on and off.
+const ALLOWED: [&str; 1] = ["account/permissions/disk.rs"];
 
 fn allowed(relative: &Path) -> bool {
     relative.starts_with("files") || ALLOWED.iter().any(|path| relative == Path::new(path))

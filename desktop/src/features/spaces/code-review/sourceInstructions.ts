@@ -24,6 +24,14 @@ export function useInstructionScope() {
   return account && profile ? instructionScope(account, profile) : undefined;
 }
 
+/** The same, read once. Undefined while nobody is signed in. */
+export function currentInstructionScope() {
+  const { me, accountId } = useUserStore.getState();
+  const account = me?.id || accountId;
+  const profile = useProfileWindowStore.getState().profile.id;
+  return account && profile ? instructionScope(account, profile) : undefined;
+}
+
 function value(state: Instructions | null, kind: InstructionKind) {
   const text = state?.[kind];
   if (text === undefined) return "";

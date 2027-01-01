@@ -29,6 +29,48 @@ export const hubCatalog: readonly HubCatalogEntry[] = [
     keywords: ["api key", "provider", "custom models", "base url", "codex home"],
   },
   {
+    key: "permits.reach",
+    label: "Where agents may go",
+    section: "agents-reach",
+    keywords: ["permits", "websites", "screen", "terminals", "signed-in tabs", "other computers", "mcp", "localhost"],
+  },
+  {
+    key: "permits.spending",
+    label: "Spending limit",
+    section: "agents-spending",
+    keywords: ["permits", "payments", "buy", "purchase", "ask before paying", "money", "currency"],
+  },
+  {
+    key: "permits.exceptions",
+    label: "Exceptions for one agent, project, chat or Bot",
+    section: "agents-exceptions",
+    keywords: ["permits", "stricter"],
+  },
+  {
+    key: "permits.own_rules",
+    label: "Agents' own rules",
+    section: "agents-own-rules",
+    keywords: ["permits", "claude code", "codex", "allow", "deny"],
+  },
+  {
+    key: "permits.answers",
+    label: "What you allowed for longer",
+    section: "agents-answers",
+    keywords: ["permits", "always allow", "take back", "approvals"],
+  },
+  {
+    key: "permits.outside",
+    label: "Agents from outside Misty",
+    section: "agents-outside",
+    keywords: ["permits", "terminal", "folder", "claude code", "codex"],
+  },
+  {
+    key: "permits.record",
+    label: "What agents did",
+    section: "agents-record",
+    keywords: ["permits", "history", "log", "refused"],
+  },
+  {
     key: "permits.guard",
     label: "Always ask first",
     section: "agents-guard",

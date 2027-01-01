@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { usePresentedPageHost } from "@features/browser";
 import { useBrowserRuntimeStore } from "@app/windows";
 import { PaneLoading, Surface, Text } from "@misty-ui/desktop";
-import { loadRunEntry } from "@features/agents/tools/runContexts";
 import { setShownAgentTab, wakeAgentTab } from "@features/agents/tabs/agentTabs";
-import { useAgentBrowser } from "./agentBrowserStore";
+import { useOnScreen } from "@shared/lib/useOnScreen";
+import { lookAtPage, useAgentBrowser } from "./agentBrowserStore";
 import { agentPageKey, useAgentPageGeometry } from "./useAgentPageGeometry";
+import { useRunAgent } from "./useRunAgent";
 
 const noteClass = "absolute inset-0 m-0 grid place-items-center";
 
@@ -21,20 +22,10 @@ export function AgentBrowserStage({
   picture?: string;
   runId?: string;
 }) {
-  const [agent, setAgent] = useState<string>();
-  useEffect(() => {
-    if (!runId) return;
-    let current = true;
-    void loadRunEntry(runId)
-      .then((entry) => {
-        if (current && entry?.agentId) setAgent(entry.agentId);
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [runId]);
+  const agent = useRunAgent(runId);
   const ref = useRef<HTMLDivElement>(null);
+  const onScreen = useOnScreen(ref);
+  useEffect(() => (onScreen ? lookAtPage(scopeId) : undefined), [onScreen, scopeId]);
   const viewId = useAgentBrowser((state) => state.tabs[scopeId]?.viewId ?? "");
   const presented = useBrowserRuntimeStore((state) =>
     Boolean(viewId && state.presented[agentPageKey(viewId)]),

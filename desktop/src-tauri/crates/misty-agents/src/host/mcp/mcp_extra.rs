@@ -1352,6 +1352,7 @@ impl HostMcpServer {
                 sites,
                 open_web,
                 folder,
+                line: self.line_of(&config.run_token),
             };
 
             #[cfg(target_os = "macos")]
@@ -1392,7 +1393,8 @@ impl HostMcpServer {
             | BrowserHostAction::Pdf
             | BrowserHostAction::Search
             | BrowserHostAction::Click
-            | BrowserHostAction::Type => {
+            | BrowserHostAction::Type
+            | BrowserHostAction::Step(_) => {
                 let tid = value["tabId"]
                     .as_str()
                     .or_else(|| args["tabId"].as_str())
@@ -1695,6 +1697,46 @@ impl HostMcpServer {
         }
     }
 
+    /// The steps of `tools/more/forge.rs`, with the owner's own `gh` or `glab`.
+    pub(super) fn exec_forge_step(
+        &self,
+        config: &HostMcpRun,
+        step: crate::tools::ForgeStep,
+        args: &Value,
+    ) -> Result<Value, String> {
+        let repo = self.resolve_forge_repo_dir(config, args)?;
+        let gitlab = detect_forge_kind(
+            &crate::host::projects::job_copy::pushed_to(&repo).unwrap_or_default(),
+        ) == "gitlab";
+        let program = if gitlab { "glab" } else { "gh" };
+        let run = |words: &[&str], input: Option<&Value>| {
+            let mut cmd = cli_cmd(program);
+            cmd.args(words)
+                .current_dir(&repo)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+            if input.is_some() {
+                cmd.stdin(Stdio::piped());
+            }
+            let mut child = cmd
+                .spawn()
+                .map_err(|e| format!("Could not run `{program}`: {e}"))?;
+            if let (Some(input), Some(mut pipe)) = (input, child.stdin.take()) {
+                // A program that ends early says why itself.
+                let _ = std::io::Write::write_all(&mut pipe, input.to_string().as_bytes());
+            }
+            let out = child.wait_with_output().map_err(|e| e.to_string())?;
+            let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+            if out.status.success() {
+                return Ok(stdout);
+            }
+            let stderr = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+            let why = if stderr.is_empty() { stdout } else { stderr };
+            Err(format!("`{program}` failed: {}", why.trim()))
+        };
+        crate::host::projects::forge_more::Forge { gitlab, run: &run }.act(step, args)
+    }
+
     pub(super) fn exec_forge_extra(
         &self,
         config: &HostMcpRun,
@@ -1735,22 +1777,8 @@ impl HostMcpServer {
         action: WindowAction,
         args: &Value,
     ) -> Result<DispatchOutput, String> {
-        let (domain, action_str) = match action {
-            WindowAction::AppUiState => ("app", "ui_state"),
-            WindowAction::AppNavigate => ("app", "navigate"),
-            WindowAction::AppSettingsGet => ("app", "settings_get"),
-            WindowAction::AppSettingsUpdate => ("app", "settings_update"),
-            WindowAction::AppNotify => ("app", "notify"),
-            WindowAction::ThemeGet => ("theme", "get"),
-            WindowAction::ThemeSet => ("theme", "set"),
-            WindowAction::PreviewList => ("preview", "list"),
-            WindowAction::PreviewOpen => ("preview", "open"),
-            WindowAction::BuildListFolders => ("build", "list_folders"),
-            WindowAction::BuildAddFolder => ("build", "add_folder"),
-            WindowAction::BuildListThreads => ("build", "list_threads"),
-            WindowAction::BuildCreateThread => ("build", "create_thread"),
-            WindowAction::BuildOpenThread => ("build", "open_thread"),
-        };
+        let spec = crate::tools::window_action_spec(action);
+        let (domain, action_str) = (spec.domain, spec.action);
 
         let ask = |account| AppAsk::WindowTool {
             account,

@@ -2,10 +2,10 @@ import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } fr
 import { useCachedResource } from "@api/cache/cachedResource";
 import { channelsAPI, type EngineChannels, type OfficialConfigDraft } from "./api";
 import type { ConfigurableEngineId } from "./engines";
+import { CHANNELS_KEY, changeChannels } from "./changeChannels";
 import {
   PSEUDO_DISABLED,
   PSEUDO_LOCAL,
-  notifyCliConfigChanged,
   providerEntries,
   stripConventionEnv,
   type ProviderEntry,
@@ -38,12 +38,9 @@ export interface CliConfigState {
   confirmDelete: () => void;
 }
 
-const CHANNELS_KEY = "engine-config/channels";
-
 export function useCliConfig(engine: ConfigurableEngineId): CliConfigState {
   const channels = useCachedResource<EngineChannels[]>(CHANNELS_KEY, channelsAPI.list);
   const sections = channels.data ?? null;
-  const setSections = channels.set;
   const [changeError, setError] = useState<string | null>(null);
   const error = changeError ?? (channels.error && !sections ? errorText(channels.error) : null);
   const [busy, setBusy] = useState(false);
@@ -51,24 +48,19 @@ export function useCliConfig(engine: ConfigurableEngineId): CliConfigState {
   const [pendingDelete, setPendingDelete] = useState<ProviderEntry | null>(null);
   const [officialEditing, setOfficialEditing] = useState(false);
 
-  const mutate = useCallback(
-    async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
-      setBusy(true);
-      try {
-        const result = await fn();
-        notifyCliConfigChanged();
-        setSections(await channelsAPI.list());
-        setError(null);
-        return result;
-      } catch (e) {
-        setError(errorText(e));
-        return undefined;
-      } finally {
-        setBusy(false);
-      }
-    },
-    [setSections],
-  );
+  const mutate = useCallback(async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
+    setBusy(true);
+    try {
+      const result = await changeChannels(fn);
+      setError(null);
+      return result;
+    } catch (e) {
+      setError(errorText(e));
+      return undefined;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
 
   const section = sections?.find((item) => item.engine === engine);
   const currentId = section?.current || PSEUDO_LOCAL;

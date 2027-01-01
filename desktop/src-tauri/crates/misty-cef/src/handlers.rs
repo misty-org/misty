@@ -12,7 +12,7 @@ use crate::bot_network_lock::{
 };
 use crate::downloads::{DownloadRecord, DownloadState};
 pub use crate::handlers_ui::{AgentDialogHandler, ClosingDialogHandler, MistyContextMenuHandler};
-use crate::network_guard::BlockDecision;
+use crate::network_guard::{is_local_server, may_reach_local, BlockDecision};
 use crate::{BrowserEngineEvent, CefBrowserManager, KeyPress};
 use cef::*;
 use chrono::Utc;
@@ -101,7 +101,7 @@ fn extract_request_body(request: &Request) -> RequestBodyState {
     }
 }
 
-fn owner_has(manager: &CefBrowserManager, tab_id: &str) -> bool {
+pub(crate) fn owner_has(manager: &CefBrowserManager, tab_id: &str) -> bool {
     manager
         .tabs
         .get(tab_id)
@@ -506,6 +506,8 @@ wrap_resource_request_handler! {
         tab_id: String,
         is_agent_tab: bool,
         is_navigation: bool,
+        // The website that asks, or nothing when it is the browser itself, for the person or the agent.
+        initiator: String,
         manager: Arc<CefBrowserManager>,
     }
 
@@ -528,6 +530,13 @@ wrap_resource_request_handler! {
 
             // 1. Live DNS-rebinding & sensitive/SSRF network guard for every agent tab.
             if self.is_agent_tab {
+                // Bots stay away from this computer's own servers.
+                let is_local = is_local_server(&url)
+                    && may_reach_local(&self.initiator, self.is_navigation)
+                    && self.manager.bot_network_lock.get_policy(&self.tab_id).is_none();
+                if is_local {
+                    return ReturnValue::CONTINUE;
+                }
                 if let BlockDecision::Block { .. } =
                     self.manager.network_guard.check_url_with_dns(&url, true)
                 {
@@ -590,13 +599,21 @@ wrap_resource_request_handler! {
             if !self.is_agent_tab {
                 return;
             }
+            let original = request
+                .map(|r| CefString::from(&r.url()).to_string())
+                .unwrap_or_default();
+            // A public website can't send an agent's page on to what runs on this computer.
+            let new_url = match new_url {
+                Some(next) if is_local_server(&next.to_string()) && !is_local_server(&original) => {
+                    next.try_set("about:blank");
+                    return;
+                }
+                other => other,
+            };
             let is_main = frame.as_ref().is_some_and(|f| f.is_main() != 0);
             if !is_main {
                 return;
             }
-            let original = request
-                .map(|r| CefString::from(&r.url()).to_string())
-                .unwrap_or_default();
             let redirected = new_url.as_ref().map(|u| u.to_string()).unwrap_or_default();
             let status = response.map(|r| r.status() as u16);
             if !original.is_empty() && !redirected.is_empty() {
@@ -705,13 +722,14 @@ wrap_request_handler! {
             _request: Option<&mut Request>,
             is_navigation: ::std::os::raw::c_int,
             _is_download: ::std::os::raw::c_int,
-            _request_initiator: Option<&CefString>,
+            request_initiator: Option<&CefString>,
             _disable_default_handling: Option<&mut ::std::os::raw::c_int>,
         ) -> Option<ResourceRequestHandler> {
             Some(MistyResourceRequestHandler::new(
                 self.tab_id.clone(),
                 self.is_agent_tab,
                 is_navigation != 0,
+                request_initiator.map(ToString::to_string).unwrap_or_default(),
                 self.manager.clone(),
             ))
         }
@@ -810,6 +828,17 @@ wrap_dev_tools_message_observer! {
     }
 
     impl DevToolsMessageObserver {
+        fn on_dev_tools_message(
+            &self,
+            _browser: Option<&mut Browser>,
+            message: Option<&[u8]>,
+        ) -> ::std::os::raw::c_int {
+            if let Some(message) = message {
+                crate::live::cdp_events::deliver(&self.tab_id, message);
+            }
+            0
+        }
+
         fn on_dev_tools_event(
             &self,
             _browser: Option<&mut Browser>,

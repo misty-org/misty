@@ -20,6 +20,15 @@ describe("the answers a question offers", () => {
 
   it("never offers always for an ordinary agent, which has no card", () => {
     expect(labels({ bot_id: "" })).toEqual(["Allow", "Allow for this run"]);
+    expect(labels({ bot_id: "", details: { lasts: "chat" } })).toEqual([
+      "Allow",
+      "Allow in this chat",
+    ]);
+    expect(labels({ bot_id: "", details: { lasts: "always" } })).toEqual([
+      "Allow",
+      "Allow in this chat",
+      "Always allow",
+    ]);
   });
 
   it("asks about starting agents and installing packages every time", () => {

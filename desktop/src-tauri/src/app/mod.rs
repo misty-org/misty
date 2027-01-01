@@ -12,6 +12,7 @@ pub mod handlers;
 pub mod lifecycle;
 pub mod macos_window_effects;
 pub mod permission_commands;
+pub mod permit_commands;
 pub mod platform_info;
 pub mod plugins;
 pub mod runtime;

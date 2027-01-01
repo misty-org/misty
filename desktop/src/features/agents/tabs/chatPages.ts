@@ -6,8 +6,10 @@ import {
   useAgentBrowser,
   viewOfTab,
 } from "@features/agents/agent-browser/agentBrowserStore";
-import { useAgentBrowserPip } from "@features/agents/agent-browser/agentBrowserPipStore";
-import { revealAgentPage } from "@features/agents/agent-browser/revealAgentPage";
+import {
+  noteShowAgentPage,
+  type ShowAgentPage,
+} from "@features/agents/agent-browser/showAgentPage";
 import { chatKey } from "@features/agents/conversations/state/draftChat";
 import { watchAllRunEvents } from "@features/agents/runs/local-run/localRunEvents";
 import { useSessionRegistry } from "@features/agents/sessions";
@@ -39,15 +41,9 @@ export type ChatPageChange =
 const taskOf = (conversationId: string) => `chat:${conversationId}`;
 
 export function noteChatPage(page: ChatPageChange) {
-  if (page.change === "closed") {
-    const pip = useAgentBrowserPip.getState();
-    if (pip.target?.scope === page.tabId) pip.close();
-    return forgetAgentTab(page.tabId);
-  }
+  if (page.change === "closed") return forgetAgentTab(page.tabId);
   if (page.change === "acting") return noteAgentTabJob(page.tabId, page.runId, page.busy);
   noteOpened(page);
-  const { tabId: scope, viewId, runId, url, conversationId } = page;
-  revealAgentPage({ conversationId: chatKey(conversationId), scope, viewId, url, runId });
 }
 
 function noteOpened(page: Extract<ChatPageChange, { change: "opened" }>) {
@@ -71,7 +67,7 @@ function noteOpened(page: Extract<ChatPageChange, { change: "opened" }>) {
   known.runId = runId;
   known.lastUsed = Date.now();
   setBrowserRuntimeKeepLive(viewId, true);
-  updateBrowserTab(scopeId, { viewId, url });
+  updateBrowserTab(scopeId, { viewId, url, runId });
   browserTabActed(scopeId);
 }
 
@@ -100,6 +96,10 @@ export function followChatPages(): () => void {
     "misty://agent-chat-page",
     ({ payload }) => noteChatPage(payload),
   );
+  const shows = getCurrentWebview().listen<ShowAgentPage>(
+    "misty://agent-page-show",
+    ({ payload }) => noteShowAgentPage(payload),
+  );
   const stopRuns = watchAllRunEvents((runId, event) => {
     if (ended.has(event.type)) runEnded(runId);
   });
@@ -112,6 +112,7 @@ export function followChatPages(): () => void {
   });
   return () => {
     void listener.then((stop) => stop());
+    void shows.then((stop) => stop());
     stopRuns();
     stopChats();
   };

@@ -1231,28 +1231,25 @@ pub fn run_profiles_cmd(args: &[String]) -> i32 {
     0
 }
 
-/// Handles top-level user CLI commands (`link-phone`, `worktree`, `comments`, `accounts`, `profiles`, `data`, `host ...`).
-/// Returns `Some(exit_code)` when handled, or `None` to fall through to the in-run agent API.
-pub fn try_user_cli(args: &[String]) -> Option<i32> {
-    let first = args.first()?.as_str();
-    match first {
-        "link-phone" => Some(run_link_phone(&args[1..])),
-        "worktree" => Some(run_worktree_cmd(&args[1..])),
-        "comments" => Some(run_comments_cmd(&args[1..])),
-        "accounts" => Some(run_accounts_cmd(&args[1..])),
-        "profiles" => Some(run_profiles_cmd(&args[1..])),
-        "data" => Some(run_data_cmd(&args[1..])),
-        verb if chats::VERBS.contains(&verb) => Some(chats::hand_on(args)),
-        "host" => match args.get(1).map(String::as_str) {
-            Some("doctor") => Some(run_host_doctor(&args[2..])),
-            Some("logs") => Some(run_host_logs(&args[2..])),
-            Some("link-phone") => Some(run_link_phone(&args[2..])),
-            Some("data") => Some(run_data_cmd(&args[2..])),
-            _ => {
-                let os_args: Vec<OsString> = args[1..].iter().map(OsString::from).collect();
-                Some(crate::host::run(&os_args))
-            }
-        },
-        _ => None,
+/// Carries out a command about this computer that was typed after `misty`.
+pub(crate) fn run(words: &[OsString]) -> i32 {
+    let args: Vec<String> = words
+        .iter()
+        .map(|word| word.to_string_lossy().into_owned())
+        .collect();
+    let Some((first, rest)) = args.split_first() else {
+        return crate::host::USAGE_ERROR;
+    };
+    match first.as_str() {
+        "host" => crate::host::run(&words[1..]),
+        "link-phone" => run_link_phone(rest),
+        "worktree" => run_worktree_cmd(rest),
+        "comments" => run_comments_cmd(rest),
+        "accounts" => run_accounts_cmd(rest),
+        "profiles" => run_profiles_cmd(rest),
+        "data" => run_data_cmd(rest),
+        verb if chats::VERBS.contains(&verb) => chats::hand_on(&args),
+        // Everything else is the app's.
+        _ => crate::host::command::terminal::run(&args),
     }
 }

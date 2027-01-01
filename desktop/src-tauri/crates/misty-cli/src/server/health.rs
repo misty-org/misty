@@ -14,7 +14,7 @@ pub fn status(workspace: &Workspace) -> Result<()> {
         println!("{service:<27} {status}");
     }
     if rows.is_empty() {
-        println!("No containers started. Run misty server up.");
+        println!("No containers started. Run misty dev server up.");
     }
     Ok(())
 }

@@ -211,6 +211,7 @@ impl Host {
                 .terminals
                 .read_text(&id, lines)
                 .map(|text| Reply::TerminalText { id, text })),
+            ClientMessage::TerminalNow { id } => now(self.terminals.now(&id).map(Reply::Json)),
             ClientMessage::Handoff { import_exe } => now(self.hand_off(import_exe)),
             ClientMessage::HostSession(misty_core::protocol::HostSessionRequest::End) => {
                 let (clients, realtime) = (self.clients.clone(), self.realtime.clone());

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 import { useShortcutHandler, useShortcutLabel } from "@features/settings/shortcuts";
 import {
   setBrowserExpanded,
@@ -47,8 +47,9 @@ export function useChatToolShortcuts(shown: RefObject<HTMLElement | null>, activ
 }
 
 /**
- * Opens the Browser pane for the browser log, and when an agent starts on a page. While the pane is shut, an agent at
- * work decides what it opens on: its page, or else the person's own tabs. Otherwise only the person switches it.
+ * Opens the Browser pane for the browser log. An agent that starts on a page never opens it: its tab waits behind what
+ * the person looks at. While the pane is shut, an agent at work decides what it opens on: its page, or else the person's
+ * own tabs. Otherwise only the person switches it.
  */
 export function useBrowserPaneSync(conversationId: string, active: boolean) {
   const chat = chatKey(conversationId);
@@ -65,15 +66,6 @@ export function useBrowserPaneSync(conversationId: string, active: boolean) {
   useEffect(() => {
     if (active && !paneOpen) setBrowserExpanded(chat, working);
   }, [active, chat, paneOpen, working]);
-  // An agent that starts on a page shows it. What the person looks at after that is theirs to choose.
-  const before = useRef({ chat, working });
-  useEffect(() => {
-    const started = working && before.current.chat === chat && !before.current.working;
-    before.current = { chat, working };
-    if (!active || !started) return;
-    setBrowserExpanded(chat, true);
-    useSidePanel.getState().open("browser");
-  }, [active, chat, working]);
 }
 
 export function useHelperPane(conversationId: string, active: boolean, frame?: string) {

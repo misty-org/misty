@@ -239,7 +239,7 @@ fn browser_gap(input: &GateInput<'_>, add: &mut CardAddition) -> Option<&'static
             add.open_web = true;
             Some("the open web")
         }
-        // The page itself still asks about a click that sends, deletes or publishes, and never pays.
+        // The page itself still asks about a click that sends, deletes or publishes, and a Bot never pays.
         "click" | "type" if !bypass => site(input.tab_url.unwrap_or_default(), true),
         _ => None,
     }

@@ -26,7 +26,7 @@ Every change touching auth, Tauri commands, agent tools, browser pages, or Space
 ### Auth, devices & Bots
 - **DPoP + device confirmation.** Sessions bind to ES256 device keys. Unconfirmed devices can only access shared Space routes (`unconfirmed_access.go`) until confirmed on a trusted device (`misty.device.confirm.v1`). Removed devices stay blocklisted locally.
 - **Two named keys.** User-present key never leaves the app; background daemon key crosses the local socket only to sign Bot-to-Bot messages. Raising Bot powers requires OS biometric/passcode presence + newly versioned `misty.bot.card.v1`. **Stop all Bots** halts all jobs until cards are re-confirmed.
-- **Run passes & fixed limits.** Runs call Misty via short-lived capability-limited passes (max depth 2, shared budget, single Stop). Payments, form submits, permanent deletion, security changes, and unapproved human messaging are hardcoded blocks in every mode.
+- **Run passes & fixed limits.** Runs call Misty via short-lived capability-limited passes (max depth 2, shared budget, single Stop). Permanent deletion, security changes, and unapproved human messaging are hardcoded blocks in every mode. A payment asks unless it fits the spending limit in the person's permit, which starts at nothing; Bots never pay.
 - **Remote & SSH requests.** Hosts verify `misty-host+jwt`, pinned device key, 2FA, and folder grants. SSH uses `misty-agents host bridge` with `BatchMode=yes` and `StrictHostKeyChecking=yes`. Agent forwarding is off by default.
 
 ### Commands & browser (CEF)

@@ -431,6 +431,55 @@ impl HostMcpServer {
         read_at_most(answer, most).await
     }
 
+    /// What the person typed in their own terminal goes with their own sign-in on this computer. No agent's run gets here.
+    async fn fetch_as_person(
+        &self,
+        config: &HostMcpRun,
+        request: &PassRequest<'_>,
+    ) -> Result<Vec<u8>, PassFailure> {
+        let no = |message: String| PassFailure {
+            status: 0,
+            code: String::new(),
+            message,
+        };
+        if request.file.is_some() || !request.headers.is_empty() {
+            return Err(no(
+                "Files don't go through a terminal yet. Open Misty for that.".to_owned(),
+            ));
+        }
+        let base = config.api_base.as_deref().unwrap_or_default();
+        let path = request.url.strip_prefix(base.trim_end_matches('/'));
+        let Some(path) = path.filter(|path| path.starts_with('/')) else {
+            return Err(no("That isn't on Misty's server.".to_owned()));
+        };
+        let control = self.control().map_err(no)?;
+        let body = request.body.clone().unwrap_or(Value::Null);
+        let sent = request.changes.then(|| change_sent(false));
+        let heard = control
+            .realtime
+            .call_method(request.method.clone(), path, body)
+            .await;
+        let status = heard.as_ref().err().and_then(|why| why.status());
+        if let Some(sent) = sent {
+            if heard.is_ok() || status.is_some_and(|status| (400..500).contains(&status)) {
+                sent.answered();
+            }
+        }
+        match heard {
+            Ok(Value::Null) => Ok(Vec::new()),
+            Ok(answer) => Ok(answer.to_string().into_bytes()),
+            Err(why) => Err(match status.map(StatusCode::from_u16) {
+                Some(Ok(status)) => {
+                    PassFailure::read(status, &json!({ "code": why.code() }).to_string())
+                }
+                _ => {
+                    note_unreachable();
+                    PassFailure::lost(&why.to_string())
+                }
+            }),
+        }
+    }
+
     /// The one way a run reaches the server. A pass that ran out is renewed once. Without an answer, the same thing is
     /// sent again only when that can't do it twice.
     async fn fetch_with_pass(
@@ -438,6 +487,9 @@ impl HostMcpServer {
         config: &HostMcpRun,
         request: &PassRequest<'_>,
     ) -> Result<Vec<u8>, PassFailure> {
+        if super::person::is_person(config) {
+            return self.fetch_as_person(config, request).await;
+        }
         // Dropped without an answer, it leaves in doubt whether the change happened.
         let sent = request.changes.then(|| change_sent(request.key.is_some()));
         let answered = |sent: Option<crate::host::mcp::mcp_call::ChangeSent>| {

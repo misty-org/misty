@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   invoke: vi.fn(),
   pause: vi.fn(),
   resume: vi.fn(),
+  float: vi.fn(),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: m.invoke }));
 vi.mock("@features/agents/runs/invocations/api", () => ({
@@ -23,6 +24,7 @@ vi.mock("./AgentBrowserStage", () => ({
     <div>Stage {props.locked ? "locked" : "open"}</div>
   ),
 }));
+vi.mock("./showAgentPage", () => ({ floatAgentPage: m.float }));
 vi.mock("./AgentViewSwitcher", () => ({ AgentViewSwitcher: () => null }));
 vi.mock("@features/agents/tabs/agentTabs", () => ({
   agentTab: () => ({ runId: "run-1" }),
@@ -83,6 +85,12 @@ afterEach(cleanup);
 it("draws nothing for a chat whose agents have no pages", () => {
   const { container } = render(<AgentBrowser conversationId="none" />);
   expect(container.textContent).toBe("");
+});
+
+it("floats the page that shows", () => {
+  view();
+  press("Float in Picture-in-Picture");
+  expect(m.float).toHaveBeenCalledWith({ conversationId: "c1", scope: "s1" });
 });
 
 it("offers no extensions or downloads on an agent's page", () => {

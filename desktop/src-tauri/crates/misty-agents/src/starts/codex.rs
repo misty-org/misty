@@ -82,16 +82,12 @@ pub fn apply_misty_mcp(cmd: &mut tokio::process::Command, req: &SendRequest) {
             continue;
         };
         args.push(format!("{prefix}.url={}", toml_string(url)));
-        let mut has_exposure_header = false;
         for (header, value) in server["headers"].as_object().into_iter().flatten() {
             let Some(value) = value.as_str() else {
                 continue;
             };
             if !bare_key(header) {
                 continue;
-            }
-            if header.eq_ignore_ascii_case("misty-tool-exposure") {
-                has_exposure_header = true;
             }
             match value
                 .strip_prefix("Bearer ")
@@ -117,14 +113,6 @@ pub fn apply_misty_mcp(cmd: &mut tokio::process::Command, req: &SendRequest) {
                     env.push((variable, value.to_string()));
                 }
             }
-        }
-        if name == "misty" && !has_exposure_header {
-            let variable = format!("MISTY_MCP_HEADER_{tag}_MISTY_TOOL_EXPOSURE");
-            args.push(format!(
-                "{prefix}.env_http_headers.Misty-Tool-Exposure={}",
-                toml_string(&variable)
-            ));
-            env.push((variable, "deferred-proxy".to_string()));
         }
     }
     for arg in args {

@@ -582,6 +582,24 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Whether the program in front reads a line without showing it, as a password prompt does. A shell's own line editor
+/// turns the echo off too, but then it reads key by key. None where the system doesn't say.
+#[cfg(unix)]
+fn hides_input(master: &dyn MasterPty) -> Option<bool> {
+    let master = master.as_raw_fd()?;
+    // SAFETY: termios is plain data that tcgetattr fills in for this terminal's master.
+    let mut modes: libc::termios = unsafe { std::mem::zeroed() };
+    if unsafe { libc::tcgetattr(master, &mut modes) } != 0 {
+        return None;
+    }
+    Some(modes.c_lflag & libc::ECHO == 0 && modes.c_lflag & libc::ICANON != 0)
+}
+
+#[cfg(not(unix))]
+fn hides_input(_master: &dyn MasterPty) -> Option<bool> {
+    None
+}
+
 fn pty_size(cols: u16, rows: u16, pixel_width: u16, pixel_height: u16) -> PtySize {
     let cols = cols.max(2);
     let rows = rows.max(2);
@@ -837,6 +855,27 @@ impl Terminals {
         let terminal = self.get(id)?;
         let screen = lock(&terminal.screen);
         Ok(screen.tail_lines(tail_lines.clamp(1, SCROLLBACK_LINES)))
+    }
+
+    /// What runs in a terminal at this moment, and whether it hides what is typed, as JSON.
+    pub(crate) fn now(&self, id: &str) -> Result<String, HostError> {
+        let terminal = self.get(id)?;
+        let job = terminal.pid.and_then(detect::foreground_job);
+        // At its prompt the shell itself is in front.
+        let running = job.filter(|job| Some(job.process_group_id) != terminal.pid);
+        let program = running
+            .as_ref()
+            .and_then(|job| job.processes.first())
+            .map(|process| process.name.clone());
+        let hides_input = hides_input(&**lock(&terminal.master));
+        let info = terminal.info(false);
+        Ok(serde_json::json!({
+            "busy": running.is_some(),
+            "program": program,
+            "agent": info.agent,
+            "hidesInput": hides_input,
+        })
+        .to_string())
     }
 
     fn get(&self, id: &str) -> Result<Arc<Terminal>, HostError> {

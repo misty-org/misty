@@ -2,7 +2,7 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button, ErrorState, PaneLoading, SettingsRow } from "@misty-ui/desktop";
 import { pageWords, type PageRules, type RulePage } from "@misty/live/permissions/pageRules";
-import { useWindowSpace } from "../components/space-row/useWindowSpace";
+import { useWindowSpace } from "@features/spaces/components/space-row/useWindowSpace";
 import { ruleSides } from "./AgentRulesButton";
 import { PageRulesDialog } from "./PageRulesDialog";
 import { usePermits } from "./usePermits";

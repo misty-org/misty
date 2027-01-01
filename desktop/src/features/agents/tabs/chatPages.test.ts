@@ -40,6 +40,9 @@ import {
   resetAgentBrowser,
   useAgentBrowser,
 } from "@features/agents/agent-browser/agentBrowserStore";
+import { useAgentBrowserPip } from "@features/agents/agent-browser/agentBrowserPipStore";
+import { useSidePanel } from "@features/agents/context-panel/sidePanelStore";
+import { useAgentPages } from "@features/browser";
 import { useSessionRegistry, type AgentSession } from "@features/agents/sessions";
 import { agentTab, closeAgentTab, resetAgentTabs, sleepAgentTab, wakeAgentTab } from "./agentTabs";
 import { followChatPages, type ChatPageChange } from "./chatPages";
@@ -69,6 +72,9 @@ beforeEach(() => {
   resetAgentTabs();
   resetAgentBrowser();
   useSessionRegistry.setState({ sessionsById: {} });
+  useAgentBrowserPip.setState({ shown: {}, closed: {}, pinned: null, popped: null });
+  useAgentPages.setState({ chat: null, open: null, onScreen: false });
+  useSidePanel.setState({ tabs: [], activeTabId: null, panes: [], active: null, panelOpen: false });
   calls.list.length = 0;
   stop = followChatPages();
 });
@@ -92,6 +98,45 @@ it("shows a page an agent opens beside its chat, until the run is over", () => {
   opened("chat-page-3", { viewId: "agent-3", runId: "run-2" });
   expect(views()).toHaveLength(1);
   expect(views()[0]!.tabs).toHaveLength(3);
+});
+
+const show = (place: string) =>
+  calls.heard.get("misty://agent-page-show")!({
+    payload: {
+      tabId: "chat-page-1",
+      viewId: "agent-1",
+      conversationId: "chat-1",
+      runId: "run-1",
+      url: "https://example.com/",
+      place,
+    },
+  });
+const chat = () => useAgentBrowser.getState().chats["chat-1"]!;
+
+it("opens a page behind what the person looks at", () => {
+  useAgentBrowserPip.getState().chatShown("chat-1");
+  opened("chat-page-1");
+  expect(chat().expanded).toBe(false);
+  expect(useSidePanel.getState().panes).toEqual([]);
+  expect(useAgentPages.getState().chat).toBeNull();
+});
+
+it("shows a page where the agent is told to, and moves only the window with its chat", () => {
+  opened("chat-page-1");
+  opened("chat-page-2", { viewId: "agent-2" });
+  show("chat");
+  expect(chat()).toMatchObject({ expanded: true, views: [{ shownScope: "chat-page-1" }] });
+  expect(useSidePanel.getState().panes).toEqual([]);
+  useAgentBrowserPip.getState().chatShown("chat-1");
+  show("chat");
+  expect(useSidePanel.getState().active).toBe("browser");
+  show("browser");
+  expect(useAgentPages.getState().chat).toBe("chat-1");
+  show("float");
+  expect(useAgentBrowserPip.getState().pinned).toEqual({
+    conversationId: "chat-1",
+    scope: "chat-page-1",
+  });
 });
 
 it("wakes a page as the chat's own, never with the person's sign-ins", async () => {

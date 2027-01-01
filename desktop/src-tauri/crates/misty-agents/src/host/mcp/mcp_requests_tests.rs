@@ -59,6 +59,12 @@ fn every_field_a_plain_tool_takes_reaches_the_server() {
         ("teams.label_manage", "labelId"),
         ("teams.task_move", "columnId"),
         ("teams.task_move", "afterTaskId"),
+        ("spaces.thread_follow", "op"),
+        ("teams.inbox_archive", "all"),
+        // The page's permissions look at it first. The server finds the message's real Space by itself.
+        ("me.scheduled_update", "spaceId"),
+        ("me.scheduled_delete", "spaceId"),
+        ("me.scheduled_send_now", "spaceId"),
     ]
     .into();
     let tools = plain_tools();

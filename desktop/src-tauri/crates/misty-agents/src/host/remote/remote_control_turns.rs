@@ -591,7 +591,7 @@ impl RemoteControl {
             Some(&card),
         );
         let mut mcp_config = mcp_port
-            .map(|port| HostMcpServer::mcp_config_for_bot(port, &mcp_run_token))
+            .map(|port| HostMcpServer::mcp_config_for(port, &mcp_run_token))
             .unwrap_or(Value::Null);
         if !resolved_extensions.mcp_servers.is_empty() {
             if !mcp_config.is_object() {

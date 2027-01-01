@@ -193,6 +193,7 @@ pub(super) fn is_one_change(action: HostAction) -> bool {
     matches!(
         action,
         HostAction::CalendarChange
+            | HostAction::SpaceStep(_)
             | HostAction::Team(
                 Team::Create
                     | Team::Update
@@ -328,6 +329,7 @@ pub(super) fn ask(action: HostAction, args: &Value) -> Option<Ask> {
 
         HostAction::Team(action) => return team(action, args),
         HostAction::ExtraServer(action) => return extra(action, args),
+        HostAction::SpaceStep(step) => super::space::ask(step, args),
         _ => return None,
     })
 }

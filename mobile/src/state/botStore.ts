@@ -440,8 +440,9 @@ export const useBots = create<BotStore>()(
         answerQuestion: async (questionId, decision) => {
           const { questions, waiting, bots } = get();
           const question = questions.find((item) => item.id === questionId) ?? waiting.find((item) => item.question?.id === questionId)?.question;
-          // "Always" is a power of the Bot, so it goes on its signed card. The answer alone would only cover this job.
-          if (decision === "allowed_always") {
+          // "Always" is a power of a Bot, so it goes on its signed card. The answer alone would only cover this job. For
+          // another agent the computer that asked keeps it in the person's permit.
+          if (decision === "allowed_always" && question?.bot_id !== "") {
             const bot = bots.find((item) => item.id === question?.bot_id);
             if (!question || !bot) throw new Error("This Bot isn’t loaded yet, so Misty can’t change what it may always do. Try again, or allow it once.");
             const card = cardAfterAlways(bot.card, question);

@@ -173,6 +173,11 @@ fn parse(args: &[String]) -> Result<Command, String> {
     })
 }
 
+/// The commands of `misty` about this computer and the owner's own chats on it.
+pub fn about_this_computer(words: &[OsString]) -> i32 {
+    cli_tools::run(words)
+}
+
 pub fn run(args: &[OsString]) -> i32 {
     let args = match texts(args) {
         Ok(args) => args,

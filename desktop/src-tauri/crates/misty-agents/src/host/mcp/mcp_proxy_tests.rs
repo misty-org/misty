@@ -49,6 +49,7 @@ fn run(token: &str) -> HostMcpRun {
 
 async fn listening(server: &Arc<HostMcpServer>) -> (McpProxy, String) {
     let proxy = McpProxy::default();
+    server.take_commands();
     proxy.attach_host_server(Arc::clone(server));
     let port = proxy.port(0).await.unwrap();
     (proxy, format!("http://127.0.0.1:{port}/mcp"))
@@ -133,7 +134,7 @@ async fn open_session(url: &str, token: &str) -> String {
 fn tool_call(id: u32) -> Value {
     json!({
         "jsonrpc": "2.0", "id": id, "method": "tools/call",
-        "params": { "name": "permissions_read", "arguments": {} }
+        "params": { "name": "misty", "arguments": { "run": "permissions read" } }
     })
 }
 
@@ -289,23 +290,17 @@ async fn one_run_cannot_use_the_session_of_another() {
         Method::POST,
         Some("host-run-tok-2"),
         Some(&first),
-        json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/list", "params": {} }),
+        json!({
+            "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+            "params": { "name": "misty", "arguments": { "run": "help" } }
+        }),
     )
     .await;
-    let names: Vec<String> = listed
-        .body
-        .iter()
-        .flat_map(|body| {
-            body["result"]["tools"]
-                .as_array()
-                .cloned()
-                .unwrap_or_default()
-        })
-        .map(|tool| tool["name"].as_str().unwrap().to_owned())
-        .collect();
+    let body = listed.body.unwrap();
+    let help = body["result"]["content"][0]["text"].as_str().unwrap();
     assert!(
-        names.iter().all(|name| name == "permissions_read"),
-        "the caller's own token decides, not the session: {names:?}"
+        help.contains("misty permissions: read") && !help.contains("misty spaces:"),
+        "the caller's own token decides, not the session: {help}"
     );
 }
 

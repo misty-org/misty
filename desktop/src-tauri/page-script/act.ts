@@ -2,9 +2,9 @@
 import { activeOf, attr, every, fits, hitAt, up } from "./dom";
 import { P, S } from "./page";
 
-const fail = (error: string): any => ({ ok: false, error });
+export const fail = (error: string): any => ({ ok: false, error });
 
-const contains = (el, node) => {
+export const contains = (el, node) => {
   for (let current = node; current; current = current.parentNode || current.host)
     if (current === el) return true;
   return false;
@@ -59,7 +59,7 @@ const named = (label: string) => {
 };
 
 /** What a click or typing names. A selector that is no selector is read as a label. */
-const target = (args) => {
+export const target = (args) => {
   const selector = String(args.selector ?? "").trim();
   const label = String(args.label ?? "").trim();
   if (!selector) return named(label);
@@ -74,7 +74,7 @@ const target = (args) => {
         : picked;
 };
 
-const usable = (el) => {
+export const usable = (el) => {
   if (P.hidden(el)) return fail(`${P.describe(el)} is hidden.`);
   for (let node = el; node; node = up(node))
     if (fits(node, ":disabled,[aria-disabled=true]"))
@@ -82,8 +82,8 @@ const usable = (el) => {
   return null;
 };
 
-const FRAME = "iframe,frame,object,embed";
-const IN_A_FRAME =
+export const FRAME = "iframe,frame,object,embed";
+export const IN_A_FRAME =
   "That is a frame with a page of its own. Use a control inside it, by its ref from browser_snapshot.";
 
 /** Places on an element to click, its middle first. */
@@ -130,7 +130,7 @@ P.framePoint = (frame, x: number, y: number) => {
 };
 
 /** Brings an element into view and finds a point on it that gets the click, or says why none does. */
-const reach = (el): any => {
+export const reach = (el): any => {
   const view = el.ownerDocument.defaultView;
   const outside = (box) =>
     box.top < 0 || box.left < 0 || box.bottom > view.innerHeight || box.right > view.innerWidth;
@@ -209,7 +209,7 @@ const forLock = (el, action: string) => {
     hasElementIdentity: true,
   };
 };
-const lockTargets = (reached, action: string) => {
+export const lockTargets = (reached, action: string) => {
   const found = new Set<any>(reached);
   for (const el of reached)
     for (let root = el.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode())
@@ -230,9 +230,14 @@ P.prepareClick = (args) => {
     return fail("Choose from this list with browser_type, with the option as its text.");
   const point = reach(el);
   if (!point.ok) return point;
+  return judged(el, point);
+};
+
+/** What a click at a point would do to an element there. */
+export const judged = (el, point): any => {
   const reached = P.reached(el, point.hit);
   if (reached.some((each) => fits(each, "input[type=file]")))
-    return fail("Choosing a file on a website is for the person.");
+    return fail("Choose a file on a website with browser_upload.");
   return {
     ok: true,
     x: point.x,
@@ -244,7 +249,7 @@ P.prepareClick = (args) => {
 };
 
 /** The real field in a box that wraps one, such as a list you can type in. */
-const fieldIn = (el) =>
+export const fieldIn = (el) =>
   P.editable(el) || el.tagName === "SELECT" || el.tagName === "INPUT"
     ? el
     : (el.querySelector(

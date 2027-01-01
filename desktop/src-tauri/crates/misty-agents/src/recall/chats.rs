@@ -5,6 +5,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
 
 use super::*;
+use crate::tools::command_line;
 
 /// The newest turns that are looked through. What is older, Misty's own memory still knows.
 const MOST_TURNS: i64 = 300;
@@ -104,6 +105,8 @@ struct SavedStep {
     kind: Option<String>,
     name: Option<String>,
     server: Option<String>,
+    input: Option<serde_json::Value>,
+    command: Option<String>,
 }
 
 /// What may be recalled of a turn.
@@ -140,12 +143,17 @@ pub(super) fn said_in(document: &str) -> Option<Said> {
             step.name.unwrap_or_default(),
             step.server.unwrap_or_default(),
         );
+        let mut areas = Vec::new();
         match step.r#type.as_deref() {
             Some("search") => said.outside |= step.kind.as_deref() == Some("web"),
             Some("tool") => {
                 let own = name.strip_prefix("mcp__misty__");
-                if server == "misty" || own.is_some() {
-                    let tool = own.unwrap_or(&name);
+                let tool = own.unwrap_or(&name);
+                if (server == "misty" || own.is_some()) && tool == "misty" {
+                    let run = step.input.as_ref().and_then(|input| input["run"].as_str());
+                    // Without its command nobody can say what it read.
+                    areas = run.map_or_else(|| vec![None], command_line::areas_typed);
+                } else if server == "misty" || own.is_some() {
                     let domain = tool.split(['.', '_']).find(|part| !part.is_empty());
                     private |= domain.is_some_and(|domain| SPACE_DOMAINS.contains(&domain));
                     said.outside |= domain == Some("browser");
@@ -154,7 +162,14 @@ pub(super) fn said_in(document: &str) -> Option<Said> {
                         !server.is_empty() || name.starts_with("mcp__") || name.starts_with("Web");
                 }
             }
+            Some("command") => {
+                areas = command_line::areas_in(&step.command.unwrap_or_default());
+            }
             _ => {}
+        }
+        for area in areas {
+            private |= area.is_none_or(|area| SPACE_DOMAINS.contains(&area));
+            said.outside |= area.is_none_or(|area| area == "browser");
         }
     }
     if private {

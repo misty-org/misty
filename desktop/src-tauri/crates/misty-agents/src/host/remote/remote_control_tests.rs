@@ -1567,9 +1567,9 @@ _, sid = rpc(0, "initialize", {
     "capabilities": {},
     "clientInfo": {"name": "fake-claude", "version": "1.0"},
 })
-res_perm, _ = rpc(1, "tools/call", {"name": "permissions_read", "arguments": {"page": "my_work"}}, sid)
-res_read, _ = rpc(2, "tools/call", {"name": "files_read", "arguments": {"path": "hello.txt"}}, sid)
-res_win, _ = rpc(3, "tools/call", {"name": "app_navigate", "arguments": {"page": "work"}}, sid)
+res_perm, _ = rpc(1, "tools/call", {"name": "misty", "arguments": {"run": "permissions read --page my_work --json"}}, sid)
+res_read, _ = rpc(2, "tools/call", {"name": "misty", "arguments": {"run": "files read hello.txt --json"}}, sid)
+res_win, _ = rpc(3, "tools/call", {"name": "misty", "arguments": {"run": "app navigate build --json"}}, sid)
 with open(out_dir + "/mcp_calls.part", "w") as f:
     json.dump({
         "permissions_read": res_perm,
@@ -1648,6 +1648,7 @@ cat > /dev/null
     let (remote, _settings, clients) =
         device_fixture(dir.path(), &runtime, &api_base, "paired-account");
     let (tx, _rx) = mpsc::unbounded_channel();
+    runtime.block_on(async { remote.mcp_server.take_commands() });
     remote.realtime.set_test_outgoing(tx);
     remote.set_device_id(Some("dev-computer".to_owned()));
     remote
@@ -1741,23 +1742,33 @@ cat > /dev/null
         mcp_calls["permissions_read"]["result"]["isError"], false,
         "permissions_read failed: {mcp_calls}"
     );
-    let files_read = &mcp_calls["files_read"]["result"];
+    let said = |call: &str| {
+        let text = mcp_calls[call]["result"]["content"][0]["text"].as_str();
+        serde_json::from_str::<Value>(text.unwrap_or("")).unwrap_or_default()
+    };
+    let files_read = said("files_read");
     assert_eq!(
-        files_read["isError"], false,
+        files_read["ok"], true,
         "files_read on HostMcpServer failed with window closed: {mcp_calls}"
     );
     assert!(
-        files_read["structuredContent"]["content"]
+        files_read["result"]["content"]
             .as_str()
             .unwrap_or("")
             .contains("hello-from-closed-window"),
         "files_read did not return file content: {files_read}"
     );
 
-    let app_nav = &mcp_calls["app_navigate"]["result"];
-    assert_eq!(app_nav["isError"], true);
-    assert_eq!(app_nav["structuredContent"]["status"], "unavailable");
-    assert_eq!(app_nav["content"][0]["text"], WINDOW_CLOSED_MESSAGE);
+    assert_eq!(mcp_calls["app_navigate"]["result"]["isError"], true);
+    let app_nav = said("app_navigate");
+    assert_eq!(app_nav["ok"], false);
+    assert!(
+        app_nav["error"]["message"]
+            .as_str()
+            .unwrap_or("")
+            .contains(WINDOW_CLOSED_MESSAGE),
+        "{app_nav}"
+    );
 
     // 4. Persisted Stop blocks any further wake for this family!
     remote

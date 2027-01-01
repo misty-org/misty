@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useCachedResource } from "@api/cache/cachedResource";
+import { setCachedResource, useCachedResource } from "@api/cache/cachedResource";
 import { invoke } from "@api/native/invoke";
 
 export interface EngineSettings {
@@ -19,7 +19,7 @@ export const binKey = (engine: string) =>
 
 const ENGINE_SETTINGS_KEY = "engine-config/settings";
 
-const engineSettingsAPI = {
+export const engineSettingsAPI = {
   get: () => invoke<EngineSettings>("engine_settings_get"),
   async update(change: (settings: EngineSettings) => EngineSettings): Promise<EngineSettings> {
     const next = change(await invoke<EngineSettings>("engine_settings_get"));
@@ -28,21 +28,27 @@ const engineSettingsAPI = {
   },
 };
 
+/** Changes the saved settings, and shows it wherever they are open. */
+export async function changeEngineSettings(change: (settings: EngineSettings) => EngineSettings) {
+  const next = await engineSettingsAPI.update(change);
+  setCachedResource(ENGINE_SETTINGS_KEY, next, "device");
+  return next;
+}
+
 export function useEngineSettings() {
   const resource = useCachedResource(ENGINE_SETTINGS_KEY, engineSettingsAPI.get, {
     persist: "device",
   });
-  const { set } = resource;
   const save = useCallback(
     async (change: (settings: EngineSettings) => EngineSettings): Promise<string | null> => {
       try {
-        set(await engineSettingsAPI.update(change));
+        await changeEngineSettings(change);
         return null;
       } catch (error) {
         return error instanceof Error ? error.message : String(error);
       }
     },
-    [set],
+    [],
   );
   const loadError =
     !resource.data && !resource.loading && resource.error

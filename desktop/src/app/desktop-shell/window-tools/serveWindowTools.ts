@@ -4,7 +4,7 @@ import { LocalToolRejected } from "@features/agents";
 import { WINDOW_ACTIONS, type WindowAction } from "@misty/agent-kit/tools/windowActionsGenerated";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { checkWindowOwner } from "./windowOwner";
-import { windowTools, type Here } from "./windowTools";
+import { windowTools, type Shown } from "./windowTools";
 
 interface Asked {
   id: string;
@@ -39,7 +39,7 @@ function offeredTools() {
   }));
 }
 
-async function answer(asked: Asked, here: Here, cancelled: () => boolean): Promise<Answer> {
+async function answer(asked: Asked, here: Shown, cancelled: () => boolean): Promise<Answer> {
   const { action, ...input } = asked.input;
   const name = `${asked.name.replace("app.misty.", "")}.${String(action)}`;
   if (!Object.hasOwn(windowTools, name))
@@ -52,14 +52,19 @@ async function answer(asked: Asked, here: Here, cancelled: () => boolean): Promi
       : { state: "uncertain", message: messageOf(error) };
   }
   try {
-    return reply(JSON.stringify(await windowTools[name as WindowAction](input, here), null, 2));
+    const answered = await windowTools[name as WindowAction](input, {
+      ...here,
+      runId: asked.run_id,
+      cancelled,
+    });
+    return reply(JSON.stringify(answered, null, 2));
   } catch (error) {
     return reply(messageOf(error), true);
   }
 }
 
 /** Lets this computer's agents use this window, until the returned function is called. */
-export function serveWindowTools(here: () => Here): () => void {
+export function serveWindowTools(here: () => Shown): () => void {
   if (!hasTauriInternals()) return () => undefined;
   let stopped = false;
   const running = new Set<string>();

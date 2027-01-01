@@ -152,6 +152,7 @@ async fn carry_out(ask: &str) -> Result<String, String> {
             open_web,
             folder,
             chat,
+            line,
         } => {
             let answer = if chat.is_empty() {
                 let step = bot_pages::Step {
@@ -173,6 +174,8 @@ async fn carry_out(ask: &str) -> Result<String, String> {
                     action,
                     arguments,
                     folder,
+                    // Without it nothing is bought unasked.
+                    line: serde_json::from_value(line).ok(),
                 };
                 chat_pages::run(&app, step).await
             };

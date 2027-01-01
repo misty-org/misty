@@ -10,6 +10,13 @@ use tauri::Manager;
 mod keys;
 use keys::{key, mouse};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::browser) enum Click {
+    Once,
+    Twice,
+    Right,
+}
+
 impl AgentPage {
     fn locked(&self) -> bool {
         self.app()
@@ -60,10 +67,84 @@ impl AgentPage {
         self.send("Input.dispatchMouseEvent", vec![moved]).await
     }
 
-    pub(in crate::browser) async fn click(&self, x: f64, y: f64) -> Result<(), String> {
-        let press = mouse("mousePressed", x, y, "left", 1, 1);
-        let release = mouse("mouseReleased", x, y, "left", 0, 1);
-        self.send("Input.dispatchMouseEvent", vec![press, release])
+    pub(in crate::browser) async fn click(&self, x: f64, y: f64, how: Click) -> Result<(), String> {
+        let (button, held, times) = match how {
+            Click::Once => ("left", 1, 1),
+            Click::Twice => ("left", 1, 2),
+            Click::Right => ("right", 2, 1),
+        };
+        let events = (1..=times)
+            .flat_map(|count| {
+                [
+                    mouse("mousePressed", x, y, button, held, count),
+                    mouse("mouseReleased", x, y, button, 0, count),
+                ]
+            })
+            .collect();
+        self.send("Input.dispatchMouseEvent", events).await
+    }
+
+    /// Presses or releases one button at a point.
+    pub(in crate::browser) async fn button(
+        &self,
+        (x, y): (f64, f64),
+        button: &str,
+        down: bool,
+    ) -> Result<(), String> {
+        let held = match button {
+            "right" => 2,
+            "middle" => 4,
+            _ => 1,
+        };
+        let event = if down {
+            mouse("mousePressed", x, y, button, held, 1)
+        } else {
+            mouse("mouseReleased", x, y, button, 0, 1)
+        };
+        self.send("Input.dispatchMouseEvent", vec![event]).await
+    }
+
+    pub(in crate::browser) async fn wheel(
+        &self,
+        (x, y): (f64, f64),
+        (across, down): (f64, f64),
+    ) -> Result<(), String> {
+        let mut turned = mouse("mouseWheel", x, y, "none", 0, 0);
+        turned["deltaX"] = json!(across);
+        turned["deltaY"] = json!(down);
+        self.send("Input.dispatchMouseEvent", vec![turned]).await
+    }
+
+    /// Takes hold at one point and lets go at another, in steps small enough for a page to follow.
+    pub(in crate::browser) async fn drag(
+        &self,
+        from: (f64, f64),
+        to: (f64, f64),
+    ) -> Result<(), String> {
+        const STEPS: u32 = 12;
+        self.button(from, "left", true).await?;
+        let mut moved = Ok(());
+        for step in 1..=STEPS {
+            let part = f64::from(step) / f64::from(STEPS);
+            let (x, y) = (
+                from.0 + (to.0 - from.0) * part,
+                from.1 + (to.1 - from.1) * part,
+            );
+            let event = mouse("mouseMoved", x, y, "left", 1, 0);
+            moved = self.send("Input.dispatchMouseEvent", vec![event]).await;
+            if moved.is_err() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(16)).await;
+        }
+        // The button never stays down, whatever went wrong on the way.
+        let released = self.button(to, "left", false).await;
+        moved.and(released)
+    }
+
+    /// Puts text where the cursor is.
+    pub(in crate::browser) async fn insert(&self, text: &str) -> Result<(), String> {
+        self.send("Input.insertText", vec![json!({ "text": text })])
             .await
     }
 

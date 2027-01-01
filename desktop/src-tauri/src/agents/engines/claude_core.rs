@@ -44,11 +44,9 @@ fn claude_verdict(mode: ModeKind, planning: bool, ask: &GateAsk, roots: &[PathBu
     }
 }
 
+/// Misty is one tool, and it judges each command it is given itself.
 pub(crate) fn is_misty_wire_name(wire: &str) -> bool {
-    matches!(wire, "tool_search" | "tool_call")
-        || misty_agents::tools::catalog()
-            .iter()
-            .any(|spec| format!("{}_{}", spec.domain, spec.action) == wire)
+    wire == "misty"
 }
 
 pub(crate) fn names_misty_tool(tool: &str) -> bool {

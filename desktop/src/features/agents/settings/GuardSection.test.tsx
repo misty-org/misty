@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 const openWork = async (count: string) =>
-  fireEvent.click(await screen.findByRole("button", { name: `Your work · ${count} on` }));
+  fireEvent.click(await screen.findByRole("button", { name: `Your work, ${count} on` }));
 
 test("a switch turns a rule off, and the page shows what is saved", async () => {
   render(<GuardSection />);
@@ -34,7 +34,7 @@ test("a switch turns a rule off, and the page shows what is saved", async () => 
   mocks.list.mockResolvedValue(rules(false));
   fireEvent.click(screen.getByRole("switch", { name: "Reset the project" }));
   await waitFor(() => expect(mocks.set).toHaveBeenCalledWith("work/git-reset-hard", false));
-  await screen.findByRole("button", { name: "Your work · 0 of 2 on" });
+  await screen.findByRole("button", { name: "Your work, 0 of 2 on" });
 });
 
 test("a rule that is off in the person's own nah shows off and can't be switched here", async () => {

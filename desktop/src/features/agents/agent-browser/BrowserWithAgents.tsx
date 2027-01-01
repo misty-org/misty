@@ -10,7 +10,6 @@ import { useSessionRegistry } from "@features/agents/sessions";
 import { agentTab, closeAgentTab } from "@features/agents/tabs/agentTabs";
 import { AgentBrowser } from "./AgentBrowser";
 import { AgentTabIcon, agentTabLabel } from "./AgentBrowserTabs";
-import { useAgentBrowserPip } from "./agentBrowserPipStore";
 import { showView, showViewTab, useAgentBrowser, type AgentBrowserView } from "./agentBrowserStore";
 
 /** The site alone. The rest of an address can hold a sign-in's secrets. */
@@ -28,21 +27,29 @@ interface AgentPageRow {
   view: AgentBrowserView;
 }
 
-/** Every page open for the chats that have no toolkit: Buddy's, and those beside Browser and Files. */
+/**
+ * Every page open for the chats that have no toolkit: Buddy's, and those beside Browser and Files. Another chat's are here
+ * while they were asked for.
+ */
 function useAgentPageRows(): AgentPageRow[] {
   const account = useAgentAccountId();
   const sessions = useSessionRegistry((state) => state.sessionsById);
   const chats = useAgentBrowser((state) => state.chats);
+  const asked = useAgentPages((state) => state.chat);
   return useMemo(
     () =>
       Object.values(chats)
-        .filter((chat) => isPageWorkspace(sessions[chat.conversationId]?.workspaceId, account))
+        .filter(
+          (chat) =>
+            chat.conversationId === asked ||
+            isPageWorkspace(sessions[chat.conversationId]?.workspaceId, account),
+        )
         .flatMap((chat) =>
           chat.views.flatMap((view) =>
             view.tabs.map((scope) => ({ scope, chat: chat.conversationId, view })),
           ),
         ),
-    [account, chats, sessions],
+    [account, asked, chats, sessions],
   );
 }
 
@@ -85,11 +92,6 @@ export function BrowserPageWithAgents() {
   useEffect(() => {
     useAgentPages.setState({ open: scope ? { tabId: scope, view, title, site } : null });
   }, [scope, view, title, site]);
-  // It shows in full here, so it doesn't float over itself.
-  useEffect(() => {
-    const pip = useAgentBrowserPip.getState();
-    if (onScreen && scope && pip.target?.scope === scope) pip.close();
-  }, [onScreen, scope]);
   return (
     <BrowserPage
       agent={

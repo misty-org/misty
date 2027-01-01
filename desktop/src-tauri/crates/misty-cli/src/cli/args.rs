@@ -1,7 +1,11 @@
 use super::*;
 
 #[derive(Debug, Parser)]
-#[command(name = "misty", version, about)]
+#[command(
+    name = "misty",
+    version,
+    about = "Work on Misty's own code: set up a computer, run the server, run the checks, build and release"
+)]
 pub struct Cli {
     /// The folder that holds the misty checkouts. Defaults to the one around the current folder, else ~/misty-org.
     #[arg(long, global = true)]
@@ -9,6 +13,15 @@ pub struct Cli {
     /// Leave this out to be asked what to do, one step at a time.
     #[command(subcommand)]
     pub(super) command: Option<Command>,
+}
+
+/// Reads the words after `called`, which is `misty dev` or `misty` itself. A mistake or --help ends the program.
+pub fn read(called: &'static str, words: &[OsString]) -> Cli {
+    let first = std::iter::once(OsString::from("misty"));
+    let matches = Cli::command()
+        .bin_name(called)
+        .get_matches_from(first.chain(words.iter().cloned()));
+    Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit())
 }
 
 #[derive(Debug, Subcommand)]

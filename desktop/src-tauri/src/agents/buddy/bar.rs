@@ -811,7 +811,11 @@ pub(crate) fn on_bridge_event(run_id: &str, event: &Value) {
             }
             "tool.started" => {
                 let tool = event["toolName"].as_str().unwrap_or("tool");
-                let label = friendly_tool_label(tool);
+                let run = event["args"]["run"].as_str();
+                let label = match run.and_then(misty_agents::tools::command_line::first_action) {
+                    Some(action) => friendly_tool_label(&action),
+                    None => friendly_tool_label(tool),
+                };
                 held.active_tool = Some(tool.to_string());
                 held.status = label.clone();
                 next_mood = Some((CompanionMood::Working, Some(label)));

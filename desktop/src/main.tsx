@@ -39,6 +39,8 @@ if (view === "cursor") {
   void import("./app/overlay/AnnotationsWindow");
 } else if (view === "rich-card") {
   void import("./app/overlay/RichCardWindow");
+} else if (view === "page-picture") {
+  void import("./app/overlay/PagePictureWindow");
 } else if (requireDesktopHost()) {
   startDesktop();
 }

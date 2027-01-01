@@ -29,14 +29,6 @@ type SettingSearchEntry = Pick<
 export const settingSearchEntries: SettingSearchEntry[] = [
   ...settingDefinitions,
   {
-    id: "agents.payments.ask",
-    label: "Ask before paying",
-    page: "agents-permissions",
-    owner: "device",
-    platforms: ["desktop"],
-    keywords: ["payments", "buy", "purchase", "approve"],
-  },
-  {
     id: "app.worktrees.agent_policy",
     label: "Agent worktree creation",
     page: "worktrees",

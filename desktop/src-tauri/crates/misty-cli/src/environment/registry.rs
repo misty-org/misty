@@ -95,25 +95,28 @@ pub(super) const RETIRED: &[&str] = &[
 ];
 
 pub(super) const REQUIRED: &[(&str, &str)] = &[
-    ("CLOUDFLARE_API_TOKEN", "misty env set CLOUDFLARE_API_TOKEN"),
+    (
+        "CLOUDFLARE_API_TOKEN",
+        "misty dev env set CLOUDFLARE_API_TOKEN",
+    ),
     (
         "CLOUDFLARE_TUNNEL_TOKEN",
-        "misty setup cloudflare --hostname <api hostname> --apply",
+        "misty dev setup cloudflare --hostname <api hostname> --apply",
     ),
     (
         "R2_ACCESS_KEY",
-        "misty setup cloudflare --apply makes the development bucket",
+        "misty dev setup cloudflare --apply makes the development bucket",
     ),
     (
         "R2_SECRET_KEY",
-        "misty setup cloudflare --apply makes the development bucket",
+        "misty dev setup cloudflare --apply makes the development bucket",
     ),
-    ("DB_PASSWORD", "misty setup server makes it"),
-    ("DB_MIGRATION_PASSWORD", "misty setup server makes it"),
-    ("LIVEKIT_API_SECRET", "misty setup server makes it"),
+    ("DB_PASSWORD", "misty dev setup server makes it"),
+    ("DB_MIGRATION_PASSWORD", "misty dev setup server makes it"),
+    ("LIVEKIT_API_SECRET", "misty dev setup server makes it"),
     (
         "MISTY_OPERATOR_TOKEN",
-        "misty setup server makes it, or moves it from runtime.env",
+        "misty dev setup server makes it, or moves it from runtime.env",
     ),
 ];
 
@@ -230,12 +233,12 @@ pub const PROVIDER_SETTINGS: &[(&str, Need, &str)] = &[
     (
         "R2_ENDPOINT",
         Need::Development,
-        "misty setup cloudflare --apply makes the development bucket",
+        "misty dev setup cloudflare --apply makes the development bucket",
     ),
     (
         "R2_BUCKET",
         Need::Development,
-        "misty setup cloudflare --apply makes the development bucket",
+        "misty dev setup cloudflare --apply makes the development bucket",
     ),
 ];
 
@@ -367,7 +370,7 @@ pub(super) const REMOVED: &[(&str, &str)] = &[
     ),
     (
         "MISTY_CLOUDFLARE_TUNNEL_NAME",
-        "the tunnel is named after the hostname; misty setup cloudflare --tunnel-name picks another",
+        "the tunnel is named after the hostname; misty dev setup cloudflare --tunnel-name picks another",
     ),
     ("MISTY_ENVIRONMENT", "Compose sets it"),
     ("MISTY_INSTANCE_NAME", "nothing reads it"),
@@ -418,11 +421,11 @@ pub(super) const REMOVED_IN_SHELL: [&str; 3] =
 pub(super) const LEFTOVER_FILES: [(&str, &str); 9] = [
     (
         "runtime.env",
-        "nothing reads it: MISTY_OPERATOR_TOKEN lives in misty.env and the rest goes in misty.conf [server] or in its provider's file (misty setup server moves them); delete it",
+        "nothing reads it: MISTY_OPERATOR_TOKEN lives in misty.env and the rest goes in misty.conf [server] or in its provider's file (misty dev setup server moves them); delete it",
     ),
     (
         "compose.env",
-        "nothing reads it: MISTY_API_IMAGE and MISTY_TOOLS_IMAGE go in misty.conf [server] (misty setup server moves them); delete it",
+        "nothing reads it: MISTY_API_IMAGE and MISTY_TOOLS_IMAGE go in misty.conf [server] (misty dev setup server moves them); delete it",
     ),
     ("core.env", "nothing reads it; delete it"),
     ("crypto/documents.env", "nothing reads it; delete it"),

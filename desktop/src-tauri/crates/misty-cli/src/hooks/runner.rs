@@ -185,14 +185,14 @@ fn stream(directory: &Path, command: &CommandSpec, name: &str, output: &Arc<Mute
 pub fn sequence(root: &Path, limit: u64, suites: &[&str]) -> Result<()> {
     let started = Instant::now();
     let over = || limit > 0 && started.elapsed().as_secs() >= limit;
-    let program = std::env::current_exe().context("could not find the misty binary")?;
+    let (program, before) = crate::myself::program()?;
     let mut unfinished = Vec::new();
     for &name in suites {
         if over() {
             unfinished.push(name);
             continue;
         }
-        let mut child = spawn_suite(&program, root, name)?;
+        let mut child = spawn_suite(&program, before, root, name)?;
         let status = loop {
             if let Some(status) = child.try_wait()? {
                 break Some(status);
@@ -219,9 +219,12 @@ pub fn sequence(root: &Path, limit: u64, suites: &[&str]) -> Result<()> {
     Ok(())
 }
 
-fn spawn_suite(program: &Path, root: &Path, name: &str) -> Result<Child> {
+fn spawn_suite(program: &Path, before: &[&str], root: &Path, name: &str) -> Result<Child> {
     let mut command = std::process::Command::new(program);
-    command.args(["hook", "run", name]).current_dir(root);
+    command
+        .args(before)
+        .args(["hook", "run", name])
+        .current_dir(root);
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

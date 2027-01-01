@@ -19,7 +19,7 @@ const ui = () =>
   render(
     <>
       <AgentSitesSection>
-        <p>Payments row</p>
+        <p>Another row</p>
       </AgentSitesSection>
       <NoticeViewport />
     </>,
@@ -36,9 +36,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AgentSitesSection", () => {
-  it("shows the payments row beside the blocked sites", async () => {
+  it("shows its other rows beside the blocked sites", async () => {
     ui();
-    expect(screen.getByText("Payments row")).toBeTruthy();
+    expect(screen.getByText("Another row")).toBeTruthy();
     await waitFor(() =>
       expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false),
     );

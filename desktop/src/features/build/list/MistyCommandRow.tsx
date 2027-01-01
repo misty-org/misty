@@ -16,7 +16,7 @@ interface MistyCommand {
 function about(command: MistyCommand): string {
   if (command.taken) return `${command.path} is something else, so Misty can't add its command.`;
   if (!command.installed) {
-    return "Start, list, follow and resume your chats from a terminal. It works only for you, on this computer.";
+    return "Start, list, follow and resume your chats from a terminal, and run Misty's own code with misty dev.";
   }
   if (command.other) {
     return `Added as ${command.path}, but your terminal finds ${command.other} first.`;

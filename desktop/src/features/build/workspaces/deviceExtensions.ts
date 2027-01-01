@@ -94,8 +94,34 @@ function shownUrl(url: string | null | undefined) {
   return origin + pathname;
 }
 
+/** What the ID of a listed extension stands for, with everything around it. */
+export async function findExtension(id: string) {
+  const hub = await readHub();
+  const handles = await Promise.all(hub.items.map((item) => handleOf(item.id)));
+  const item = hub.items[handles.indexOf(id)];
+  return item && { hub, item };
+}
+
+/** The newer version of what an extension came from, as it was last looked for. */
+export const updateOf = ({ id }: ExtensionItem) =>
+  Object.values(updates).find((repo) => repo.extensions.some((extension) => extension.id === id));
+
+/** Says which agents may use an extension, all at once. */
+export async function setExtensionAgents(
+  { hub, item }: { hub: Hub; item: ExtensionItem },
+  engines: string[],
+) {
+  await saveExtensionInstall({
+    extensionId: item.id,
+    installed: hub.installedIds.includes(item.id),
+    engines,
+    bots: item.enabledBots,
+  });
+  extensionsChanged.run();
+}
+
 /** The item without what it can do here and without any path on this computer. */
-async function listed(hub: Hub, item: Hub["items"][number]): Promise<ListedExtension> {
+export async function listed(hub: Hub, item: Hub["items"][number]): Promise<ListedExtension> {
   const { onPrimaryAction: _open, onUpdate: _update, onUninstall, ...told } = item;
   const server = serverOf(hub, item);
   const local = Boolean(server) || isLocalSkill(item);
@@ -147,11 +173,10 @@ export const extensionAnswers: {
     };
   },
   "extensions.change": async (_owner, { id, change }) => {
-    const hub = await readHub();
-    const handles = await Promise.all(hub.items.map((item) => handleOf(item.id)));
-    const item = hub.items[handles.indexOf(id)];
-    if (!item || item.builtin)
+    const found = await findExtension(id);
+    if (!found || found.item.builtin)
       throw new Refused("That computer doesn’t have this extension anymore.");
+    const { hub, item } = found;
     const binding = { engines: item.enabledEngines, bots: item.enabledBots };
     const save = (installed: boolean, uses = binding) =>
       saveExtensionInstall({ extensionId: item.id, installed, ...uses });
@@ -160,9 +185,7 @@ export const extensionAnswers: {
       if (!server?.writable) throw new Refused("This server can only be changed in its own file.");
       await mcpAPI.setEnabled(server, change.config);
     } else if ("updated" in change) {
-      const repo = Object.values(updates).find((next) =>
-        next.extensions.some((extension) => extension.id === item.id),
-      );
+      const repo = updateOf(item);
       if (!repo) throw new Refused("There is no newer version of this anymore.");
       refuseBlocked(repo);
       await saveExtensionRepo(repo);

@@ -2,17 +2,19 @@
 
 use std::time::Duration;
 
+use misty_agents::tools::PageStep;
 use misty_cef::tab::{TabBounds, TabCreateSpec};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 use url::Url;
 
 use super::{
-    about, asks_sign_in, check, end_view, page_of, pages, profile, seen, told_closed, with, woken,
-    ChatPage, Step, CHANGED, CLOSED, TAB_PREFIX,
+    about, asks_sign_in, check, end_view, more, page_of, pages, profile, seen, told_closed, with,
+    woken, ChatPage, Step, CHANGED, CLOSED, TAB_PREFIX,
 };
 use crate::agents::run_control::local_tools::tools_window_label_of_run;
-use crate::browser::agent_pages::page::AgentPage;
+use crate::browser::agent_pages::page::{record, AgentPage};
+use crate::browser::agent_pages::page_agent::call;
 use crate::browser::bot_pages::open::{
     found_on, landed, results_on, search_address, search_words, sent_to, web_address, Landed,
     NOT_OPENED, NO_BROWSER,
@@ -36,6 +38,66 @@ const FIRST_WORDS: usize = 6_000;
 static MAKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub(super) async fn open(app: &AppHandle, step: &Step) -> Result<Value, String> {
+    let place = step.text("place");
+    if !matches!(place, "" | "chat" | "browser" | "float") {
+        return Err("Say where with place: chat, browser or float.".to_owned());
+    }
+    let answer = opened(app, step).await?;
+    let tab = answer["tabId"].as_str().unwrap_or("");
+    if !place.is_empty() {
+        if let Some(view) = live(app, tab)? {
+            more::shown_at(app, step, tab, &view, place);
+        }
+    }
+    Ok(answer)
+}
+
+/// Goes back or forward in a page's history, or loads it again.
+pub(super) async fn again(app: &AppHandle, step: &Step, action: PageStep) -> Result<Value, String> {
+    let (tab, _) = page_of(step)?;
+    let view = awake(app, step, &tab).await?;
+    super::refuse_while_taken(step)?;
+    let (entry, url) = match action {
+        PageStep::Back => view.in_history(-1).await?,
+        PageStep::Forward => view.in_history(1).await?,
+        _ => (0, view.url().map_err(|_| CLOSED.to_owned())?),
+    };
+    if let Some(why) = blocked(&url) {
+        return Err(why);
+    }
+    let token = uuid::Uuid::new_v4().to_string();
+    let before = view.url().map_err(|_| CLOSED.to_owned())?;
+    let marked = call(&view, "mark", json!({ "token": token })).await.is_ok();
+    if action == PageStep::Reload {
+        let fresh = step.arguments["force"] == true;
+        view.cdp("Page.reload", json!({ "ignoreCache": fresh }))
+            .await?;
+    } else {
+        view.cdp("Page.navigateToHistoryEntry", json!({ "entryId": entry }))
+            .await?;
+    }
+    if let Some(page) = pages().get_mut(&tab) {
+        page.clicked = None;
+    }
+    // A page that changes its own address stays the same document, which still has the mark.
+    for _ in 0..8 {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let now = call(&view, "waitCheck", json!({}))
+            .await
+            .unwrap_or_default();
+        let same = marked && now["mark"].as_str() == Some(token.as_str());
+        if same && view.url().is_ok_and(|now| now != before) {
+            return shown(step, &tab, &view, &url, Ok(Landed::Page)).await;
+        }
+        if !same && !now.is_null() {
+            break;
+        }
+    }
+    let landed = landed(&view, marked.then_some(token.as_str())).await;
+    shown(step, &tab, &view, &url, landed).await
+}
+
+async fn opened(app: &AppHandle, step: &Step) -> Result<Value, String> {
     let url = web_address(step.text("url"))?;
     if step.text("mode") == "my_sites" {
         return Err("Only a Bot has websites of its own. Leave out mode.".to_owned());
@@ -251,6 +313,9 @@ async fn shown(
 
 /// The page's view, when it doesn't sleep.
 fn live(app: &AppHandle, tab: &str) -> Result<Option<AgentPage>, String> {
+    if tab.starts_with(super::mine::PREFIX) {
+        return AgentPage::open(app, tab).map(Some);
+    }
     let view = pages().get(tab).ok_or(CLOSED)?.view.clone();
     if view.is_empty() {
         return Ok(None);
@@ -361,6 +426,11 @@ async fn made(app: &AppHandle, step: &Step, tab: &str, url: &Url) -> Result<Agen
     // Chromium takes a moment to list a page it just made.
     for _ in 0..20 {
         if let Ok(view) = AgentPage::open(app, &id) {
+            let recorded = view.clone();
+            tauri::async_runtime::spawn(async move {
+                // A page without a record of its console still works.
+                let _ = record::start(&recorded).await;
+            });
             return Ok(view);
         }
         tokio::time::sleep(Duration::from_millis(50)).await;

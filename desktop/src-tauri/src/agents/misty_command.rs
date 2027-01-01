@@ -42,7 +42,7 @@ fn folder() -> Result<PathBuf, String> {
 #[cfg(windows)]
 fn script(program: &Path) -> String {
     format!(
-        "@echo off\r\nrem Made by Misty\r\n\"{}\" host chats %*\r\n",
+        "@echo off\r\nrem Made by Misty\r\n\"{}\" misty %*\r\n",
         program.display()
     )
 }
@@ -50,9 +50,8 @@ fn script(program: &Path) -> String {
 /// Whether the file is one Misty made. Anything else under this name belongs to someone else.
 #[cfg(windows)]
 fn is_ours(path: &Path) -> bool {
-    std::fs::read_to_string(path).is_ok_and(|text| {
-        text.contains("rem Made by Misty") && text.contains("misty-agents.exe\" host chats")
-    })
+    std::fs::read_to_string(path)
+        .is_ok_and(|text| text.contains("rem Made by Misty") && text.contains("misty-agents.exe\""))
 }
 
 #[cfg(not(windows))]

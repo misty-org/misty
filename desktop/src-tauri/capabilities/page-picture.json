@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "page-picture",
+  "description": "The live picture of an agent's page in its own small window",
+  "webviews": ["misty-page-picture"],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "allow-browser-live-picture-start",
+    "allow-browser-live-picture-seen",
+    "allow-browser-live-picture-stop",
+    "allow-browser-live-picture-popped",
+    "allow-browser-live-picture-pop-in"
+  ]
+}

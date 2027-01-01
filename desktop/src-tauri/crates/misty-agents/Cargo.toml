@@ -22,6 +22,7 @@ daemon = [
     "dep:interprocess",
     "dep:jiff",
     "dep:md-5",
+    "dep:misty-cli",
     "dep:rmcp",
     "dep:rquickjs",
     "dep:rustls",
@@ -83,6 +84,8 @@ hmac = { version = "0.12", optional = true }
 interprocess = { version = "2.4.2", optional = true }
 jiff = { version = "0.2", optional = true }
 md-5 = { version = "0.10", optional = true }
+# The `misty` command, which this program becomes when it is started by that name.
+misty-cli = { path = "../misty-cli", default-features = false, optional = true }
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls-no-provider", "stream"] }
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server"], optional = true }
 rquickjs = { version = "0.15", default-features = false, features = ["loader", "std"], optional = true }

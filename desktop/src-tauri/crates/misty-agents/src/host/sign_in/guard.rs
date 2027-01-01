@@ -76,25 +76,27 @@ fn descends(pid: u32, parent_of: impl Fn(u32) -> Option<u32>, misty: impl Fn(u32
         .any(misty)
 }
 
+/// The short answer, because the long one isn't given for programs of the system, such as `login` under every new window
+/// of Terminal. Whatever started those would never be looked at.
 #[cfg(target_os = "macos")]
-fn parent_of(pid: u32) -> Option<u32> {
-    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
-    let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
+pub(crate) fn parent_of(pid: u32) -> Option<u32> {
+    let mut info: libc::proc_bsdshortinfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::proc_bsdshortinfo>() as libc::c_int;
     // SAFETY: the call writes at most `size` bytes into the live struct.
     let read = unsafe {
         libc::proc_pidinfo(
             pid as i32,
-            libc::PROC_PIDTBSDINFO,
+            libc::PROC_PIDT_SHORTBSDINFO,
             0,
             &mut info as *mut _ as *mut libc::c_void,
             size,
         )
     };
-    (read == size).then_some(info.pbi_ppid)
+    (read == size).then_some(info.pbsi_ppid)
 }
 
 #[cfg(target_os = "macos")]
-fn program_of(pid: u32) -> Option<PathBuf> {
+pub(crate) fn program_of(pid: u32) -> Option<PathBuf> {
     use std::os::unix::ffi::OsStringExt as _;
     let mut buffer = vec![0_u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
     // SAFETY: the call writes at most the length given into the live buffer.
@@ -111,7 +113,7 @@ fn program_of(pid: u32) -> Option<PathBuf> {
 }
 
 #[cfg(target_os = "linux")]
-fn parent_of(pid: u32) -> Option<u32> {
+pub(crate) fn parent_of(pid: u32) -> Option<u32> {
     parent_in_stat(&std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)
 }
 
@@ -123,17 +125,17 @@ fn parent_in_stat(stat: &str) -> Option<u32> {
 }
 
 #[cfg(target_os = "linux")]
-fn program_of(pid: u32) -> Option<PathBuf> {
+pub(crate) fn program_of(pid: u32) -> Option<PathBuf> {
     std::fs::read_link(format!("/proc/{pid}/exe")).ok()
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn parent_of(_pid: u32) -> Option<u32> {
+pub(crate) fn parent_of(_pid: u32) -> Option<u32> {
     None
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn program_of(_pid: u32) -> Option<PathBuf> {
+pub(crate) fn program_of(_pid: u32) -> Option<PathBuf> {
     None
 }
 

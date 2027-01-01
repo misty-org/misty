@@ -43,14 +43,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 impl McpProxy {
     pub(crate) fn attach_host_server(&self, server: Arc<HostMcpServer>) {
-        let control = Arc::downgrade(&server);
-        let window_open = Arc::new(move || {
-            control
-                .upgrade()
-                .and_then(|server| server.control_opt())
-                .is_some_and(|control| control.clients.apps() > 0)
-        });
-        let tools = Arc::clone(&server).build_rmcp_service(window_open);
+        let tools = Arc::clone(&server).build_rmcp_service();
         *lock(&self.serving) = Some(Served { server, tools });
     }
 

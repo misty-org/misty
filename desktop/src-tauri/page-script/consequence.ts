@@ -243,10 +243,15 @@ const question = (el) => {
   );
 };
 
+/** What a payment comes to. Only for a step that pays. */
+const totalOf = (kind, reached) =>
+  kind === "payment" ? P.total(reached.flatMap((el) => wordsOf(el))) : null;
+
 // Everything that a yes was given for. When any of it differs, the yes no longer counts.
 const sealOf = (kind, reached) =>
   JSON.stringify([
     kind,
+    totalOf(kind, reached),
     reached.map((el) => {
       const form = formOf(el);
       return [P.fingerprint(el), wordsOf(el), form ? addressOf(form, el) : "", kindOfIcon(el)];
@@ -263,6 +268,7 @@ P.judgeClick = (el, hit) => {
     kind,
     unclear: !kind && !named && !reached.some(isFieldOnly),
     control: question(kind ? reached[kinds.indexOf(kind)] : (named ?? el)),
+    total: totalOf(kind, reached),
     seal: sealOf(kind, reached),
   };
 };
@@ -307,6 +313,7 @@ P.judgeKey = (el, key) => {
     kind,
     unclear,
     control,
+    total: totalOf(kind, reached),
     seal: sealOf(kind, reached),
   });
   if (key === "Enter" || key === "Space") {

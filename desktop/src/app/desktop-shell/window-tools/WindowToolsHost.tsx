@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { serveWindowTools } from "./serveWindowTools";
-import type { Here } from "./windowTools";
+import type { Shown } from "./windowTools";
 
 /** Serves this window's tools to agents. It loads after the window draws. */
-export default function WindowToolsHost({ spaceId, buildScope }: Here) {
-  const here = useRef<Here>({ spaceId, buildScope });
+export default function WindowToolsHost({ spaceId, buildScope }: Shown) {
+  const here = useRef<Shown>({ spaceId, buildScope });
   useLayoutEffect(() => {
     here.current = { spaceId, buildScope };
   }, [spaceId, buildScope]);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CommitPushNotice,
   Button,
@@ -12,13 +12,14 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { noChangesLine } from "@misty/core/git/workingTree";
+import { noChangesLine, type WorkingTreeArea } from "@misty/core/git/workingTree";
 import { FileNameIcon } from "@features/files/access";
 import {
   hasPendingChatEditsIn,
   repositoryForgeAPI,
   type WorkingDiffScope,
 } from "@features/agents/projectRepository";
+import { useAskedChanges } from "@shared/lib/askedChanges";
 import { ProjectCommitsView } from "./ProjectCommitsView";
 import { useCheckoutGit } from "./useCheckoutGit";
 import { useSubmodules } from "./useSubmodules";
@@ -30,6 +31,8 @@ import { CommitBox } from "./CommitBox";
 import { SubmodulePicker } from "./SubmodulePicker";
 import { SourceDraftAction } from "./SourceDraftAction";
 import { CheckoutToolbar } from "./CheckoutToolbar";
+
+const areas: WorkingTreeArea[] = ["conflicts", "unstaged", "staged", "untracked", "base"];
 
 export function ProjectDiffsView(props: Parameters<typeof CheckoutChanges>[0]) {
   return (
@@ -117,6 +120,24 @@ function CheckoutChanges({
     loading,
     hasConflicts,
   });
+
+  const asked = useAskedChanges((state) => state.byChat[conversationId ?? ""]);
+  useEffect(() => {
+    if (!asked || !conversationId || !status || loading) return;
+    if (query || filtered) {
+      setQuery("");
+      return;
+    }
+    // What is on screen can be older than the file's change. A read that starts now stops this, and ends in it again.
+    const ready = setTimeout(() => {
+      useAskedChanges.getState().shown(conversationId);
+      setPanel(undefined);
+      const { path } = asked;
+      const area = path && areas.find((one) => group(one).entries.some((e) => e.path === path));
+      select(path && area ? { area, path } : null);
+    }, 0);
+    return () => clearTimeout(ready);
+  }, [asked, conversationId, filtered, group, loading, query, select, status]);
 
   const common = {
     tree,

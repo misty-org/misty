@@ -51,7 +51,7 @@ pub(crate) fn dev_database(workspace: &Workspace) -> Result<DevDatabase> {
         .cloned()
         .with_context(|| {
             format!(
-                "DB_MIGRATION_PASSWORD is missing: it goes in {} (misty setup server makes it)",
+                "DB_MIGRATION_PASSWORD is missing: it goes in {} (misty dev setup server makes it)",
                 environment::root(workspace).join("database.env").display()
             )
         })?;
@@ -68,7 +68,7 @@ pub(crate) fn dev_setting(workspace: &Workspace, name: &str) -> Result<String> {
         .get(name)
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty())
-        .with_context(|| format!("{name} is missing: misty setup server writes it"))
+        .with_context(|| format!("{name} is missing: misty dev setup server writes it"))
 }
 
 pub(crate) fn dev_port(workspace: &Workspace, name: &str) -> Result<u16> {

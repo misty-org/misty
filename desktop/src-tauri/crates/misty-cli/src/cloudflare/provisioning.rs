@@ -33,7 +33,7 @@ pub fn setup(workspace: &Workspace, options: Options) -> Result<()> {
                 .cloned()
         })
         .context(
-            "CLOUDFLARE_API_TOKEN is missing; use misty env set CLOUDFLARE_API_TOKEN (value from stdin)",
+            "CLOUDFLARE_API_TOKEN is missing; use misty dev env set CLOUDFLARE_API_TOKEN (value from stdin)",
         )?;
     provision(
         workspace,
@@ -180,7 +180,7 @@ fn provision(
     }
     environment::set_policy(workspace, "MISTY_URL", &host)?;
     println!(
-        "Cloudflare configured. Next: misty setup server; misty server up; misty doctor cloudflare"
+        "Cloudflare configured. Next: misty dev setup server; misty dev server up; misty dev doctor cloudflare"
     );
     Ok(())
 }

@@ -5,12 +5,15 @@
 //! [`WindowAction`], so removing any handler or adding an unimplemented action
 //! fails to compile.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::tools::computer::ComputerAction;
+use crate::tools::more::{
+    DeviceStep, ForgeStep, HubStep, McpStep, OwnStep, PageStep, SpaceStep, WindowStep,
+};
 
 /// Every cataloged Misty action.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 pub enum ActionId {
     // --- SPACES ---
     SpacesList,
@@ -327,9 +330,27 @@ pub enum ActionId {
     ComputersList,
     AccountSecurityChange,
 
-    // --- BUDDY ---
+    // --- COMPUTER ---
     #[serde(untagged)]
     Computer(ComputerAction),
+
+    // --- THE NEWER COMMANDS, in `tools/more/` ---
+    #[serde(untagged)]
+    Page(PageStep),
+    #[serde(untagged)]
+    WindowStep(WindowStep),
+    #[serde(untagged)]
+    Hub(HubStep),
+    #[serde(untagged)]
+    Mcp(McpStep),
+    #[serde(untagged)]
+    DeviceStep(DeviceStep),
+    #[serde(untagged)]
+    Own(OwnStep),
+    #[serde(untagged)]
+    ForgeStep(ForgeStep),
+    #[serde(untagged)]
+    SpaceStep(SpaceStep),
 }
 
 /// Every `teams.*` action executed by `HostMcpServer`.
@@ -383,6 +404,8 @@ pub enum BrowserHostAction {
     Click,
     Type,
     SignIn,
+    /// One of the newer steps.
+    Step(PageStep),
 }
 
 impl BrowserHostAction {
@@ -413,6 +436,7 @@ impl BrowserHostAction {
             Self::Click => "click",
             Self::Type => "type",
             Self::SignIn => "sign_in",
+            Self::Step(step) => step.names().1,
         }
     }
 }
@@ -617,6 +641,10 @@ pub enum HostAction {
     AutomationsRunNow,
     AutomationsHistory,
     Browser(BrowserHostAction),
+    Mcp(McpStep),
+    DeviceStep(DeviceStep),
+    ForgeStep(ForgeStep),
+    SpaceStep(SpaceStep),
 
     // Server REST execution (authenticated via capability-limited run pass)
     PermissionsRead,
@@ -681,6 +709,9 @@ pub enum WindowAction {
     BuildListThreads,
     BuildCreateThread,
     BuildOpenThread,
+    Step(WindowStep),
+    Hub(HubStep),
+    Own(OwnStep),
 }
 
 /// Exhaustive enum of every desktop-app-bridged action (`orchestration.*` and desktop-only
@@ -724,7 +755,7 @@ pub enum DesktopAction {
     OrchestrationInbox,
     OrchestrationCheck,
     OrchestrationReset,
-    /// One of Buddy's own tools for the screen.
+    /// One of the tools for the owner's own screen.
     Computer(ComputerAction),
 }
 
@@ -886,6 +917,11 @@ impl ActionId {
             Self::BrowserClick => Some(H::Browser(Br::Click)),
             Self::BrowserType => Some(H::Browser(Br::Type)),
             Self::BrowserSignIn => Some(H::Browser(Br::SignIn)),
+            Self::Page(step) => Some(H::Browser(Br::Step(step))),
+            Self::Mcp(step) => Some(H::Mcp(step)),
+            Self::DeviceStep(step) => Some(H::DeviceStep(step)),
+            Self::ForgeStep(step) => Some(H::ForgeStep(step)),
+            Self::SpaceStep(step) => Some(H::SpaceStep(step)),
 
             // Server REST execution
             Self::PermissionsRead => Some(H::PermissionsRead),
@@ -1065,7 +1101,10 @@ impl ActionId {
             | Self::OrchestrationReply
             | Self::OrchestrationInbox
             | Self::OrchestrationCheck
-            | Self::OrchestrationReset => None,
+            | Self::OrchestrationReset
+            | Self::WindowStep(_)
+            | Self::Hub(_)
+            | Self::Own(_) => None,
         }
     }
 
@@ -1086,6 +1125,9 @@ impl ActionId {
             Self::BuildListThreads => Some(WindowAction::BuildListThreads),
             Self::BuildCreateThread => Some(WindowAction::BuildCreateThread),
             Self::BuildOpenThread => Some(WindowAction::BuildOpenThread),
+            Self::WindowStep(step) => Some(WindowAction::Step(step)),
+            Self::Hub(step) => Some(WindowAction::Hub(step)),
+            Self::Own(step) => Some(WindowAction::Own(step)),
             _ => None,
         }
     }

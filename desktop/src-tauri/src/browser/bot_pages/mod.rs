@@ -113,11 +113,12 @@ pub(crate) async fn run(app: &AppHandle, mut step: Step) -> Result<Value, String
         BrowserHostAction::Pdf => read::pdf(app, &step).await,
         BrowserHostAction::DownloadsList => Ok(read::downloads(&step)),
         BrowserHostAction::Scroll => act::scroll(app, &step).await,
-        BrowserHostAction::Click => act::touch(app, &step, false).await,
-        BrowserHostAction::Type => act::touch(app, &step, true).await,
+        BrowserHostAction::Click => act::touch(app, &step, act::Touch::Click).await,
+        BrowserHostAction::Type => act::touch(app, &step, act::Touch::Write).await,
         BrowserHostAction::Wait => act::wait(app, &step).await,
         // The background program asks the owner, who signs in on a page of their own.
         BrowserHostAction::SignIn => Err("Ask for a sign-in with browser_sign_in.".to_owned()),
+        BrowserHostAction::Step(more) => act::more(app, &step, more).await,
     }?;
     // The owner may have taken the page while the step ran. What it saw stays with them then.
     refuse_while_taken(&step)?;

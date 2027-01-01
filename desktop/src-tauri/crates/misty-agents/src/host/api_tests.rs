@@ -96,6 +96,27 @@ fn a_finished_runs_token_stops_working() {
     );
 }
 
+/// This test runs in nobody's shell.
+#[test]
+fn a_command_without_a_pass_needs_the_person_at_their_own_terminal() {
+    let fixture = fixture();
+    let typed = json!({ "words": ["spaces", "list"] });
+    let mut stream = ipc::connect_local_stream(&fixture.socket).unwrap();
+    writeln!(
+        stream,
+        "{}",
+        json!({ "id": 1, "method": "person", "params": typed })
+    )
+    .unwrap();
+    let mut line = String::new();
+    BufReader::new(stream).read_line(&mut line).unwrap();
+    let answer: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(answer["error"]["code"], "not_allowed");
+    // A run's pass never opens the person's door.
+    let agent = token_of(&fixture.runs.api_env("r1", "acct", None, "tools").unwrap());
+    assert_eq!(code_of(&fixture, &agent, "person", typed), "unknown_method");
+}
+
 /// The person's shells run outside an agent's sandbox, so no agent's pass may list, read, watch or type in them.
 #[test]
 fn no_agents_pass_reaches_a_terminal() {

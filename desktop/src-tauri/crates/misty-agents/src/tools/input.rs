@@ -3,9 +3,8 @@
 
 use serde_json::{json, Map, Value};
 
-use crate::tools::catalog::{
-    valid_desktop_pages, writable_setting_allowlist, ActionSpec, SETTING_VALUES,
-};
+use crate::tools::catalog::{valid_desktop_pages, ActionSpec};
+use crate::tools::setting_keys::{writable_setting_allowlist, SETTING_VALUES};
 use crate::tools::ActionId;
 
 const TASK_STATUS: [&str; 7] = [
@@ -72,7 +71,8 @@ pub fn field_json_schema(field: &str) -> Value {
         | "timeoutSeconds" | "timeoutMs" | "deltaY" | "page" | "slide" | "slideIndex"
         | "number" | "line" | "seq" | "timeLimitSeconds" | "tone" | "baseVersion" | "estimate"
         | "offset" | "length" | "startLine" | "lineCount" | "maxBytes" | "port" | "inMinutes"
-        | "x" | "y" | "x1" | "y1" | "x2" | "y2" | "durationMs" | "remotePort" | "localPort" => {
+        | "x" | "y" | "x1" | "y1" | "width" | "height" | "x2" | "y2" | "durationMs"
+        | "remotePort" | "localPort" => {
             json!({ "type": "integer" })
         }
         "includeTeammates" | "includeTrash" | "includeSuggestions" | "includeArchived"
@@ -80,7 +80,7 @@ pub fn field_json_schema(field: &str) -> Value {
         | "all" | "hidden" | "gitignore" | "literal" | "caseInsensitive" | "ready" | "brief"
         | "keepOpen" | "followUp" | "unread" | "peek" | "wait" | "draft" | "open"
         | "mirrorToWorkspace" | "resolved" | "waitForReply" | "background" | "again"
-        | "askOwner" => {
+        | "askOwner" | "show" | "fresh" | "enter" | "mobile" | "offline" | "reset" => {
             json!({ "type": "boolean" })
         }
         "value" | "payload" => json!({ "type": "object" }),
@@ -216,8 +216,17 @@ fn special_field(domain: &str, action: &str, field: &str) -> Option<Value> {
         ("theme", "set", "theme") => one_of(&["dark", "light", "system"]),
         ("browser", "type", "key") => json!({
             "type": "string",
-            "enum": ["Enter", "Escape", "Tab", "Space", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"],
+            "enum": crate::tools::page_keys::NAMES,
             "description": "Pressed after the text, in the same field. Without a field it goes to what has the focus",
+        }),
+        ("browser", "open", "place") => one_of(&["chat", "browser", "float"]),
+        ("browser", "visual", "fullPage" | "labels") => json!({ "type": "boolean" }),
+        ("browser", "wait", "text") => text("Words that have to be on the page"),
+        ("browser", "wait", "url") => text("A part of the address, or the whole of it with * for anything"),
+        ("browser", "wait", "state") => json!({
+            "type": "string",
+            "enum": ["loaded", "quiet", "gone"],
+            "description": "quiet waits until nothing changes anymore. gone waits until the element or the words are gone",
         }),
         ("browser", "open", "mode") => one_of(&["my_sites", "open_web"]),
         ("notebook", "create", "kind") => one_of(&["page", "notebook"]),
@@ -516,7 +525,9 @@ fn special_field(domain: &str, action: &str, field: &str) -> Option<Value> {
 }
 
 fn field_schema(spec: &ActionSpec, field: &str) -> Value {
-    if let Some(special) = special_field(spec.domain, spec.action, field) {
+    let special = crate::tools::more::field(spec.id, field)
+        .or_else(|| special_field(spec.domain, spec.action, field));
+    if let Some(special) = special {
         return special;
     }
     let mut schema = field_json_schema(field);
@@ -606,7 +617,7 @@ fn compact_schema(schema: &Value, optional: bool) -> Value {
     }
 }
 
-/// Compact input schema advertised to MCP clients (`tools/list` and `tool_search`).
+/// Compact input schema of an action.
 /// Server-side `check_input` continues validating against the full `input_schema`.
 pub fn advertised_input_schema(spec: &ActionSpec) -> Value {
     compact_schema(&input_schema(spec), false)
@@ -640,6 +651,8 @@ fn may_be_empty(spec: &ActionSpec, field: &str) -> bool {
     matches!(field, "content" | "newText" | "markdown")
         || (spec.domain == "pages" && field == "body")
         || (spec.domain == "swarm" && field == "text")
+        || (spec.domain == "engines" && field == "text")
+        || (spec.domain == "app" && field == "value")
         || spec.domain == "computer"
 }
 

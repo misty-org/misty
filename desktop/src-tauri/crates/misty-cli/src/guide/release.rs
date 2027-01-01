@@ -53,7 +53,7 @@ pub(super) fn run(workspace: &Workspace, dry_run: bool) -> Result<()> {
             }
             Stage::Draft { elsewhere, .. } if !elsewhere.is_empty() => {
                 cliclack::outro(format!(
-                    "Next: run `misty release` for {version} on the computer that builds {}, at this same commit.",
+                    "Next: run `misty dev release` for {version} on the computer that builds {}, at this same commit.",
                     elsewhere.join(", ")
                 ))?;
                 return Ok(());
@@ -104,6 +104,6 @@ fn confirm(question: &str, initial: bool) -> Result<bool> {
 }
 
 fn leave() -> Result<()> {
-    cliclack::outro("Stopped. Run `misty release` to pick up from here.")?;
+    cliclack::outro("Stopped. Run `misty dev release` to pick up from here.")?;
     Ok(())
 }

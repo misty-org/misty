@@ -5,6 +5,8 @@ export interface AgentBrowserTab {
   title: string;
   url: string;
   viewId: string;
+  /** The run that worked on it last. */
+  runId?: string;
   loading?: boolean;
   faviconUrl?: string;
   pinned?: boolean;
@@ -18,6 +20,8 @@ export interface AgentBrowserView {
   taskId: string;
   tabs: string[];
   shownScope: string;
+  /** The tab its agent worked on last. It can be behind the one that shows. */
+  acting?: string;
   status: AgentViewStatus;
   lastActed: number;
   picture?: string;
@@ -59,6 +63,7 @@ export function hydrateAgentBrowser(raw: string | null): AgentBrowserState {
       tabs[id] = {
         ...tab,
         viewId: "",
+        runId: undefined,
         loading: false,
       };
     return { chats, tabs };
@@ -100,6 +105,25 @@ useAgentBrowser.subscribe(() => {
       }),
     SAVE_AFTER_MS,
   );
+});
+
+/** The agents' pages that are on screen in this window. An agent never takes one of them away. */
+export const usePagesLookedAt = create<{ scopes: readonly string[] }>(() => ({ scopes: [] }));
+
+export function lookAtPage(scopeId: string): () => void {
+  usePagesLookedAt.setState(({ scopes }) => ({ scopes: [...scopes, scopeId] }));
+  return () =>
+    usePagesLookedAt.setState(({ scopes }) => ({
+      scopes: scopes.filter((_, index) => index !== scopes.indexOf(scopeId)),
+    }));
+}
+
+/** What a view shows once its agent works on `scopeId`: that tab, unless the person looks at another one. */
+const followed = (view: AgentBrowserView, scopeId: string) => ({
+  acting: scopeId,
+  shownScope: usePagesLookedAt.getState().scopes.includes(view.shownScope)
+    ? view.shownScope
+    : scopeId,
 });
 
 const set = (change: (state: AgentBrowserState) => Partial<AgentBrowserState>) =>
@@ -148,7 +172,7 @@ export function addBrowserTab(
                 status: status === "done" ? item.status : status,
                 lastActed: Date.now(),
                 tabs: [...item.tabs, tab.scopeId],
-                shownScope: tab.scopeId,
+                ...followed(item, tab.scopeId),
               }
             : item,
         )
@@ -156,6 +180,7 @@ export function addBrowserTab(
           ...view,
           tabs: [tab.scopeId],
           shownScope: tab.scopeId,
+          acting: tab.scopeId,
           status,
           lastActed: Date.now(),
         });
@@ -185,7 +210,7 @@ export function browserTabActed(scopeId: string) {
       ...state.chats,
       [found.chat.conversationId]: withView(found.chat, found.view.id, (view) => ({
         ...view,
-        shownScope: scopeId,
+        ...followed(view, scopeId),
         status: "working",
         lastActed: Date.now(),
       })),
@@ -213,6 +238,7 @@ export function removeBrowserTab(scopeId: string) {
         ...view,
         tabs: rest,
         shownScope: view.shownScope === scopeId ? (rest[rest.length - 1] ?? "") : view.shownScope,
+        acting: view.acting === scopeId ? undefined : view.acting,
       };
     });
     return { tabs, chats: { ...state.chats, [chat.conversationId]: chat } };
@@ -288,4 +314,5 @@ export const setBrowserExpanded = (conversationId: string, expanded: boolean) =>
 
 export function resetAgentBrowser() {
   useAgentBrowser.setState({ chats: {}, tabs: {} });
+  usePagesLookedAt.setState({ scopes: [] });
 }

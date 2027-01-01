@@ -30,7 +30,12 @@ export { useEnginesList } from "./engines/enginesApi";
 export { useSignedInEngines } from "./engines/useSignedInEngines";
 export { filesAPI } from "./context-panel/files/filesApi";
 export { HostAlerts } from "./runs/notices/HostAlerts";
-export { sidePanelShown, useSidePanel } from "./context-panel/sidePanelStore";
+export {
+  sidePanelShown,
+  sidePanelTabs,
+  useSidePanel,
+  type ChatPane,
+} from "./context-panel/sidePanelStore";
 export { chatToolInfo } from "./context-panel/chatToolsHelpers";
 export { WorkspaceToolsContext, type WorkspaceTools } from "./context-panel/workspaceTools";
 export { modeTerminalFolder } from "./context-panel/terminal/terminalStore";
@@ -45,6 +50,7 @@ export {
   threadSettings,
   type EngineRunFile,
 } from "./engines/engineRun";
+export { stopReadAloud, toggleReadAloud } from "./conversations/view/readAloud";
 export { MistyComposer } from "./conversations/composer/MistyComposer";
 export { EngineSection } from "./engines/EngineSection";
 export { defaultChoices, useDefaultEngine } from "./engines/defaultEngine";
@@ -75,6 +81,7 @@ export {
   TERMINAL_GONE,
   TERMINAL_OUTPUT_EVENT,
   terminalAPI,
+  type TerminalNow,
   type TerminalOutputChunk,
 } from "./context-panel/terminal/terminalApi";
 export { useTerminalLive } from "./context-panel/terminal/terminalLive";

@@ -335,6 +335,7 @@ fn a_step_reads_what_its_schema_asks_for() {
         ("mode", "string") => about["enum"][0].clone(),
         (_, "string") => json!("words"),
         (_, "integer") => json!(300),
+        (_, "boolean") => json!(true),
         (field, other) => panic!("{field} is a {other}, which no step reads"),
     };
     for spec in misty_agents::tools::catalog()
@@ -344,6 +345,10 @@ fn a_step_reads_what_its_schema_asks_for() {
         let action = Act::named(spec.action);
         if spec.execution == misty_agents::tools::ActionExecution::Disallowed {
             assert!(action.is_none(), "{} is never carried out", spec.action);
+            continue;
+        }
+        // `page_agent/steps.rs` reads these whole, so a missing field never gets past it.
+        if matches!(action, Some(Act::Step(_))) {
             continue;
         }
         let schema = misty_agents::tools::input_schema(spec);
@@ -378,6 +383,7 @@ fn a_step_reads_what_its_schema_asks_for() {
                 | Act::Pdf => named("tabId"),
                 Act::DownloadsList => Ok(()),
                 Act::SignIn => named("url").and(named("why")),
+                Act::Step(_) => unreachable!("left out above"),
             }
         };
         let name = spec.action;

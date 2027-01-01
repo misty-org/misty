@@ -31,7 +31,9 @@ pub fn home_dir() -> PathBuf {
 pub fn app_home() -> PathBuf {
     #[cfg(any(test, feature = "test-fixtures"))]
     {
-        return engines_in(&home_dir().join(".misty"));
+        // Tests write only under the folder they were given, never in the real one.
+        let root = misty_core::files::paths::misty_root_dir();
+        return engines_in(&root.unwrap_or_else(|| home_dir().join(".misty")));
     }
     #[allow(unreachable_code)]
     ENGINES_HOME

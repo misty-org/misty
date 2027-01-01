@@ -95,6 +95,10 @@ export function useBuildThreadTools({
   useEffect(() => {
     if (!request) return;
     const panel = useSidePanel.getState();
+    if (request.target && "behind" in request.target && request.target.behind) {
+      panel.add("files");
+      return;
+    }
     panel.open("files");
     if (panel.tabs.some((tab) => tab.id === "files")) panel.selectTab("files");
   }, [request]);

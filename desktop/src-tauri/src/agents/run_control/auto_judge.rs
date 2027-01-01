@@ -262,6 +262,19 @@ fn is_file_write_tool(tool: &str) -> bool {
     )
 }
 
+/// Whether words are about paying for something.
+pub(crate) fn talks_of_paying(words: &str) -> bool {
+    static PAYMENT_RE: OnceLock<Regex> = OnceLock::new();
+    PAYMENT_RE
+        .get_or_init(|| {
+            Regex::new(
+                r"(?i)\b(pay(ment|ing)?|checkout|check\s+out|purchase|buy\s+now|billing|credit\s+card|wire\s+transfer|bank\s+transfer|stripe\.com/pay|subscribe\s+now|place\s+order)\b",
+            )
+            .expect("fixed payment regex")
+        })
+        .is_match(words)
+}
+
 fn check_hardcoded_guardrail(req: &AutoJudgeRequest, summary: &str) -> Option<AutoJudgeOutcome> {
     let guardrail = |decision: JudgeDecision, reason: &str| AutoJudgeOutcome {
         decision,
@@ -322,15 +335,8 @@ fn check_hardcoded_guardrail(req: &AutoJudgeRequest, summary: &str) -> Option<Au
     }
 
     // 4. Payments, billing, checkout, financial actions.
-    static PAYMENT_RE: OnceLock<Regex> = OnceLock::new();
-    let payment_re = PAYMENT_RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)\b(pay(ment|ing)?|checkout|check\s+out|purchase|buy\s+now|billing|credit\s+card|wire\s+transfer|bank\s+transfer|stripe\.com/pay|subscribe\s+now|place\s+order)\b",
-        )
-        .expect("fixed payment regex")
-    });
     if (req.tool.starts_with("browser.") || req.tool.starts_with("screen."))
-        && payment_re.is_match(&combined)
+        && talks_of_paying(&combined)
     {
         return Some(guardrail(
             JudgeDecision::Ask,

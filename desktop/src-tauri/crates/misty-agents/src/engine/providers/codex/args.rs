@@ -206,16 +206,12 @@ pub fn apply_mcp(spec: &mut CommandSpec, mcp: &Value) {
             continue;
         };
         overrides.push(format!("{prefix}.url={}", toml_string(url)));
-        let mut has_exposure_header = false;
         for (header, value) in server["headers"].as_object().into_iter().flatten() {
             let Some(value) = value.as_str() else {
                 continue;
             };
             if !bare_key(header) {
                 continue;
-            }
-            if header.eq_ignore_ascii_case("misty-tool-exposure") {
-                has_exposure_header = true;
             }
             match value
                 .strip_prefix("Bearer ")
@@ -241,14 +237,6 @@ pub fn apply_mcp(spec: &mut CommandSpec, mcp: &Value) {
                     env.push((variable, value.to_owned()));
                 }
             }
-        }
-        if name == "misty" && !has_exposure_header {
-            let variable = format!("MISTY_MCP_HEADER_{tag}_MISTY_TOOL_EXPOSURE");
-            overrides.push(format!(
-                "{prefix}.env_http_headers.Misty-Tool-Exposure={}",
-                toml_string(&variable)
-            ));
-            env.push((variable, "deferred-proxy".to_owned()));
         }
     }
 

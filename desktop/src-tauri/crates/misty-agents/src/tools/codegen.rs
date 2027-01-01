@@ -12,12 +12,12 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::tools::catalog::{
-    catalog, output_schema, valid_desktop_pages, window_action_specs, writable_setting_allowlist,
-    FixedLimit, POLICY_ONLY_RULES,
+    catalog, output_schema, valid_desktop_pages, window_action_specs, FixedLimit, POLICY_ONLY_RULES,
 };
 use crate::tools::input::input_schema;
 use crate::tools::permits::{Page, READ};
 use crate::tools::rights::{own_right, rule_rights};
+use crate::tools::setting_keys::writable_setting_allowlist;
 
 /// One generated output file relative to the workspace.
 #[derive(Debug, Clone)]

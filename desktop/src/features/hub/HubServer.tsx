@@ -7,10 +7,7 @@ import {
   StateMark,
   type StateMarkKind,
 } from "@misty-ui/desktop";
-import { readServerStatus, type ServerStatus } from "@misty/core/account/serverInfo";
 import { useCachedResource } from "@api/cache/cachedResource";
-import { APIRequestError } from "@api/client/errors";
-import { apiRequest } from "@api/client/request";
 import { isMistyCloud, useServerChoice } from "@api/deployment/serverChoice";
 import { accountAPI, serverHost, ServerSection, useAuth } from "@features/account";
 import {
@@ -41,18 +38,8 @@ import {
 } from "@features/account/sync";
 import { errorText } from "@shared/lib/format";
 import { HubColumn, HubSection } from "./HubColumn";
+import { readOwnStatus } from "./ownServerStatus";
 import { ServerSshRows, ServerStatusRows, type ServerReach } from "./ServerRows";
-
-/** Only the owner may read how the server is doing, so a refusal means somebody else owns it. */
-async function readOwnStatus(): Promise<{ status: ServerStatus | null }> {
-  try {
-    return { status: await readServerStatus(apiRequest) };
-  } catch (error) {
-    if (error instanceof APIRequestError && (error.status === 403 || error.status === 404))
-      return { status: null };
-    throw error;
-  }
-}
 
 function Refresh({ disabled, onSelect }: { disabled: boolean; onSelect: () => void }) {
   useSettingsSectionAction({ icon: RefreshCw, label: "Refresh server", disabled, onSelect });

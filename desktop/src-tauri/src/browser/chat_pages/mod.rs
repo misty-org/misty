@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-use misty_agents::tools::BrowserHostAction;
+use misty_agents::tools::{BrowserHostAction, PageStep};
 use misty_cef::profile::AGENT_CHAT_PREFIX;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -18,13 +18,20 @@ use tauri::AppHandle;
 use url::Url;
 
 use super::bot_browser::validate_id;
-use super::bot_pages::{act, open::web_address, read, sign_in, with, FOLLOWS_CLICK};
+use super::bot_pages::{
+    act::{self, Touch},
+    open::web_address,
+    read, sign_in, with, FOLLOWS_CLICK,
+};
 use crate::agents::run_control::browser_log::{self, LogEntryIn};
 use crate::agents::run_control::take_over;
 use crate::agents::run_control::windows::emit_to_own;
 use crate::browser::agent_pages::page::AgentPage;
+use crate::browser::agent_pages::page_agent::steps;
 
 mod click;
+mod mine;
+mod more;
 mod open;
 
 /// What a chat's pages do, for the strip of tabs beside the chat.
@@ -42,11 +49,18 @@ pub(crate) struct Step {
     pub action: String,
     pub arguments: Value,
     pub folder: PathBuf,
+    /// Who acts, for the limits in the person's permit.
+    pub line: Option<misty_agents::permits::person::Line>,
 }
 
 impl Step {
     fn text(&self, name: &str) -> &str {
         self.arguments[name].as_str().unwrap_or("").trim()
+    }
+
+    /// It names a tab of the person's own.
+    fn is_mine(&self) -> bool {
+        self.text("tabId").starts_with(mine::PREFIX)
     }
 
     fn owns(&self, page: &ChatPage) -> bool {
@@ -92,6 +106,9 @@ pub(crate) async fn run(app: &AppHandle, mut step: Step) -> Result<Value, String
     refuse_while_taken(&step)?;
     let action = BrowserHostAction::named(&step.action)
         .ok_or_else(|| format!("Misty's browser can't do “{}”.", step.action))?;
+    if step.is_mine() {
+        mine::may(app, &step, action)?;
+    }
     let acting = Acting::on(app, &step);
     let started = Instant::now();
     let outcome = match action {
@@ -105,12 +122,13 @@ pub(crate) async fn run(app: &AppHandle, mut step: Step) -> Result<Value, String
         BrowserHostAction::Pdf => pdf(app, &step).await,
         BrowserHostAction::DownloadsList => Ok(downloads(&step)),
         BrowserHostAction::Scroll => scroll(app, &step).await,
-        BrowserHostAction::Click => click::touch(app, &step, false).await,
-        BrowserHostAction::Type => click::touch(app, &step, true).await,
+        BrowserHostAction::Click => click::touch(app, &step, Touch::Click).await,
+        BrowserHostAction::Type => click::touch(app, &step, Touch::Write).await,
         BrowserHostAction::Wait => wait(app, &step).await,
         BrowserHostAction::SignIn => {
             Err("Only a Bot asks its owner to sign in to a website.".to_owned())
         }
+        BrowserHostAction::Step(what) => more::run(app, &step, what).await,
     };
     log(app, &step, action, &outcome, started).await;
     let mut answer = outcome?;
@@ -131,7 +149,10 @@ async fn log(
     outcome: &Result<Value, String>,
     started: Instant,
 ) {
-    if matches!(action, BrowserHostAction::DownloadsList) {
+    if matches!(
+        action,
+        BrowserHostAction::DownloadsList | BrowserHostAction::Step(PageStep::Pages)
+    ) {
         return;
     }
     let answer = outcome.as_ref().unwrap_or(&Value::Null);
@@ -243,6 +264,21 @@ fn page_of(step: &Step) -> Result<(String, ChatPage), String> {
     let tab = step.text("tabId");
     if tab.is_empty() {
         return Err("Say which page with tabId. browser_open gives it.".to_owned());
+    }
+    if step.is_mine() {
+        // `run` made sure of it before the step began.
+        let page = ChatPage {
+            account: step.account.clone(),
+            chat: step.chat.clone(),
+            view: tab.to_owned(),
+            url: String::new(),
+            title: String::new(),
+            searches: false,
+            arriving: false,
+            used: 0,
+            clicked: None,
+        };
+        return Ok((tab.to_owned(), page));
     }
     let mut pages = pages();
     let Some(page) = pages.get_mut(tab).filter(|page| step.owns(page)) else {
@@ -369,7 +405,7 @@ async fn reading(app: &AppHandle, step: &Step, what: Reading) -> Result<Value, S
         Reading::Text => read::text_of(&view, step.text("selector")).await?,
         Reading::Tree => read::tree_of(&view).await?,
         Reading::Matches => read::matches_of(&view, query).await?,
-        Reading::Picture => read::picture_of(&view).await?,
+        Reading::Picture => read::picture_of(&view, &step.arguments).await?,
     };
     seen(step, &tab, &view, &before, more).await
 }
@@ -443,7 +479,6 @@ async fn scroll(app: &AppHandle, step: &Step) -> Result<Value, String> {
 async fn wait(app: &AppHandle, step: &Step) -> Result<Value, String> {
     let (tab, _) = page_of(step)?;
     let view = open::awake(app, step, &tab).await?;
-    let selector = step.text("selector");
     let (started, most) = (Instant::now(), act::how_long(&step.arguments));
     loop {
         // Nothing is asked of the page before it is known not to be a sign-in page.
@@ -453,7 +488,7 @@ async fn wait(app: &AppHandle, step: &Step) -> Result<Value, String> {
             Err(why) if why == sign_in::STILL_LOADING => false,
             Err(why) => return Err(why),
         };
-        let met = readable && act::shows(&view, selector).await?;
+        let met = readable && steps::arrived(&view, &step.arguments).await?;
         let waited = started.elapsed();
         if met || waited >= most {
             let mut answer = if readable {

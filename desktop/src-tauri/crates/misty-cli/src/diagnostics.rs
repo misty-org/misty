@@ -87,13 +87,13 @@ pub fn run(workspace: &Workspace, options: Doctor) -> Result<()> {
             &mut findings,
             "server environment",
             environment::validate(workspace).and_then(|_| environment::apply(workspace)),
-            "misty setup server; misty setup cloudflare --hostname <api hostname> --apply",
+            "misty dev setup server; misty dev setup cloudflare --hostname <api hostname> --apply",
         );
         record(
             &mut findings,
             "development keys",
             crate::server::validate_development_secrets(workspace),
-            "misty setup server",
+            "misty dev setup server",
         );
         if let Some(note) = crate::server::old_database_password(workspace) {
             findings.push(Finding {
@@ -113,7 +113,7 @@ pub fn run(workspace: &Workspace, options: Doctor) -> Result<()> {
             &mut findings,
             "containers",
             crate::server::health(workspace),
-            "misty server up; misty server status",
+            "misty dev server up; misty dev server status",
         );
     }
     if matches!(options.target, Target::All | Target::Desktop) {
@@ -142,7 +142,7 @@ pub fn run(workspace: &Workspace, options: Doctor) -> Result<()> {
                     }
                     Ok(())
                 }),
-                "Install the toolchain listed in README.md, then misty setup desktop",
+                "Install the toolchain listed in README.md, then misty dev setup desktop",
             );
         }
         record(
@@ -173,7 +173,7 @@ pub fn run(workspace: &Workspace, options: Doctor) -> Result<()> {
             &mut findings,
             "Cloudflare configuration",
             crate::cloudflare::check(workspace),
-            "misty setup cloudflare",
+            "misty dev setup cloudflare",
         );
     }
     if options.target == Target::Cloudflare {
@@ -181,7 +181,7 @@ pub fn run(workspace: &Workspace, options: Doctor) -> Result<()> {
             &mut findings,
             "public API health",
             crate::cloudflare::public_health(workspace),
-            "misty server up; verify tunnel and DNS configuration",
+            "misty dev server up; verify tunnel and DNS configuration",
         );
     }
     if options.json {

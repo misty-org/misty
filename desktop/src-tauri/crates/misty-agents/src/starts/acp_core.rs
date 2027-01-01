@@ -56,22 +56,7 @@ pub async fn prepare(
 }
 
 pub fn tune(spec: &mut HostedSpec, launch: &Launch, prepared: &Prepared) {
-    let mut mcp = prepared.req.mcp_servers.clone().unwrap_or(Value::Null);
-    if let Some(misty) = mcp.get_mut("misty").and_then(Value::as_object_mut) {
-        let headers = misty
-            .entry("headers")
-            .or_insert_with(|| json!({}))
-            .as_object_mut();
-        if let Some(headers) = headers {
-            let has_exposure = headers
-                .keys()
-                .any(|k| k.eq_ignore_ascii_case("misty-tool-exposure"));
-            if !has_exposure {
-                headers.insert("Misty-Tool-Exposure".to_owned(), json!("deferred-proxy"));
-            }
-        }
-    }
-    spec.mcp = mcp;
+    spec.mcp = prepared.req.mcp_servers.clone().unwrap_or(Value::Null);
     spec.system = prepared.req.system.clone();
     spec.writable = writable_roots(&launch.agent, Some(PathBuf::from(&launch.folder)))
         .into_iter()

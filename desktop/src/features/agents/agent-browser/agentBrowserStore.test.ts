@@ -5,6 +5,7 @@ import {
   finishTaskViews,
   hydrateAgentBrowser,
   isBrowserOpen,
+  lookAtPage,
   MAX_VIEWS,
   removeBrowserTab,
   resetAgentBrowser,
@@ -63,6 +64,20 @@ describe("the agent browser's views", () => {
     expect(chat().views[0]!.shownScope).toBe("a");
     finishTaskViews("task");
     expect(chat().views[0]!.status).toBe("done");
+  });
+
+  it("keeps the tab the person looks at while the agent works in another one", () => {
+    addBrowserTab("c", { id: "task", label: "Main", taskId: "task" }, tab("a"));
+    const leave = lookAtPage("a");
+    addBrowserTab("c", { id: "task", label: "Main", taskId: "task" }, tab("b"));
+    expect(chat().views[0]).toMatchObject({ shownScope: "a", acting: "b" });
+    browserTabActed("b");
+    expect(chat().views[0]!.shownScope).toBe("a");
+    leave();
+    browserTabActed("b");
+    expect(chat().views[0]!.shownScope).toBe("b");
+    removeBrowserTab("b");
+    expect(chat().views[0]!.acting).toBeUndefined();
   });
 
   it("drops a closed tab and shows the view's last one", () => {

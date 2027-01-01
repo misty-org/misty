@@ -181,7 +181,7 @@ fn the_tunnel_answers_once_cloudflared_is_connected_and_dns_is_published() {
     });
     assert!(fake.called("dig +short +time=1 +tries=1 api.example.com A"));
     with_env(&[("MISTY_URL", Some(" "))], || {
-        assert!(error(url(&workspace)).contains("misty setup cloudflare"));
+        assert!(error(url(&workspace)).contains("misty dev setup cloudflare"));
     });
 
     fake.answer("dig", "cname.example.\n");

@@ -4,14 +4,17 @@
 //! (Tauri's `app.run_on_main_thread(...)`), which is also CEF's `TID_UI` thread
 //! when running with `external_message_pump = true`.
 
-use crate::CefBrowserManager;
 use crate::handlers::{MistyClient, MistyDevToolsObserver, PendingCdpCalls};
 use crate::tab::{TabBounds, TabCreateSpec};
+use crate::CefBrowserManager;
 use cef::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
+
+pub(crate) mod cdp_events;
+pub use cdp_events::{subscribe_cdp_events, CdpEvent};
 
 // CEF creates its child asynchronously. Until OnAfterCreated, keep all
 // placement and lifecycle requests together, including cancellation.
@@ -94,12 +97,12 @@ pub fn held_dialog_on_ui_thread(tab_id: &str) -> Option<serde_json::Value> {
     })
 }
 
-/// Answers it. A prompt that is accepted keeps what the page proposed.
-pub fn answer_dialog_on_ui_thread(tab_id: &str, accept: bool) {
+/// Answers it. A prompt that is accepted without `text` keeps what the page proposed.
+pub fn answer_dialog_on_ui_thread(tab_id: &str, accept: bool, text: Option<String>) {
     let Some(held) = DIALOGS.with(|map| map.borrow_mut().remove(tab_id)) else {
         return;
     };
-    let text = held.default_text.filter(|_| accept);
+    let text = text.or(held.default_text).filter(|_| accept);
     let text = text.map(|text| CefString::from(text.as_str()));
     held.callback
         .cont(i32::from(accept || held.kind == "alert"), text.as_ref());
@@ -659,6 +662,7 @@ pub(crate) fn on_browser_closed(tab_id: &str) {
     let _entry = LIVE_BROWSERS.with(|map| map.borrow_mut().remove(tab_id));
     PENDING.with(|map| map.borrow_mut().remove(tab_id));
     drop_dialog(tab_id);
+    cdp_events::forget(tab_id);
 }
 
 /// Create a live CEF Chrome-runtime child browser attached to `parent_handle`

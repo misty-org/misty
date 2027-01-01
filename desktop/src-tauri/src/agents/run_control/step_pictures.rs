@@ -47,6 +47,10 @@ pub(super) fn safe(name: &str) -> String {
 
 fn is_browser_tool(tool: &str) -> bool {
     let name = tool.rsplit("__").next().unwrap_or(tool);
+    if name == "misty" {
+        // Which page it used is in what it was given. At worst the picture shows the page as it still is.
+        return true;
+    }
     name.starts_with("browser.") || name.starts_with("browser_")
 }
 

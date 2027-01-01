@@ -213,7 +213,7 @@ pub enum GateDecision {
 }
 
 impl GateDecision {
-    fn deny(reason: impl Into<String>) -> Self {
+    pub(crate) fn deny(reason: impl Into<String>) -> Self {
         Self::Deny {
             reason: reason.into(),
         }
@@ -301,7 +301,7 @@ impl GateInput<'_> {
     }
 }
 
-fn is_this_computer(host: &str) -> bool {
+pub fn is_this_computer(host: &str) -> bool {
     matches!(host, "localhost" | "127.0.0.1" | "[::1]") || host.ends_with(".localhost")
 }
 
@@ -520,10 +520,7 @@ fn check_domain_hard_limits(input: &GateInput<'_>) -> Option<GateDecision> {
     {
         return Some(GateDecision::deny("Automation scripts can't do this."));
     }
-    if input.domain == "bots"
-        && input.action == "update_self"
-        && input.caller != CallerKind::Bot
-    {
+    if input.domain == "bots" && input.action == "update_self" && input.caller != CallerKind::Bot {
         return Some(GateDecision::deny("Only a Bot can change itself."));
     }
 

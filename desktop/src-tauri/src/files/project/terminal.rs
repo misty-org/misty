@@ -800,6 +800,27 @@ pub async fn project_terminal_scrollback<R: tauri::Runtime>(
     Ok(text)
 }
 
+/// What runs in a terminal at this moment, and whether it hides what is typed, before an agent writes in it.
+#[tauri::command]
+pub async fn project_terminal_now<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    mode_scope: String,
+    id: String,
+) -> Result<serde_json::Value, String> {
+    person_window(&webview)?;
+    let owner = ModeOwner::checked(webview.label(), &mode_scope).await?;
+    mode_folder(webview.label(), &id, &owner)?;
+    check_private_owner(&webview, &id).await?;
+    let reply = crate::host::current()?
+        .request(ClientMessage::TerminalNow { id })
+        .await
+        .map_err(host_error)?;
+    let Reply::Json(now) = reply else {
+        return Err("Couldn't read this terminal.".into());
+    };
+    serde_json::from_str(&now).map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 pub async fn project_terminal_label<R: tauri::Runtime>(
     webview: tauri::Webview<R>,

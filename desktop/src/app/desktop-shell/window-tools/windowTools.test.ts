@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   selectTab: vi.fn(),
   focusView: vi.fn(),
   openSettings: vi.fn(),
+  density: vi.fn(),
   invoke: vi.fn(async (_command: string, _input?: unknown): Promise<unknown> => undefined),
   terminals: vi.fn(async (): Promise<unknown[]> => []),
   listeners: new Map<string, (event: { payload: unknown }) => Promise<void>>(),
@@ -47,9 +48,57 @@ vi.mock("@features/build/buildTools", () => {
       listThreads: answer,
       createThread: answer,
       openThread: answer,
+      updateThread: answer,
+      updateFolder: answer,
+      removeFolder: answer,
     },
   };
 });
+// The Hub's own tools are tried in hubTools.test.ts, and the settings kept elsewhere in moreSettings.test.ts.
+vi.mock("./hubTools", async () => {
+  const { WINDOW_ACTIONS } = await import("@misty/agent-kit/tools/windowActionsGenerated");
+  const ofHub = /^(extensions|engines|storage|git|devices|server|health|hub)\./;
+  return {
+    hubTools: Object.fromEntries(
+      WINDOW_ACTIONS.filter((name) => ofHub.test(name)).map((name) => [
+        name,
+        async () => ({ done: true }),
+      ]),
+    ),
+  };
+});
+// Each part of the window has tests of its own.
+const standIn = vi.hoisted(() => async (ofPart: RegExp) => {
+  const { WINDOW_ACTIONS } = await import("@misty/agent-kit/tools/windowActionsGenerated");
+  const names = WINDOW_ACTIONS.filter((name) => ofPart.test(name));
+  return Object.fromEntries(names.map((name) => [name, async () => ({ done: true })]));
+});
+vi.mock("./tabTools", async () => ({ tabTools: await standIn(/^(app\.where$|tabs\.|panes\.)/) }));
+vi.mock("./toolkitTools", async () => ({ toolkitTools: await standIn(/^toolkit\./) }));
+vi.mock("./windowsTools", async () => ({ windowsTools: await standIn(/^windows\./) }));
+vi.mock("./terminalTools", async () => ({ terminalTools: await standIn(/^terminals\./) }));
+vi.mock("./ownTools", async () => ({
+  ownTools: await standIn(
+    /^(workflows|tables|knowledge|jobs|albums|copies|syncs|goals|turns|background|processes|history|voice|issues|workspaces|usage|worktree)\.|^chats\.(sharing|share|unshare)$|^(build\.fork_thread|app\.switch_space)$/,
+  ),
+}));
+vi.mock("./inboxTools", async () => ({ inboxTools: await standIn(/^(inbox\.|app\.search$)/) }));
+vi.mock("./hub/moreSettings", () => ({
+  moreSettings: {
+    "app.density": {
+      takes: '"compact", "default"',
+      fits: (value: unknown) => value === "compact" || value === "default",
+      read: () => "default",
+      write: mocks.density,
+    },
+    "agents.keep_awake": {
+      takes: "true or false",
+      fits: () => true,
+      read: () => Promise.reject(new Error("The device settings are away.")),
+      write: () => undefined,
+    },
+  },
+}));
 vi.mock("@app/windows", async (actual) => ({
   ...(await actual<Record<string, unknown>>()),
   useWorkspaceStore: {
@@ -89,7 +138,12 @@ const fieldsOf = (name: string) =>
 
 const view = (id: string, route: string) => ({ id, title: route, route });
 type View = ReturnType<typeof view>;
-const leaf = (id: string, views: View[]) => ({ type: "leaf", id, activeViewId: views[0]?.id, views });
+const leaf = (id: string, views: View[]) => ({
+  type: "leaf",
+  id,
+  activeViewId: views[0]?.id,
+  views,
+});
 function show(first: View[], second: View[] = []) {
   const root = {
     type: "split",
@@ -121,7 +175,11 @@ const finished = (id: string) =>
     .filter((sent) => sent.id === id)
     .map(({ answer }) => answer);
 /** Asks as the native side does, and gives the last answer to it. */
-async function ask(name: string, input: Record<string, unknown> = {}, id: string = crypto.randomUUID()) {
+async function ask(
+  name: string,
+  input: Record<string, unknown> = {},
+  id: string = crypto.randomUUID(),
+) {
   const [domain, action] = name.split(".");
   await mocks.listeners.get("misty://agent-app-tool-call")!({
     payload: { id, run_id: "r", name: `app.misty.${domain}`, input: { ...input, action } },
@@ -242,13 +300,17 @@ it("goes to a page that is open already, and lists the panes", async () => {
 it("changes a real setting for each one an agent may change, with every value it is told", async () => {
   const { key: keys, value: told } = fieldsOf("app.settings_update");
   for (const key of keys!.enum as string[]) {
-    const setting = definitionById.get(key)!;
+    const setting = definitionById.get(key);
+    if (!setting) continue;
     expect(told!.type).toContain(setting.type);
+    const free = setting.type === "string" && !setting.enum;
     const all: unknown[] =
-      setting.enum ?? (setting.type === "boolean" ? [true, false] : [setting.min, setting.max]);
-    const words = told!.description!.split(`${key}: `)[1]!.split(/\. (?=app\.)/)[0]!;
+      setting.enum ??
+      (setting.type === "boolean" ? [true, false] : free ? ["codex"] : [setting.min, setting.max]);
+    const words = (await call("app.settings_get", { key })).read().takes as string;
     for (const value of all) {
-      expect(words, key).toContain(typeof value === "string" ? `"${value}"` : String(value));
+      if (!free)
+        expect(words, key).toContain(typeof value === "string" ? `"${value}"` : String(value));
       expect((await call("app.settings_update", { key, value })).failed, key).toBe(false);
       const state = useDevicePreferences.getState().state!;
       expect(resolveSetting(state, key).value).toBe(value);
@@ -256,7 +318,10 @@ it("changes a real setting for each one an agent may change, with every value it
       expect(saved[setting.section]![setting.key]).toBe(value);
     }
     expect(all.some((value) => value !== setting.default)).toBe(true);
-    const wrong = await call("app.settings_update", { key, value: "no such value" });
+    const wrong = await call("app.settings_update", {
+      key,
+      value: free ? "x".repeat(setting.maxLength! + 1) : "no such value",
+    });
     expect(wrong.failed, key).toBe(true);
   }
   expect((await call("app.settings_update", { key: "app.zoom", value: "big" })).text).toBe(
@@ -268,7 +333,23 @@ it("reads every setting, also one nobody changed", async () => {
   const read = async (input: Record<string, unknown>) =>
     (await call("app.settings_get", input)).read().values;
   expect(await read({ key: "app.zoom" })).toEqual({ "app.zoom": 1 });
-  expect(Object.keys(await read({}))).toEqual([...definitionById.keys()]);
+  expect(Object.keys(await read({})).sort()).toEqual(
+    [...definitionById.keys(), "app.density", "agents.keep_awake"].sort(),
+  );
+});
+
+it("changes a setting that the app keeps elsewhere, and says what it takes", async () => {
+  expect((await call("app.settings_get", { key: "app.density" })).read()).toMatchObject({
+    values: { "app.density": "default" },
+    takes: '"compact", "default"',
+  });
+  expect((await call("app.settings_get", { key: "agents.keep_awake" })).read().values).toEqual({
+    "agents.keep_awake": null,
+  });
+  await call("app.settings_update", { key: "app.density", value: "compact" });
+  expect(mocks.density).toHaveBeenCalledWith("compact");
+  const wrong = await call("app.settings_update", { key: "app.density", value: "tiny" });
+  expect(wrong.text).toBe('"tiny" is not a value of app.density. It takes "compact", "default".');
 });
 
 it("lists the dev servers that run in the open project's terminals", async () => {

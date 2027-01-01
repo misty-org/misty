@@ -71,7 +71,10 @@ fn website_docs_and_ui_select_their_suites() {
     );
     assert_eq!(website::suites_for(["scripts/docs/sources.json"]), ["web"]);
     assert_eq!(ui::suites_for(["DESIGN.md"]), ["test"]);
-    assert_eq!(ui::suites_for(["src/layout/DocsLayout.tsx"]), ["test"]);
+    assert_eq!(
+        ui::suites_for(["desktop/src/layout/DocsLayout.tsx"]),
+        ["test"]
+    );
     assert!(ui::suites_for(["README.md"]).is_empty());
 }
 
@@ -117,7 +120,7 @@ fn repositories_are_told_apart_by_their_layout() {
 
 #[test]
 fn installed_hooks_call_back_into_this_binary() {
-    let script = hook_script(Path::new("/opt/it's/misty"), "pre-push", " \"$@\"");
+    let script = hook_script(Path::new("/opt/it's/misty"), &[], "pre-push", " \"$@\"");
     assert!(script.starts_with("#!/bin/sh\n"));
     assert!(script.ends_with("exec '/opt/it'\\''s/misty' hook pre-push \"$@\"\n"));
 }
@@ -201,8 +204,16 @@ fn the_subject_is_the_first_line_git_keeps() {
 
 #[test]
 fn installed_commit_msg_hooks_pass_the_message_file() {
-    let script = hook_script(Path::new("/usr/local/bin/misty"), "commit-msg", " \"$1\"");
+    let script = hook_script(
+        Path::new("/usr/local/bin/misty"),
+        &[],
+        "commit-msg",
+        " \"$1\"",
+    );
     assert!(script.ends_with("exec '/usr/local/bin/misty' hook commit-msg \"$1\"\n"));
+    // Misty's own program becomes `misty` by its first word.
+    let script = hook_script(Path::new("/a/misty-agents"), &["misty"], "pre-commit", "");
+    assert!(script.ends_with("exec '/a/misty-agents' misty hook pre-commit\n"));
 }
 
 mod with_fakes {

@@ -8,6 +8,16 @@ pub fn allows_command(label: &str, command: &str) -> bool {
     if allows(label) {
         return true;
     }
+    if label == crate::browser::agent_pages::picture_window::LABEL {
+        return matches!(
+            command,
+            "browser_live_picture_start"
+                | "browser_live_picture_seen"
+                | "browser_live_picture_stop"
+                | "browser_live_picture_popped"
+                | "browser_live_picture_pop_in"
+        );
+    }
     #[cfg(any(target_os = "macos", windows))]
     return allows_buddy(label, command);
     #[cfg(not(any(target_os = "macos", windows)))]
@@ -50,9 +60,10 @@ mod tests {
         include_str!("../handlers.rs"),
         include_str!("../handlers/more_commands.rs"),
     ];
-    const CAPABILITIES: [&str; 2] = [
+    const CAPABILITIES: [&str; 3] = [
         include_str!("../../../capabilities/default.json"),
         include_str!("../../../capabilities/person-window-actions.json"),
+        include_str!("../../../capabilities/page-picture.json"),
     ];
 
     fn capability(identifier: &str) -> serde_json::Value {
@@ -161,6 +172,26 @@ mod tests {
             assert!(!allows_command(label, "buddy_tts_set_key"));
             assert!(!allows_command(label, "voice_whisper_server_status"));
         }
+    }
+
+    #[test]
+    fn a_popped_out_picture_only_watches_its_page() {
+        assert!(allows_command(
+            "misty-page-picture",
+            "browser_live_picture_start"
+        ));
+        for command in [
+            "browser_live_picture_pop_out",
+            "browser_webview_picture",
+            "browser_webview_navigate",
+            "buddy_bar_run",
+        ] {
+            assert!(!allows_command("misty-page-picture", command), "{command}");
+        }
+        assert!(!allows_command(
+            "misty-page-picture-2",
+            "browser_live_picture_start"
+        ));
     }
 
     #[test]

@@ -1,17 +1,29 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ExternalLink, Gauge, Globe, Hand, Maximize2, Minimize2, Play, X, Zap } from "lucide-react";
-import { Badge, IconButton, PaneLoading, Text, notify } from "@misty-ui/desktop";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import {
+  ExternalLink,
+  Gauge,
+  Hand,
+  Maximize2,
+  Minimize2,
+  PictureInPicture2,
+  Play,
+  X,
+  Zap,
+} from "lucide-react";
+import { IconButton, notify } from "@misty-ui/desktop";
 import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
-import { useSidePanel } from "@features/agents/context-panel/sidePanelStore";
-import { globalPagePath } from "@app/shell/shellModes";
-import { showAgentPages } from "@features/browser";
+import { chatKey } from "@features/agents/conversations/state/draftChat";
+import { useOnScreen } from "@shared/lib/useOnScreen";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { useAgentBrowser } from "./agentBrowserStore";
-import { useAgentBrowserPip } from "./agentBrowserPipStore";
-import { showsOnBrowserPage } from "./revealAgentPage";
+import { useAgentBrowserPip, type FloatingPage } from "./agentBrowserPipStore";
 import { hostAddress } from "./hostAddress";
+import { PagePicture } from "./PagePicture";
+import { openAgentPage } from "./showAgentPage";
+import { usePictured, type PicturedTab } from "./usePictured";
+import { useRunAgent } from "./useRunAgent";
 
 type CursorPacing = "normal" | "fast" | "instant";
 const PACING_ORDER: CursorPacing[] = ["normal", "fast", "instant"];
@@ -20,156 +32,114 @@ const PACING_LABEL: Record<CursorPacing, string> = {
   fast: "Fast speed (80ms glide) — click for Instant",
   instant: "Instant speed (no animation) — click for Normal",
 };
+const isPacing = (value: string): value is CursorPacing =>
+  (PACING_ORDER as string[]).includes(value);
 
-export function AgentBrowserPip() {
-  const navigate = useNavigate();
-  const target = useAgentBrowserPip((state) => state.target);
-  const pos = useAgentBrowserPip((state) => state.pos);
-  const close = useAgentBrowserPip((state) => state.close);
-  const setPosition = useAgentBrowserPip((state) => state.setPosition);
-  const toggleWide = useAgentBrowserPip((state) => state.toggleWide);
-  const liveTab = useAgentBrowser((state) => (target ? state.tabs[target.scope] : undefined));
-  const [frameSrc, setFrameSrc] = useState<string | null>(null);
-  const [paused, setPaused] = useState(false);
+const MARGIN = 12;
+/** The bar over the picture, for keeping all of it on screen. */
+const BAR = 48;
+
+const titleOf = (page: PicturedTab) =>
+  page.url ? hostAddress(page.url) : page.title || "Agent browser";
+
+function PacingButton() {
   const [pacing, setPacing] = useState<CursorPacing>("normal");
-  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(
-    null,
-  );
-
   useEffect(() => {
-    if (!target || !hasTauriInternals()) return;
+    if (!hasTauriInternals()) return;
     let active = true;
     void invoke<string>("browser_agent_pacing_get")
       .then((value) => {
-        if (active && (value === "normal" || value === "fast" || value === "instant")) {
-          setPacing(value);
-        }
+        if (active && isPacing(value)) setPacing(value);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [target]);
-
-  const cyclePacing = async () => {
+  }, []);
+  const cycle = async () => {
     const next = PACING_ORDER[(PACING_ORDER.indexOf(pacing) + 1) % PACING_ORDER.length];
     try {
       const applied = await invoke<string>("browser_agent_pacing_set", { pacing: next });
-      if (applied === "normal" || applied === "fast" || applied === "instant") {
-        setPacing(applied);
-      }
+      if (isPacing(applied)) setPacing(applied);
       notify({ message: `Agent browser speed: ${applied}` });
     } catch {
       notify({ message: "Could not change agent browser speed." });
     }
   };
+  return (
+    <IconButton label={PACING_LABEL[pacing]} onClick={() => void cycle()}>
+      {pacing === "instant" ? <Zap /> : <Gauge />}
+    </IconButton>
+  );
+}
 
-  const viewId = liveTab?.viewId ?? target?.viewId ?? "";
-  const url = liveTab?.url ?? target?.url ?? "";
-
-  useEffect(() => {
-    if (!target || !viewId || !hasTauriInternals()) {
-      setFrameSrc(null);
-      return;
-    }
-    let active = true;
-    const capture = () => {
-      void invoke<{ dataUrl?: string; pngBase64?: string } | string>("browser_webview_picture", {
-        request: { id: viewId },
-      })
-        .then((res) => {
-          if (!active || !res) return;
-          if (typeof res === "string") {
-            setFrameSrc(res.startsWith("data:") ? res : `data:image/png;base64,${res}`);
-          } else if (res.dataUrl) {
-            setFrameSrc(res.dataUrl);
-          } else if (res.pngBase64) {
-            setFrameSrc(`data:image/png;base64,${res.pngBase64}`);
-          }
-        })
-        .catch(() => undefined);
-    };
-    capture();
-    const timer = window.setInterval(capture, 1400);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [target, viewId]);
-
-  if (!target) return null;
+/** The live view in a corner of its chat, or of the window for a page that floats away from its chat. */
+function Floating({ page, over }: { page: PicturedTab; over: "chat" | "window" }) {
+  const pos = useAgentBrowserPip((state) => state.pos);
+  const agentId = useRunAgent(page.runId);
+  const [pausedRun, setPausedRun] = useState<string>();
+  const drag = useRef<{ x: number; y: number; right: number; bottom: number } | null>(null);
+  const { conversationId, scope, runId } = page;
+  const paused = page.working && runId !== undefined && pausedRun === runId;
+  const width = pos.wide ? 440 : 320;
+  const height = Math.round((width * 9) / 16) + BAR;
 
   const togglePause = async () => {
-    if (!target.runId) return;
+    if (!runId) return;
     const ok = paused
-      ? await aiSurfaceAPI.resumeInvocation(target.runId).catch(() => false)
-      : await aiSurfaceAPI.pauseInvocation(target.runId).catch(() => false);
-    if (ok) setPaused(!paused);
+      ? await aiSurfaceAPI.resumeInvocation(runId).catch(() => false)
+      : await aiSurfaceAPI.pauseInvocation(runId).catch(() => false);
+    if (ok) setPausedRun(paused ? undefined : runId);
     else notify({ tone: "error", message: "Couldn't change agent browser state." });
   };
 
-  const focusFull = () => {
-    if (showsOnBrowserPage(target.conversationId)) {
-      showAgentPages(target.conversationId);
-      void navigate(globalPagePath("browser"));
-    } else useSidePanel.getState().open("browser");
-    close();
+  const grab = (event: PointerEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest("button")) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { x: event.clientX, y: event.clientY, right: pos.x, bottom: pos.y };
+  };
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const from = drag.current;
+    if (!from) return;
+    const box = event.currentTarget.closest<HTMLElement>("[role=region]")?.offsetParent;
+    const room = {
+      width: box?.clientWidth ?? window.innerWidth,
+      height: box?.clientHeight ?? window.innerHeight,
+    };
+    const within = (value: number, most: number) => Math.max(MARGIN, Math.min(most, value));
+    useAgentBrowserPip
+      .getState()
+      .setPosition(
+        within(from.right + from.x - event.clientX, room.width - width - MARGIN),
+        within(from.bottom + from.y - event.clientY, room.height - height - MARGIN),
+        false,
+      );
+  };
+  const drop = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    useAgentBrowserPip.getState().persistPosition();
   };
 
-  const width = pos.wide ? 440 : 320;
-
+  const pip = useAgentBrowserPip.getState();
   return (
-    <div
-      role="region"
-      aria-label="Floating agent browser preview"
+    <PagePicture
+      page={page}
+      title={titleOf(page)}
+      agentId={agentId}
+      paused={paused}
+      onGrab={{ onPointerDown: grab, onPointerMove: move, onPointerUp: drop }}
+      className={over === "chat" ? "absolute z-40" : "fixed z-40"}
       style={{
-        right: `${Math.max(12, pos.x)}px`,
-        bottom: `${Math.max(12, pos.y)}px`,
+        right: `clamp(${MARGIN}px, ${pos.x}px, calc(100% - ${width + MARGIN}px))`,
+        bottom: `clamp(${MARGIN}px, ${pos.y}px, calc(100% - ${height + MARGIN}px))`,
         width: `${width}px`,
+        maxWidth: `calc(100% - ${2 * MARGIN}px)`,
       }}
-      className="fixed z-40 flex flex-col overflow-hidden rounded-[var(--radius-lg)] border-[length:var(--hairline)] border-[var(--workbench-divider)] bg-pane shadow-xl"
-    >
-      <div
-        onPointerDown={(event) => {
-          if ((event.target as HTMLElement).closest("button")) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          dragRef.current = {
-            startX: event.clientX,
-            startY: event.clientY,
-            origX: pos.x,
-            origY: pos.y,
-          };
-        }}
-        onPointerMove={(event) => {
-          if (!dragRef.current) return;
-          const dx = dragRef.current.startX - event.clientX;
-          const dy = dragRef.current.startY - event.clientY;
-          setPosition(
-            Math.max(12, Math.min(window.innerWidth - width - 12, dragRef.current.origX + dx)),
-            Math.max(12, Math.min(window.innerHeight - 120, dragRef.current.origY + dy)),
-            false,
-          );
-        }}
-        onPointerUp={() => {
-          if (dragRef.current) {
-            dragRef.current = null;
-            useAgentBrowserPip.getState().persistPosition();
-          }
-        }}
-        className="flex cursor-grab items-center justify-between gap-1.5 border-b border-[var(--workbench-divider)] bg-row-hover px-2.5 py-1.5 select-none active:cursor-grabbing"
-      >
-        <div className="flex min-w-0 items-center gap-1.5">
-          <Globe className="shrink-0 text-tone-blue" aria-hidden="true" />
-          <Text size="caption" weight="medium">
-            {url ? hostAddress(url) : target.title || "Agent browser"}
-          </Text>
-          {paused ? <Badge tone="amber">Paused</Badge> : null}
-        </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <IconButton label={PACING_LABEL[pacing]} onClick={() => void cyclePacing()}>
-            {pacing === "instant" ? <Zap /> : <Gauge />}
-          </IconButton>
-          {target.runId ? (
+      actions={
+        <>
+          <PacingButton />
+          {page.working && runId ? (
             <IconButton
               label={paused ? "Resume agent" : "Pause agent"}
               onClick={() => void togglePause()}
@@ -177,41 +147,135 @@ export function AgentBrowserPip() {
               {paused ? <Play /> : <Hand />}
             </IconButton>
           ) : null}
-          <IconButton label={pos.wide ? "Smaller view" : "Larger view"} onClick={toggleWide}>
+          <IconButton
+            label={pos.wide ? "Smaller view" : "Larger view"}
+            onClick={() => pip.toggleWide()}
+          >
             {pos.wide ? <Minimize2 /> : <Maximize2 />}
           </IconButton>
-          <IconButton label="Open in Browser pane" onClick={focusFull}>
+          <IconButton
+            label="Pop out of Misty"
+            onClick={() => pip.popOut({ conversationId, scope })}
+          >
+            <PictureInPicture2 />
+          </IconButton>
+          <IconButton
+            label="Open in Browser pane"
+            onClick={() => {
+              pip.unpin(conversationId);
+              openAgentPage({ conversationId, scope });
+            }}
+          >
             <ExternalLink />
           </IconButton>
-          <IconButton label="Close floating view" onClick={close}>
+          <IconButton label="Close floating view" onClick={() => pip.close(conversationId, runId)}>
             <X />
           </IconButton>
-        </div>
-      </div>
+        </>
+      }
+    />
+  );
+}
 
-      <div className="flex aspect-video w-full items-center justify-center bg-surface-subtle">
-        {frameSrc ? (
-          <img
-            src={frameSrc}
-            alt={target.title || "Agent browser view"}
-            className="h-full w-full object-contain"
-            draggable={false}
-          />
-        ) : url ? (
-          <Text
-            bare
-            as="div"
-            size="caption"
-            tone="muted"
-            className="flex flex-col items-center gap-1 p-4 text-center"
-          >
-            <Globe aria-hidden="true" />
-            <Text wrap>{`Watching ${hostAddress(url)}`}</Text>
-          </Text>
-        ) : (
-          <PaneLoading label="Waiting for agent page" />
-        )}
-      </div>
-    </div>
+/** The live view of the page this chat's agent works on, over the chat while it is on screen. */
+export function ChatPicture({
+  conversationId,
+  frame,
+}: {
+  conversationId: string;
+  /** The chat it floats over. */
+  frame: RefObject<HTMLElement | null>;
+}) {
+  const chat = chatKey(conversationId);
+  const hasPages = useAgentBrowser((state) => Boolean(state.chats[chat]?.views.length));
+  return hasPages ? <OverChat key={chat} chat={chat} frame={frame} /> : null;
+}
+
+function OverChat({ chat, frame }: { chat: string; frame: RefObject<HTMLElement | null> }) {
+  const onScreen = useOnScreen(frame);
+  const pinned = useAgentBrowserPip((state) =>
+    state.pinned?.conversationId === chat ? state.pinned.scope : undefined,
+  );
+  const popped = useAgentBrowserPip((state) => state.popped?.conversationId === chat);
+  const page = usePictured(chat, pinned);
+  useEffect(
+    () => (onScreen ? useAgentBrowserPip.getState().chatShown(chat) : undefined),
+    [chat, onScreen],
+  );
+  return onScreen && !popped && page ? <Floating page={page} over="chat" /> : null;
+}
+
+function OverWindow({ conversationId, scope }: FloatingPage) {
+  const page = usePictured(conversationId, scope);
+  return page ? <Floating page={page} over="window" /> : null;
+}
+
+/** Keeps the small window over other apps on the page the agent works on. */
+function PoppedOut({ conversationId, scope }: FloatingPage) {
+  const page = usePictured(conversationId, scope, true);
+  const agentId = useRunAgent(page?.runId);
+  const shown = page
+    ? JSON.stringify({
+        viewId: page.viewId,
+        tabId: page.scope,
+        conversationId,
+        runId: page.runId ?? null,
+        agentId: agentId ?? null,
+        title: titleOf(page),
+        working: page.working,
+      })
+    : undefined;
+  useEffect(() => {
+    if (!shown) return useAgentBrowserPip.getState().popIn();
+    void invoke("browser_live_picture_pop_out", { page: JSON.parse(shown) }).catch(() => {
+      useAgentBrowserPip.getState().popIn();
+      notify({ tone: "error", message: "Couldn't pop out the page. Try again." });
+    });
+  }, [shown]);
+  return null;
+}
+
+interface PoppedIn {
+  page: { tabId: string; conversationId: string; runId: string | null; working: boolean };
+  how: "back" | "open" | "close";
+}
+
+function notePoppedIn({ page, how }: PoppedIn) {
+  const { conversationId, tabId: scope } = page;
+  const pip = useAgentBrowserPip.getState();
+  pip.popIn();
+  if (how === "close") pip.close(conversationId, page.runId ?? undefined);
+  else if (how === "open") openAgentPage({ conversationId, scope });
+  // The open chat shows its agent's page by itself.
+  else if (!page.working || !pip.shown[conversationId]) pip.pin({ conversationId, scope });
+}
+
+/** What floats over the whole window, and the window's side of the picture that was popped out of it. */
+export function AgentBrowserPip() {
+  const pinned = useAgentBrowserPip((state) =>
+    state.pinned && !state.shown[state.pinned.conversationId] ? state.pinned : null,
+  );
+  const popped = useAgentBrowserPip((state) => state.popped);
+  const isOut = popped !== null;
+  useEffect(() => {
+    // Also as the window loads: a small window from before belongs to nobody any more.
+    if (!isOut && hasTauriInternals())
+      void invoke("browser_live_picture_pop_in", { how: "close" }).catch(() => undefined);
+  }, [isOut]);
+  useEffect(() => {
+    if (!hasTauriInternals()) return;
+    const listener = getCurrentWebview().listen<PoppedIn>(
+      "misty://page-picture-closed",
+      ({ payload }) => notePoppedIn(payload),
+    );
+    return () => void listener.then((stop) => stop());
+  }, []);
+  return (
+    <>
+      {pinned && popped?.conversationId !== pinned.conversationId ? (
+        <OverWindow key={`${pinned.conversationId}:${pinned.scope}`} {...pinned} />
+      ) : null}
+      {popped ? <PoppedOut key={popped.conversationId} {...popped} /> : null}
+    </>
   );
 }

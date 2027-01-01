@@ -11,6 +11,8 @@ use url::Url;
 pub(crate) mod dialogs;
 pub(in crate::browser) mod frames;
 pub(in crate::browser) mod input;
+pub(in crate::browser) mod record;
+pub(in crate::browser) mod rules;
 mod view;
 mod world;
 
@@ -146,6 +148,49 @@ impl AgentPage {
         });
     }
 
+    /// Puts files in the file field that the page script chose last.
+    pub(in crate::browser) async fn put_files(&self, files: &[String]) -> Result<(), String> {
+        let context = self.main_world().await?;
+        let field = self
+            .cdp(
+                "Runtime.evaluate",
+                json!({
+                    "expression": "globalThis.__mistyAgentPageV1?.state?.chosen",
+                    "contextId": context,
+                }),
+            )
+            .await?;
+        let object = field["result"]["objectId"]
+            .as_str()
+            .ok_or("The page changed before this step. Look at it again.")?;
+        self.cdp(
+            "DOM.setFileInputFiles",
+            json!({ "files": files, "objectId": object }),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// The page that many places away in this page's history.
+    pub(in crate::browser) async fn in_history(&self, away: i64) -> Result<(i64, Url), String> {
+        let history = self.cdp("Page.getNavigationHistory", json!({})).await?;
+        let none = || {
+            let way = if away < 0 { "before" } else { "after" };
+            format!("There is no page {way} this one.")
+        };
+        let at = history["currentIndex"].as_i64().unwrap_or(0) + away;
+        let entry = usize::try_from(at)
+            .ok()
+            .and_then(|at| history["entries"].get(at))
+            .ok_or_else(none)?;
+        let url = entry["url"]
+            .as_str()
+            .and_then(|url| Url::parse(url).ok())
+            .filter(|url| matches!(url.scheme(), "http" | "https"))
+            .ok_or_else(none)?;
+        Ok((entry["id"].as_i64().unwrap_or(0), url))
+    }
+
     async fn held_dialog(&self) -> Option<Value> {
         self.on_main(misty_cef::live::held_dialog_on_ui_thread)
             .await
@@ -153,9 +198,9 @@ impl AgentPage {
             .flatten()
     }
 
-    async fn answer_dialog(&self, accept: bool) {
+    async fn answer_dialog(&self, accept: bool, text: Option<String>) {
         let _ = self
-            .on_main(move |id| misty_cef::live::answer_dialog_on_ui_thread(id, accept))
+            .on_main(move |id| misty_cef::live::answer_dialog_on_ui_thread(id, accept, text))
             .await;
     }
 }
@@ -204,5 +249,7 @@ pub(crate) fn note_load(app: &AppHandle, id: &str, loading: bool) {
 pub(crate) fn forget(id: &str) {
     frames::forget_tab(id);
     world::forget(id);
-    dialogs::take(id);
+    dialogs::forget(id);
+    record::forget(id);
+    rules::forget(id);
 }

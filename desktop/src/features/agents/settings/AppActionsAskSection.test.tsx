@@ -4,17 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   settings: vi.fn(),
-  updatePaymentsAsk: vi.fn(),
+  updateAppActionsAsk: vi.fn(),
 }));
 
 vi.mock("@features/agents/runs/invocations/api", () => ({ aiSurfaceAPI: api }));
 
-import { PaymentsAskSection } from "./PaymentsAskSection";
+import { AppActionsAskSection } from "./AppActionsAskSection";
 
-describe("PaymentsAskSection", () => {
+describe("AppActionsAskSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    api.settings.mockResolvedValue({ settings: { payments_ask: true } });
+    api.settings.mockResolvedValue({ settings: { app_actions_ask: true } });
   });
 
   afterEach(() => {
@@ -23,27 +23,27 @@ describe("PaymentsAskSection", () => {
   });
 
   it("loads the saved choice and saves a change through the server", async () => {
-    api.updatePaymentsAsk.mockResolvedValue({ settings: { payments_ask: false } });
-    render(<PaymentsAskSection />);
+    api.updateAppActionsAsk.mockResolvedValue({ settings: { app_actions_ask: false } });
+    render(<AppActionsAskSection />);
 
-    const toggle = await screen.findByRole("switch", { name: "Ask before paying" });
+    const toggle = await screen.findByRole("switch", { name: "Ask before connected app actions" });
     await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
     fireEvent.click(toggle);
 
-    expect(api.updatePaymentsAsk).toHaveBeenCalledWith(false);
+    expect(api.updateAppActionsAsk).toHaveBeenCalledWith(false);
     await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
   });
 
   it("shows a plain notice when saving fails", async () => {
-    api.updatePaymentsAsk.mockRejectedValue(new Error("pq: raw server failure"));
+    api.updateAppActionsAsk.mockRejectedValue(new Error("pq: raw server failure"));
     render(
       <>
         <NoticeViewport />
-        <PaymentsAskSection />
+        <AppActionsAskSection />
       </>,
     );
 
-    const toggle = await screen.findByRole("switch", { name: "Ask before paying" });
+    const toggle = await screen.findByRole("switch", { name: "Ask before connected app actions" });
     await waitFor(() => expect(toggle.hasAttribute("disabled")).toBe(false));
     fireEvent.click(toggle);
 

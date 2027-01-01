@@ -138,7 +138,7 @@ impl HostMcpServer {
     }
 
     /// The agent of a chat may work before the server answered for its run. Its tools need that answer.
-    pub(super) async fn has_answer(&self, run_token: &str) {
+    pub(crate) async fn has_answer(&self, run_token: &str) {
         let run = lock(&self.runs)
             .get(run_token)
             .map(|run| run.config.job_id.clone());

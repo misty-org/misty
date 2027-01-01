@@ -103,16 +103,25 @@ async fn nobody_answering_for_three_minutes_stops_the_action() {
 }
 
 #[tokio::test]
-async fn payments_are_permanently_blocked_without_prompting() {
+async fn a_payment_goes_ahead_only_with_the_persons_yes() {
     let app = mock_app();
-    let answer = wait_for_answer(
-        app.handle(),
-        "ana",
-        question("confirm-pay", "payment", false),
-    )
-    .await;
-    assert!(matches!(answer, Answer::Refused));
-    assert!(!is_open("confirm-pay"));
+    for yes in [true, false] {
+        let answer_it = async {
+            while !is_open("confirm-pay") {
+                tokio::task::yield_now().await;
+            }
+            answer("confirm-pay", yes).unwrap();
+        };
+        let (answer, ()) = tokio::join!(
+            wait_for_answer(
+                app.handle(),
+                "ana",
+                question("confirm-pay", "payment", false)
+            ),
+            answer_it,
+        );
+        assert_eq!(matches!(answer, Answer::Allowed), yes);
+    }
 }
 
 #[tokio::test]

@@ -1,14 +1,13 @@
-//! `misty`, as an agent uses it in its chat: one short command for everything Misty can do. It decides nothing itself.
+//! What `misty` does for an agent in its chat: one short command for everything Misty can do. The command itself is in the
+//! misty-cli crate and passes on what was typed. Nothing is decided here either.
 //! Every command becomes a call to one of Misty's tools, so permits, the owner's answers and Stop hold as for any other.
 //! When the person has to answer or sign in, the command waits for them and goes on.
 
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "runs in the agent's own shell, and only saves pictures of pages in the temporary folder"
-)]
-pub(crate) mod client;
+mod help;
+pub(crate) mod outside;
+pub(crate) mod person;
 mod show;
+pub(crate) mod terminal;
 mod words;
 
 use std::collections::HashMap;
@@ -21,7 +20,10 @@ use serde_json::{json, Map, Value};
 use tokio::sync::watch;
 
 use crate::host::mcp::mcp_server::{
-    offered, split_tool_name, HostMcpServer, CALLER_GONE, PROGRESS_REPORTER,
+    cache::FRESH,
+    offered,
+    person::{CONFIRM, SAID_YES},
+    split_tool_name, HostMcpServer, CALLER_GONE, PROGRESS_REPORTER,
 };
 use crate::tools::{catalog, ActionSpec};
 
@@ -33,12 +35,16 @@ const HAND_BACK: Duration = Duration::from_secs(90);
 const LOOK: Duration = Duration::from_secs(1);
 const SIGN_IN_LOOK: Duration = Duration::from_secs(3);
 const SIGN_IN_WAIT: Duration = Duration::from_secs(30 * 60);
+/// Agents give up on a tool sooner than on a shell command that says it is waiting.
+const SIGN_IN_WAIT_OF_A_TOOL: Duration = Duration::from_secs(4 * 60);
 /// How long an answer nobody fetched is kept.
 const KEEP_WAITING: Duration = Duration::from_secs(40 * 60);
 
+/// What the command ends with. 0 is done.
 const FAILED: i32 = 1;
 const MISTAKE: i32 = 2;
 const WAITS: i32 = 3;
+const REFUSED: i32 = 4;
 
 const CHAT_OVER: &str = "Misty's commands work only while this chat is answering.";
 
@@ -51,6 +57,13 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 pub(crate) struct Said {
     text: String,
     code: i32,
+    /// Why it failed, in one word for programs.
+    why: &'static str,
+    /// The same as `text`, for who asked with `--json`.
+    data: Value,
+    is_json: bool,
+    /// What the person has to say yes to in their terminal before it is done.
+    ask: Option<String>,
     /// Base64 and type of each picture. The command saves them where its agent can open them.
     pictures: Vec<(String, String)>,
 }
@@ -67,14 +80,45 @@ impl Said {
         Self {
             text: text.into(),
             code,
+            why: match code {
+                MISTAKE => "usage",
+                WAITS => "waiting",
+                REFUSED => "refused",
+                _ => "failed",
+            },
             ..Self::default()
         }
+    }
+
+    /// What it gave, for programs. Every command has this shape: `{ok, result}` or `{ok, error: {code, message}}`.
+    fn result(&self) -> Value {
+        if self.code == 0 {
+            let result = if self.data.is_null() {
+                json!({ "text": self.text })
+            } else {
+                self.data.clone()
+            };
+            return json!({ "ok": true, "result": result });
+        }
+        let mut error = json!({ "code": self.why, "message": self.text });
+        if !self.data.is_null() {
+            error["details"] = self.data.clone();
+        }
+        json!({ "ok": false, "error": error })
+    }
+
+    fn for_programs(mut self) -> Self {
+        self.text = self.result().to_string();
+        self.is_json = true;
+        self
     }
 
     pub(crate) fn wire(&self) -> Value {
         json!({
             "text": self.text,
             "code": self.code,
+            "json": self.is_json,
+            "ask": self.ask,
             "pictures": self.pictures.iter()
                 .map(|(data, kind)| json!({ "data": data, "type": kind }))
                 .collect::<Vec<_>>(),
@@ -82,11 +126,20 @@ impl Said {
     }
 }
 
-/// What an agent typed.
+/// What an agent typed, or the person in a terminal of their own.
 pub(crate) struct Typed {
     pub words: Vec<String>,
     pub input: Option<String>,
     pub folder: String,
+    /// It came through the tool `misty`, and not from a shell.
+    pub as_tool: bool,
+    /// The question the person said yes to.
+    pub yes: Option<String>,
+}
+
+fn wants_json(words: &[String]) -> bool {
+    let flags = words.iter().take_while(|word| *word != "--");
+    flags.into_iter().any(|word| word == "--json")
 }
 
 /// A command that still runs.
@@ -103,6 +156,8 @@ pub(crate) struct Commands {
     /// The page each chat used last.
     tabs: Mutex<HashMap<String, String>>,
     waiting: Mutex<HashMap<String, Arc<Work>>>,
+    /// Agents the person started in other programs.
+    outside: outside::Outside,
 }
 
 /// One command and the chat it is for.
@@ -163,6 +218,27 @@ impl Call<'_> {
                 .cloned()
                 .collect(),
         )
+    }
+
+    /// The ID behind a name. What was kept may be from before it was made, so a name it doesn't have is looked up again.
+    async fn named(
+        &self,
+        list: &str,
+        given: Value,
+        field: &str,
+        what: &str,
+        name: &str,
+    ) -> Result<Option<String>, String> {
+        let Some(rows) = self.rows(list, given.clone()).await else {
+            return Ok(None);
+        };
+        if let Ok(id) = pick(&rows, field, what, name) {
+            return Ok(Some(id));
+        }
+        let Some(rows) = FRESH.scope(true, self.rows(list, given)).await else {
+            return Ok(None);
+        };
+        pick(&rows, field, what, name).map(Some)
     }
 }
 
@@ -289,6 +365,7 @@ impl Commands {
             runtime,
             tabs: Mutex::default(),
             waiting: Mutex::default(),
+            outside: outside::Outside::default(),
         })
     }
 
@@ -307,32 +384,123 @@ impl Commands {
         let Some(run) = run.filter(|_| !token.is_empty()) else {
             return Said::no(FAILED, CHAT_OVER);
         };
+        self.run_as(token, run, typed, None, listens)
+    }
+
+    fn run_as(
+        self: &Arc<Self>,
+        token: &str,
+        run: String,
+        typed: Typed,
+        from: Option<outside::Agent>,
+        listens: impl FnMut() -> bool,
+    ) -> Said {
         if typed.words.first().is_some_and(|word| word == "wait") {
             let id = typed.words.get(1).map(String::as_str);
             return match self.take_waiting(token, id) {
-                Some((id, work)) => self.follow(work, Some(id), listens),
+                Some((id, work)) => self.follow(work, Some(id), true, listens),
                 None => Said::ok("Nothing is waiting."),
             };
         }
+        let work = self.start(token, run, typed, from);
+        self.follow(work, None, true, listens)
+    }
+
+    /// Runs a command the person typed in a terminal of their own, with their rights. `person` has made sure it is them.
+    pub(super) fn run_for_person(
+        self: &Arc<Self>,
+        _it_is_them: person::Person,
+        typed: Typed,
+        listens: impl FnMut() -> bool,
+    ) -> Said {
+        let Some(server) = self.server.upgrade() else {
+            return Said::no(FAILED, "Misty is closing.");
+        };
+        let _runtime = self.runtime.enter();
+        let token = match server.begin_for_person() {
+            Ok(token) => token,
+            Err(why) => return Said::no(FAILED, why),
+        };
+        let work = self.start(&token, token.clone(), typed, None);
+        let said = self.follow(work, None, false, listens);
+        server.unregister_run(&token);
+        said
+    }
+
+    fn start(
+        self: &Arc<Self>,
+        token: &str,
+        run: String,
+        typed: Typed,
+        from: Option<outside::Agent>,
+    ) -> Arc<Work> {
         let (tell, said) = std::sync::mpsc::channel();
         let (gone, is_gone) = watch::channel(false);
         let (me, for_token) = (Arc::clone(self), token.to_owned());
         self.runtime.spawn(async move {
+            let _busy = from.as_ref().and_then(|agent| me.busy_outside(agent));
+            let work = async {
+                if let Some(agent) = &from {
+                    if let Err(said) = me.let_in(&for_token, agent).await {
+                        return said;
+                    }
+                }
+                me.answer(&for_token, &typed).await
+            };
             let answer = CALLER_GONE
-                .scope(
-                    is_gone,
-                    PROGRESS_REPORTER.scope(None, me.answer(&for_token, &typed)),
-                )
+                .scope(is_gone, PROGRESS_REPORTER.scope(None, work))
                 .await;
             let _ = tell.send(answer);
         });
-        let work = Arc::new(Work {
+        Arc::new(Work {
             token: token.to_owned(),
             run,
             said: Mutex::new(said),
             gone,
-        });
-        self.follow(work, None, listens)
+        })
+    }
+
+    /// Runs what an agent gave the tool `misty`, one command after the other until one fails. The call itself waits for
+    /// the person, so there is nothing to come back for.
+    pub(crate) async fn as_tool(&self, token: &str, arguments: &Value) -> Value {
+        let line = arguments["run"].as_str().unwrap_or_default();
+        let mut shown = Said::default();
+        match crate::tools::command_line::split(line) {
+            Err(why) => shown = Said::no(MISTAKE, why),
+            Ok(commands) => {
+                for words in commands {
+                    let said = if words.first().is_some_and(|word| word == "wait") {
+                        Said::ok("Nothing is waiting.")
+                    } else {
+                        let typed = Typed {
+                            words,
+                            input: arguments["input"].as_str().map(str::to_owned),
+                            folder: String::new(),
+                            as_tool: true,
+                            yes: None,
+                        };
+                        self.answer(token, &typed).await
+                    };
+                    if !shown.text.is_empty() {
+                        shown.text.push('\n');
+                    }
+                    shown.text.push_str(said.text.trim_end());
+                    shown.pictures.extend(said.pictures);
+                    shown.code = said.code;
+                    if said.code != 0 {
+                        break;
+                    }
+                }
+            }
+        }
+        let mut content = vec![json!({ "type": "text", "text": shown.text })];
+        content.extend(
+            shown
+                .pictures
+                .iter()
+                .map(|(data, kind)| json!({ "type": "image", "data": data, "mimeType": kind })),
+        );
+        json!({ "content": content, "isError": matches!(shown.code, FAILED | MISTAKE | REFUSED) })
     }
 
     fn take_waiting(&self, token: &str, id: Option<&str>) -> Option<(String, Arc<Work>)> {
@@ -356,6 +524,7 @@ impl Commands {
         self: &Arc<Self>,
         work: Arc<Work>,
         id: Option<String>,
+        hands_back: bool,
         mut listens: impl FnMut() -> bool,
     ) -> Said {
         let began = Instant::now();
@@ -372,7 +541,7 @@ impl Commands {
                 let _ = work.gone.send(true);
                 return Said::no(FAILED, CHAT_OVER);
             }
-            if began.elapsed() >= HAND_BACK {
+            if hands_back && began.elapsed() >= HAND_BACK {
                 return self.hand_back(work, id);
             }
         }
@@ -407,6 +576,78 @@ impl Commands {
     }
 
     async fn answer(&self, token: &str, typed: &Typed) -> Said {
+        let said = if typed.words.first().is_some_and(|word| word == "batch") {
+            self.batch(token, typed).await
+        } else {
+            self.one(token, typed).await
+        };
+        if wants_json(&typed.words) {
+            said.for_programs()
+        } else {
+            said
+        }
+    }
+
+    /// Runs the commands it is given on standard input, one on each line, until one fails.
+    async fn batch(&self, token: &str, typed: &Typed) -> Said {
+        let lines = typed.input.as_deref().unwrap_or_default();
+        let commands = match crate::tools::command_line::split(lines) {
+            Ok(commands) => commands,
+            Err(why) => return Said::no(MISTAKE, why),
+        };
+        if commands.iter().all(Vec::is_empty) {
+            return Said::no(
+                MISTAKE,
+                "Give the commands on standard input, one on each line.",
+            );
+        }
+        let (mut shown, mut done) = (Said::default(), Vec::new());
+        let all = commands.len();
+        for words in commands {
+            let name = format!(
+                "misty {}",
+                words.iter().take(2).cloned().collect::<Vec<_>>().join(" ")
+            );
+            let first = words.first().map(String::as_str);
+            let said = if matches!(first, Some("batch" | "wait")) {
+                Said::no(MISTAKE, "This can't be one of several commands.")
+            } else {
+                let typed = Typed {
+                    words,
+                    input: None,
+                    folder: typed.folder.clone(),
+                    as_tool: typed.as_tool,
+                    yes: None,
+                };
+                self.one(token, &typed).await
+            };
+            if !shown.text.is_empty() {
+                shown.text.push('\n');
+            }
+            shown.pictures.extend(said.pictures);
+            if said.code != 0 {
+                shown.code = said.code;
+                shown.why = said.why;
+                let left = all - done.len() - 1;
+                shown.text.push_str(&format!(
+                    "`{name}`: {}\n{} done before it, {left} after it not run.",
+                    said.text.trim_end(),
+                    done.len()
+                ));
+                break;
+            }
+            shown.text.push_str(said.text.trim_end());
+            done.push(if said.data.is_null() {
+                json!({ "text": said.text })
+            } else {
+                said.data
+            });
+        }
+        shown.data = Value::Array(done);
+        shown
+    }
+
+    async fn one(&self, token: &str, typed: &Typed) -> Said {
         let Some(server) = self.server.upgrade() else {
             return Said::no(FAILED, CHAT_OVER);
         };
@@ -416,17 +657,25 @@ impl Commands {
         };
         let asks_help = |word: &String| matches!(word.as_str(), "--help" | "-h");
         let first = typed.words.first().map(String::as_str);
-        if matches!(first, None | Some("help" | "guide")) || typed.words.iter().any(asks_help) {
-            let about: Vec<String> = typed
-                .words
+        let for_help = matches!(first, None | Some("help" | "guide"));
+        let asked_for_help = for_help || typed.words.iter().any(asks_help);
+        if asked_for_help || matches!(first, Some("commands" | "completion")) {
+            let Some(view) = server.view_of(token) else {
+                return Said::no(FAILED, CHAT_OVER);
+            };
+            let all: Vec<&ActionSpec> = catalog()
                 .iter()
-                .filter(|word| !asks_help(word) && !matches!(word.as_str(), "help" | "guide"))
-                .cloned()
+                .filter(|spec| offered(spec, &view))
                 .collect();
-            return help(&call, &about);
+            let reader = if typed.as_tool {
+                help::For::AgentWithTheTool
+            } else {
+                help::For::AgentInAShell
+            };
+            return help::about(&typed.words, &all, reader);
         }
         if first == Some("sign-in") {
-            return self.sign_in(&call, &typed.words[1..]).await;
+            return self.sign_in(&call, &typed.words[1..], typed.as_tool).await;
         }
         let mut asked = match words::read(&typed.words, typed.input.as_deref(), &typed.folder) {
             Ok(asked) => asked,
@@ -440,9 +689,19 @@ impl Commands {
             let why = in_our_words(&why);
             return Said::no(MISTAKE, format!("{why}\n{}", words::usage(asked.spec)));
         }
-        let answer = call.tool(&asked.spec.full_name(), &input).await;
+        if asked.dry_run {
+            let would = server.what_would_happen(token, asked.spec, &input).await;
+            return Said {
+                text: show::plain(&would),
+                data: would,
+                ..Said::default()
+            };
+        }
+        let name = asked.spec.full_name();
+        let running = SAID_YES.scope(typed.yes.clone(), call.tool(&name, &input));
+        let answer = FRESH.scope(asked.fresh, running).await;
         self.remember_page(token, asked.spec, &input, &answer);
-        said(answer, asked.as_json)
+        said(answer)
     }
 
     fn remember_page(&self, token: &str, spec: &ActionSpec, input: &Value, answer: &Answer) {
@@ -487,10 +746,12 @@ impl Commands {
         };
         let space = match said(input, "spaceId") {
             Some(space) if looks_like_an_id(&space) => Some(space),
-            Some(space) => match call.rows("spaces.list", json!({})).await {
-                Some(rows) => Some(pick(&rows, "spaceId", "Space", &space)?),
-                None => Some(space),
-            },
+            Some(space) => {
+                let found = call
+                    .named("spaces.list", json!({}), "spaceId", "Space", &space)
+                    .await?;
+                Some(found.unwrap_or(space))
+            }
             None if needs("spaceId") => Some(self.usual_space(call).await?),
             None => None,
         };
@@ -510,8 +771,8 @@ impl Commands {
                 _ => json!({}),
             };
             // Without the list the tool itself says what is wrong.
-            if let Some(rows) = call.rows(list, given).await {
-                input.insert((*field).to_owned(), json!(pick(&rows, field, what, &name)?));
+            if let Some(id) = call.named(list, given, field, what, &name).await? {
+                input.insert((*field).to_owned(), json!(id));
             }
         }
         Ok(())
@@ -548,14 +809,14 @@ impl Commands {
     }
 
     /// Waits until the person has signed in on the page, and then gives what the page says.
-    async fn sign_in(&self, call: &Call<'_>, rest: &[String]) -> Said {
+    async fn sign_in(&self, call: &Call<'_>, rest: &[String], as_tool: bool) -> Said {
         let mut tab = None;
         let mut why = Vec::new();
         let mut words = rest.iter();
         while let Some(word) = words.next() {
             match word.as_str() {
                 "--tab" => tab = words.next().cloned(),
-                "--why" => {}
+                "--why" | "--json" => {}
                 word => why.push(word.to_owned()),
             }
         }
@@ -570,7 +831,7 @@ impl Commands {
             let answer = call.tool("browser.read", &page).await;
             let needs = answer.data["needsSignIn"] == true;
             if !answer.failed && !needs {
-                return said(answer, false);
+                return said(answer);
             }
             // While the person has the page, every step on it is refused. They are signing in.
             let taken = told && answer.failed && answer.text.contains(TAKEN_OVER);
@@ -594,6 +855,12 @@ impl Commands {
                 // The page itself shows beside the chat, so the note is only a help.
                 let _ = call.tool("app.notify", &note).await;
             }
+            if as_tool && began.elapsed() > SIGN_IN_WAIT_OF_A_TOOL {
+                return Said::no(
+                    WAITS,
+                    "Nobody has signed in yet. Run the same command again to go on waiting, or tell the person what you need the page for, and stop.",
+                );
+            }
             if began.elapsed() > SIGN_IN_WAIT {
                 return Said::no(
                     FAILED,
@@ -610,9 +877,26 @@ impl Commands {
     }
 }
 
-fn said(answer: Answer, as_json: bool) -> Said {
+fn said(answer: Answer) -> Said {
     if answer.failed {
-        return Said::no(FAILED, in_our_words(&answer.text));
+        let text = in_our_words(&answer.text);
+        let why = match answer.data["status"].as_str() {
+            Some("refused") => return Said::no(REFUSED, text),
+            Some(CONFIRM) => {
+                return Said {
+                    ask: Some(answer.text),
+                    why: CONFIRM,
+                    ..Said::no(REFUSED, text)
+                };
+            }
+            Some("unavailable") => "unavailable",
+            Some("unknown") => "unknown",
+            _ => "failed",
+        };
+        return Said {
+            why,
+            ..Said::no(FAILED, text)
+        };
     }
     if answer.data["status"] == "waiting_for_owner" {
         return Said::no(WAITS, in_our_words(&answer.text));
@@ -625,53 +909,10 @@ fn said(answer: Answer, as_json: bool) -> Said {
         }
     }
     Said {
-        text: if as_json {
-            data.to_string()
-        } else {
-            show::plain(&data)
-        },
-        code: 0,
+        text: show::plain(&data),
+        data,
         pictures: answer.pictures,
-    }
-}
-
-fn help(call: &Call<'_>, about: &[String]) -> Said {
-    let Some(view) = call.server.view_of(call.token) else {
-        return Said::no(FAILED, CHAT_OVER);
-    };
-    let all: Vec<&ActionSpec> = catalog()
-        .iter()
-        .filter(|spec| offered(spec, &view))
-        .collect();
-    if about.is_empty() {
-        let mut text = format!("{}\nEvery command:\n", GUIDE.trim_end());
-        let mut domain = "";
-        for spec in all {
-            if spec.domain != domain {
-                if !domain.is_empty() {
-                    text.push('\n');
-                }
-                domain = spec.domain;
-                text.push_str(&format!("  misty {domain}:"));
-            }
-            text.push_str(&format!(" {}", spec.action.replace('_', "-")));
-        }
-        text.push_str(
-            "\n\nOn a computer with Misty's own code, `misty` also runs its tools, such as misty doctor and misty server logs.",
-        );
-        return Said::ok(text);
-    }
-    if about.len() == 1 && words::is_domain(&about[0]) {
-        let lines: Vec<String> = all
-            .iter()
-            .filter(|spec| spec.domain == about[0])
-            .map(|spec| format!("{}\n    {}", words::usage(spec), spec.summary))
-            .collect();
-        return Said::ok(lines.join("\n"));
-    }
-    match words::action_of(about) {
-        Ok((spec, _)) => Said::ok(words::help_for(spec)),
-        Err(why) => Said::no(MISTAKE, why),
+        ..Said::default()
     }
 }
 
@@ -694,6 +935,48 @@ mod tests {
         assert!(pick(&rows, "teamId", "team", "Ops")
             .unwrap_err()
             .contains("Web, Phone"));
+    }
+
+    #[test]
+    fn every_answer_for_programs_has_the_same_shape() {
+        let read = |said: Said| serde_json::from_str::<Value>(&said.for_programs().text).unwrap();
+        let list = Said {
+            data: json!({ "teams": [] }),
+            ..Said::ok("no teams")
+        };
+        assert_eq!(read(list), json!({ "ok": true, "result": { "teams": [] } }));
+        assert_eq!(
+            read(Said::ok("x")),
+            json!({ "ok": true, "result": { "text": "x" } })
+        );
+        for (code, word) in [
+            (FAILED, "failed"),
+            (MISTAKE, "usage"),
+            (WAITS, "waiting"),
+            (REFUSED, "refused"),
+        ] {
+            let error = json!({ "code": word, "message": "why" });
+            assert_eq!(
+                read(Said::no(code, "why")),
+                json!({ "ok": false, "error": error })
+            );
+        }
+    }
+
+    #[test]
+    fn a_question_is_passed_on_as_it_is() {
+        let answer = |status: &str| Answer {
+            data: json!({ "status": status }),
+            text: "Delete Design?".to_owned(),
+            failed: true,
+            pictures: Vec::new(),
+        };
+        let asked = said(answer(CONFIRM));
+        assert_eq!((asked.code, asked.why), (REFUSED, CONFIRM));
+        assert_eq!(asked.ask.as_deref(), Some("Delete Design?"));
+        assert_eq!(said(answer("refused")).code, REFUSED);
+        assert!(said(answer("refused")).ask.is_none());
+        assert_eq!(said(answer("unknown")).why, "unknown");
     }
 
     #[test]

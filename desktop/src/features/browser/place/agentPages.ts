@@ -10,8 +10,8 @@ export interface OpenAgentPage {
 }
 
 /**
- * Which chat's pages the Browser page shows in place of the person's own tab. Agents open their pages here, where the
- * person is looking, and a press on one of the person's tabs goes back to it.
+ * Which chat's pages the Browser page shows in place of the person's own tab. The person picks one there, or asks for it,
+ * and a press on one of their own tabs goes back to it. An agent that opens a page changes nothing here.
  */
 export const useAgentPages = create<{
   chat: string | null;

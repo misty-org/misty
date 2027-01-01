@@ -5,7 +5,7 @@ import { hasTauriInternals } from "@shared/platform/tauri";
 import { invoke } from "./invoke";
 
 export const MODEL_GUIDE_HEADING = "# Model & agent selection guide";
-const MAX_GUIDE_CHARS = 16_000;
+export const MAX_GUIDE_CHARS = 16_000;
 const MAX_WORKSPACES = 200;
 
 export const DEFAULT_MODEL_SELECTION_GUIDE = [
@@ -123,6 +123,21 @@ export function useModelSelectionGuideState(): ModelSelectionGuideState {
 function change(next: (current: ModelSelectionGuideState) => ModelSelectionGuideState): void {
   getStore().getState().set(next);
   mirrorToSharedDisk(getStore().getState().value);
+}
+
+/** The guides as agents may read them: as they are saved now, without secrets. */
+export async function readModelSelectionGuides(): Promise<ModelSelectionGuideState> {
+  await getStore().getState().load();
+  const { globalGuide, workspaceGuides } = getStore().getState().value;
+  return {
+    globalGuide: redactClientSecrets(globalGuide),
+    workspaceGuides: Object.fromEntries(
+      Object.entries(workspaceGuides).map(([folder, guide]) => [
+        folder,
+        redactClientSecrets(guide),
+      ]),
+    ),
+  };
 }
 
 export function setGlobalModelSelectionGuide(text: string): void {

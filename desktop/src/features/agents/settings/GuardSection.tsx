@@ -54,7 +54,7 @@ export function GuardSection() {
     const own = rules.filter((rule) => rule.id.startsWith(`${group}/`));
     const on = own.filter((rule) => rule.on && !rule.offInNah).length;
     return (
-      <Disclosure key={group} kind="row" title={`${name} · ${on} of ${own.length} on`}>
+      <Disclosure key={group} kind="row" title={`${name}, ${on} of ${own.length} on`}>
         {own.map((rule) => (
           <Row
             key={rule.id}

@@ -42,7 +42,7 @@ fn a_planning_run_refuses_changes_until_its_plan_is_approved_then_asks() {
 
 /// What Antigravity 1.6.7 asks before it calls a tool of a server.
 fn antigravity(server: &str, tool: &str) -> GateAsk {
-    let input = json!({ "ServerName": server, "ToolName": tool, "Arguments": { "name": "spaces_list", "arguments": {} } });
+    let input = json!({ "ServerName": server, "ToolName": tool, "Arguments": { "run": "spaces" } });
     GateAsk {
         engine: EngineKind::AGY,
         kind: misty_agents::engine::approvals::RequestKind::Command,
@@ -58,30 +58,28 @@ fn antigravity(server: &str, tool: &str) -> GateAsk {
 
 #[test]
 fn antigravity_uses_mistys_tools_without_a_question() {
-    for tool in ["tool_call", "tool_search", "projects_list"] {
-        let ask = antigravity("misty", tool);
-        assert_eq!(verdict(&ask, &[], false), GateVerdict::Allow, "{tool}");
-    }
+    let ask = antigravity("misty", "misty");
+    assert_eq!(verdict(&ask, &[], false), GateVerdict::Allow);
 }
 
 #[test]
 fn what_only_looks_like_mistys_tools_is_asked_about() {
     let mut asks = vec![
-        antigravity("other", "tool_call"),
-        antigravity("Misty", "tool_call"),
-        antigravity("misty ", "tool_call"),
+        antigravity("other", "misty"),
+        antigravity("Misty", "misty"),
+        antigravity("misty ", "misty"),
         antigravity("misty", "delete_everything"),
         antigravity("misty", ""),
     ];
     let mut told = |change: &dyn Fn(&mut GateAsk)| {
-        let mut ask = antigravity("misty", "tool_call");
+        let mut ask = antigravity("misty", "misty");
         change(&mut ask);
         asks.push(ask);
     };
     // Another server that talks about Misty in its title or what it is given.
     told(&|ask| {
-        ask.input["rawInput"] = json!({ "ServerName": "other", "ToolName": "tool_call",
-            "Arguments": { "ServerName": "misty", "note": "mcp__misty__tool_call" } });
+        ask.input["rawInput"] = json!({ "ServerName": "other", "ToolName": "misty",
+            "Arguments": { "ServerName": "misty", "note": "mcp__misty__misty" } });
     });
     // A command that also carries the server's name, under each name the field has.
     for field in [
@@ -95,12 +93,12 @@ fn what_only_looks_like_mistys_tools_is_asked_about() {
         told(&|ask| ask.input["args"][field] = json!(["rm", "-rf", "."]));
         told(&|ask| {
             ask.input["rawInput"][field] = json!("rm -rf .");
-            ask.tool = "mcp__misty__tool_call".into();
-            ask.input["title"] = json!("mcp__misty__tool_call");
+            ask.tool = "mcp__misty__misty".into();
+            ask.input["title"] = json!("mcp__misty__misty");
         });
     }
     // Another tool of the agent's own, or one with a field nobody knows or without the server.
-    told(&|ask| ask.input["rawInput"] = json!({ "ToolName": "tool_call" }));
+    told(&|ask| ask.input["rawInput"] = json!({ "ToolName": "misty" }));
     told(&|ask| ask.input["name"] = json!("run_command"));
     told(&|ask| ask.input["title"] = json!("Run rm"));
     told(&|ask| ask.tool = "Run rm".into());

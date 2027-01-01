@@ -22,21 +22,16 @@ import {
   type EngineId,
 } from "@features/agents/engine-config/channels/engines";
 import { OTHER_AGENT_HELP } from "@misty/agent-kit/engines/engineNames";
-import { notifyCliConfigChanged } from "@features/agents/engine-config/channels/providers";
 import {
   geminiRequirement,
   geminiSignIn,
   supportedGemini,
 } from "@features/agents/engine-config/gemini";
-import {
-  cliManageAPI,
-  listenCliManageProgress,
-  notifyCliManageChanged,
-  type CliManageProgressEvent,
-} from "@api/native/cliManage";
+import { listenCliManageProgress, type CliManageProgressEvent } from "@api/native/cliManage";
 import { errorText } from "@shared/lib/format";
 import type { CliVersionStatus } from "./api";
 import { CliVersionDialog } from "./CliVersionDialog";
+import { installCli } from "./installCli";
 import { SignInButton } from "./SignInButton";
 import { SignInDialog } from "./SignInDialog";
 import { useCliVersionStatus } from "./useCliVersionStatus";
@@ -78,10 +73,8 @@ function useCliInstaller(engine: string, name: string, onDone: () => void) {
     setInstalling(true);
     setInstallError(null);
     try {
-      const result = await cliManageAPI.install(engine, version);
+      const result = await installCli(engine, version);
       notify({ message: `Installed ${name} v${result.version}` });
-      notifyCliManageChanged();
-      notifyCliConfigChanged();
       onDone();
     } catch (reason) {
       const message = errorText(reason);
