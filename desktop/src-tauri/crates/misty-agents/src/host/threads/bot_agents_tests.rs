@@ -1,8 +1,8 @@
 use super::super::bot_questions::tests::{has_no_workers, until};
 use super::super::tests::agent_in;
-use super::super::WORKERS;
 use super::*;
 use crate::host::bots::bot_exchanges::relay::AgentRelayMessage;
+use crate::host::mcp::mcp_server::OwnerQuestion;
 use crate::host::remote::remote_control::queued::tests::World;
 
 fn ticket(world: &World, id: &str) -> Ticket {
@@ -11,8 +11,7 @@ fn ticket(world: &World, id: &str) -> Ticket {
 }
 
 fn let_workers_go(world: &World) {
-    world.remote.threads.workers.add_permits(WORKERS);
-    world.remote.threads.poke();
+    world.remote.threads.give_workers();
 }
 
 /// The Bot is in the middle of a job, and this is what its tools go by.
@@ -285,6 +284,33 @@ fn what_an_agent_wants_to_do_is_asked_of_the_owner_and_waits() {
         "{:?}",
         answers()
     );
+}
+
+#[test]
+fn a_tool_that_waits_for_its_person_says_so_on_the_computer() {
+    let world = World::new();
+    let bot = bot_at_work(&world);
+    let server = Arc::clone(&world.remote.mcp_server);
+    let run = bot.job_id.clone();
+    world.runtime.spawn(async move {
+        let question = OwnerQuestion {
+            kind: "approval".to_owned(),
+            action: "spaces.message_send".to_owned(),
+            summary: "Send “Ana comes”?".to_owned(),
+            details: json!({}),
+            audience: "space".to_owned(),
+            taint_sources: Vec::new(),
+            page: "social".to_owned(),
+            rule: "send".to_owned(),
+            space_id: "sp-1".to_owned(),
+            place: String::new(),
+        };
+        server.ask_owner(&bot, "q_ana", &question).await
+    });
+    let waits = format!("{run}:waiting");
+    until("the person hears of it", || {
+        world.remote.runs.notices().told().contains(&waits)
+    });
 }
 
 #[test]

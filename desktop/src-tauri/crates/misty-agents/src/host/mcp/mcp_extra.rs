@@ -815,29 +815,6 @@ impl HostMcpServer {
         }))
     }
 
-    pub(super) async fn exec_bots_conversation_title(
-        &self,
-        config: &HostMcpRun,
-        args: &Value,
-    ) -> Result<Value, String> {
-        let title = str_field(args, "title");
-        if title.is_empty() {
-            return Err("Conversation title cannot be empty.".into());
-        }
-        let clipped: String = title.chars().take(80).collect();
-        let conv_id =
-            conversation_of(config).ok_or("No active Bot conversation id is bound to this run.")?;
-        let control = self.control()?;
-        control
-            .realtime
-            .patch(
-                &format!("/me/bot-conversations/{}", enc(&conv_id)),
-                json!({ "title": clipped }),
-            )
-            .await
-            .map_err(|e| format!("Could not rename conversation: {e}"))
-    }
-
     /// Keeps the checklist of the job. An item is done only when facts of this job prove it.
     pub(super) async fn exec_bots_checklist(
         &self,

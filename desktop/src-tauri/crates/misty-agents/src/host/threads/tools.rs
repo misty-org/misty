@@ -20,7 +20,7 @@ use super::worker::Tell;
 use crate::engine::items::{Item, ItemBody, ItemStatus};
 use crate::engine::{EngineKind, ThreadId, TurnId};
 use crate::host::bots::bot_exchanges::mode_to_str;
-use crate::host::bots::bot_helpers::HelperPlan;
+use crate::host::bots::bot_helpers::{is_held, HelperPlan};
 use crate::host::mcp::mcp_server::HostMcpRun;
 use crate::host::remote::remote_control::{random_id, RemoteControl};
 use crate::host::runs::wakes::{NewWakeEvent, WakeEvent, WakeKind, WakeTargetKind};
@@ -32,6 +32,8 @@ const ANSWER_CHARS: usize = 6_000;
 pub(super) const SUMMARY_CHARS: usize = 2_000;
 /// Longer than this no tool call waits. The agent can ask again, or finish and be told.
 const HOLD: Duration = Duration::from_secs(60);
+/// The longest an agent waits to hear that the one it stopped is over.
+const STOP_TAKES: Duration = Duration::from_secs(5);
 
 pub(super) fn task_for(task: &str, own_copy: bool) -> String {
     let place = if own_copy {
@@ -148,7 +150,7 @@ impl RemoteControl {
     }
 
     pub(crate) fn list_ticket_agents(&self, config: &HostMcpRun) -> Result<Value, String> {
-        let mut all = self.agents_here();
+        let mut all = self.agents_here(config);
         all["started"] = self
             .started_agents(config)?
             .iter()
@@ -215,7 +217,7 @@ impl RemoteControl {
                         space_ids: config.card.allowed_spaces.clone(),
                         ..AgentRun::default()
                     },
-                    locked: true,
+                    locked: is_held(entry.task.engine),
                     started_for: started_for.clone(),
                     ..Setup::default()
                 },
@@ -350,7 +352,12 @@ impl RemoteControl {
         }
         let ticket = self.started_agent(config, named)?;
         let stopped = !ticket.state.is_over() && self.stop_ticket(&ticket, false).await;
-        Ok(json!({ "stopped": stopped, "taskId": ticket.id, "state": word(ticket.state) }))
+        if stopped {
+            // Its program takes a moment to end.
+            let _ = self.ticket_ends(&ticket.id, STOP_TAKES).await;
+        }
+        let now = self.threads.store()?.get(&ticket.id)?.unwrap_or(ticket);
+        Ok(json!({ "stopped": stopped, "taskId": now.id, "state": word(now.state) }))
     }
 
     /// A message for an agent that was started here is its next ticket, in the same thread.
@@ -368,9 +375,13 @@ impl RemoteControl {
             return Err(format!("One job can start up to {PER_JOB} agents."));
         }
         let mut last = self.started_agent(config, to)?;
-        if let Some(started_for) = self.started_for(config)? {
-            last.setup.started_for = Some(started_for);
+        let started_for = self.started_for(config)?;
+        // One that holds itself never gets more than this chat has now.
+        if started_for.is_some() || !last.setup.locked {
             mode_to_str(config.mode).clone_into(&mut last.setup.run.mode);
+        }
+        if started_for.is_some() {
+            last.setup.started_for = started_for;
         }
         let empty = self.empty_ticket();
         let ticket = Ticket {

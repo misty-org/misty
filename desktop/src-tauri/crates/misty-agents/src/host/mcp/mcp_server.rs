@@ -1559,6 +1559,7 @@ impl HostMcpServer {
         arguments: &Value,
         call_id_hint: Option<&str>,
     ) -> CallOutcome {
+        self.has_answer(run_token).await;
         let Some((domain, action)) = split_tool_name(raw_name) else {
             return outcome_of(tool_error(&format!("Unknown Misty action '{raw_name}'.")));
         };
@@ -1633,6 +1634,7 @@ impl HostMcpServer {
         arguments: &Value,
         window_open: bool,
     ) -> CallOutcome {
+        self.has_answer(run_token).await;
         let mut held = None;
         let first = self
             .call_tool_once(run_token, raw_name, arguments, window_open, &mut held)
@@ -2175,6 +2177,11 @@ impl HostMcpServer {
 
         let mut runs = lock(&self.runs);
         if let Some(rt) = runs.get_mut(run_token) {
+            // What is only the owner's goes as far as their own rules say. Nobody knows that of a closed place.
+            let own = rt.permit.as_ref().filter(|_| !page.is_space());
+            let shares = own
+                .and_then(|permit| permit.own(page))
+                .map_or(RuleValue::Ask, |own| own.rules.shares(Some(&place)));
             if is_priv || page.is_space() {
                 rt.taint.read(ReadSource {
                     space_id,
@@ -2182,11 +2189,7 @@ impl HostMcpServer {
                     page,
                     place,
                     private: is_priv,
-                    share_outside: if is_priv {
-                        RuleValue::Ask
-                    } else {
-                        RuleValue::Yes
-                    },
+                    share_outside: if is_priv { shares } else { RuleValue::Yes },
                 });
             }
             if is_outside {
@@ -2435,6 +2438,10 @@ impl HostMcpServer {
             run_id: config.job_id.clone(),
             question: created,
         });
+        if let Some(control) = &control {
+            let notices = control.runs.notices();
+            notices.asks_owner(&config.job_id, control.clients.apps() > 0);
+        }
         let outcome = self
             .wait_for_answer(config, base, &qid, question, patience.wait, open, &bell)
             .await;
@@ -4476,8 +4483,8 @@ pub(super) mod tests {
         let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
         assert_eq!(
             names.len(),
-            174,
-            "expected all 174 host-executable Bot tools"
+            173,
+            "expected all 173 host-executable Bot tools"
         );
         for added in [
             "teams_task_attach",

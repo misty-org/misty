@@ -292,10 +292,7 @@ impl World {
 
     /// Somebody else has all the workers of this computer.
     fn has_no_workers(&self) {
-        let all = u32::try_from(super::super::WORKERS).unwrap();
-        let workers = self.remote.threads.workers.clone();
-        let all = self.runtime.block_on(workers.acquire_many_owned(all));
-        std::mem::forget(all.unwrap());
+        self.remote.threads.lose_workers(&self.runtime);
     }
 
     /// The program stops here and starts again.

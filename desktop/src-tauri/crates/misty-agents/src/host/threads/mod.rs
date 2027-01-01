@@ -57,6 +57,8 @@ use crate::host::runs::wakes::WakeEvent;
 
 /// How many tickets are worked on at once. One that waits for the person doesn't count.
 const WORKERS: usize = 8;
+/// More places that only Bots get, so chats that are busy don't hold them up.
+const BOT_WORKERS: usize = 4;
 /// An agent that doesn't answer a stop is ended after this.
 const FORCE_STOP_AFTER: Duration = Duration::from_secs(60);
 const LONGEST_TEXT: usize = 2_000_000;
@@ -71,6 +73,7 @@ pub(crate) struct Threads {
     /// The host's own database. It holds the threads on a computer that has no app, such as a server.
     without_app: PathBuf,
     workers: Arc<Semaphore>,
+    bot_workers: Arc<Semaphore>,
     /// Something changed in the queue.
     poked: Notify,
     /// Tickets whose start is being made. A stop doesn't wait for it.
@@ -118,6 +121,7 @@ impl Threads {
             store: Mutex::default(),
             without_app: host_dir.join("misty.db"),
             workers: Arc::new(Semaphore::new(WORKERS)),
+            bot_workers: Arc::new(Semaphore::new(BOT_WORKERS)),
             poked: Notify::new(),
             preparing: Mutex::default(),
             on_pages: Mutex::default(),
@@ -155,6 +159,22 @@ impl Threads {
 
     fn poke(&self) {
         self.poked.notify_one();
+    }
+
+    /// Somebody else has all the workers, until they are given back.
+    #[cfg(test)]
+    fn lose_workers(&self, runtime: &tokio::runtime::Runtime) {
+        for (workers, all) in [(&self.workers, WORKERS), (&self.bot_workers, BOT_WORKERS)] {
+            let all = workers.clone().acquire_many_owned(all.try_into().unwrap());
+            std::mem::forget(runtime.block_on(all).unwrap());
+        }
+    }
+
+    #[cfg(test)]
+    fn give_workers(&self) {
+        self.workers.add_permits(WORKERS);
+        self.bot_workers.add_permits(BOT_WORKERS);
+        self.poke();
     }
 
     /// Stops a ticket whose agent has nothing to do yet.

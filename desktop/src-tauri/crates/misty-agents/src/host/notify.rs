@@ -31,15 +31,23 @@ pub(crate) struct Notices {
     sent: Mutex<HashMap<String, Instant>>,
 }
 
+fn waits(run_id: &str) -> (String, Notice) {
+    let notice = Notice {
+        title: "Your agent is waiting for you".to_owned(),
+        body: String::new(),
+        route: None,
+        sound: Some(Sound::Request),
+        severity: NotificationSeverity::NeedsAction,
+    };
+    (format!("{run_id}:waiting"), notice)
+}
+
 pub(crate) fn notice_for(before: RunState, meta: &Meta) -> Option<(String, Notice)> {
     let live = |state| matches!(state, RunState::Running | RunState::Waiting);
     let (kind, title, sound, severity) = match (before, meta.state) {
-        (from, RunState::Waiting) if from != RunState::Waiting => (
-            "waiting",
-            "Your agent is waiting for you",
-            Sound::Request,
-            NotificationSeverity::NeedsAction,
-        ),
+        (from, RunState::Waiting) if from != RunState::Waiting => {
+            return Some(waits(&meta.run_id));
+        }
         (from, RunState::Exited) if live(from) => {
             let failed = meta
                 .processes
@@ -92,6 +100,12 @@ impl Notices {
         Self::new(settings, Arc::new(show_natively))
     }
 
+    #[cfg(test)]
+    pub(crate) fn told(&self) -> Vec<String> {
+        let sent = self.sent.lock().unwrap_or_else(PoisonError::into_inner);
+        sent.keys().cloned().collect()
+    }
+
     fn first(&self, key: &str) -> bool {
         let now = Instant::now();
         let mut sent = self.sent.lock().unwrap_or_else(PoisonError::into_inner);
@@ -103,10 +117,18 @@ impl Notices {
         true
     }
 
+    /// One of Misty's own tools waits for the person's answer, which its agent doesn't know.
+    pub(crate) fn asks_owner(&self, run_id: &str, app_attached: bool) {
+        self.tell(waits(run_id), app_attached);
+    }
+
     pub(crate) fn run_changed(&self, before: RunState, meta: &Meta, app_attached: bool) {
-        let Some((key, notice)) = notice_for(before, meta) else {
-            return;
-        };
+        if let Some(told) = notice_for(before, meta) {
+            self.tell(told, app_attached);
+        }
+    }
+
+    fn tell(&self, (key, notice): (String, Notice), app_attached: bool) {
         let kept = self.settings.kept();
         if app_attached || !kept.severity_enabled(notice.severity) || !self.first(&key) {
             return;

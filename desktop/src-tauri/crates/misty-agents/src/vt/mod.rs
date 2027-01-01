@@ -207,31 +207,31 @@ impl Terminal {
             return Ok(String::new());
         }
         let mut out = String::new();
-        screen.with_phys_lines(first..last + 1, |lines| {
-            for (offset, line) in lines.iter().enumerate() {
-                let row = first + offset;
-                let col_start = if row == first {
-                    usize::from(start.0)
-                } else {
-                    0
-                };
-                let col_end = if row == last {
-                    usize::from(end.0) + 1
-                } else {
-                    line.len()
-                };
-                let slice = line_plain_slice(line, col_start, col_end);
-                let wrapped = line.last_cell_was_wrapped();
-                if wrapped {
-                    out.push_str(&slice);
-                } else {
-                    out.push_str(slice.trim_end_matches(' '));
-                    if row < last {
-                        out.push('\n');
-                    }
+        // Its with_phys_lines reads the wrong rows, or none, once the rows kept have gone round their buffer.
+        let lines = screen.lines_in_phys_range(first..last + 1);
+        for (offset, line) in lines.iter().enumerate() {
+            let row = first + offset;
+            let col_start = if row == first {
+                usize::from(start.0)
+            } else {
+                0
+            };
+            let col_end = if row == last {
+                usize::from(end.0) + 1
+            } else {
+                line.len()
+            };
+            let slice = line_plain_slice(line, col_start, col_end);
+            let wrapped = line.last_cell_was_wrapped();
+            if wrapped {
+                out.push_str(&slice);
+            } else {
+                out.push_str(slice.trim_end_matches(' '));
+                if row < last {
+                    out.push('\n');
                 }
             }
-        });
+        }
         while out.ends_with('\n') {
             out.pop();
         }
@@ -252,25 +252,24 @@ impl Terminal {
         }
         let mut out = String::new();
         let default_attrs = CellAttributes::blank();
-        screen.with_phys_lines(first..last + 1, |lines| {
-            for (offset, line) in lines.iter().enumerate() {
-                let row = first + offset;
-                if offset > 0 {
-                    out.push('\n');
-                }
-                let col_start = if row == first {
-                    usize::from(start.0)
-                } else {
-                    0
-                };
-                let col_end = if row == last {
-                    usize::from(end.0) + 1
-                } else {
-                    line.len()
-                };
-                write_ansi_line(&mut out, line, col_start, col_end, &default_attrs);
+        let lines = screen.lines_in_phys_range(first..last + 1);
+        for (offset, line) in lines.iter().enumerate() {
+            let row = first + offset;
+            if offset > 0 {
+                out.push('\n');
             }
-        });
+            let col_start = if row == first {
+                usize::from(start.0)
+            } else {
+                0
+            };
+            let col_end = if row == last {
+                usize::from(end.0) + 1
+            } else {
+                line.len()
+            };
+            write_ansi_line(&mut out, line, col_start, col_end, &default_attrs);
+        }
         Ok(out)
     }
 }

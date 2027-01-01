@@ -26,8 +26,8 @@ pub(super) const MOST_HOPS: usize = 24;
 const TALKING_MS: i64 = 60 * 60 * 1000;
 
 impl RemoteControl {
-    /// The chat an agent means: one of this person's that is open here, by its own name or that of one of its messages
-    /// or sessions.
+    /// The chat an agent means: one of this person's here, by its own name or that of one of its messages. One that is
+    /// open also goes by its session.
     fn open_chat(&self, named: &[&str]) -> Result<Option<String>, String> {
         let store = self.threads.store()?;
         let account = self.threads_account();
@@ -47,14 +47,26 @@ impl RemoteControl {
         {
             return Ok(Some(waiting.thread));
         }
-        Ok(self.engines.list().into_iter().find_map(|open| {
+        let opened = self.engines.list().into_iter().find_map(|open| {
             let (owner, thread) = ticket::of_session_key(&open.session)?;
             let is_it = is_meant(thread)
                 || is_named(&open.session)
                 || is_named(&open.run_id)
                 || open.native_session.as_deref().is_some_and(is_named);
             (owner == account && is_it).then(|| thread.to_owned())
-        }))
+        });
+        if opened.is_some() {
+            return Ok(opened);
+        }
+        // Nothing of it is open after a restart, for one.
+        for thread in named.iter().copied().chain(by_ticket.as_deref()) {
+            if let Some(last) = store.newest(&account, thread)? {
+                if !last.is_hidden() && last.setup.shared.is_none() {
+                    return Ok(Some(last.thread));
+                }
+            }
+        }
+        Ok(None)
     }
 
     /// Saves a message for a chat, which works on it with the agent, folder, rights and settings it has itself.

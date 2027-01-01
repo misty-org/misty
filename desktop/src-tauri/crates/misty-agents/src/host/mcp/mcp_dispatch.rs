@@ -293,9 +293,6 @@ impl HostMcpServer {
             }
             HostAction::BotsUpdateSelf => self.exec_bots_update_self(config, args).await,
             HostAction::BotsPropose => blocking(|| self.exec_bots_propose(config, args)),
-            HostAction::BotsConversationTitle => {
-                self.exec_bots_conversation_title(config, args).await
-            }
             HostAction::BotsChecklist => self.exec_bots_checklist(config, args).await,
             HostAction::ProposalsCreate => blocking(|| self.exec_proposals_create(config, args)),
             HostAction::SecretsRequest => blocking(|| self.exec_secrets_request(config, args)),

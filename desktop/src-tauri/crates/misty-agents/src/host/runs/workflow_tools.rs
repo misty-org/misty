@@ -417,9 +417,16 @@ impl RemoteControl {
             .and_then(Value::as_i64)
             .unwrap_or(20)
             .clamp(1, 100);
-        let runs = workflows
+        let mut runs = workflows
             .handle(json!({ "do": "runs", "workflow": id, "limit": limit }))
             .await?;
+        // What a Bot said has rules of its own, which `bots.job_history` goes by.
+        for run in runs.as_array_mut().into_iter().flatten() {
+            let jobs = self.jobs_of_workflow_run(run["id"].as_str().unwrap_or_default())?;
+            if !jobs.is_empty() {
+                run["bot_jobs"] = json!(jobs);
+            }
+        }
         Ok(json!({ "automation_id": id, "workflow_id": id, "runs": runs }))
     }
 }

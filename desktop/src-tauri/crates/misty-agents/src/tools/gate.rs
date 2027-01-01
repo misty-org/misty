@@ -515,13 +515,13 @@ fn check_domain_hard_limits(input: &GateInput<'_>) -> Option<GateDecision> {
             ("agents", _)
                 | ("browser", "sign_in")
                 | ("command", "install")
-                | ("bots", "propose" | "update_self" | "conversation_title")
+                | ("bots", "propose" | "update_self")
         )
     {
         return Some(GateDecision::deny("Automation scripts can't do this."));
     }
     if input.domain == "bots"
-        && matches!(input.action, "update_self" | "conversation_title")
+        && input.action == "update_self"
         && input.caller != CallerKind::Bot
     {
         return Some(GateDecision::deny("Only a Bot can change itself."));

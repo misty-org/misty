@@ -51,6 +51,8 @@ pub(crate) enum Tell {
     Show(Box<Item>),
     /// The agent waits in a tool call for another one, or goes on. Its place is free meanwhile.
     Rests(bool),
+    /// The server refused the run after its agent had begun.
+    Refused(String),
 }
 
 /// Why a ticket didn't start.
@@ -164,13 +166,16 @@ impl RemoteControl {
         let Ok(store) = self.threads.store() else {
             return LOOK_AGAIN;
         };
-        while let Ok(permit) = self.threads.workers.clone().try_acquire_owned() {
-            match store.take_next(&account) {
-                Ok(Some(ticket)) => self.give_to_worker(ticket, permit),
-                Ok(None) => break,
-                Err(why) => {
-                    tracing::warn!(%why, "the queue couldn't be read");
-                    break;
+        let threads = &self.threads;
+        for (workers, only_bots) in [(&threads.workers, false), (&threads.bot_workers, true)] {
+            while let Ok(permit) = workers.clone().try_acquire_owned() {
+                match store.take_next(&account, only_bots) {
+                    Ok(Some(ticket)) => self.give_to_worker(ticket, permit),
+                    Ok(None) => break,
+                    Err(why) => {
+                        tracing::warn!(%why, "the queue couldn't be read");
+                        break;
+                    }
                 }
             }
         }
@@ -597,6 +602,7 @@ impl RemoteControl {
                         following.dirty = true;
                         self.show_item(&following.ticket, *item);
                     }
+                    Tell::Refused(why) => self.give_up(&mut following, &why).await,
                     Tell::Rests(true) => {
                         following.permit = None;
                         self.threads.poke();
@@ -631,6 +637,25 @@ impl RemoteControl {
         self.tell_threads(json!({
             "type": "closed", "ticket": following.ticket.id, "closed": closed,
         }));
+    }
+
+    /// Ends the turn of a run that the server refused after its agent had begun.
+    pub(crate) async fn end_refused_turn(self: &Arc<Self>, run: &str, code: &str, why: &str) {
+        let ticket = self.threads.store().and_then(|store| store.get(run));
+        let Some(ticket) = ticket.ok().flatten() else {
+            return;
+        };
+        if code == "stopped" {
+            self.stop_ticket(&ticket, false).await;
+            return;
+        }
+        // Its program may still be opening.
+        while self.agent_runs.get(run).is_some() {
+            if self.tell_worker(run, Tell::Refused(why.to_owned())) {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
     }
 
     /// Ends a turn whose agent can't go on, and its program with it.

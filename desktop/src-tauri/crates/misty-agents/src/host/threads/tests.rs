@@ -25,6 +25,10 @@ while read -r line; do
   esac
   printf '%s\n' "$line" >> "${0%/*}/heard"
   case "$line" in *"take your time"*) continue ;; esac
+  case "$line" in *"ask me first"*)
+    echo '{"type":"control_request","request_id":"q1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"make"},"tool_use_id":"t1"}}'
+    continue ;;
+  esac
   echo '{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"Done."}]}}'
   echo '{"type":"result","subtype":"success","is_error":false,"result":"Done.","session_id":"s","usage":{"input_tokens":1,"output_tokens":1}}'
 done
@@ -61,9 +65,7 @@ impl Queue {
         let (remote, _, _) = device_fixture(dir.path(), &runtime, origin, "owner");
         runtime.block_on(remote.threads.looked.notified());
         *lock(&remote.threads.store) = Some(Arc::new(TicketStore::at(dir.path().join("app.db"))));
-        let workers = u32::try_from(WORKERS).unwrap();
-        let all = remote.threads.workers.clone();
-        std::mem::forget(runtime.block_on(all.acquire_many_owned(workers)).unwrap());
+        remote.threads.lose_workers(&runtime);
         // As when the host starts: what it was in the middle of is looked at before anything is taken.
         runtime.block_on(remote.settle_left_tickets());
         remote
@@ -84,8 +86,7 @@ impl Queue {
     }
 
     pub(crate) fn gets_workers(&self) {
-        self.remote.threads.workers.add_permits(WORKERS);
-        self.remote.threads.poke();
+        self.remote.threads.give_workers();
     }
 
     fn store(&self) -> Arc<TicketStore> {
@@ -173,7 +174,10 @@ impl Queue {
 }
 
 fn taken(store: &TicketStore) -> Option<String> {
-    store.take_next("owner").unwrap().map(|ticket| ticket.id)
+    store
+        .take_next("owner", false)
+        .unwrap()
+        .map(|ticket| ticket.id)
 }
 
 pub(crate) fn queue_without_workers() -> Queue {
@@ -550,6 +554,59 @@ fn an_agent_cant_start_a_chat_again_that_the_person_stopped() {
     queue.say("b", "two", "now this");
     queue.until_state(id, "done");
     assert_eq!(queue.heard().len(), 3);
+}
+
+#[test]
+fn a_chat_that_isnt_open_gets_an_agents_message_after_a_restart() {
+    let before = Queue::new();
+    before.say("a", "two", "first");
+    before.until_state("a", "done");
+    let dir = before.dir.clone();
+    drop(before);
+    let after = Queue::on(dir);
+    let one = agent_in("one");
+    for name in ["two", "a"] {
+        let named = [name];
+        let sent = after.remote.message_chat(&one, &named, "go on", None);
+        let sent = after.runtime.block_on(sent).unwrap();
+        after.until_state(sent["turn_id"].as_str().unwrap(), "done");
+    }
+}
+
+#[test]
+fn a_run_that_the_server_refuses_late_ends_and_says_why() {
+    let queue = Queue::new();
+    for (code, state) in [("limit_reached", "failed"), ("stopped", "stopped")] {
+        queue.say(code, code, "take your time");
+        queue.until_state(code, "running");
+        let answer = queue.runtime.spawn(async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            Err((code, "This job has used up its limit.".to_owned()))
+        });
+        {
+            let _here = queue.runtime.enter();
+            let token = "token".to_owned();
+            queue
+                .remote
+                .take_answer_later(token, code.to_owned(), answer);
+        }
+        queue.until_state(code, state);
+    }
+    assert!(queue.ticket("limit_reached")["why"]
+        .as_str()
+        .unwrap()
+        .contains("used up its limit"));
+}
+
+#[test]
+fn an_agent_that_asks_while_no_app_is_open_says_so_on_the_computer() {
+    let queue = Queue::new();
+    queue.say("a", "one", "ask me first");
+    queue.until_state("a", "needs_you");
+    let notices = queue.remote.runs.notices();
+    queue.until("the person hears of it", |_| {
+        notices.told().iter().any(|key| key.ends_with(":waiting"))
+    });
 }
 
 #[test]

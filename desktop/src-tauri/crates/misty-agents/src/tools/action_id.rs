@@ -120,7 +120,6 @@ pub enum ActionId {
     BotsUpdatePermissions,
     BotsPropose,
     BotsUpdateSelf,
-    BotsConversationTitle,
     BotsChecklist,
 
     // --- PROPOSALS & SECRETS ---
@@ -606,7 +605,6 @@ pub enum HostAction {
     AgentsStop,
     BotsUpdateSelf,
     BotsPropose,
-    BotsConversationTitle,
     BotsChecklist,
     ProposalsCreate,
     SecretsRequest,
@@ -870,7 +868,6 @@ impl ActionId {
             Self::AgentsStop => Some(H::AgentsStop),
             Self::BotsUpdateSelf => Some(H::BotsUpdateSelf),
             Self::BotsPropose => Some(H::BotsPropose),
-            Self::BotsConversationTitle => Some(H::BotsConversationTitle),
             Self::BotsChecklist => Some(H::BotsChecklist),
             Self::ProposalsCreate => Some(H::ProposalsCreate),
             Self::SecretsRequest => Some(H::SecretsRequest),

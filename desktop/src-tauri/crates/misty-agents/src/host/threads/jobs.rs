@@ -241,6 +241,21 @@ impl RemoteControl {
         }
     }
 
+    /// The jobs a run of a workflow gave to Bots, as `bots.job_history` knows them.
+    pub(crate) fn jobs_of_workflow_run(&self, run: &str) -> Result<Vec<Value>, String> {
+        let found = self
+            .threads
+            .store()?
+            .asked_by_workflow(&self.threads_account(), run)?;
+        Ok(found
+            .into_iter()
+            .filter_map(|ticket| {
+                let bot = ticket.setup.job.as_ref()?.bot.clone();
+                Some(serde_json::json!({ "botId": bot, "jobId": ticket.id, "state": ticket.state.name() }))
+            })
+            .collect())
+    }
+
     /// The Bot of this person that an agent means, by its own name or that of its conversation.
     pub(super) async fn bot_named(
         &self,

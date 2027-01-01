@@ -73,6 +73,13 @@ impl AgentRuns {
         lock(&self.active).insert(run.run_id.clone(), run);
     }
 
+    /// Leaves a run the Spaces it was given in the end.
+    pub(super) fn hold_to(&self, run_id: &str, spaces: &[String]) {
+        if let Some(run) = lock(&self.active).get_mut(run_id) {
+            run.space_ids = narrow_spaces(spaces, &run.space_ids);
+        }
+    }
+
     pub(crate) fn remove(&self, run_id: &str) -> Option<TrackedRun> {
         let run = lock(&self.active).remove(run_id)?;
         let mut ended = lock(&self.ended);
@@ -97,7 +104,7 @@ impl AgentRuns {
 impl RemoteControl {
     /// Registers a chat's run, or an agent's that a chat started, and gives it its tools.
     pub(crate) async fn start_chat_run(
-        &self,
+        self: &Arc<Self>,
         run: &AgentRun,
         account: &str,
         started_by: StartedBy,
@@ -169,35 +176,43 @@ impl RemoteControl {
         crate::host::memory::memory_brief::mark(&run.memory, &mut remembered);
         sources.merge(&WakeSources::from_taint(&remembered));
 
-        let granted = self
-            .begin_run(NewRun {
-                id: run_id.to_owned(),
-                session_id: session.to_owned(),
-                title: run.title.clone(),
-                given: Given {
-                    engine: run.engine.clone(),
-                    model: run.model.clone(),
-                    asked_by: if sources.others { "others" } else { "" }.to_owned(),
-                    ..given_to(
-                        if run.planning {
-                            Mode::Plan
-                        } else {
-                            mode.into()
-                        },
-                        &spaces,
-                        started_by,
-                    )
-                },
-                parent_run_id: parent_id.to_owned(),
-                continues_run_id: handed
-                    .as_ref()
-                    .map(|handed| handed.continues_run_id.clone())
-                    .unwrap_or_default(),
-                family_id,
-                depth,
-                bot: None,
-            })
-            .await?;
+        let is_own = matches!(started_by, StartedBy::Person)
+            && parent_id.is_empty()
+            && handed.is_none()
+            && started_for.is_none()
+            && !sources.others;
+        let begins = NewRun {
+            id: run_id.to_owned(),
+            session_id: session.to_owned(),
+            title: run.title.clone(),
+            given: Given {
+                engine: run.engine.clone(),
+                model: run.model.clone(),
+                asked_by: if sources.others { "others" } else { "" }.to_owned(),
+                ..given_to(
+                    if run.planning {
+                        Mode::Plan
+                    } else {
+                        mode.into()
+                    },
+                    &spaces,
+                    started_by,
+                )
+            },
+            parent_run_id: parent_id.to_owned(),
+            continues_run_id: handed
+                .as_ref()
+                .map(|handed| handed.continues_run_id.clone())
+                .unwrap_or_default(),
+            family_id,
+            depth,
+            bot: None,
+        };
+        let (granted, answer) = if is_own {
+            self.begin_own_chat_run(begins).await?
+        } else {
+            (self.begin_run(begins).await?, None)
+        };
         if granted.depth > crate::host::bots::bot_exchanges::MAX_DELEGATION_DEPTH {
             return Err((
                 "too_deep",
@@ -289,6 +304,9 @@ impl RemoteControl {
             space_ids: granted.spaces.clone(),
         };
         self.agent_runs.insert(tracked.clone());
+        if let Some(answer) = answer {
+            self.take_answer_later(tracked.mcp_token.clone(), run_id.to_owned(), answer);
+        }
         self.tell_chat_agents(&tracked.parent_session);
 
         if !session.is_empty() {

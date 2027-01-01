@@ -77,10 +77,10 @@ pub(crate) fn fact_id(job_id: &str, number: u64) -> String {
 /// Whether a call that went through shows anything about the job. What a Bot reads about the rules, its own earlier
 /// words and its memory don't: they say what was true before.
 pub(crate) fn can_be_a_fact(tool: &str) -> bool {
-    !tool.starts_with("memory.")
+    (tool == "memory.remember" || !tool.starts_with("memory."))
         && !matches!(
             tool,
-            "permissions.read" | "bots.job_history" | "bots.checklist" | "bots.conversation_title"
+            "permissions.read" | "bots.job_history" | "bots.checklist"
         )
 }
 

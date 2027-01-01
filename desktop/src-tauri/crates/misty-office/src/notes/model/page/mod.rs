@@ -6,6 +6,7 @@
 mod canvas;
 mod find;
 mod markdown;
+mod table_rows;
 #[cfg(test)]
 mod tests;
 mod tree;
@@ -44,6 +45,12 @@ pub enum PageError {
         "That passage appears {0} times. Include more of the words around it, or pass `all` to replace all of them."
     )]
     Ambiguous(usize),
+    #[error("This table has {0} columns. Write rows with as many cells, or rewrite the page to change its columns.")]
+    TooWide(usize),
+    #[error(
+        "Those are rows of a table. Write what takes their place as rows too, or nothing to remove them."
+    )]
+    NotRows,
 }
 
 pub struct Page {
@@ -213,7 +220,8 @@ impl Page {
     pub fn replace(&self, passage: &str, markdown: &str, all: bool) -> Result<usize, PageError> {
         let mut count = 0;
         self.change(|old| {
-            let (new, times) = find::replace(old, passage, &rows(markdown), all)?;
+            let (new, times) = table_rows::replace(old, passage, markdown, all)
+                .unwrap_or_else(|| find::replace(old, passage, &rows(markdown), all))?;
             count = times;
             Ok(new)
         })?;

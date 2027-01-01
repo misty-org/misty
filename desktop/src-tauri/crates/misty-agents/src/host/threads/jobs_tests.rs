@@ -1,6 +1,5 @@
 use super::super::bot_questions::tests::{has_no_workers, until};
 use super::super::tests::agent_in;
-use super::super::WORKERS;
 use super::*;
 use crate::host::remote::remote_control::queued::tests::World;
 
@@ -17,8 +16,21 @@ fn ticket(world: &World, id: &str) -> Ticket {
 }
 
 fn let_workers_go(world: &World) {
-    world.remote.threads.workers.add_permits(WORKERS);
-    world.remote.threads.poke();
+    world.remote.threads.give_workers();
+}
+
+#[test]
+fn busy_chats_dont_hold_up_a_bot() {
+    let world = World::new();
+    let chats = world.remote.threads.workers.clone();
+    let places = u32::try_from(super::super::WORKERS).unwrap();
+    let all = world.runtime.block_on(chats.acquire_many_owned(places));
+    world.queue(world.bot("first", "count the files"));
+    world.read();
+    until("it is done", || {
+        world.agent_heard().len() == 1 && jobs(&world).is_empty()
+    });
+    drop(all);
 }
 
 /// An agent in a chat here that may do what the Bot may.
@@ -187,6 +199,16 @@ fn a_workflow_hears_its_bot_and_gives_up_what_hasnt_begun() {
         .work_for_workflow(&bot, "run-1", "sum it up", true);
     let (answer, chat) = world.runtime.block_on(asked).unwrap();
     assert_eq!((answer.as_str(), chat.as_str()), ("Done.", "bot-1"));
+    let given = world.remote.jobs_of_workflow_run("run-1").unwrap();
+    assert_eq!(given.len(), 1);
+    assert_eq!(given[0]["botId"], "bot-1");
+    let id = given[0]["jobId"].as_str().unwrap();
+    assert_eq!(ticket(&world, id).state, State::Done);
+    assert!(world
+        .remote
+        .jobs_of_workflow_run("run-0")
+        .unwrap()
+        .is_empty());
 
     // The workflow is gone after a restart, so its Bot doesn't begin with what it asked.
     has_no_workers(&world);

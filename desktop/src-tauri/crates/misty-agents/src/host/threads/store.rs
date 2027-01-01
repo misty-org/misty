@@ -186,12 +186,18 @@ impl TicketStore {
     /// Takes the next ticket that may start, for one worker only: the first of a thread nobody works in, once the
     /// tickets it needs are over and its time has come. One that couldn't start keeps its place until it is tried again.
     /// Only what goes on by itself lets others go first.
-    pub(crate) fn take_next(&self, account: &str) -> Result<Option<Ticket>, String> {
+    pub(crate) fn take_next(
+        &self,
+        account: &str,
+        only_bots: bool,
+    ) -> Result<Option<Ticket>, String> {
         self.write(|db| {
             let id: Option<String> = db
                 .query_row(
                     "SELECT t.id FROM tickets t
                      WHERE t.account = ?1 AND t.state = 'waiting' AND t.held = '' AND t.not_before <= ?2
+                       AND (NOT ?3 OR t.setup ->> '$.job' IS NOT NULL OR t.setup ->> '$.question' IS NOT NULL
+                         OR COALESCE(t.setup ->> '$.startedFor.bot', '') <> '')
                        AND NOT EXISTS (
                            SELECT 1 FROM tickets o WHERE o.account = t.account AND o.thread = t.thread
                              AND (o.state IN ('checking', 'sending', 'running', 'needs_you')
@@ -202,7 +208,7 @@ impl TicketStore {
                            SELECT 1 FROM ticket_needs n JOIN tickets d ON d.id = n.needs
                            WHERE n.ticket = t.id AND d.state NOT IN ('done', 'failed', 'stopped', 'unknown'))
                      ORDER BY t.position LIMIT 1",
-                    params![account, now_ms()],
+                    params![account, now_ms(), only_bots],
                     |row| row.get(0),
                 )
                 .optional()?;
@@ -370,6 +376,23 @@ impl TicketStore {
         let db = self.connect()?;
         let mut read_all = db.prepare(&asked_by()).map_err(text)?;
         let rows = read_all.query_map([account, thread], read).map_err(text)?;
+        rows.collect::<rusqlite::Result<_>>().map_err(text)
+    }
+
+    /// What a run of a workflow asked of Bots.
+    pub(crate) fn asked_by_workflow(
+        &self,
+        account: &str,
+        run: &str,
+    ) -> Result<Vec<Ticket>, String> {
+        let db = self.connect()?;
+        let mut read_all = db
+            .prepare(&format!(
+                "SELECT {COLUMNS} FROM tickets WHERE account = ?1 AND started_by = 'workflow'
+                   AND json_extract(setup, '$.job.from.workflow') = ?2 ORDER BY created_at, id"
+            ))
+            .map_err(text)?;
+        let rows = read_all.query_map([account, run], read).map_err(text)?;
         rows.collect::<rusqlite::Result<_>>().map_err(text)
     }
 

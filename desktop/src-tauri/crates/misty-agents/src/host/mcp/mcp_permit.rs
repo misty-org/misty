@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::host::mcp::permits::{OwnPermit, Permit};
-use crate::host::runs::run_family::{listed_spaces, narrow_spaces};
+use crate::host::runs::run_family::{listed_spaces, narrow_spaces, RunGrant};
 use crate::permits::{Given, Mode};
 use crate::tools::{Need, Rules};
 
@@ -117,6 +117,33 @@ impl HostMcpServer {
                 run.hold_to(&permit.given);
             }
             run.permit = permit;
+        }
+    }
+
+    /// Gives a run that works already what the server said in the end.
+    pub(crate) fn take_grant(&self, run_token: &str, job_id: &str, granted: RunGrant) {
+        let mut runs = lock(&self.runs);
+        let run = runs.get_mut(run_token);
+        let Some(run) = run.filter(|run| run.config.job_id == job_id) else {
+            return;
+        };
+        run.config.run_pass_token = granted.pass;
+        run.config.family_id = granted.family_id;
+        let spaces = &mut run.config.card.allowed_spaces;
+        *spaces = narrow_spaces(&granted.spaces, spaces);
+        if let Some(permit) = &granted.permit {
+            run.hold_to(&permit.given);
+        }
+        run.permit = granted.permit;
+    }
+
+    /// The agent of a chat may work before the server answered for its run. Its tools need that answer.
+    pub(super) async fn has_answer(&self, run_token: &str) {
+        let run = lock(&self.runs)
+            .get(run_token)
+            .map(|run| run.config.job_id.clone());
+        if let (Some(run), Some(control)) = (run, self.control_opt()) {
+            control.late_runs.answered(&run).await;
         }
     }
 

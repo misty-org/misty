@@ -99,6 +99,8 @@ pub(crate) struct RemoteControl {
     pub(crate) lost_runs_ended: AtomicBool,
     /// Runs begun before the ones of an earlier start were ended, so that they aren't taken for those.
     pub(crate) begun_runs: Mutex<HashSet<String>>,
+    /// Runs whose agent works already while the server's answer is still on its way.
+    pub(crate) late_runs: crate::host::runs::late_runs::LateRuns,
     pub(crate) threads: Arc<crate::host::threads::Threads>,
     workflows: hosted_workflows::Hosted,
     pub(crate) build: crate::host::build::Build,
@@ -271,6 +273,7 @@ impl RemoteControl {
             delivering_agent_messages: OneAtATime::default(),
             lost_runs_ended: AtomicBool::new(false),
             begun_runs: Mutex::default(),
+            late_runs: Default::default(),
             threads,
             workflows: hosted_workflows::Hosted::default(),
             build: crate::host::build::Build::new(dir),

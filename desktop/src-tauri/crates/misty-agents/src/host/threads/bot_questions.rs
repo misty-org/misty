@@ -132,10 +132,11 @@ fn question_prompt(text: &str) -> String {
 }
 
 impl RemoteControl {
-    pub(super) fn tell_worker(&self, run: &str, tell: Tell) {
-        if let Some(worker) = lock(&self.threads.working).get(run) {
-            let _ = worker.send(tell);
-        }
+    pub(super) fn tell_worker(&self, run: &str, tell: Tell) -> bool {
+        let working = lock(&self.threads.working);
+        working
+            .get(run)
+            .is_some_and(|worker| worker.send(tell).is_ok())
     }
 
     /// Has a Bot answer a question.

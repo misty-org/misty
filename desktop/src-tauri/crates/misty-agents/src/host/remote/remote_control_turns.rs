@@ -1085,13 +1085,17 @@ impl RemoteControl {
             encoded(bot_id),
             encoded(job_id)
         );
-        let _ = self
+        let ended = self
             .realtime
             .call(
                 &path,
                 json!({ "state": "failed", "stop_reason": crate::host::runs::wakes::clip_text(why, 400) }),
             )
             .await;
+        // One that was refused before it began has no run there either.
+        if ended.is_err_and(|error| error.status() == Some(404)) {
+            return;
+        }
         self.end_run_on_server(job_id, "failed", (0, 0)).await;
     }
 

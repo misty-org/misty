@@ -151,32 +151,42 @@ pub(crate) fn encoded(id: &str) -> String {
     url::form_urlencoded::byte_serialize(id.trim().as_bytes()).collect()
 }
 
-impl RemoteControl {
-    /// Registers a run and gets its pass. Refused when its family was stopped, is used up or is too deep.
-    pub(crate) async fn begin_run(&self, run: NewRun) -> Result<RunGrant, NoRun> {
-        let family = [
-            &run.family_id,
-            &run.continues_run_id,
-            &run.parent_run_id,
-            &run.id,
+impl NewRun {
+    pub(super) fn family(&self) -> String {
+        [
+            &self.family_id,
+            &self.continues_run_id,
+            &self.parent_run_id,
+            &self.id,
         ]
         .into_iter()
         .find(|id| !id.trim().is_empty())
         .cloned()
-        .unwrap_or_default();
+        .unwrap_or_default()
+    }
+
+    /// What it has without the server. Both Bots and ordinary chats keep working offline for local and personal tools
+    /// (with no run pass, so every Space call still fails closed). They keep the Spaces they are limited to, since an
+    /// empty list is every Space. What the server does answer counts either way.
+    pub(super) fn without_server(&self) -> RunGrant {
+        RunGrant {
+            family_id: self.family(),
+            parent_run_id: self.parent_run_id.clone(),
+            depth: self.depth,
+            spaces: listed_spaces(&self.given),
+            ..RunGrant::default()
+        }
+    }
+}
+
+impl RemoteControl {
+    /// Registers a run and gets its pass. Refused when its family was stopped, is used up or is too deep.
+    pub(crate) async fn begin_run(&self, run: NewRun) -> Result<RunGrant, NoRun> {
+        let family = run.family();
         if self.wakes.is_family_stopped(&family) {
             return Err(("stopped", "This job was stopped.".into()));
         }
-        // Both Bots and ordinary chats keep working offline for local/personal tools (with no run pass, so every Space
-        // call still fails closed). They keep the Spaces they are limited to, since an empty list is every Space. What the
-        // server does answer counts either way.
-        let without_server = RunGrant {
-            family_id: family.clone(),
-            parent_run_id: run.parent_run_id.clone(),
-            depth: run.depth,
-            spaces: listed_spaces(&run.given),
-            ..RunGrant::default()
-        };
+        let without_server = run.without_server();
         let status = self.realtime.status();
         if !status.signed_in {
             return Ok(without_server);
@@ -290,6 +300,7 @@ impl RemoteControl {
 
     /// Says on the server how a run ended.
     pub(crate) async fn end_run_on_server(&self, run_id: &str, state: &str, used: (i64, i64)) {
+        self.late_runs.answered(run_id).await;
         let ended = self
             .realtime
             .patch(
@@ -304,6 +315,7 @@ impl RemoteControl {
 
     /// Stops a run on the server, and so on every computer. Without a connection it is kept and sent later.
     pub(crate) async fn stop_run_on_server(&self, run_id: &str, only_branch: bool) {
+        self.late_runs.answered(run_id).await;
         let stopped = self
             .realtime
             .call(

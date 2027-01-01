@@ -147,6 +147,43 @@ fn a_table_and_code_take_words() {
 }
 
 #[test]
+fn rows_of_a_table_are_found_as_they_are_read() {
+    let text = "| Tap | Euro |\n|---|---|\n| Brass | 40 |\n| Steel | 30 |";
+    let after = |passage: &str, markdown: &str| {
+        let page = Page::new("", text);
+        page.replace(passage, markdown, false)
+            .map(|_| said(&again(&page)))
+    };
+    let table = |rows: &str| Ok(format!("| Tap | Euro |\n| --- | --- |{rows}"));
+    assert_eq!(
+        after("| Brass | 40 |", "| Brass | **45** |"),
+        table("\n| Brass | **45** |\n| Steel | 30 |")
+    );
+    assert_eq!(
+        after(
+            "|Brass|40|\n|Steel|30|",
+            "| Steel | 30 |\n| Gold | 900 |\n| Tin | 5 |"
+        ),
+        table("\n| Steel | 30 |\n| Gold | 900 |\n| Tin | 5 |")
+    );
+    assert_eq!(after("| Steel | 30 |", ""), table("\n| Brass | 40 |"));
+    assert_eq!(
+        after(
+            "| Tap | Euro |\n|---|---|\n| Brass | 40 |",
+            "| Tap | Price |\n|---|---|\n| Brass | 41 |"
+        ),
+        Ok("| Tap | Price |\n| --- | --- |\n| Brass | 41 |\n| Steel | 30 |".to_owned())
+    );
+    assert_eq!(after(text, "No taps"), Ok("No taps".to_owned()));
+    assert_eq!(after("| Steel | 31 |", "x"), Err(PageError::NotFound));
+    assert_eq!(after("| Steel | 30 |", "cheap"), Err(PageError::NotRows));
+    assert_eq!(
+        after("| Steel | 30 |", "| a | b | c |"),
+        Err(PageError::TooWide(2))
+    );
+}
+
+#[test]
 fn letters_of_more_than_one_byte_stay_whole() {
     let page = Page::new("Ünïcode", "Grüße 👋🏽 und **Straße** 東京");
     page.replace("👋🏽", "🎉", false).unwrap();

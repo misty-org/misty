@@ -160,8 +160,39 @@ impl HelperPlan {
     }
 }
 
+/// Whether Misty holds an agent of this kind in a sandbox.
+pub(crate) fn is_held(engine: EngineKind) -> bool {
+    helper_run(engine).is_some()
+}
+
+/// Antigravity holds itself, and only with Full access. So only the person's own chat with Full access starts it, and it
+/// gets no more than that chat has.
+fn may_start_unheld(config: &HostMcpRun, engine: EngineKind) -> bool {
+    engine == EngineKind::AGY
+        && cfg!(target_os = "macos")
+        && config.caller == crate::tools::CallerKind::OrdinaryChat
+        && config.card.helper_of.is_empty()
+        && config.depth == 0
+        && config.mode == crate::tools::PermissionMode::Bypass
+}
+
+/// Why an agent of this kind can't be started from here.
+fn cant_start(config: &HostMcpRun, engine: EngineKind) -> Option<String> {
+    if is_held(engine) || may_start_unheld(config, engine) {
+        return None;
+    }
+    let name = engine.display_name();
+    Some(if config.caller == crate::tools::CallerKind::Bot {
+        format!("{name} has no sandbox Misty can use here, so a Bot can't start it.")
+    } else if engine == EngineKind::AGY && cfg!(target_os = "macos") {
+        format!("{name} runs in a sandbox only with Full access, so only a chat with Full access can start it.")
+    } else {
+        format!("{name} has no sandbox Misty can use here, so another agent can't start it.")
+    })
+}
+
 /// Reads the tasks. Each task may carry its own `projectId`, `targetFolder`, and `targetHostId`.
-fn parse_tasks(args: &Value) -> Result<Vec<HelperTask>, String> {
+fn parse_tasks(config: &HostMcpRun, args: &Value) -> Result<Vec<HelperTask>, String> {
     let given = args["tasks"].as_array().map(Vec::as_slice).unwrap_or(&[]);
     if given.is_empty() || given.len() > PER_CALL {
         return Err(format!("Give 1 to {PER_CALL} tasks."));
@@ -174,11 +205,8 @@ fn parse_tasks(args: &Value) -> Result<Vec<HelperTask>, String> {
             let agent = raw["agent"].as_str().unwrap_or("").trim().to_lowercase();
             let engine = EngineKind::from_id(&agent)
                 .ok_or_else(|| format!("Task {number} names an unknown agent \"{agent}\"."))?;
-            if helper_run(engine).is_none() {
-                return Err(format!(
-                    "{} has no sandbox Misty can use here, so a Bot can't start it.",
-                    engine.display_name()
-                ));
+            if let Some(why) = cant_start(config, engine) {
+                return Err(why);
             }
             let task = raw["task"].as_str().unwrap_or("").trim();
             if task.is_empty() || task.chars().count() > TASK_CHARS {
@@ -224,19 +252,19 @@ fn parse_tasks(args: &Value) -> Result<Vec<HelperTask>, String> {
 impl RemoteControl {
     /// Lists installed coding agents on this computer with a plain description of what each
     /// is good at.
-    pub(crate) fn agents_here(&self) -> Value {
+    pub(crate) fn agents_here(&self, config: &HostMcpRun) -> Value {
         let probed = self.providers.probe(&computer_name(), false);
         let available: Vec<Value> = probed
             .into_iter()
             .filter(|p| p.installed)
             .filter_map(|p| {
                 let kind = EngineKind::from_id(&p.id)?;
-                let sandboxed = helper_run(kind).is_some();
                 Some(json!({
                     "id": p.id,
                     "name": kind.display_name(),
                     "good_for": agent_strength(&p.id),
-                    "sandboxed": sandboxed,
+                    "sandboxed": is_held(kind),
+                    "can_start": cant_start(config, kind).is_none(),
                     "signed_in": !matches!(
                         p.auth_state,
                         misty_core::protocol::AuthState::SignedOut | misty_core::protocol::AuthState::Expired
@@ -352,7 +380,7 @@ impl RemoteControl {
         config: &HostMcpRun,
         args: &Value,
     ) -> Result<HelperPlan, String> {
-        let tasks = parse_tasks(args)?;
+        let tasks = parse_tasks(config, args)?;
         let max_depth = crate::host::bots::bot_exchanges::MAX_DELEGATION_DEPTH;
         let is_nested = config.depth > 0;
         if config.depth >= max_depth || (is_nested && max_depth <= 1) {
@@ -442,9 +470,45 @@ impl RemoteControl {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tools::{CallerKind, PermissionMode};
+
+    fn chat(mode: PermissionMode) -> HostMcpRun {
+        HostMcpRun {
+            mode,
+            ..crate::host::threads::tests::agent_in("one")
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn antigravity_is_started_only_by_a_chat_with_full_access() {
+        let full = chat(PermissionMode::Bypass);
+        let bot = HostMcpRun {
+            caller: CallerKind::Bot,
+            ..full.clone()
+        };
+        let mut helper_of_a_bot = full.clone();
+        helper_of_a_bot.card.helper_of = "bot-1".to_owned();
+        let helper = HostMcpRun {
+            depth: 1,
+            ..full.clone()
+        };
+        let asked = json!({ "tasks": [{ "agent": "agy", "task": "Do it" }] });
+        assert!(parse_tasks(&full, &asked).is_ok());
+        for (who, no) in [
+            (chat(PermissionMode::Ask), "Full access"),
+            (chat(PermissionMode::ApprovedAhead), "Full access"),
+            (helper_of_a_bot, "Full access"),
+            (helper, "Full access"),
+            (bot, "a Bot can't"),
+        ] {
+            let why = parse_tasks(&who, &asked).err().unwrap();
+            assert!(why.contains(no), "{why}");
+        }
+    }
 
     fn plan(tasks: Value) -> Result<HelperPlan, String> {
-        let parsed = parse_tasks(&json!({ "tasks": tasks }))?;
+        let parsed = parse_tasks(&chat(PermissionMode::Ask), &json!({ "tasks": tasks }))?;
         Ok(HelperPlan {
             entries: parsed
                 .into_iter()

@@ -1,15 +1,11 @@
 use std::time::Instant;
 
 use super::super::tests::agent_in;
-use super::super::WORKERS;
 use super::*;
 use crate::host::remote::remote_control::queued::tests::World;
 
 pub(in crate::host::threads) fn has_no_workers(world: &World) {
-    let all = u32::try_from(WORKERS).unwrap();
-    let workers = world.remote.threads.workers.clone();
-    let all = world.runtime.block_on(workers.acquire_many_owned(all));
-    std::mem::forget(all.unwrap());
+    world.remote.threads.lose_workers(&world.runtime);
 }
 
 fn ask(
@@ -110,8 +106,7 @@ fn a_question_is_saved_waits_survives_a_crash_and_is_held_by_stop() {
     world
         .runtime
         .block_on(world.remote.stop_run_family("run-one", "owner_stopped"));
-    world.remote.threads.workers.add_permits(WORKERS);
-    world.remote.threads.poke();
+    world.remote.threads.give_workers();
     let stopped = world.runtime.block_on(asking).unwrap();
     assert_eq!(stopped.unwrap_err(), "This was stopped.");
     until("the server knows", || told(&world, "ex-3").is_some());

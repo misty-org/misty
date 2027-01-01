@@ -27,7 +27,7 @@ fn holds_words(block: &Block) -> bool {
     matches!(block.tag.as_str(), "line" | "paragraph" | "codeBlock")
 }
 
-fn words_of(block: &Block) -> String {
+pub(super) fn words_of(block: &Block) -> String {
     block
         .kids
         .iter()
@@ -110,7 +110,7 @@ pub(super) fn replace(
     Ok((new, found.len()))
 }
 
-fn block_at<'a>(nodes: &'a mut [Node], path: &[usize]) -> Option<&'a mut Block> {
+pub(super) fn block_at<'a>(nodes: &'a mut [Node], path: &[usize]) -> Option<&'a mut Block> {
     let (first, rest) = path.split_first()?;
     let Some(Node::Block(block)) = nodes.get_mut(*first) else {
         return None;
@@ -282,7 +282,10 @@ fn put_rows(
 }
 
 /// The rows a line's own row stands among, and where it stands.
-fn row_of<'a>(nodes: &'a mut Vec<Node>, line_path: &[usize]) -> Option<(&'a mut Vec<Node>, usize)> {
+pub(super) fn row_of<'a>(
+    nodes: &'a mut Vec<Node>,
+    line_path: &[usize],
+) -> Option<(&'a mut Vec<Node>, usize)> {
     let (_, row_path) = line_path.split_last()?;
     let (at, above) = row_path.split_last()?;
     let list = match above {
