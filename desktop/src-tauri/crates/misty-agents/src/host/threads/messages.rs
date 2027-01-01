@@ -7,6 +7,9 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+use super::bot_agents::write_for;
+use super::bot_questions::Rests;
+use super::jobs::chat_of;
 use super::ticket::{State, Ticket, WritingAgent};
 use super::{is_id, switching, ticket};
 use crate::host::bots::bot_exchanges::relay::{
@@ -29,14 +32,14 @@ impl RemoteControl {
         let by_ticket = named
             .iter()
             .find_map(|name| store.get(name).ok().flatten())
-            .filter(|ticket| ticket.account == account)
+            .filter(|ticket| ticket.account == account && !ticket.is_hidden())
             .map(|ticket| ticket.thread);
         let is_meant =
             |thread: &str| is_named(thread) || by_ticket.as_deref().is_some_and(|by| by == thread);
         if let Some(waiting) = store
             .open(&account, None)?
             .into_iter()
-            .find(|ticket| is_meant(&ticket.thread))
+            .find(|ticket| !ticket.is_hidden() && is_meant(&ticket.thread))
         {
             return Ok(Some(waiting.thread));
         }
@@ -76,34 +79,58 @@ impl RemoteControl {
 
     /// Sends a message to another chat on this computer, and waits for its answer when `wait` says how long.
     pub(crate) async fn message_chat(
-        &self,
+        self: &Arc<Self>,
         config: &HostMcpRun,
         named: &[&str],
         body: &str,
         wait: Option<Duration>,
     ) -> Result<Value, String> {
-        let thread = self.open_chat(named)?.ok_or_else(|| {
-            format!(
-                "No open chat of yours on this computer matches '{}'. A Bot, and an agent that a Bot started, can't be \
-written to this way.",
+        let (mut shared, mut bot) = (None, None);
+        let thread = if let Some(thread) = self.open_chat(named)? {
+            thread
+        } else if let Some(chat) = self.shared_chat_named(named).await? {
+            shared.insert(chat).id.clone()
+        } else if let Some(card) = self.bot_named(named).await? {
+            chat_of(bot.insert(card))
+        } else {
+            return Err(format!(
+                "No open chat and no Bot of yours on this computer matches '{}'.",
                 named.first().copied().unwrap_or_default()
-            )
-        })?;
+            ));
+        };
         // Held while this waits, so two agents never wait for each other.
         let _hop = self.exchanges.message_cycles().enter(
             &config.session_id,
             &thread,
             MAX_AGENT_MESSAGE_HOPS,
         )?;
-        let sent = self.add_message(&thread, body, |ticket| {
-            ticket.id = random_id("msg_");
-            ticket.written_by.agent = Some(self.writer(config));
-            ticket.work.sources = self.sources_of(config);
-        })?;
+        let _rests = wait.map(|_| Rests::begin(self, &config.job_id));
+        let sent = match (&shared, &bot) {
+            (_, Some(card)) => self.write_to_bot(config, card, body).await?,
+            (Some(chat), _) => {
+                if wait.is_some() && self.works_in_shared(config, chat) {
+                    return Err("Turns in this shared workspace run one after another, so yours would wait for itself. \
+Send it without waiting for the answer."
+                        .to_owned());
+                }
+                self.write_in_shared(config, chat, body).await?
+            }
+            _ => {
+                if let Some(last) = self.newest_in(&thread)? {
+                    self.may_write_to_bots_agent(config, &last, body).await?;
+                }
+                self.add_message(&thread, body, |ticket| {
+                    ticket.id = random_id("msg_");
+                    ticket.written_by.agent = Some(self.writer(config));
+                    ticket.work.sources = self.sources_of(config);
+                    write_for(ticket, config);
+                })?
+            }
+        };
         let told = |status: &str| {
             json!({
                 "sent": true, "relayed": false, "exchange_id": sent.id, "turn_id": sent.id,
-                "target_conversation_id": sent.thread, "status": status,
+                "target_conversation_id": thread, "status": status,
             })
         };
         let Some(wait) = wait else {
@@ -113,7 +140,15 @@ written to this way.",
             return Ok(told("timed_out"));
         };
         // What the other agent had read comes along with its answer.
-        if let Ok(Some(known)) = self.wakes.load_chat_wake_context(&over.thread) {
+        if let Some(chat) = &shared {
+            self.mcp_server
+                .record_outside_read(&config.run_token, &chat.label());
+        }
+        if let Some(job) = &over.setup.job {
+            self.mcp_server
+                .carry_sources(&config.run_token, &job.brings());
+        }
+        if let Ok(Some(known)) = self.wakes.load_chat_wake_context(&over.conversation()) {
             self.mcp_server
                 .carry_sources(&config.run_token, &known.sources());
         }
@@ -124,6 +159,11 @@ written to this way.",
         });
         told["reply_body"] = json!(self.answer_of(&over));
         Ok(told)
+    }
+
+    fn newest_in(&self, thread: &str) -> Result<Option<Ticket>, String> {
+        let account = self.threads_account();
+        self.threads.store()?.newest(&account, thread)
     }
 
     /// Saves a message that an agent on another computer of this person sent, and that computer's server passed on.
@@ -137,6 +177,15 @@ written to this way.",
         let thread = self
             .open_chat(&[message.to_conversation_id.trim()])?
             .ok_or("No open chat on this computer matches the one this message is for.")?;
+        // What the one that wrote it may do isn't known here.
+        if self
+            .newest_in(&thread)?
+            .is_some_and(|last| last.bot_over_it().is_some())
+        {
+            return Err(
+                "An agent that a Bot started takes no messages from other computers.".to_owned(),
+            );
+        }
         self.add_message(&thread, &message.body, |ticket| {
             message.id.clone_into(&mut ticket.id);
             message.from_device_id.clone_into(&mut ticket.device);
@@ -153,7 +202,11 @@ written to this way.",
     }
 
     /// Waits until a ticket is over. None when that takes too long.
-    async fn ticket_ends(&self, id: &str, longest: Duration) -> Result<Option<Ticket>, String> {
+    pub(super) async fn ticket_ends(
+        &self,
+        id: &str,
+        longest: Duration,
+    ) -> Result<Option<Ticket>, String> {
         let until = tokio::time::Instant::now() + longest;
         loop {
             let changed = self.threads.changed.notified();
@@ -173,6 +226,13 @@ written to this way.",
 
     /// What the agent said in the end, or why it couldn't.
     pub(super) fn answer_of(&self, ticket: &Ticket) -> String {
+        if let Some(shared) = &ticket.setup.shared {
+            let said = Some(&shared.reply).filter(|reply| !reply.is_empty());
+            return said.unwrap_or(&ticket.why).clone();
+        }
+        if let Some(job) = &ticket.setup.job {
+            return job.reply.clone();
+        }
         self.threads
             .store()
             .and_then(|store| store.document(ticket))

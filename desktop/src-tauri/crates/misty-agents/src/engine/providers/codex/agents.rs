@@ -67,6 +67,15 @@ impl State {
             .collect()
     }
 
+    /// The commands of the open turn that still run, by their process. Those that outlived an earlier turn aren't of it.
+    pub fn running_commands(&self) -> Vec<String> {
+        self.commands
+            .iter()
+            .filter(|(id, _)| self.outlived.get(id).is_none())
+            .filter_map(|(_, process)| process.clone())
+            .collect()
+    }
+
     /// The thread and turn of the helper that this step started, while it works.
     pub fn helper_named(&self, native: &str) -> Option<(String, String)> {
         let row = self

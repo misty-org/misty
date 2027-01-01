@@ -94,43 +94,6 @@ fn mime_of(name: &str) -> &'static str {
     }
 }
 
-/// Follows one turn to its end: how it ended, what the agent last said and why it failed.
-pub(crate) async fn turn_end(
-    run_id: &str,
-    events: &mut tokio::sync::mpsc::UnboundedReceiver<HostEvent>,
-) -> (&'static str, String, Option<String>) {
-    use crate::engine::items::ItemBody;
-    use crate::engine::output::{EngineOutput, TerminalOutcome};
-    let mut reply = String::new();
-    while let Some(event) = events.recv().await {
-        let HostEvent::EngineOutput { output, .. } = event else {
-            break;
-        };
-        match serde_json::from_str::<EngineOutput>(&output) {
-            Ok(EngineOutput::ItemUpserted(item)) if item.turn_id.as_str() == run_id => {
-                if let ItemBody::AssistantMessage { text, .. } = &item.body {
-                    reply.clone_from(text);
-                }
-            }
-            Ok(EngineOutput::Terminal(end)) if end.turn_id.as_str() == run_id => {
-                return match end.outcome {
-                    TerminalOutcome::Completed => ("completed", reply, None),
-                    TerminalOutcome::Interrupted | TerminalOutcome::Cancelled => {
-                        ("canceled", reply, None)
-                    }
-                    TerminalOutcome::Failed { failure } => ("failed", reply, Some(failure.message)),
-                };
-            }
-            _ => {}
-        }
-    }
-    (
-        "failed",
-        reply,
-        Some("The agent closed before it finished.".to_owned()),
-    )
-}
-
 pub(crate) fn random_id(prefix: &str) -> String {
     let mut bytes = [0_u8; 16];
     // Some of these are keys, so one that can be guessed is worse than none.
@@ -231,9 +194,6 @@ pub(crate) struct RemoteTurnStartParams {
     pub sender: String,
     pub owner_client: u64,
     pub host_label: String,
-    /// The owner approved this exact work and folder on this computer, so it runs in the agent's own sandbox and the
-    /// limit for requests from other devices doesn't apply. Set only by `bot_helpers`.
-    pub approved_here: bool,
     pub verified_card: Option<VerifiedBotCard>,
     pub origin_kind: String,
 }

@@ -543,7 +543,6 @@ sleep 30
             sender: remote.owner_actor_id("dev-phone"),
             owner_client: REMOTE_ENGINE_CLIENT,
             host_label: computer_name(),
-            approved_here: false,
             verified_card: Some(crate::host::bots::bot_card::VerifiedBotCard {
                 bot_id: "bot-scratch".into(),
                 name: "Scout".into(),
@@ -563,16 +562,10 @@ sleep 30
             origin_kind: "user".into(),
         };
         runtime.block_on(async {
-            match remote
-                .start_bot_turn_with_extra(params, BotTurnExtra::default())
-                .await?
-            {
-                RemoteTurnStartResult::Dispatched { fut, .. } => fut
-                    .await
-                    .map(drop)
-                    .map_err(|why| ("failed", why.to_string())),
-                RemoteTurnStartResult::Replayed => Ok(()),
-            }
+            remote
+                .start_bot_job(params, BotTurnExtra::default(), || Ok(()))
+                .await
+                .map(drop)
         })
     };
     // Without a location and without open folders, a Bot gets a scratch folder of its own.

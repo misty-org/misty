@@ -59,10 +59,11 @@ impl Queue {
         // Nobody answers there, so this is a computer without a connection.
         let origin = "http://127.0.0.1:9";
         let (remote, _, _) = device_fixture(dir.path(), &runtime, origin, "owner");
+        runtime.block_on(remote.threads.looked.notified());
         *lock(&remote.threads.store) = Some(Arc::new(TicketStore::at(dir.path().join("app.db"))));
         let workers = u32::try_from(WORKERS).unwrap();
         let all = remote.threads.workers.clone();
-        std::mem::forget(all.try_acquire_many_owned(workers).unwrap());
+        std::mem::forget(runtime.block_on(all.acquire_many_owned(workers)).unwrap());
         // As when the host starts: what it was in the middle of is looked at before anything is taken.
         runtime.block_on(remote.settle_left_tickets());
         remote
@@ -343,7 +344,7 @@ fn after_a_crash_nothing_is_lost_and_nothing_runs_twice() {
 }
 
 /// An agent that works in a chat here, as its tools know it.
-fn agent_in(thread: &str) -> HostMcpRun {
+pub(crate) fn agent_in(thread: &str) -> HostMcpRun {
     HostMcpRun {
         run_token: format!("token-{thread}"),
         job_id: format!("run-{thread}"),

@@ -410,6 +410,8 @@ impl RemoteControl {
             if !ours
                 || unfinished.contains(id)
                 || lock(&self.begun_runs).contains(id)
+                // It waits in the queue and runs under the same name.
+                || self.has_ticket(id) == Some(false)
                 || self.concerns_here(id)
             {
                 continue;
@@ -435,7 +437,11 @@ impl RemoteControl {
             .active_runs()
             .into_iter()
             .map(|run| (run.job_id, run.parent_job_id))
-            .chain(self.helpers.runs())
+            .chain(
+                self.open_bot_agents()
+                    .into_iter()
+                    .map(|agent| (agent.id, agent.parent)),
+            )
             .collect();
         let mut branch = vec![run_id.to_owned()];
         let mut at = 0;
@@ -456,13 +462,21 @@ impl RemoteControl {
             .into_iter()
             .filter(|run| run.family() == family_id)
             .map(|run| run.job_id)
-            .chain(self.helpers.runs_of_family(family_id))
+            .chain(
+                self.open_bot_agents()
+                    .into_iter()
+                    .filter(|agent| agent.work.own_family == family_id)
+                    .map(|agent| agent.id),
+            )
             .collect()
     }
 
     /// Ends one run on this computer at once: its tools first, so nothing it still tries goes through.
     pub(crate) async fn halt_run(self: &Arc<Self>, run_id: &str) {
-        self.halt_helper(run_id);
+        // Stopping a Bot's agent takes a while. A chat's end still needs to know what it had read.
+        if self.active_jobs.get(run_id).is_some() {
+            self.mcp_server.unregister_by_job_id(run_id);
+        }
         let has_ticket = self.stop_ticket_of_run(run_id).await;
         self.mcp_server.unregister_by_job_id(run_id);
         let tracked = self.agent_runs.remove(run_id);
@@ -580,10 +594,9 @@ impl RemoteControl {
         self.agent_runs.get(run_id).is_some()
             || self.active_jobs.get(run_id).is_some()
             || self
-                .helpers
-                .runs()
+                .open_bot_agents()
                 .iter()
-                .any(|(run, by)| run == run_id || by == run_id)
+                .any(|agent| agent.id == run_id || agent.parent == run_id)
             || self
                 .mcp_server
                 .active_runs()
@@ -624,7 +637,7 @@ impl RemoteControl {
             .filter(|run| run.run_pass_token.starts_with("mrp_"))
             .flat_map(|run| [run.family().to_owned(), run.job_id])
             .collect();
-        known.extend(self.helpers.runs().into_iter().map(|(run, _)| run));
+        known.extend(self.open_bot_agents().into_iter().map(|agent| agent.id));
         known.extend(self.wakes.waiting_families());
         if known.is_empty() {
             return;

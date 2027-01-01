@@ -271,6 +271,8 @@ impl RemoteControl {
                 .and_then(|limit| serde_json::from_value(limit).ok()),
             staged: Staged(start.staged),
             meanwhile: Vec::new(),
+            shared: None,
+            card: None,
         })
     }
 }

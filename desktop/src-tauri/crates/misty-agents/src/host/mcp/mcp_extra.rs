@@ -1570,7 +1570,7 @@ impl HostMcpServer {
         config: &HostMcpRun,
         args: &Value,
     ) -> Result<Value, String> {
-        if config.caller != CallerKind::OrdinaryChat || !config.bot_id.is_empty() {
+        if config.caller != CallerKind::OrdinaryChat || !config.bot_over_it().is_empty() {
             return Err("Bots can't use the secrets in this computer's vault.".into());
         }
         let secret_name = str_field(args, "secretName").trim();

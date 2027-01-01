@@ -6,15 +6,20 @@ use misty_core::protocol::agent_runs::AgentRun;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::bot_agents::StartedFor;
+use super::bot_questions::BotQuestion;
 use super::elsewhere::Meanwhile;
+use super::jobs::BotJob;
+use super::shared_turn::{self, Shared, SharedStart};
 use crate::engine::harness::NativeSession;
 use crate::engine::hosted::HostedSpec;
 use crate::engine::items::Attachment;
 use crate::engine::turn_runner::Caps;
+use crate::host::bots::bot_card::VerifiedBotCard;
 use crate::host::runs::wakes::WakeSources;
 use crate::tools::TaintState;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum State {
     Waiting,
@@ -28,6 +33,7 @@ pub(crate) enum State {
     Failed,
     Stopped,
     /// This computer stopped in the middle, and the agent's own session doesn't say how it ended.
+    #[default]
     Unknown,
 }
 
@@ -154,6 +160,18 @@ pub(crate) struct Setup {
     pub locked: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub elsewhere: Option<FromElsewhere>,
+    /// It is a turn in a shared workspace.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shared: Option<Shared>,
+    /// It is a question to a Bot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub question: Option<BotQuestion>,
+    /// It is something a Bot does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub job: Option<BotJob>,
+    /// A Bot started its agent, or another computer did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub started_for: Option<StartedFor>,
 }
 
 /// The owner sent the message from another of their devices. Whether that device still may is looked at again when the
@@ -217,6 +235,10 @@ pub(crate) struct Prepared {
     pub staged: Staged,
     /// What the agents of this chat did since its last message, told with this one.
     pub meanwhile: Vec<Meanwhile>,
+    /// What a turn in a shared workspace needs to know at its end.
+    pub shared: Option<SharedStart>,
+    /// The card of the Bot that works on it, as its owner signed it.
+    pub card: Option<Box<VerifiedBotCard>>,
 }
 
 impl std::fmt::Debug for Prepared {
@@ -250,6 +272,9 @@ impl Setup {
         self.run = prepared.run.clone();
         self.after_limit.clone_from(&prepared.after_limit);
         self.caps = prepared.spec.caps;
+        if let Some(shared) = &mut self.shared {
+            shared.start.clone_from(&prepared.shared);
+        }
     }
 }
 
@@ -268,7 +293,7 @@ pub(crate) struct Ticket {
     pub position: i64,
     pub written_by: WrittenBy,
     pub device: String,
-    /// `person`, `ticket`, `result`, `wake`, `limit_reset` or `workflow`.
+    /// `person`, `ticket`, `result`, `wake`, `limit_reset`, `workflow`, `message`, `shared` or `question`.
     pub started_by: String,
     pub parent: String,
     pub work: Work,
@@ -281,9 +306,35 @@ pub(crate) struct Ticket {
 }
 
 impl Ticket {
-    /// The name of the agent's open program. All of the thread's tickets for one agent share it.
+    /// The name of the agent's open program. All of the thread's tickets for one agent share it, but each turn in a
+    /// shared workspace has one of its own, and a Bot's is known by its conversation.
     pub(crate) fn session_key(&self) -> String {
+        if self.is_apart() {
+            return shared_turn::session_of(&self.id);
+        }
+        if self.setup.job.is_some() {
+            return self.thread.clone();
+        }
         session_key(&self.account, &self.thread, &self.engine)
+    }
+
+    /// The conversation its run belongs to.
+    pub(crate) fn conversation(&self) -> String {
+        if self.is_apart() {
+            self.session_key()
+        } else {
+            self.thread.clone()
+        }
+    }
+
+    /// Whether its turn isn't kept in a thread of this computer: everyone in a shared workspace reads it there.
+    pub(crate) fn is_apart(&self) -> bool {
+        self.setup.shared.is_some()
+    }
+
+    /// Whether no window of this computer shows it.
+    pub(crate) fn is_hidden(&self) -> bool {
+        self.is_apart() || self.setup.question.is_some() || self.setup.job.is_some()
     }
 
     /// Who the agent's program works for. On a server nobody is signed in, and whoever reaches it is its owner.

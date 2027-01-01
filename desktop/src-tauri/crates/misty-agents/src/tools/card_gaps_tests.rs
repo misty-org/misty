@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use super::*;
-use crate::tools::{evaluate_call, GateDecision, TaintState};
+use crate::tools::{evaluate_call, CallerKind, GateDecision, TaintState};
 
 fn judge(
     card: &BotCardScope,

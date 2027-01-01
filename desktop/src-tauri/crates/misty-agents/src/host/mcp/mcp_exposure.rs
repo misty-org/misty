@@ -174,8 +174,9 @@ pub(crate) fn tool_call_definition(planning: bool) -> Tool {
     tool
 }
 
-fn expand_terms(raw_query: &str) -> Vec<String> {
-    let mut terms: Vec<String> = raw_query
+/// The words of a search, and the kinds of tools they only hint at.
+fn expand_terms(raw_query: &str) -> (Vec<String>, Vec<&'static str>) {
+    let terms: Vec<String> = raw_query
         .chars()
         .take(MAX_QUERY_CHARS)
         .collect::<String>()
@@ -235,15 +236,17 @@ fn expand_terms(raw_query: &str) -> Vec<String> {
             _ => {}
         }
     }
-    for word in extra {
-        if !terms.iter().any(|t| t == word) {
-            terms.push(word.to_owned());
-        }
-    }
-    terms
+    extra.retain(|hint| !terms.iter().any(|term| names_domain(term, hint)));
+    (terms, extra)
 }
 
-fn score_spec(spec: &ActionSpec, raw_query: &str, terms: &[String]) -> u32 {
+/// An agent asks for an "agent" or a "file" where the tools are named after many.
+fn names_domain(term: &str, domain: &str) -> bool {
+    let one = |word: &str| word.strip_suffix('s').unwrap_or(word).to_owned();
+    one(term) == one(domain)
+}
+
+fn score_spec(spec: &ActionSpec, raw_query: &str, terms: &[String], hints: &[&str]) -> u32 {
     let wire = format!("{}_{}", spec.domain, spec.action);
     let full = spec.full_name();
     let needle = raw_query.trim().to_ascii_lowercase();
@@ -263,6 +266,10 @@ fn score_spec(spec: &ActionSpec, raw_query: &str, terms: &[String]) -> u32 {
             score += 100;
         } else if term == spec.domain {
             score += 25;
+        } else if names_domain(term, spec.domain) {
+            score += 9;
+        } else if term.len() < 3 {
+            // "a", "on" and "me" are part of many names.
         } else if wire.contains(term.as_str()) {
             score += 6;
         } else if title.contains(term.as_str()) {
@@ -275,6 +282,10 @@ fn score_spec(spec: &ActionSpec, raw_query: &str, terms: &[String]) -> u32 {
         {
             score += 1;
         }
+    }
+    // A hint finds tools that no word names, and never pushes out those that one does.
+    if hints.contains(&spec.domain) {
+        score += 9;
     }
     score
 }
@@ -342,7 +353,7 @@ pub(crate) fn search_tools(
         return (domain_manifest(specs), Vec::new());
     }
 
-    let terms = expand_terms(trimmed);
+    let (terms, hints) = expand_terms(trimmed);
     let mut scored: Vec<(u32, &'static ActionSpec)> = specs
         .iter()
         .copied()
@@ -352,7 +363,7 @@ pub(crate) fn search_tools(
                 .is_none_or(|d| spec.domain.eq_ignore_ascii_case(d))
         })
         .map(|spec| {
-            let mut s = score_spec(spec, trimmed, &terms);
+            let mut s = score_spec(spec, trimmed, &terms, &hints);
             if s == 0 && domain_norm.is_some() && (trimmed.is_empty() || trimmed == "*") {
                 s = 10;
             }
@@ -425,4 +436,30 @@ pub(crate) fn search_tools(
     };
 
     (payload, matched_names)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn found(query: &str) -> Vec<String> {
+        let all: Vec<&'static ActionSpec> = crate::tools::catalog::catalog().iter().collect();
+        search_tools(&all, query, None, ToolExposureMode::Deferred).1
+    }
+
+    #[test]
+    fn a_search_for_an_agent_finds_the_tools_for_agents() {
+        let names = found("agent send message wait build thread");
+        assert!(
+            names.contains(&"agents_send_message".to_owned()),
+            "{names:?}"
+        );
+        assert!(names.contains(&"agents_wait".to_owned()), "{names:?}");
+    }
+
+    #[test]
+    fn a_hint_still_finds_what_no_word_names() {
+        assert!(found("remind me later").contains(&"wake_at".to_owned()));
+        assert!(found("github issue").contains(&"forge_issue_list".to_owned()));
+    }
 }

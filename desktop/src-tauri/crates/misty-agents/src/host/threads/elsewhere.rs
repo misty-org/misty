@@ -377,7 +377,7 @@ impl RemoteControl {
         if !waits || ticket.account != self.threads_account() {
             return None;
         }
-        if ticket.state != State::Waiting {
+        if ticket.state != State::Waiting && ticket.setup.job.is_none() {
             if let Err(why) = store.hold(&ticket.account, &ticket.thread, "paused") {
                 tracing::warn!(%why, "the messages that wait couldn't be held");
             }

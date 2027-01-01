@@ -58,13 +58,10 @@ mod hosted_workflows;
 mod remote_control_types;
 #[path = "remote_projects.rs"]
 mod remote_projects;
-#[path = "../projects/shared_turn.rs"]
-mod shared_turn;
-#[path = "../projects/shared_workspaces.rs"]
-mod shared_workspaces;
 #[path = "../runs/workflow_tools.rs"]
 mod workflow_tools;
 
+pub(crate) use remote_control_turns::JobEnd;
 use remote_control_types::{
     compact_args, host_platform, now_ms, now_secs, requires_two_factor, shown_file, str_arg,
     subject_of, terminal_payload, u16_arg, ActiveStream, BufferedStreamState, DispatchOutcome,
@@ -73,8 +70,8 @@ use remote_control_types::{
 };
 pub(crate) use remote_control_types::{
     computer_name, extract_outcome, lock, normalize_and_cap_approval_policy,
-    normalize_request_answer, random_id, turn_end, BotTurnExtra, DelegateReplyTarget,
-    RemoteTurnStartParams, RemoteTurnStartResult, RequestLedgerEntry, REMOTE_ENGINE_CLIENT,
+    normalize_request_answer, random_id, BotTurnExtra, DelegateReplyTarget, RemoteTurnStartParams,
+    RemoteTurnStartResult, RequestLedgerEntry, REMOTE_ENGINE_CLIENT,
 };
 
 /// How long the signed confirmations read for one unknown device count for the next.
@@ -101,8 +98,6 @@ pub(crate) struct RemoteControl {
     pub(crate) wakes_delivering: crate::host::runs::wakes::WakesDelivering,
     pub(crate) sweeping: OneAtATime,
     pub(crate) delivering_agent_messages: OneAtATime,
-    /// When this program started. What was working before then ended with the last one.
-    pub(crate) started_at: i64,
     pub(crate) lost_runs_ended: AtomicBool,
     /// Runs begun before the ones of an earlier start were ended, so that they aren't taken for those.
     pub(crate) begun_runs: Mutex<HashSet<String>>,
@@ -113,7 +108,6 @@ pub(crate) struct RemoteControl {
     /// The key this computer's app signed in with, told by the app itself and forgotten with this process.
     own_sign_in: Mutex<Option<String>>,
     /// The agents each Bot job started.
-    pub(crate) helpers: crate::host::bots::bot_helpers::BotHelpers,
     pub(in crate::host) exchanges: Arc<BotExchangeCoordinator>,
     pub(in crate::host) mcp_proxy: Arc<McpProxy>,
     pub(crate) mcp_server: Arc<HostMcpServer>,
@@ -134,7 +128,6 @@ pub(crate) struct RemoteControl {
     memory: memory_refresh::MemoryRefresh,
     /// One Bot's chat is summed up at a time.
     chat_folds: tokio::sync::Mutex<()>,
-    shared_workspaces: shared_workspaces::SharedWorkspaces,
     told_abilities: Mutex<Option<Value>>,
     app_requests: app_requests::AppRequests,
     project_starts: Mutex<()>,
@@ -283,7 +276,6 @@ impl RemoteControl {
             wakes_delivering: crate::host::runs::wakes::WakesDelivering::default(),
             sweeping: OneAtATime::default(),
             delivering_agent_messages: OneAtATime::default(),
-            started_at: i64::try_from(now_secs()).unwrap_or(i64::MAX),
             lost_runs_ended: AtomicBool::new(false),
             begun_runs: Mutex::default(),
             threads,
@@ -291,7 +283,6 @@ impl RemoteControl {
             build: crate::host::build::Build::new(dir),
             active_jobs: Arc::new(ActiveJobs::default()),
             own_sign_in: Mutex::new(None),
-            helpers: crate::host::bots::bot_helpers::BotHelpers::default(),
             exchanges,
             mcp_proxy,
             mcp_server,
@@ -311,7 +302,6 @@ impl RemoteControl {
             queue: queued::Queue::new(dir),
             memory: memory_refresh::MemoryRefresh::default(),
             chat_folds: tokio::sync::Mutex::new(()),
-            shared_workspaces: shared_workspaces::SharedWorkspaces::default(),
             app_requests: app_requests::AppRequests::default(),
             project_starts: Mutex::default(),
             bridge_routes: Mutex::default(),
@@ -361,14 +351,12 @@ impl RemoteControl {
         if let Err(why) = self.wakes.stop_all_bots_waiting("stop_all_bots") {
             tracing::warn!(%why, "what waits to wake Bots couldn't be stopped");
         }
+        let agents = self.open_bot_agents();
+        self.stop_waiting_jobs().await;
         let canceled = self.exchanges.cancel_all();
         let jobs = self.active_jobs.all_sessions();
-        let helpers = self.helpers.runs_of_bots();
         let revoked_mcp = self.mcp_server.revoke_all_bot_runs().len();
         let revoked_api = self.runs.revoke_all_bot_tokens();
-        for run_id in &helpers {
-            self.halt_helper(run_id);
-        }
         let mut stopped = Vec::new();
         let mut sessions: Vec<String> = Vec::new();
         for (job_id, session) in jobs {
@@ -378,13 +366,18 @@ impl RemoteControl {
                 sessions.push(session);
             }
         }
+        let agents: Vec<_> = agents
+            .into_iter()
+            .filter(|agent| agent.bot_over_it().is_some())
+            .collect();
+        sessions.extend(agents.iter().map(|agent| agent.session_key()));
         let by = self.owner_actor_id("stop-all-bots");
         let stopped_jobs = stopped.len();
         let stopped_sessions = self.engines.force_stop_sessions(&sessions, &by).await;
         let canceled_count = canceled.len();
         let this = self.clone();
         self.runtime.spawn(async move {
-            for run_id in stopped.iter().chain(&helpers) {
+            for run_id in stopped.iter().chain(agents.iter().map(|agent| &agent.id)) {
                 this.stop_run_on_server(run_id, false).await;
             }
             this.cancel_exchanges(canceled.into_iter().map(|child| child.exchange_id))
@@ -413,8 +406,6 @@ impl RemoteControl {
                 let Some(this) = weak.upgrade() else { break };
                 this.prune_audit();
                 this.mcp_server.tidy();
-                this.helpers
-                    .tidy(now_ms().saturating_sub(24 * 60 * 60 * 1000));
                 let now = i64::try_from(now_secs()).unwrap_or(i64::MAX);
                 if let Err(why) = this.wakes.tidy(now) {
                     tracing::warn!(%why, "old wake events couldn't be cleared");
@@ -499,10 +490,14 @@ impl RemoteControl {
 
     pub(crate) fn rebind_account_from_realtime(&self) {
         if let Some(account) = self.realtime.status().account.filter(|a| !a.is_empty()) {
-            self.device_trust.rebind_account(&account);
-            self.local_db.rebind_account(&account);
-            self.wakes.rebind_account(&account);
+            self.rebind_account(&account);
         }
+    }
+
+    pub(crate) fn rebind_account(&self, account: &str) {
+        self.device_trust.rebind_account(account);
+        self.local_db.rebind_account(account);
+        self.wakes.rebind_account(account);
     }
 
     /// Rebinds sealed trust & local SQLite state to the real authenticated account,

@@ -12,6 +12,7 @@ use crate::host::mcp::mcp_server::HostMcpRun;
 use crate::host::remote::remote_control::RemoteControl;
 use crate::host::runs::run_family::{narrow_spaces, NewRun};
 use crate::host::runs::wakes::{ChatWakeContext, WakeSources};
+use crate::host::threads::StartedFor;
 
 /// How many runs that ended are remembered, for an agent that one of them starts a moment later.
 const ENDED_KEPT: usize = 200;
@@ -108,6 +109,7 @@ impl RemoteControl {
         run: &AgentRun,
         account: &str,
         handed: Option<Handed>,
+        started_for: Option<&StartedFor>,
     ) -> Result<TrackedRun, crate::host::runs::run_family::NoRun> {
         let run_id = run.run_id.trim();
         let session = run.session_id.trim();
@@ -145,6 +147,10 @@ impl RemoteControl {
                 mode = PermissionMode::Ask;
             }
             inherited = config.and_then(|parent| self.mcp_server.taint_of(&parent.run_token));
+        }
+        if let Some(started) = started_for {
+            depth = depth.max(started.depth());
+            spaces = narrow_spaces(started.spaces(), &spaces);
         }
 
         let granted = self
@@ -184,6 +190,21 @@ impl RemoteControl {
             .unwrap_or_default();
         // What the chat read in its earlier turns is still in front of its agent.
         let earlier = self.wakes.load_chat_wake_context(session).ok().flatten();
+        let limits = started_for.and_then(|started| started.limits(&granted.spaces, &folder));
+        let (card, allowed_tools) = match limits {
+            Some((card, tools)) => (card, Some(tools)),
+            None => (
+                BotCardScope {
+                    allowed_spaces: granted.spaces.clone(),
+                    allowed_projects: Some(folder.clone())
+                        .filter(|folder| !folder.is_empty())
+                        .into_iter()
+                        .collect(),
+                    ..BotCardScope::default()
+                },
+                None,
+            ),
+        };
         self.mcp_server.register_run(HostMcpRun {
             run_token: mcp_token.clone(),
             job_id: run_id.to_owned(),
@@ -192,20 +213,13 @@ impl RemoteControl {
             provider: run.engine.clone(),
             caller: CallerKind::OrdinaryChat,
             mode,
-            card: BotCardScope {
-                allowed_spaces: granted.spaces.clone(),
-                allowed_projects: Some(folder.clone())
-                    .filter(|folder| !folder.is_empty())
-                    .into_iter()
-                    .collect(),
-                ..BotCardScope::default()
-            },
+            card,
             daily_minutes_limit: 0,
             daily_usd_limit_cents: 0,
             run_pass_token: granted.pass,
             api_base: self.realtime.status().api_base,
             active_job: None,
-            allowed_tools: None,
+            allowed_tools,
             script_is_approved: false,
             origin_kind: match (parent_id.is_empty(), handed.is_some()) {
                 (_, true) => "wake",

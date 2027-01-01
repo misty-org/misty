@@ -47,7 +47,11 @@ pub(super) fn code_in(folder: &Path) -> Code {
 }
 
 fn tree_of(repo: &Repo) -> Option<String> {
-    let place = tempfile::tempdir().ok()?;
+    // Misty opens only its own names in the temporary folder.
+    let place = tempfile::Builder::new()
+        .prefix("misty-proof-")
+        .tempdir()
+        .ok()?;
     let index = place.path().join("index");
     let objects = place.path().join("objects");
     fs::create_dir(&objects).ok()?;

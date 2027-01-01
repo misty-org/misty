@@ -9,10 +9,11 @@ use misty_core::protocol::agent_runs::AgentRun;
 use serde_json::json;
 use tokio::sync::{mpsc, oneshot, OwnedSemaphorePermit};
 
+use super::bot_agents::{Said, TOO_LONG};
 use super::runner::{Heard, NotSent};
 use super::ticket::{Prepared, State, Ticket};
 use super::transcript::{with_ended_step, Transcript};
-use super::{lock, native, replay, switching, wall};
+use super::{bot_agents, lock, native, replay, switching, wall};
 use crate::engine::harness::NativeSession;
 use crate::engine::items::Item;
 use crate::engine::outlived::can_outlive;
@@ -46,6 +47,8 @@ pub(crate) enum Tell {
     Now(oneshot::Sender<TurnNow>),
     /// A step of Misty's own, such as an agent this one started.
     Show(Box<Item>),
+    /// The agent waits in a tool call for another one, or goes on. Its place is free meanwhile.
+    Rests(bool),
 }
 
 /// Why a ticket didn't start.
@@ -112,6 +115,12 @@ struct Following {
     pending: u32,
     cost_usd: f64,
     after_limit: Option<super::ticket::AfterLimit>,
+    /// What the others in a shared workspace see of it.
+    live: Option<Arc<super::shared_turn::Live>>,
+    /// The server's copy of what an agent of a Bot says.
+    said: Said,
+    /// When a question to a Bot, or an agent that one started, is given up.
+    until: tokio::time::Instant,
 }
 
 impl RemoteControl {
@@ -121,6 +130,8 @@ impl RemoteControl {
         self.runtime.spawn(async move {
             if let Some(control) = this.upgrade() {
                 control.settle_left_tickets().await;
+                #[cfg(test)]
+                control.threads.looked.notify_one();
             }
             loop {
                 let Some(control) = this.upgrade() else {
@@ -183,6 +194,9 @@ impl RemoteControl {
 
     async fn work_on(self: &Arc<Self>, mut ticket: Ticket, permit: OwnedSemaphorePermit) {
         self.tell_ticket(&ticket);
+        if let Some(job) = ticket.setup.job.clone() {
+            return self.work_on_job(ticket, job, permit).await;
+        }
         match self.start_ticket(&mut ticket).await {
             Ok(started) => {
                 let run = started.prepared.run.clone();
@@ -202,10 +216,17 @@ impl RemoteControl {
         }
     }
 
-    async fn not_started(self: &Arc<Self>, mut ticket: Ticket, no: NoStart) {
+    pub(super) async fn not_started(self: &Arc<Self>, mut ticket: Ticket, no: NoStart) {
         let Ok(store) = self.threads.store() else {
             return;
         };
+        // The server shouldn't think that a run goes on that never began.
+        if let (true, NoStart::Over { state, .. }) = (ticket.is_hidden(), &no) {
+            if self.agent_runs.get(&ticket.id).is_some() {
+                self.finish_agent_run(&ticket.id, state.of_run(), (0, 0))
+                    .await;
+            }
+        }
         self.give_back_run(&ticket.id);
         match no {
             NoStart::Later {
@@ -235,7 +256,7 @@ impl RemoteControl {
     }
 
     /// Whether someone stopped the ticket while it was being started.
-    fn was_stopped(&self, ticket: &Ticket) -> bool {
+    pub(super) fn was_stopped(&self, ticket: &Ticket) -> bool {
         lock(&self.threads.stopped).remove(&ticket.id)
     }
 
@@ -252,7 +273,13 @@ impl RemoteControl {
         if self.was_stopped(ticket) {
             return Err(NoStart::stopped());
         }
-        let run = wall::ask(self, ticket, &prepared.run).await?;
+        if ticket.engine.is_empty() {
+            ticket.engine.clone_from(&prepared.run.engine);
+        }
+        let run = match (&ticket.setup.question, &prepared.card) {
+            (Some(question), Some(card)) => self.begin_question(ticket, question, card).await?,
+            _ => wall::ask(self, ticket, &prepared.run).await?,
+        };
         // What the agent that wrote this had read is behind it, also when that agent is gone by now.
         self.mcp_server
             .carry_sources(&run.mcp_token, &ticket.work.sources);
@@ -262,10 +289,13 @@ impl RemoteControl {
             .remember(&prepared, &crate::engine::run_env::usual_run_env());
         store.keep_setup(ticket).map_err(NoStart::failed)?;
         self.add_own_parts(&mut prepared, &run, ticket).await;
-        // The owner's window on another computer can't see a turn that starts by itself here.
+        self.may_start_shared_turn(ticket).await?;
+        // The owner's window on another computer can't see a turn that starts by itself here, and in a shared workspace
+        // the server says whose turn it is.
+        let with_messages = ticket.setup.elsewhere.is_some() || ticket.is_hidden();
         if let Err(why) = self
             .wakes
-            .go_on_with_messages(&ticket.thread, ticket.setup.elsewhere.is_some())
+            .go_on_with_messages(&ticket.conversation(), with_messages)
         {
             tracing::warn!(thread = %ticket.thread, %why, "how a chat goes on couldn't be kept");
         }
@@ -399,6 +429,9 @@ impl RemoteControl {
 
     /// Shows a step of Misty's own in every window.
     fn show_item(&self, ticket: &Ticket, item: Item) {
+        if ticket.is_hidden() {
+            return;
+        }
         let output = serde_json::to_string(&EngineOutput::ItemUpserted(Box::new(item)));
         self.tell_threads(json!({
             "type": "output",
@@ -421,9 +454,19 @@ impl RemoteControl {
         #[cfg(not(test))]
         let binary = None;
         let (stop, stopped) = oneshot::channel();
+        // Git may be at work in the checkout, so a shared turn is stopped once its start is made.
+        if let Some(shared) = &ticket.setup.shared {
+            let made = self.prepare_shared_turn(ticket, shared).await;
+            if made.is_err() {
+                self.was_stopped(ticket);
+            }
+            return made;
+        }
         lock(&self.threads.preparing).insert(ticket.id.clone(), stop);
         let making = async {
-            if let Some(from) = &ticket.setup.elsewhere {
+            if let Some(question) = &ticket.setup.question {
+                self.prepare_question(ticket, question, binary).await
+            } else if let Some(from) = &ticket.setup.elsewhere {
                 self.prepare_from_elsewhere(ticket, from, binary).await
             } else if ticket.setup.request.is_object() && binary.is_none() {
                 let page = lock(&self.threads.on_pages)
@@ -450,12 +493,16 @@ impl RemoteControl {
 
     /// Misty's own label, tools and files, for this session only.
     async fn add_own_parts(&self, prepared: &mut Prepared, run: &TrackedRun, ticket: &Ticket) {
-        native::add_label(&mut prepared.spec, ticket.is_buddys());
+        let stays_in_misty =
+            ticket.is_buddys() || ticket.setup.question.is_some() || ticket.bot_over_it().is_some();
+        native::add_label(&mut prepared.spec, stays_in_misty);
         // Misty's tools are the owner's, and nobody is signed in on a server that is reached over SSH.
         if ticket.account.is_empty() {
             return;
         }
-        let has_command = self.runs.has_command() && native::uses_command(&prepared.spec, ticket);
+        let has_command = self.runs.has_command()
+            && !ticket.is_hidden()
+            && native::uses_command(&prepared.spec, ticket);
         if has_command {
             let shell_file = self.runs.shell_file();
             native::add_command(&mut prepared.spec, &run.mcp_token, shell_file);
@@ -518,8 +565,24 @@ impl RemoteControl {
                         following.dirty = true;
                         self.show_item(&following.ticket, *item);
                     }
+                    Tell::Rests(true) => {
+                        following.permit = None;
+                        self.threads.poke();
+                    }
+                    Tell::Rests(false) => {
+                        if following.permit.is_none() && !following.over {
+                            following.permit = self.threads.workers.clone().try_acquire_owned().ok();
+                        }
+                    }
                 },
                 () = tokio::time::sleep(left), if following.dirty => following.save(self),
+                () = tokio::time::sleep_until(following.until), if following.is_question() => {
+                    following.transcript.end(State::Failed, "it took too long.");
+                    self.end_turn(&mut following).await;
+                }
+                () = tokio::time::sleep_until(following.until), if following.is_bots_agent() => {
+                    self.give_up(&mut following, TOO_LONG).await;
+                }
             }
         }
         if !following.over {
@@ -528,7 +591,7 @@ impl RemoteControl {
                 "The agent's program closed before it was done.",
             );
             self.end_turn(&mut following).await;
-        } else if closed && following.transcript.cut_off_steps() {
+        } else if closed && !following.ticket.is_hidden() && following.transcript.cut_off_steps() {
             following.save(self);
             self.tell_step_ended(&following.ticket);
         }
@@ -536,6 +599,13 @@ impl RemoteControl {
         self.tell_threads(json!({
             "type": "closed", "ticket": following.ticket.id, "closed": closed,
         }));
+    }
+
+    /// Ends a turn whose agent can't go on, and its program with it.
+    async fn give_up(self: &Arc<Self>, following: &mut Following, why: &str) {
+        following.transcript.end(State::Failed, why);
+        self.end_turn(following).await;
+        self.threads.runner.close(&following.key).await;
     }
 
     async fn hear(self: &Arc<Self>, following: &mut Following, heard: Heard) {
@@ -580,6 +650,9 @@ impl RemoteControl {
         raw: String,
     ) {
         following.notice_turn(output);
+        if let Some(live) = &following.live {
+            self.hear_shared_turn(live, &following.ticket, &raw);
+        }
         match output {
             EngineOutput::SessionUpdated(record) => {
                 if let Some(session) = record.native_session_id.as_deref() {
@@ -619,13 +692,27 @@ impl RemoteControl {
         let matters = following.transcript.hear(seq, output, raw.clone());
         following.heard = seq;
         following.dirty = true;
-        self.tell_threads(json!({
-            "type": "output",
-            "ticket": following.ticket.id,
-            "thread": following.ticket.thread,
-            "seq": seq,
-            "output": raw,
-        }));
+        if !following.ticket.is_hidden() {
+            self.tell_threads(json!({
+                "type": "output",
+                "ticket": following.ticket.id,
+                "thread": following.ticket.thread,
+                "seq": seq,
+                "output": &raw,
+            }));
+        }
+        if following.is_bots_agent() {
+            let (ticket, said) = (&following.ticket, &mut following.said);
+            if let Some(why) = self.hear_bots_agent(ticket, said, output, &raw) {
+                return self.give_up(following, why).await;
+            }
+        }
+        // The tools of its own are off, so there is nothing a Bot could rightly ask for.
+        if following.is_question() && following.transcript.state() == State::NeedsYou {
+            following
+                .transcript
+                .end(State::Failed, "it wanted to ask something first.");
+        }
         let state = following.transcript.state();
         if state.is_over() && !following.over {
             let broken = match output {
@@ -667,6 +754,9 @@ impl RemoteControl {
                 _ => {}
             }
             self.tell_ticket(&following.ticket);
+            if let Some(asker) = following.ticket.shown_in().filter(|_| !following.over) {
+                self.show_in_asker(&following.ticket, asker, "");
+            }
         }
     }
 
@@ -736,8 +826,31 @@ impl RemoteControl {
 
     async fn end_turn(self: &Arc<Self>, following: &mut Following) {
         following.over = true;
-        following.save(self);
         following.permit = None;
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "a turn costs a few dollars at most"
+        )]
+        let used = (
+            i64::try_from(following.began.elapsed().as_secs()).unwrap_or(i64::MAX),
+            (following.cost_usd * 100.0).round() as i64,
+        );
+        let state = if let Some(live) = following.live.clone() {
+            // Saving and pushing takes a while, and it isn't over before that.
+            self.threads.poke();
+            following.dirty = false;
+            let reply = following.transcript.reply().to_owned();
+            let why = "The agent closed before it finished.";
+            self.end_shared_turn(&mut following.ticket, &live, &reply, why)
+                .await
+        } else if following.ticket.setup.question.is_some() {
+            following.dirty = false;
+            self.end_question(&mut following.ticket, &following.transcript, used)
+                .await
+        } else {
+            following.save(self);
+            following.transcript.state()
+        };
         self.keep_open(following);
         self.threads.runner.close_when_idle(&following.key);
         lock(&self.threads.unseen).remove(&following.ticket.id);
@@ -748,16 +861,9 @@ impl RemoteControl {
         }
         // The person sees the end at once. What comes next can wait for the server.
         let ticket = following.ticket.clone();
+        following.said.end(&ticket);
         self.tell_ticket(&ticket);
-        let state = following.transcript.state();
-        #[allow(
-            clippy::cast_possible_truncation,
-            reason = "a turn costs a few dollars at most"
-        )]
-        let used = (
-            i64::try_from(following.began.elapsed().as_secs()).unwrap_or(i64::MAX),
-            (following.cost_usd * 100.0).round() as i64,
-        );
+        let used = self.charge_to_bot(&ticket, used);
         self.finish_agent_run(&following.ticket.id, state.of_run(), used)
             .await;
         if self.clients.apps() == 0 {
@@ -855,7 +961,11 @@ impl RemoteControl {
         let _ = tokio::task::spawn_blocking(crate::starts::reader::sweep_staging_dirs).await;
         match store.left_open() {
             Ok(left) => {
-                for ticket in left {
+                // The server has to say first whether a shared turn is still this computer's. `settle_shared` asks it, and
+                // only one of them may end the turn, or the second would find nothing left to save.
+                for ticket in left.into_iter().filter(|ticket| !ticket.is_apart()) {
+                    // Nobody is signed in yet, and a result must not be kept where its person never looks.
+                    self.rebind_account(&ticket.account);
                     self.settle_left(ticket).await;
                 }
             }
@@ -864,6 +974,19 @@ impl RemoteControl {
     }
 
     async fn settle_left(self: &Arc<Self>, mut ticket: Ticket) {
+        if ticket.setup.question.is_some() {
+            return self.cut_off_question(ticket).await;
+        }
+        if let Some(job) = ticket.setup.job.clone() {
+            return self.cut_off_job(ticket, &job).await;
+        }
+        // Its worker crashed while this computer had the turn.
+        if ticket.is_apart() {
+            if let Some(claim) = self.threads.shared.claim(&ticket.id) {
+                self.cut_off_shared_turn(&mut ticket, &claim).await;
+            }
+            return;
+        }
         let Ok(store) = self.threads.store() else {
             return;
         };
@@ -931,6 +1054,13 @@ impl Following {
         after_limit: Option<super::ticket::AfterLimit>,
     ) -> Self {
         let (tells, told) = mpsc::unbounded_channel();
+        let live = control.show_shared_turn(&ticket);
+        let said = control.copy_to_server(&ticket);
+        let longest = if ticket.setup.question.is_some() {
+            super::bot_questions::LONGEST
+        } else {
+            bot_agents::LONGEST
+        };
         lock(&control.threads.working).insert(ticket.id.clone(), tells);
         Self {
             key: ticket.session_key(),
@@ -949,7 +1079,20 @@ impl Following {
             pending: 0,
             cost_usd: 0.0,
             after_limit,
+            live,
+            said,
+            until: tokio::time::Instant::now() + longest,
         }
+    }
+
+    /// Whether a Bot still works on an answer.
+    fn is_question(&self) -> bool {
+        self.ticket.setup.question.is_some() && !self.over
+    }
+
+    /// Whether an agent still works that a Bot or another computer started.
+    fn is_bots_agent(&self) -> bool {
+        self.ticket.setup.started_for.is_some() && !self.over
     }
 
     fn save(&mut self, control: &RemoteControl) {

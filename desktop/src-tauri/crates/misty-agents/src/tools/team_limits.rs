@@ -17,7 +17,7 @@ fn is_team_id(entry: &str) -> bool {
 
 impl BotCardScope {
     /// The signed `allowed_projects` list names teams by id, beside the folders a Bot may code in.
-    fn allowed_teams(&self) -> impl Iterator<Item = &str> {
+    pub(super) fn allowed_teams(&self) -> impl Iterator<Item = &str> {
         self.allowed_projects
             .iter()
             .map(String::as_str)

@@ -412,6 +412,26 @@ async fn stop_helper(
         .map(|_| ())
 }
 
+async fn stop_command(
+    shared: &Arc<Shared>,
+    thread_id: String,
+    process: String,
+) -> Result<(), CallError> {
+    let params = wire::ThreadBackgroundTerminalsTerminateParams {
+        thread_id,
+        terminal_id: Some(process.clone()),
+        process_id: Some(process),
+    };
+    shared
+        .call(
+            wire::client_request::THREAD_BACKGROUND_TERMINALS_TERMINATE,
+            to_value(&params),
+            Some(CALL_TIMEOUT),
+        )
+        .await
+        .map(|_| ())
+}
+
 fn steer_text(shared: &Arc<Shared>, text: &str) {
     let (thread, turn) = shared.state(|state| {
         (
@@ -727,19 +747,8 @@ impl CodexSession {
                 .await
                 .map_err(|error| error.to_string());
         }
-        let params = wire::ThreadBackgroundTerminalsTerminateParams {
-            thread_id,
-            terminal_id: Some(terminal_id.to_owned()),
-            process_id: Some(terminal_id.to_owned()),
-        };
-        self.shared
-            .call(
-                wire::client_request::THREAD_BACKGROUND_TERMINALS_TERMINATE,
-                to_value(&params),
-                Some(CALL_TIMEOUT),
-            )
+        stop_command(&self.shared, thread_id, terminal_id.to_owned())
             .await
-            .map(|_| ())
             .map_err(|error| error.to_string())
     }
 
@@ -918,6 +927,14 @@ impl EngineSession for CodexSession {
                 let shared = Arc::clone(&self.shared);
                 tokio::spawn(async move {
                     let _ = stop_helper(&shared, thread, turn).await;
+                });
+            }
+            // Codex ends the turn and leaves the commands it waited for running.
+            for process in self.shared.state(|state| state.running_commands()) {
+                let shared = Arc::clone(&self.shared);
+                let thread = thread.clone();
+                tokio::spawn(async move {
+                    let _ = stop_command(&shared, thread, process).await;
                 });
             }
             let params = wire::TurnInterruptParams {

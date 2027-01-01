@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::tools::gate::{BotCardScope, CallerKind, GateInput, PermissionMode};
+use crate::tools::gate::{is_owners_chat, BotCardScope, GateInput, PermissionMode};
 use crate::tools::team_limits::TeamLimit;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,7 +91,7 @@ pub(crate) fn card_gap(
     input: &GateInput<'_>,
     teams: Option<TeamLimit>,
 ) -> Option<(String, CardAddition)> {
-    if input.caller == CallerKind::OrdinaryChat {
+    if is_owners_chat(input) {
         return None;
     }
     let text = |field: &str| {

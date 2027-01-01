@@ -568,6 +568,7 @@ pub fn scope_from_spec(spec: &BotCardSpec) -> BotCardScope {
         can_modify_spaces,
         default_branches: vec!["main".into(), "master".into()],
         allowed_mcp_servers: spec.allowed_mcp_servers.clone(),
+        helper_of: String::new(),
     }
 }
 

@@ -14,19 +14,17 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use super::{clip, Helper, HelperPlan, HelperState, HelperTask};
+use super::{clip, HelperPlan, HelperTask};
 use crate::host::bots::bot_exchanges::relay::{
     parse_owner_device_peer, poll_pending_for_device, poll_relay_reply, post_relay_reply,
     send_via_relay, AgentRelayMessage, AgentRelaySendParams, DEFAULT_RELAY_WAIT_SECS,
     MAX_AGENT_MESSAGE_HOPS, MAX_RELAY_WAIT_SECS, MIN_RELAY_WAIT_SECS,
 };
 use crate::host::mcp::mcp_server::HostMcpRun;
+use crate::host::remote::remote_control::queued::Problem;
 use crate::host::remote::remote_control::{random_id, RemoteControl};
-use crate::host::runs::run_family::NewRun;
-use misty_core::clock::now_ms_u64 as now_ms;
-
-/// Maximum nesting depth allowed when spawning child workers if not overridden by owner policy.
-pub(crate) const HARD_MAX_NESTED_DEPTH: u32 = 4;
+use crate::host::runs::run_family::NO_SPACE;
+use crate::host::threads::{sources_from_far, FarTask};
 
 /// Result of resolving a requested folder for `agents.start`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -223,6 +221,10 @@ impl RemoteControl {
             "parent_run_id": config.job_id,
             "parent_conversation_id": config.session_id,
             "depth": config.depth + 1,
+            "space_ids": config.card.allowed_spaces,
+            // An agent of a Bot counts as that Bot on every computer, and its task was written with all this in mind.
+            "bot_id": config.bot_over_it(),
+            "sources": self.sources_of(config),
         })
         .to_string();
 
@@ -545,13 +547,12 @@ impl RemoteControl {
     }
 
     /// Validates owner, confirmed sender device, nesting depth, engine, and local folder grant,
-    /// then starts the requested child agent locally on this computer and posts the relay result.
-    async fn handle_remote_agent_spawn(
+    /// then saves the requested agent in this computer's queue and posts the relay result.
+    pub(crate) async fn handle_remote_agent_spawn(
         self: &Arc<Self>,
         msg: &AgentRelayMessage,
         payload: &Value,
         own_device: &str,
-        account: &str,
     ) {
         let from_dev = msg.from_device_id.trim().to_ascii_lowercase();
         if from_dev.is_empty() || self.device_trust.is_removed(&from_dev) {
@@ -597,10 +598,7 @@ impl RemoteControl {
             .as_u64()
             .and_then(|d| u32::try_from(d).ok())
             .unwrap_or(1);
-        let max_depth = self
-            .helpers
-            .nested_worker_max_depth()
-            .min(HARD_MAX_NESTED_DEPTH);
+        let max_depth = crate::host::bots::bot_exchanges::MAX_DELEGATION_DEPTH;
         if depth > max_depth {
             self.reject_remote_spawn(
                 &msg.id,
@@ -667,151 +665,58 @@ impl RemoteControl {
             }
         };
 
-        let parent_run_id = payload["parent_run_id"]
-            .as_str()
-            .unwrap_or("")
-            .trim()
-            .to_owned();
-        let parent_conv_id = payload["parent_conversation_id"]
-            .as_str()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| msg.from_conversation_id.trim())
-            .to_owned();
-        let family_id = if parent_run_id.is_empty() {
-            format!("rfam_{}", msg.id)
-        } else {
-            parent_run_id.clone()
-        };
-        if self.helpers.started_by_family(&family_id) >= super::PER_JOB {
-            self.reject_remote_spawn(
-                &msg.id,
-                own_device,
-                format!("One job can start up to {} agents.", super::PER_JOB),
-            )
-            .await;
-            return;
-        }
-
-        let id = if msg.id.trim().is_empty() {
-            random_id("rspawn_")
-        } else {
-            msg.id.trim().to_owned()
-        };
-        let run_id = random_id("bhrun_");
-        let session_id = if msg.to_conversation_id.trim().is_empty() {
-            format!("remote_spawn_{id}")
-        } else {
-            msg.to_conversation_id.trim().to_owned()
-        };
-        let workspace_id = self
-            .project_bridge
-            .folders
-            .workspace_of(&folder)
-            .unwrap_or_default();
-        let project_name = HelperPlan::folder_name(&folder);
-        let helper = Helper {
-            id: id.clone(),
-            job_id: parent_run_id.clone(),
-            family_id: family_id.clone(),
-            bot_id: String::new(),
-            target_kind: crate::host::runs::wakes::WakeTargetKind::Chat,
-            run_id: run_id.clone(),
-            thread: parent_conv_id.clone(),
-            turn: parent_run_id.clone(),
-            session: session_id.clone(),
-            workspace_id: workspace_id.clone(),
-            project_name: project_name.clone(),
-            engine,
-            title: title.clone(),
-            task: task.to_owned(),
-            state: HelperState::Working,
-            answer: String::new(),
-            started_ms: now_ms(),
-            stop: Arc::new(tokio::sync::Notify::new()),
-        };
-
-        let parent_config = HostMcpRun {
-            run_token: String::new(),
-            job_id: parent_run_id.clone(),
-            bot_id: String::new(),
-            session_id: parent_conv_id.clone(),
-            provider: engine.id().to_owned(),
-            caller: crate::tools::CallerKind::OrdinaryChat,
-            mode: crate::tools::PermissionMode::Ask,
-            card: crate::tools::BotCardScope {
-                allowed_projects: vec![folder.to_string_lossy().into_owned()],
-                ..Default::default()
+        let said = |name: &str| payload[name].as_str().unwrap_or("").trim().to_owned();
+        // The Bot's limits are read from the card its owner signed, never from the message.
+        let bot = match said("bot_id") {
+            id if id.is_empty() => None,
+            id => match self.fetch_verified_card("", Some(&id), None).await {
+                Ok(card) => Some(card),
+                Err(Problem::Later(why) | Problem::Refused(why)) => {
+                    self.reject_remote_spawn(&msg.id, own_device, why).await;
+                    return;
+                }
             },
-            daily_minutes_limit: 0,
-            daily_usd_limit_cents: 0,
-            run_pass_token: String::new(),
-            api_base: self.realtime.status().api_base,
-            active_job: None,
-            allowed_tools: None,
-            script_is_approved: false,
-            origin_kind: "remote_spawn".to_owned(),
-            parent_job_id: parent_run_id.clone(),
-            family_id: family_id.clone(),
-            depth: depth.saturating_sub(1),
-            inside_ask_turn: false,
         };
-
-        let scope = super::BotHelpers::scope_key(&parent_conv_id, &parent_run_id);
-        self.helpers.add(&scope, helper.clone());
-        self.keep_helper(&helper);
-        self.show_helper(&helper);
-
-        let granted = match self
-            .begin_run(NewRun {
-                id: helper.run_id.clone(),
-                session_id: helper.session.clone(),
-                title: helper.title.clone(),
-                spaces: Vec::new(),
-                parent_run_id: parent_run_id.clone(),
-                family_id: family_id.clone(),
-                depth,
-                ..NewRun::default()
-            })
-            .await
-        {
-            Ok(granted) => granted,
-            Err((_, why)) => {
-                self.end_helper(
-                    &parent_config,
-                    &helper.run_id,
-                    HelperState::Failed,
-                    why.clone(),
-                )
-                .await;
+        let conversation = match said("parent_conversation_id") {
+            id if id.is_empty() => msg.from_conversation_id.trim().to_owned(),
+            id => id,
+        };
+        let parent = match said("parent_run_id") {
+            id if id.is_empty() => format!("rfam_{}", msg.id),
+            id => id,
+        };
+        let added = self.add_far_agent(FarTask {
+            id: msg.id.trim().to_owned(),
+            device: from_dev,
+            engine,
+            title,
+            task: task.to_owned(),
+            folder: folder.clone(),
+            bot,
+            spaces: serde_json::from_value(payload["space_ids"].clone())
+                .unwrap_or_else(|_| vec![NO_SPACE.to_owned()]),
+            sources: sources_from_far(&payload["sources"]),
+            parent: crate::host::threads::WritingAgent {
+                engine: msg.from_label.clone(),
+                name: String::new(),
+                thread: conversation,
+                ticket: parent,
+            },
+            depth,
+        });
+        let ticket = match added {
+            Ok(ticket) => ticket,
+            Err(why) => {
                 self.reject_remote_spawn(&msg.id, own_device, why).await;
                 return;
             }
         };
-
-        if let Err(why) = self
-            .start_helper(&parent_config, &helper, &folder, granted)
-            .await
-        {
-            self.end_helper(
-                &parent_config,
-                &helper.run_id,
-                HelperState::Failed,
-                why.clone(),
-            )
-            .await;
-            self.reject_remote_spawn(&msg.id, own_device, why).await;
-            return;
-        }
-
-        let _ = account;
-
         let ack = json!({
             "started": true,
-            "id": helper.id,
-            "run_id": helper.run_id,
-            "session_id": helper.session,
-            "agent": helper.engine.id(),
+            "id": ticket.id,
+            "run_id": ticket.id,
+            "session_id": ticket.thread,
+            "agent": ticket.engine,
             "folder": folder.to_string_lossy(),
         })
         .to_string();
@@ -859,7 +764,7 @@ impl RemoteControl {
             }
             if let Ok(payload) = serde_json::from_str::<Value>(&msg.body) {
                 if payload["kind"].as_str() == Some("agent_spawn") {
-                    self.handle_remote_agent_spawn(&msg, &payload, &own_device, &account)
+                    self.handle_remote_agent_spawn(&msg, &payload, &own_device)
                         .await;
                     continue;
                 }

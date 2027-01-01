@@ -3,7 +3,6 @@
 //! - Memory start index strictly as marked reference data (never concatenated onto `instructions`!).
 //! - Real MCP server config + per-run token on every Bot turn (fixes `mcp: Value::Null`!).
 //! - CLI built-in tool lockdown via `crate::engine::bot_lockdown::BotLockdownConfig`.
-//! - Busy Bot returns `outcome: "waiting"` without dropping messages.
 //! - Honest same-owner Stop with escalation to process-group `force_stop` and real confirmation state.
 
 use std::path::{Path, PathBuf};
@@ -34,6 +33,7 @@ use crate::host::mcp::mcp_server::{HostMcpRun, HostMcpServer};
 use crate::host::memory::memory_brief::MemoryBrief;
 use crate::host::runs::run_family::{encoded, NewBotRun, NewRun, RunGrant};
 use crate::host::runs::wakes::{BotAnswer, BotWakeContext, WakeSources};
+use crate::host::threads::State;
 
 const MEMORY_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 const SEED_FETCH_WAIT: std::time::Duration = std::time::Duration::from_secs(4);
@@ -211,6 +211,34 @@ pub(crate) fn parse_saved_turns(session_id: &str, raw: &Value) -> Vec<SavedTurn>
     out
 }
 
+/// How a Bot's job ended, for whoever waits for it.
+#[derive(Default)]
+pub(crate) struct JobEnd {
+    pub state: State,
+    /// The Bot's report with what Misty has no proof for, or why it didn't get done.
+    pub said: String,
+    /// The Bot's last words as they were.
+    pub words: String,
+    /// Everything it had read for them.
+    pub read: WakeSources,
+}
+
+impl JobEnd {
+    pub(crate) fn stopped() -> Self {
+        Self {
+            state: State::Stopped,
+            ..Self::default()
+        }
+    }
+}
+
+fn started_before() -> (&'static str, String) {
+    (
+        "started_before",
+        "This was started before, and nobody knows how it ended.".to_owned(),
+    )
+}
+
 /// Takes a job that never started out of the list of active ones.
 struct Preparing {
     active_jobs: Option<Arc<crate::host::bots::bot_jobs::ActiveJobs>>,
@@ -310,18 +338,21 @@ fn earlier_job(job: &Value, conversation: &str) -> Option<(String, WakeSources)>
 }
 
 impl RemoteControl {
-    /// Starts a Bot's turn:
+    /// Starts a Bot's job, which the worker that has its ticket follows to its end (`threads::jobs`):
     /// 1. Loads a few lines of memory strictly as marked reference data (NEVER system prompt),
     ///    skipping private memory for open-web research Bots and surfacing explicit errors on failure.
     /// 2. Creates an isolated per-job scratch folder `bots/<bot_id>/<job_id>` when no explicit
     ///    authorized folder was passed (removes `"first open folder"` fallback!).
     /// 3. Wires a real headless MCP server config + per-run token (fixes `mcp: Value::Null`!).
     /// 4. Applies CLI built-in tool lockdown (`BotLockdownConfig`) and `same_owner_control`.
-    pub(crate) async fn start_bot_turn_with_extra(
+    ///
+    /// `before_send` is the last moment to keep the message from the agent.
+    pub(crate) async fn start_bot_job(
         self: &Arc<Self>,
         mut params: RemoteTurnStartParams,
         extra: BotTurnExtra,
-    ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
+        before_send: impl FnOnce() -> Result<(), (&'static str, String)> + Send,
+    ) -> Result<tokio::sync::oneshot::Receiver<JobEnd>, (&'static str, String)> {
         if !extra.family_id.trim().is_empty() && self.wakes.is_family_stopped(&extra.family_id) {
             return Err(("stopped", "This job was stopped.".into()));
         }
@@ -352,7 +383,7 @@ impl RemoteControl {
         params.run_id = job_id.clone();
         // The same request again, for example after a restart. It doesn't run twice.
         if let Some(earlier) = self.earlier_start(&params) {
-            return earlier;
+            return Err(earlier.err().unwrap_or_else(started_before));
         }
 
         // Sweep expired (> 14-day) Bot scratch folders and create isolated per-job scratch folder
@@ -620,20 +651,40 @@ impl RemoteControl {
         params.prompt =
             crate::engine::attached_files::with_attached_files(params.prompt, &params.files);
         let (sink, hears) = self.hear_session(&session);
-        let started =
-            self.start_remote_turn_with_bot_opts(params, Some((mcp_config, lockdown, scratch_dir)));
-        let Ok(RemoteTurnStartResult::Dispatched {
-            session,
-            run_id,
-            request_id,
-            fut,
-        }) = started
-        else {
+        let didnt_start = || {
             self.clients.remove_broadcast_sink(sink);
             self.mcp_server.unregister_run(&mcp_run_token);
             let _ = std::fs::remove_dir_all(&isolated_config_dir);
-            return started;
         };
+        let started = before_send()
+            .and_then(|()| self.start_job_turn(params, (mcp_config, lockdown, scratch_dir)));
+        let (session, run_id, request_id, fut) = match started {
+            Ok(RemoteTurnStartResult::Dispatched {
+                session,
+                run_id,
+                request_id,
+                fut,
+            }) => (session, run_id, request_id, fut),
+            Ok(RemoteTurnStartResult::Replayed) => {
+                didnt_start();
+                return Err(started_before());
+            }
+            Err(no) => {
+                didnt_start();
+                return Err(no);
+            }
+        };
+        match fut.await {
+            Ok(Reply::Engine(raw)) => {
+                self.complete_remote_turn_ledger(&request_id, super::extract_outcome(&raw).0);
+            }
+            Ok(_) => self.complete_remote_turn_ledger(&request_id, json!("started")),
+            Err(error) => {
+                self.rollback_remote_turn_ledger(&request_id);
+                didnt_start();
+                return Err(("failed", error.to_string()));
+            }
+        }
         preparing.active_jobs = None;
         let asked = crate::host::bots::bot_turns::Asked {
             session: session.clone(),
@@ -645,258 +696,244 @@ impl RemoteControl {
             in_work: None,
         };
         let this = self.clone();
-        let follow_session = session.clone();
-        let fut = Box::pin(async move {
-            let accepted = fut.await;
-            if accepted.is_err() {
-                this.clients.remove_broadcast_sink(sink);
-                this.mcp_server.unregister_run(&mcp_run_token);
-                this.active_jobs.remove(&job_id);
-                let _ = std::fs::remove_dir_all(&isolated_config_dir);
-                return accepted;
-            }
-            let folder = this
-                .engines
-                .session_info(&asked.session)
-                .and_then(|info| info.folder)
-                .map(|folder| folder.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let device = lock(&this.device_id).clone().unwrap_or_default();
-            let runtime = this.runtime.clone();
-            runtime.spawn(async move {
-                let mut current_sink = sink;
-                let mut current_asked = asked;
-                let mut current_hears = hears;
-                let mut final_state = "completed";
-                let mut stop_reason = String::new();
-                let mut final_summary = String::new();
-                let family = granted.family_id.clone();
-                let mut told = vec![current_asked.prompt.clone()];
-                let (mut reminders, mut closed_items) = (0, 0);
+        let follow_session = session;
+        let (over, ended) = tokio::sync::oneshot::channel();
+        let folder = this
+            .engines
+            .session_info(&asked.session)
+            .and_then(|info| info.folder)
+            .map(|folder| folder.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let device = lock(&this.device_id).clone().unwrap_or_default();
+        self.runtime.spawn(async move {
+            let mut current_sink = sink;
+            let mut current_asked = asked;
+            let mut current_hears = hears;
+            let mut final_state = "completed";
+            let mut stop_reason = String::new();
+            let mut final_summary = String::new();
+            let family = granted.family_id.clone();
+            let mut told = vec![current_asked.prompt.clone()];
+            let (mut reminders, mut closed_items) = (0, 0);
 
-                for step in 0..MAX_MULTI_TURN_ITERATIONS {
-                    let prev_facts = this
-                        .active_jobs
-                        .get(&job_id)
-                        .map(|j| lock(&j).recorded_facts.len())
-                        .unwrap_or(0);
-                    let turn_res = this
-                        .bot_turns
-                        .clone()
-                        .follow(current_asked, folder.clone(), device.clone(), current_hears)
-                        .await;
-                    this.clients.remove_broadcast_sink(current_sink);
+            for step in 0..MAX_MULTI_TURN_ITERATIONS {
+                let prev_facts = this
+                    .active_jobs
+                    .get(&job_id)
+                    .map(|j| lock(&j).recorded_facts.len())
+                    .unwrap_or(0);
+                let turn_res = this
+                    .bot_turns
+                    .clone()
+                    .follow(current_asked, folder.clone(), device.clone(), current_hears)
+                    .await;
+                this.clients.remove_broadcast_sink(current_sink);
+                if !turn_res.last_assistant_text.trim().is_empty() {
+                    final_summary = turn_res.last_assistant_text.clone();
+                }
+
+                let Some(job_arc) = this.active_jobs.get(&job_id) else {
+                    break;
+                };
+                // A job whose agents still work goes on when they are done, so it isn't sent back to its list.
+                let goes_on = this.job_goes_on(&follow_session, &bot_id, &family);
+                let (made_progress, needs_reverify, has_open_checklist) = {
+                    let mut g = lock(&job_arc);
+                    g.cost_cents = g.cost_cents.saturating_add(turn_res.cost_cents);
                     if !turn_res.last_assistant_text.trim().is_empty() {
-                        final_summary = turn_res.last_assistant_text.clone();
+                        g.partial_output = turn_res.last_assistant_text.clone();
                     }
-
-                    let Some(job_arc) = this.active_jobs.get(&job_id) else {
-                        break;
-                    };
-                    // A job whose agents still work goes on when they are done, so it isn't sent back to its list.
-                    let goes_on = this.job_goes_on(&follow_session, &bot_id, &family);
-                    let (made_progress, needs_reverify, has_open_checklist) = {
-                        let mut g = lock(&job_arc);
-                        g.cost_cents = g.cost_cents.saturating_add(turn_res.cost_cents);
-                        if !turn_res.last_assistant_text.trim().is_empty() {
-                            g.partial_output = turn_res.last_assistant_text.clone();
-                        }
-                        let facts_grew = g.recorded_facts.len() > prev_facts;
-                        let progressed = turn_res.state == "completed"
-                            && (facts_grew || !turn_res.last_assistant_text.trim().is_empty());
-                        let closed = g.done_when.iter().filter(|item| item.closed()).count();
-                        if closed > closed_items {
-                            reminders = 0;
-                        }
-                        closed_items = closed;
-                        let open_checklist =
-                            g.has_open_items() && reminders < MOST_REMINDERS && !goes_on;
-                        (progressed, g.lease_needs_reverify, open_checklist)
-                    };
-
-                    // Re-verify server lease on wake before any further step.
-                    let lease_valid = if needs_reverify {
-                        match this.renew_lease(&bot_id, &job_id).await {
-                            Lease::Kept => {
-                                lock(&job_arc).last_heartbeat_ok = std::time::Instant::now();
-                                Some(true)
-                            }
-                            Lease::Lost => Some(false),
-                            Lease::Unknown => None,
-                        }
-                    } else {
-                        None
-                    };
-
-                    let decision = lock(&job_arc).evaluate_turn_boundary(made_progress, lease_valid);
-                    let next = match decision {
-                        JobStepDecision::DeliverUserMessage(_)
-                            if this.wakes.is_family_stopped(&family) =>
-                        {
-                            final_state = "stopped";
-                            break;
-                        }
-                        JobStepDecision::DeliverUserMessage(message) => message,
-                        JobStepDecision::Continue
-                            if has_open_checklist
-                                && turn_res.state == "completed"
-                                && step + 1 < MAX_MULTI_TURN_ITERATIONS =>
-                        {
-                            reminders += 1;
-                            crate::host::bots::bot_jobs::PendingUserMessage {
-                                id: String::new(),
-                                text: "Your checklist still has open items. Go on with them, mark the ones that are \
-                                       done with the factIds that prove them, and skip the ones you can't do or need \
-                                       your owner for."
-                                    .to_owned(),
-                                images: Vec::new(),
-                            }
-                        }
-                        JobStepDecision::Continue | JobStepDecision::Complete => {
-                            final_state = match turn_res.state.as_str() {
-                                "failed" => "failed",
-                                "canceled" | "cancelled" | "interrupted" => "stopped",
-                                _ => "completed",
-                            };
-                            stop_reason = crate::host::runs::wakes::clip_text(&turn_res.failure, 400);
-                            break;
-                        }
-                        JobStepDecision::Stuck => {
-                            final_state = "stuck";
-                            stop_reason = "stuck_no_progress".to_owned();
-                            break;
-                        }
-                        JobStepDecision::TimeCapReached => {
-                            final_state = "stopped";
-                            stop_reason = "time_cap_reached".to_owned();
-                            break;
-                        }
-                        JobStepDecision::OfflineHalted => {
-                            final_state = "stopped";
-                            stop_reason = "offline_lease_expired".to_owned();
-                            break;
-                        }
-                        JobStepDecision::LeaseLostArrivedLate => {
-                            final_state = "stopped";
-                            stop_reason = "arrived_late".to_owned();
-                            let partial = lock(&job_arc).partial_output.clone();
-                            if !partial.is_empty() {
-                                final_summary = partial;
-                            } else {
-                                final_summary = "arrived late".to_owned();
-                            }
-                            break;
-                        }
-                    };
-
-                    let files = next
-                        .images
-                        .iter()
-                        .filter_map(|image| image.path.as_ref())
-                        .map(|path| shown_file(Path::new(path)))
-                        .collect();
-                    if !next.id.is_empty() {
-                        told.push(next.text.clone());
+                    let facts_grew = g.recorded_facts.len() > prev_facts;
+                    let progressed = turn_res.state == "completed"
+                        && (facts_grew || !turn_res.last_assistant_text.trim().is_empty());
+                    let closed = g.done_when.iter().filter(|item| item.closed()).count();
+                    if closed > closed_items {
+                        reminders = 0;
                     }
-                    let next_run_id = random_id("bturn_");
-                    lock(&job_arc).turn_id.clone_from(&next_run_id);
-                    let turn_text = match crate::host::bots::bot_extensions::format_invoked_skills_followup(
-                        &bot_skills,
-                        &next.text,
-                    ) {
-                        Some(active) => format!("{active}\n\n{}", next.text),
-                        None => next.text.clone(),
-                    };
-                    let invoked_slugs =
-                        crate::host::bots::bot_extensions::invoked_skill_slugs(&next.text);
-                    let turn_skills: Vec<(String, String)> = staged_bot_skills
-                        .iter()
-                        .filter(|(slug, _)| invoked_slugs.iter().any(|wanted| wanted == slug))
-                        .map(|(slug, path)| (slug.clone(), path.to_string_lossy().into_owned()))
-                        .collect();
-                    let turn_input = crate::engine::harness::TurnInput {
-                        turn: crate::engine::TurnId::from(next_run_id.as_str()),
-                        text: turn_text,
-                        attachments: next.images,
-                        sender: sender_id.clone(),
-                        intent: crate::engine::items::InputIntent::TurnStart,
-                    };
-                    let Ok(input_json) = serde_json::to_string(&turn_input) else {
-                        break;
-                    };
-                    let (next_sink, next_hears) = this.hear_session(&follow_session);
-                    match this.engines.send(
-                        &follow_session,
-                        next_run_id.clone(),
-                        &input_json,
-                        next_run_id.clone(),
-                        turn_skills,
-                    ) {
-                        Ok(send_fut) => {
-                            if send_fut.await.is_err() {
-                                this.clients.remove_broadcast_sink(next_sink);
-                                break;
-                            }
-                            if !next.id.is_empty() {
-                                let _ = this.finish_queued(&next.id, None).await;
-                            }
-                            current_sink = next_sink;
-                            current_hears = next_hears;
-                            current_asked = crate::host::bots::bot_turns::Asked {
-                                session: follow_session.clone(),
-                                bot_id: bot_id.clone(),
-                                run_id: next_run_id,
-                                provider: provider.clone(),
-                                prompt: next.text,
-                                files,
-                                in_work: None,
-                            };
+                    closed_items = closed;
+                    let open_checklist =
+                        g.has_open_items() && reminders < MOST_REMINDERS && !goes_on;
+                    (progressed, g.lease_needs_reverify, open_checklist)
+                };
+
+                // Re-verify server lease on wake before any further step.
+                let lease_valid = if needs_reverify {
+                    match this.renew_lease(&bot_id, &job_id).await {
+                        Lease::Kept => {
+                            lock(&job_arc).last_heartbeat_ok = std::time::Instant::now();
+                            Some(true)
                         }
-                        Err(_) => {
+                        Lease::Lost => Some(false),
+                        Lease::Unknown => None,
+                    }
+                } else {
+                    None
+                };
+
+                let decision = lock(&job_arc).evaluate_turn_boundary(made_progress, lease_valid);
+                let next = match decision {
+                    JobStepDecision::DeliverUserMessage(_)
+                        if this.wakes.is_family_stopped(&family) =>
+                    {
+                        final_state = "stopped";
+                        break;
+                    }
+                    JobStepDecision::DeliverUserMessage(message) => message,
+                    JobStepDecision::Continue
+                        if has_open_checklist
+                            && turn_res.state == "completed"
+                            && step + 1 < MAX_MULTI_TURN_ITERATIONS =>
+                    {
+                        reminders += 1;
+                        crate::host::bots::bot_jobs::PendingUserMessage {
+                            id: String::new(),
+                            text: "Your checklist still has open items. Go on with them, mark the ones that are \
+                                   done with the factIds that prove them, and skip the ones you can't do or need \
+                                   your owner for."
+                                .to_owned(),
+                            images: Vec::new(),
+                        }
+                    }
+                    JobStepDecision::Continue | JobStepDecision::Complete => {
+                        final_state = match turn_res.state.as_str() {
+                            "failed" => "failed",
+                            "canceled" | "cancelled" | "interrupted" => "stopped",
+                            _ => "completed",
+                        };
+                        stop_reason = crate::host::runs::wakes::clip_text(&turn_res.failure, 400);
+                        break;
+                    }
+                    JobStepDecision::Stuck => {
+                        final_state = "stuck";
+                        stop_reason = "stuck_no_progress".to_owned();
+                        break;
+                    }
+                    JobStepDecision::TimeCapReached => {
+                        final_state = "stopped";
+                        stop_reason = "time_cap_reached".to_owned();
+                        break;
+                    }
+                    JobStepDecision::OfflineHalted => {
+                        final_state = "stopped";
+                        stop_reason = "offline_lease_expired".to_owned();
+                        break;
+                    }
+                    JobStepDecision::LeaseLostArrivedLate => {
+                        final_state = "stopped";
+                        stop_reason = "arrived_late".to_owned();
+                        let partial = lock(&job_arc).partial_output.clone();
+                        if !partial.is_empty() {
+                            final_summary = partial;
+                        } else {
+                            final_summary = "arrived late".to_owned();
+                        }
+                        break;
+                    }
+                };
+
+                let files = next
+                    .images
+                    .iter()
+                    .filter_map(|image| image.path.as_ref())
+                    .map(|path| shown_file(Path::new(path)))
+                    .collect();
+                if !next.id.is_empty() {
+                    told.push(next.text.clone());
+                }
+                let next_run_id = random_id("bturn_");
+                lock(&job_arc).turn_id.clone_from(&next_run_id);
+                let turn_text = match crate::host::bots::bot_extensions::format_invoked_skills_followup(
+                    &bot_skills,
+                    &next.text,
+                ) {
+                    Some(active) => format!("{active}\n\n{}", next.text),
+                    None => next.text.clone(),
+                };
+                let invoked_slugs =
+                    crate::host::bots::bot_extensions::invoked_skill_slugs(&next.text);
+                let turn_skills: Vec<(String, String)> = staged_bot_skills
+                    .iter()
+                    .filter(|(slug, _)| invoked_slugs.iter().any(|wanted| wanted == slug))
+                    .map(|(slug, path)| (slug.clone(), path.to_string_lossy().into_owned()))
+                    .collect();
+                let turn_input = crate::engine::harness::TurnInput {
+                    turn: crate::engine::TurnId::from(next_run_id.as_str()),
+                    text: turn_text,
+                    attachments: next.images,
+                    sender: sender_id.clone(),
+                    intent: crate::engine::items::InputIntent::TurnStart,
+                };
+                let Ok(input_json) = serde_json::to_string(&turn_input) else {
+                    break;
+                };
+                let (next_sink, next_hears) = this.hear_session(&follow_session);
+                match this.engines.send(
+                    &follow_session,
+                    next_run_id.clone(),
+                    &input_json,
+                    next_run_id.clone(),
+                    turn_skills,
+                ) {
+                    Ok(send_fut) => {
+                        if send_fut.await.is_err() {
                             this.clients.remove_broadcast_sink(next_sink);
                             break;
                         }
-                    }
-                }
-
-                // The agent was started with this job's pass, limits and sign-in, which all end here. The next job starts
-                // a new one, which gets the chat so far with its first message.
-                drop(this.engines.close(&follow_session).await);
-                // While its own agents still work, the job isn't done, and the turn they wake is checked instead.
-                if !this.job_goes_on(&follow_session, &bot_id, &family) {
-                    if let Some(job) = this.active_jobs.get(&job_id) {
-                        if final_state == "completed" {
-                            this.check_job_proof(&card, &job, &told, &final_summary)
-                                .await;
+                        if !next.id.is_empty() {
+                            let _ = this.finish_queued(&next.id, None).await;
                         }
-                        lock(&job).give_up_open_items();
+                        current_sink = next_sink;
+                        current_hears = next_hears;
+                        current_asked = crate::host::bots::bot_turns::Asked {
+                            session: follow_session.clone(),
+                            bot_id: bot_id.clone(),
+                            run_id: next_run_id,
+                            provider: provider.clone(),
+                            prompt: next.text,
+                            files,
+                            in_work: None,
+                        };
+                    }
+                    Err(_) => {
+                        this.clients.remove_broadcast_sink(next_sink);
+                        break;
                     }
                 }
-                let chat = follow_session.clone();
-                this.end_bot_job(EndedJob {
-                    job_id,
-                    bot_id,
-                    session: follow_session,
-                    run_token: mcp_run_token,
-                    granted,
-                    state: final_state,
-                    stop_reason,
-                    summary: final_summary,
-                    reply_to: delegate_reply,
-                })
-                .await;
-                // The copied sign-in goes as soon as the job is over.
-                let _ = std::fs::remove_dir_all(&isolated_config_dir);
-                this.fold_bot_chat(&card, &chat).await;
-            });
-            accepted
+            }
+
+            // The agent was started with this job's pass, limits and sign-in, which all end here. The next job starts
+            // a new one, which gets the chat so far with its first message.
+            drop(this.engines.close(&follow_session).await);
+            // While its own agents still work, the job isn't done, and the turn they wake is checked instead.
+            if !this.job_goes_on(&follow_session, &bot_id, &family) {
+                if let Some(job) = this.active_jobs.get(&job_id) {
+                    if final_state == "completed" {
+                        this.check_job_proof(&card, &job, &told, &final_summary)
+                            .await;
+                    }
+                    lock(&job).give_up_open_items();
+                }
+            }
+            let chat = follow_session.clone();
+            let end = this.end_bot_job(EndedJob {
+                job_id,
+                bot_id,
+                session: follow_session,
+                run_token: mcp_run_token,
+                granted,
+                state: final_state,
+                stop_reason,
+                summary: final_summary,
+                reply_to: delegate_reply,
+            })
+            .await;
+            // Whoever waits hears it now. Tidying the chat up takes a while.
+            let _ = over.send(end);
+            // The copied sign-in goes as soon as the job is over.
+            let _ = std::fs::remove_dir_all(&isolated_config_dir);
+            this.fold_bot_chat(&card, &chat).await;
         });
-        Ok(RemoteTurnStartResult::Dispatched {
-            session,
-            run_id,
-            request_id,
-            fut,
-        })
+        Ok(ended)
     }
 
     /// Writes down what later turns of this job may do and whom it answers, for when it goes on by itself.
@@ -928,7 +965,7 @@ impl RemoteControl {
     }
 
     /// Reports a Bot's job, ends its run and answers the Bot that asked for it.
-    async fn end_bot_job(self: &Arc<Self>, ended: EndedJob) {
+    async fn end_bot_job(self: &Arc<Self>, ended: EndedJob) -> JobEnd {
         let EndedJob {
             job_id,
             bot_id,
@@ -940,6 +977,7 @@ impl RemoteControl {
             mut summary,
             reply_to,
         } = ended;
+        let mut words = String::new();
         // Stopped by Stop all Bots or from another device: that already ended everything else.
         let job = self.active_jobs.get(&job_id);
         let stopped = state == "stopped" || job.is_none();
@@ -950,7 +988,7 @@ impl RemoteControl {
             let (report, done_when) = {
                 let job = lock(job);
                 taint.clone_from(&job.taint);
-                (job.build_report(summary), job.done_when.clone())
+                (job.build_report(summary.clone()), job.done_when.clone())
             };
             // The check at the end may have changed what counts as done. A job that ended takes no more changes.
             if !stopped && !done_when.is_empty() {
@@ -989,7 +1027,7 @@ impl RemoteControl {
             if let Err(error) = self.realtime.call(&format!("{path}/{route}"), body).await {
                 tracing::warn!(%job_id, %state, %error, "a Bot's report didn't reach the server");
             }
-            summary = report.told();
+            words = std::mem::replace(&mut summary, report.told());
         }
         if !stopped {
             let state = if state == "failed" { "failed" } else { "done" };
@@ -1022,6 +1060,7 @@ impl RemoteControl {
             }
             self.stop_run_on_server(&job_id, alone).await;
         }
+        let said = told_of_end(state, &stop_reason, &summary);
         if let Some(reply_to) = reply_to {
             // While its own agents still work, the job isn't done. The turn they wake answers.
             if stopped || !self.job_goes_on(&session, &bot_id, &granted.family_id) {
@@ -1032,8 +1071,8 @@ impl RemoteControl {
                         _ => "completed",
                     },
                     job_id: job_id.clone(),
-                    summary: told_of_end(state, &stop_reason, &summary),
-                    taint,
+                    summary: said.clone(),
+                    taint: taint.clone(),
                     working_seconds: used.0,
                     cost_cents: used.1,
                 };
@@ -1047,8 +1086,16 @@ impl RemoteControl {
                 }
             }
         }
-        self.go_on_after_turn(&session);
-        self.read_queue();
+        JobEnd {
+            state: match state {
+                _ if stopped => State::Stopped,
+                "failed" | "stuck" => State::Failed,
+                _ => State::Done,
+            },
+            said,
+            words,
+            read: WakeSources::from_taint(&taint),
+        }
     }
 
     /// A job the server knows couldn't be started here, and won't be tried again.
@@ -1096,28 +1143,35 @@ impl RemoteControl {
         )))
     }
 
-    /// Starts an agent that gets Misty's tools.
-    pub(crate) fn start_remote_turn_with_tools(
+    /// Whether the agent is installed and signed in here, as far as that is known.
+    pub(crate) fn can_start_agent(
         &self,
-        params: RemoteTurnStartParams,
-        tools: Value,
-    ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
-        self.start_remote_turn_with_opts(params, None, Some(tools))
+        host_label: &str,
+        provider: &str,
+    ) -> Result<(), (&'static str, String)> {
+        let Some(status) = self.providers.one(host_label, provider) else {
+            return Ok(());
+        };
+        let hint = |else_say: &str| {
+            let usual = format!("{else_say} `{provider}` on {host_label}.");
+            status.setup_hint.clone().unwrap_or(usual)
+        };
+        if !status.installed {
+            return Err(("provider_not_installed", hint("Install")));
+        }
+        if matches!(
+            status.auth_state,
+            misty_core::protocol::AuthState::SignedOut | misty_core::protocol::AuthState::Expired
+        ) {
+            return Err(("provider_signed_out", hint("Sign in to")));
+        }
+        Ok(())
     }
 
-    fn start_remote_turn_with_bot_opts(
+    fn start_job_turn(
         &self,
         params: RemoteTurnStartParams,
-        bot_opts: Option<(Value, BotLockdownConfig, PathBuf)>,
-    ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
-        self.start_remote_turn_with_opts(params, bot_opts, None)
-    }
-
-    pub(crate) fn start_remote_turn_with_opts(
-        &self,
-        params: RemoteTurnStartParams,
-        bot_opts: Option<(Value, BotLockdownConfig, PathBuf)>,
-        mcp_override: Option<Value>,
+        (tools, lockdown, scratch): (Value, BotLockdownConfig, PathBuf),
     ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
         let session = params.session.trim().to_owned();
         if session.is_empty() {
@@ -1147,60 +1201,26 @@ impl RemoteControl {
             .into_iter()
             .find(|kind| kind.id() == provider)
             .ok_or_else(|| ("invalid", format!("Unsupported provider `{provider}`.")))?;
-        if let Some(status) = self.providers.one(&params.host_label, &provider) {
-            if !status.installed {
-                return Err((
-                    "provider_not_installed",
-                    status.setup_hint.clone().unwrap_or_else(|| {
-                        format!("Install `{provider}` on {}.", params.host_label)
-                    }),
-                ));
-            }
-            if matches!(
-                status.auth_state,
-                misty_core::protocol::AuthState::SignedOut
-                    | misty_core::protocol::AuthState::Expired
-            ) {
-                return Err((
-                    "provider_signed_out",
-                    status.setup_hint.clone().unwrap_or_else(|| {
-                        format!("Sign in to `{provider}` on {}.", params.host_label)
-                    }),
-                ));
-            }
-        }
+        self.can_start_agent(&params.host_label, &provider)?;
 
         // 3. Validate canonical location (allow Bot scratch folder or authorized roots; NO silent fallback!).
-        let scratch_ref = bot_opts.as_ref().map(|(_, _, dir)| dir.clone());
-        let validated_location = match params
+        let folder = match params
             .location
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            Some(raw) if params.approved_here => Some(PathBuf::from(raw)),
-            Some(raw) if scratch_ref.as_deref() == Some(Path::new(raw)) => Some(PathBuf::from(raw)),
-            Some(raw) => Some(self.authorized_path(raw)?),
-            None => scratch_ref,
+            Some(raw) if scratch == Path::new(raw) => scratch,
+            Some(raw) => self.authorized_path(raw)?,
+            None => scratch,
         };
 
         // 4. Normalize approval_policy and cap by host policy ceiling.
-        let (mode, engine_args) = if params.approved_here {
-            crate::engine::bot_lockdown::helper_run(engine_kind).ok_or_else(|| {
-                let name = engine_kind.display_name();
-                (
-                    "invalid",
-                    format!("{name} has no sandbox Misty can use here."),
-                )
-            })?
-        } else {
-            let mode = normalize_and_cap_approval_policy(
-                params.approval_policy.as_deref(),
-                self.host_max_approval_policy(),
-            )
-            .map_err(|msg| ("invalid", msg))?;
-            (mode, Vec::new())
-        };
+        let mode = normalize_and_cap_approval_policy(
+            params.approval_policy.as_deref(),
+            self.host_max_approval_policy(),
+        )
+        .map_err(|msg| ("invalid", msg))?;
         if let Some(does) = engine_kind
             .does_unasked()
             .filter(|_| mode != crate::engine::modes::MistyMode::FullAccess)
@@ -1220,10 +1240,9 @@ impl RemoteControl {
             params.run_id.trim().to_owned()
         };
 
-        let initial_bot_skills: Vec<(String, String)> = bot_opts
-            .as_ref()
-            .filter(|(_, lock_cfg, _)| lock_cfg.skills_enabled)
-            .map(|(_, lock_cfg, _)| {
+        let initial_bot_skills: Vec<(String, String)> = Some(&lockdown)
+            .filter(|lock_cfg| lock_cfg.skills_enabled)
+            .map(|lock_cfg| {
                 let skills_root = lock_cfg.isolated_config_dir.join("skills");
                 crate::host::bots::bot_extensions::invoked_skill_slugs(&params.prompt)
                     .into_iter()
@@ -1238,13 +1257,6 @@ impl RemoteControl {
 
         // 5. Auto-open a real engine session if not already active.
         if existing_session.is_none() {
-            // Milestone 1: NO `"first open folder"` fallback! Must have an explicit folder or Bot scratch dir.
-            let folder = validated_location.ok_or_else(|| {
-                (
-                    "denied",
-                    "No folder or Bot scratch directory is available for this run.".into(),
-                )
-            })?;
             #[cfg(test)]
             let binary = lock(&self.binary_override).clone().unwrap_or_else(|| {
                 crate::host::runs::provider_probe::find_in_path(engine_kind.binary_name())
@@ -1253,19 +1265,11 @@ impl RemoteControl {
             #[cfg(not(test))]
             let binary = crate::host::runs::provider_probe::find_in_path(engine_kind.binary_name())
                 .unwrap_or_else(|| PathBuf::from(engine_kind.binary_name()));
-            let (mcp_val, lockdown_opt) = match bot_opts {
-                Some((mcp, lock_cfg, _)) => (mcp, Some(lock_cfg)),
-                None => (mcp_override.unwrap_or(Value::Null), None),
-            };
             let mut spec = crate::engine::hosted::HostedSpec {
                 engine: engine_kind,
                 thread: crate::engine::ThreadId::from(session.as_str()),
                 folder: folder.clone(),
-                extra_dirs: if params.approved_here {
-                    Vec::new()
-                } else {
-                    vec![self.queue.files_of(&session)]
-                },
+                extra_dirs: vec![self.queue.files_of(&session)],
                 binary,
                 env: crate::engine::run_env::usual_run_env(),
                 resume: None,
@@ -1275,10 +1279,10 @@ impl RemoteControl {
                     None,
                 ),
                 policy: crate::engine::harness::RuntimePolicy::of(mode, true),
-                mcp: mcp_val,
+                mcp: tools,
                 system: params.instructions.clone(),
                 budget_usd: None,
-                args: engine_args,
+                args: Vec::new(),
                 reported_modes: Vec::new(),
                 thread_config: json!({ "same_owner_control": true }),
                 writable: vec![folder.clone()],
@@ -1286,9 +1290,7 @@ impl RemoteControl {
                 caps: crate::engine::turn_runner::Caps::default(),
                 interrupt_timeout_ms: None,
             };
-            if let Some(lockdown) = lockdown_opt.as_ref() {
-                apply_to_hosted_spec(&mut spec, lockdown);
-            }
+            apply_to_hosted_spec(&mut spec, &lockdown);
             let spec_json =
                 serde_json::to_string(&spec).map_err(|err| ("failed", err.to_string()))?;
             self.engines

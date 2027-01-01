@@ -110,7 +110,7 @@ impl TaintState {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct BotCardScope {
     pub allowed_spaces: Vec<String>,
     pub allowed_sites: Vec<String>,
@@ -126,9 +126,24 @@ pub struct BotCardScope {
     /// MCP service identifiers explicitly authorized for this Bot on its signed card.
     #[serde(default)]
     pub allowed_mcp_servers: Vec<String>,
+    /// The Bot that started this agent. Empty for a Bot itself and for the owner's own agents.
+    #[serde(default)]
+    pub helper_of: String,
 }
 
 impl BotCardScope {
+    /// What an agent that this card's Bot started may do: its own folder, the card's teams, and nothing approved ahead.
+    pub fn for_helper(&self, bot_id: &str, spaces: Vec<String>, folder: String) -> Self {
+        let teams = self.allowed_teams().map(str::to_owned);
+        Self {
+            allowed_spaces: spaces,
+            allowed_projects: [folder].into_iter().chain(teams).collect(),
+            approved_actions: Vec::new(),
+            helper_of: bot_id.to_owned(),
+            ..self.clone()
+        }
+    }
+
     /// Returns true if `target` has capabilities strictly exceeding `self`.
     pub fn has_more_power_than(&self, sender: &BotCardScope) -> bool {
         (self.has_command_line && !sender.has_command_line)
@@ -246,15 +261,15 @@ fn is_plain_address(url: &str) -> bool {
 
 /// The owner's own chat opening a page by its plain address sends nothing it read, so nobody is asked.
 fn only_opens_a_page(input: &GateInput<'_>, spec: &ActionSpec) -> bool {
-    input.caller == CallerKind::OrdinaryChat
+    is_owners_chat(input)
         && spec.id == ActionId::BrowserOpen
         && is_plain_address(input.params["url"].as_str().unwrap_or_default())
 }
 
 /// A chat only its owner writes in. What it read is no reason to ask them about its next step: the permissions decide.
-/// Others may be writing to a Bot.
-fn is_owners_chat(input: &GateInput<'_>) -> bool {
-    input.caller == CallerKind::OrdinaryChat
+/// Others may be writing to a Bot, and an agent it started works for it, with its limits.
+pub(super) fn is_owners_chat(input: &GateInput<'_>) -> bool {
+    input.caller == CallerKind::OrdinaryChat && input.card.helper_of.is_empty()
 }
 
 /// What counts as carried out by a call. The owner's own things don't in their own chat, unless they said that those may
@@ -298,7 +313,7 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
                 reason: format!("{} is permanently disallowed by Misty.", spec.full_name()),
             };
         }
-        FixedLimit::NeverForBots if input.caller != CallerKind::OrdinaryChat => {
+        FixedLimit::NeverForBots if !is_owners_chat(input) => {
             return GateDecision::Deny {
                 reason: format!(
                     "{} is disallowed for Bots and automations in every mode.",
@@ -379,6 +394,12 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
     // checked once it is there.
     let mut add = None;
     if let Some((reason, missing)) = card_gap(input, team_limit) {
+        // A yes adds to the Bot's card, and only the Bot itself can ask for that.
+        if !input.card.helper_of.is_empty() {
+            return GateDecision::Deny {
+                reason: format!("{reason} An agent it started can't ask for more."),
+            };
+        }
         if !missing.spaces.is_empty() {
             return GateDecision::Ask {
                 reason,
@@ -509,7 +530,7 @@ fn check_domain_hard_limits(input: &GateInput<'_>) -> Option<GateDecision> {
     // Bots never force-remove worktrees.
     if input.domain == "worktree"
         && input.action == "remove"
-        && input.caller != CallerKind::OrdinaryChat
+        && !is_owners_chat(input)
         && obj.and_then(|o| o.get("force")).and_then(Value::as_bool) == Some(true)
     {
         return Some(GateDecision::Deny {
@@ -520,7 +541,7 @@ fn check_domain_hard_limits(input: &GateInput<'_>) -> Option<GateDecision> {
     // Bots never push to main / master / default branch.
     if input.domain == "forge"
         && matches!(input.action, "branch_push" | "pr_create_draft")
-        && input.caller != CallerKind::OrdinaryChat
+        && !is_owners_chat(input)
     {
         let branch = obj
             .and_then(|o| o.get("branch"))

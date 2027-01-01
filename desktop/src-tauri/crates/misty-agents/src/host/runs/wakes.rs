@@ -1,5 +1,5 @@
 //! Durable SQLite-backed wake event queue, persisted Stop flags, wake-up limits,
-//! Bot exchange parent links, chat helper tracking, and late owner question records.
+//! Bot exchange parent links, and late owner question records.
 //!
 //! Rule: ALWAYS save the wake event to SQLite first, then start a turn.
 //! A crash right after saving loses nothing; duplicate events share one deterministic ID
@@ -468,28 +468,6 @@ pub struct UnsentAnswer {
     pub body: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ChatHelperRecord {
-    pub helper_id: String,
-    pub conversation_id: String,
-    pub parent_run_id: String,
-    pub family_id: String,
-    pub goal: String,
-    pub engine: String,
-    pub state: String,
-    pub summary: String,
-    pub updated_at: i64,
-    /// Where to tell that it ended, should this program be restarted meanwhile.
-    #[serde(default)]
-    pub target_kind: Option<WakeTargetKind>,
-    #[serde(default)]
-    pub bot_id: String,
-    #[serde(default)]
-    pub run_id: String,
-    #[serde(default)]
-    pub target_device_id: String,
-}
-
 /// Persisted chat execution context so `misty-agents host` can start a chat's woken turn
 /// itself with Misty's desktop window closed (`WakeTargetKind::Chat`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -675,7 +653,6 @@ impl WakeStore {
                 "DELETE FROM local_exchange_parent_links WHERE created_at < ?1",
                 "DELETE FROM local_bot_answers WHERE created_at < ?1",
                 "DELETE FROM local_pending_questions WHERE created_at < ?1",
-                "DELETE FROM local_chat_helpers WHERE updated_at < ?1",
                 "DELETE FROM local_chat_wake_contexts WHERE updated_at < ?1",
                 "DELETE FROM local_unsent_stops WHERE created_at < ?1",
             ] {
@@ -1821,61 +1798,6 @@ impl WakeStore {
         })
     }
 
-    // ---- Persisted agents started by a chat or a Bot (Task 3e.1) ----
-
-    pub fn upsert_chat_helper(&self, helper: &ChatHelperRecord) -> Result<(), String> {
-        let acct = self.acct();
-        let conn = self.connect()?;
-        conn.execute(
-            "INSERT INTO local_chat_helpers (
-                account, helper_id, conversation_id, parent_run_id, family_id,
-                goal, engine, state, summary, updated_at, target_kind, bot_id, run_id, target_device_id
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
-             ON CONFLICT (account, helper_id)
-             DO UPDATE SET
-                state = excluded.state,
-                summary = excluded.summary,
-                updated_at = excluded.updated_at",
-            params![
-                acct,
-                helper.helper_id,
-                helper.conversation_id,
-                helper.parent_run_id,
-                helper.family_id,
-                clip_text(&helper.goal, 400),
-                helper.engine,
-                helper.state,
-                clip_text(&helper.summary, MAX_FACTS_CHARS),
-                now_secs(),
-                helper.target_kind.map_or("", WakeTargetKind::as_str),
-                helper.bot_id,
-                helper.run_id,
-                helper.target_device_id,
-            ],
-        )
-        .map_err(|e| e.to_string())?;
-        Ok(())
-    }
-
-    /// Agents that were working when an earlier run of this program ended, before `before`. They ended with it, so
-    /// whoever waits for them is told once.
-    pub fn take_lost_helpers(&self, before: i64) -> Result<Vec<ChatHelperRecord>, String> {
-        self.write(|tx, acct| {
-            let mut stmt = tx
-                .prepare(&format!(
-                    "UPDATE local_chat_helpers SET state = 'failed', updated_at = ?2
-                     WHERE account = ?1 AND updated_at < ?3
-                       AND state IN ('running', 'waiting', 'working', 'waiting_for_owner', 'queued')
-                     RETURNING {CHAT_HELPER_COLUMNS}"
-                ))
-                .map_err(|e| e.to_string())?;
-            let rows = stmt
-                .query_map(params![acct, now_secs(), before], row_to_chat_helper)
-                .map_err(|e| e.to_string())?;
-            rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
-        })
-    }
-
     /// Saves or updates the persisted context for an ordinary chat so `misty-agents host`
     /// can start a woken turn itself with Misty's desktop window closed.
     pub fn save_chat_wake_context(&self, ctx: &ChatWakeContext) -> Result<(), String> {
@@ -2148,26 +2070,6 @@ fn create_tables(conn: &Connection) -> Result<(), String> {
             PRIMARY KEY (account, question_id)
         );
 
-        CREATE TABLE IF NOT EXISTS local_chat_helpers (
-            account TEXT NOT NULL,
-            helper_id TEXT NOT NULL,
-            conversation_id TEXT NOT NULL,
-            parent_run_id TEXT NOT NULL,
-            family_id TEXT NOT NULL,
-            goal TEXT NOT NULL DEFAULT '',
-            engine TEXT NOT NULL DEFAULT '',
-            state TEXT NOT NULL DEFAULT 'running',
-            summary TEXT NOT NULL DEFAULT '',
-            updated_at INTEGER NOT NULL,
-            target_kind TEXT NOT NULL DEFAULT '',
-            bot_id TEXT NOT NULL DEFAULT '',
-            run_id TEXT NOT NULL DEFAULT '',
-            target_device_id TEXT NOT NULL DEFAULT '',
-            PRIMARY KEY (account, helper_id)
-        );
-        CREATE INDEX IF NOT EXISTS local_chat_helpers_conv_idx
-            ON local_chat_helpers (account, conversation_id);
-
         CREATE TABLE IF NOT EXISTS local_chat_wake_contexts (
             account TEXT NOT NULL,
             conversation_id TEXT NOT NULL,
@@ -2225,9 +2127,6 @@ fn create_tables(conn: &Connection) -> Result<(), String> {
 const WAKE_EVENT_COLUMNS: &str = "id, target, target_kind, bot_id, target_device_id, kind, facts,
     run_id, family_id, sources, state, created_at, updated_at, batch_id, attempts";
 
-const CHAT_HELPER_COLUMNS: &str = "helper_id, conversation_id, parent_run_id, family_id,
-    goal, engine, state, summary, updated_at, target_kind, bot_id, run_id, target_device_id";
-
 fn waiting_events_tx(
     tx: &Transaction<'_>,
     acct: &str,
@@ -2253,24 +2152,6 @@ fn cancel_event_tx(tx: &Transaction<'_>, acct: &str, id: &str, now: i64) -> Resu
         params![acct, id, now],
     )
     .map_err(|e| e.to_string())
-}
-
-fn row_to_chat_helper(row: &rusqlite::Row<'_>) -> rusqlite::Result<ChatHelperRecord> {
-    Ok(ChatHelperRecord {
-        helper_id: row.get(0)?,
-        conversation_id: row.get(1)?,
-        parent_run_id: row.get(2)?,
-        family_id: row.get(3)?,
-        goal: row.get(4)?,
-        engine: row.get(5)?,
-        state: row.get(6)?,
-        summary: row.get(7)?,
-        updated_at: row.get(8)?,
-        target_kind: WakeTargetKind::parse(&row.get::<_, String>(9)?),
-        bot_id: row.get(10)?,
-        run_id: row.get(11)?,
-        target_device_id: row.get(12)?,
-    })
 }
 
 fn is_family_stopped_tx(tx: &Transaction<'_>, acct: &str, family_id: &str) -> Result<bool, String> {
@@ -2540,6 +2421,7 @@ impl crate::host::remote::remote_control::RemoteControl {
     pub(crate) fn is_target_busy(&self, target: &str) -> bool {
         self.turn_is_open(target)
             || self.agent_runs.works_on(target)
+            || self.has_job(target)
             || self
                 .active_jobs
                 .all_sessions()
@@ -2716,7 +2598,7 @@ impl crate::host::remote::remote_control::RemoteControl {
         }
         match target_kind {
             WakeTargetKind::Chat => self.wake_chat(target, &own_device, batch).await,
-            WakeTargetKind::Bot => self.wake_bot(target, &own_device, batch).await,
+            WakeTargetKind::Bot => self.wake_bot(target, &own_device, batch),
         }
     }
 
@@ -2774,7 +2656,8 @@ impl crate::host::remote::remote_control::RemoteControl {
         }
     }
 
-    async fn wake_bot(
+    /// Gives a Bot its news as a job in the same conversation.
+    fn wake_bot(
         self: &Arc<Self>,
         target: &str,
         own_device: &str,
@@ -2786,157 +2669,25 @@ impl crate::host::remote::remote_control::RemoteControl {
             return self.wake_later(&batch, "Host is still starting up.".into());
         }
 
-        // Fetch and verify the Bot's owner-signed card (SAME card, SAME mode, SAME limits — NEVER more).
-        let bot_hint = (!batch.bot_id.is_empty()).then_some(batch.bot_id.as_str());
-        let card = match self.fetch_verified_card(target, bot_hint, None).await {
-            Ok(card) => card,
-            Err(crate::host::remote::remote_control::queued::Problem::Later(why)) => {
-                return self.wake_later(&batch, why);
-            }
-            Err(crate::host::remote::remote_control::queued::Problem::Refused(why)) => {
-                tracing::warn!(target = %target, %why, "refused wake turn: card verification failed");
-                let _ = self.wakes.stop_family(&batch.family_id, "card_refused");
-                self.tell_wake_ended(target, &batch.family_id, &why).await;
-                return WakeDeliverResult::FamilyStopped(batch.family_id);
-            }
-        };
-
-        // Ensure chosen computer matches this host (never move a Bot's work to another computer).
-        if let Some(chosen) = card
-            .default_device_id
-            .as_ref()
-            .filter(|chosen| !chosen.is_empty() && *chosen != own_device)
-        {
-            let _ = self.wakes.requeue_batch(&batch.ids);
-            return WakeDeliverResult::WrongComputer(chosen.clone());
+        // Its card, computer and limits are checked when its turn comes, and its mode is never more than the first turn's.
+        let prompt = format_woken_turn_prompt(&batch.events);
+        let added = self.add_news_job(
+            &batch.request_id,
+            target,
+            &batch.bot_id,
+            &batch.family_id,
+            &prompt,
+            batch.sources.clone(),
+        );
+        match added {
+            Ok(()) => self.delivered(&batch),
+            Err(why) => self.wake_later(&batch, why),
         }
-
-        // Enforce daily budget/time limits (woken turns count toward the same budget!).
-        if let Err(why) = self.local_db.check_daily_cap(
-            &card.bot_id,
-            &card.provider,
-            card.daily_minutes_limit,
-            card.daily_usd_limit_cents,
-        ) {
-            tracing::warn!(target = %target, %why, "wake turn stopped by daily cap");
-            let _ = self.wakes.stop_family(&batch.family_id, "daily_limit");
-            self.tell_wake_ended(target, &batch.family_id, &why).await;
-            return WakeDeliverResult::FamilyStopped(batch.family_id);
-        }
-
-        // A turn that goes on by itself may do no more than the one that started the job.
-        let context = match self.wakes.bot_context(target, &batch.family_id) {
-            Ok(context) => context.unwrap_or_default(),
-            Err(why) => return self.wake_later(&batch, why),
-        };
-        let mode = context
-            .mode_ceiling
-            .map_or(card.permission_mode, |ceiling| {
-                card.permission_mode.stricter(ceiling)
-            });
-        let mode_str = match mode {
-            PermissionMode::Bypass => "full_access",
-            PermissionMode::ApprovedAhead => "accept_edits",
-            PermissionMode::Ask => "supervised",
-        };
-        let params = crate::host::remote::remote_control::RemoteTurnStartParams {
-            session: target.to_owned(),
-            run_id: batch.request_id.clone(),
-            request_id: batch.request_id.clone(),
-            client_message_id: batch.request_id.clone(),
-            provider: card.provider.clone(),
-            model: card.model.clone(),
-            effort: None,
-            location: None,
-            instructions: card.instructions.clone(),
-            approval_policy: Some(mode_str.to_owned()),
-            prompt: format_woken_turn_prompt(&batch.events),
-            prompt_prefix: None,
-            attachments: Vec::new(),
-            files: Vec::new(),
-            sender: self.owner_actor_id("wake"),
-            owner_client: crate::host::remote::remote_control::REMOTE_ENGINE_CLIENT,
-            host_label: crate::host::remote::remote_control::computer_name(),
-            approved_here: false,
-            verified_card: Some(card),
-            origin_kind: "bot".to_owned(),
-        };
-        let extra = crate::host::remote::remote_control::BotTurnExtra {
-            initial_sources: Some(batch.sources.clone()),
-            mode_ceiling: context.mode_ceiling,
-            parent_job_id: context.parent_job_id.clone(),
-            family_id: batch.family_id.clone(),
-            depth: context.depth,
-            delegate_reply: serde_json::from_str(&context.delegate_reply).ok(),
-            continues_run_id: if context.run_id.is_empty() {
-                batch.family_id.clone()
-            } else {
-                context.run_id
-            },
-            ..Default::default()
-        };
-        let started = self.start_bot_turn_with_extra(params, extra).await;
-        self.finish_wake(target, batch, started).await
     }
 
     fn wake_later(&self, batch: &Batch, why: String) -> WakeDeliverResult {
         let _ = self.wakes.requeue_batch(&batch.ids);
         WakeDeliverResult::Requeued(why)
-    }
-
-    /// Counts the events as delivered once the agent took the turn, and puts them back when it didn't.
-    async fn finish_wake(
-        &self,
-        target: &str,
-        batch: Batch,
-        started: Result<
-            crate::host::remote::remote_control::RemoteTurnStartResult,
-            (&'static str, String),
-        >,
-    ) -> WakeDeliverResult {
-        use crate::host::remote::remote_control::RemoteTurnStartResult;
-        match started {
-            Err(("stopped", _)) => {
-                let _ = self.wakes.stop_family(&batch.family_id, "stopped");
-                return WakeDeliverResult::FamilyStopped(batch.family_id);
-            }
-            Err(("busy" | "bot_busy", _)) => {
-                let _ = self.wakes.requeue_batch(&batch.ids);
-                return WakeDeliverResult::Busy;
-            }
-            // Trying again can't help. The owner is told, and starts it again with a message.
-            Err((code @ ("limit_reached" | "daily_limit" | "too_deep" | "refused"), why)) => {
-                let _ = self.wakes.stop_family(&batch.family_id, code);
-                self.tell_wake_ended(target, &batch.family_id, &why).await;
-                return WakeDeliverResult::FamilyStopped(batch.family_id);
-            }
-            Err((_, why)) => return self.wake_later(&batch, why),
-            Ok(RemoteTurnStartResult::Replayed) => {}
-            Ok(RemoteTurnStartResult::Dispatched {
-                request_id, fut, ..
-            }) => {
-                let reply = match fut.await {
-                    Ok(reply) => reply,
-                    Err(error) => {
-                        self.rollback_remote_turn_ledger(&request_id);
-                        return self.wake_later(&batch, error.to_string());
-                    }
-                };
-                let outcome = match reply {
-                    misty_core::protocol::Reply::Engine(raw) => {
-                        crate::host::remote::remote_control::extract_outcome(&raw).0
-                    }
-                    _ => serde_json::json!("started"),
-                };
-                if outcome == "queue" {
-                    self.rollback_remote_turn_ledger(&request_id);
-                    let _ = self.wakes.requeue_batch(&batch.ids);
-                    return WakeDeliverResult::Busy;
-                }
-                self.complete_remote_turn_ledger(&request_id, outcome);
-            }
-        }
-        self.delivered(&batch)
     }
 
     /// Bots that never answered in time. The Bot that asked hears it once.
@@ -2972,7 +2723,7 @@ impl crate::host::remote::remote_control::RemoteControl {
 
     /// Whether a job that has nothing to do right now will be woken again by itself.
     pub(crate) fn job_goes_on(&self, session: &str, bot_id: &str, family_id: &str) -> bool {
-        self.helpers.family_works_for(session, family_id)
+        self.agents_work_for(session, family_id)
             || self.wakes.has_waiting(session, family_id)
             || self.wakes.waits_for_bots(bot_id, family_id)
     }
@@ -3024,7 +2775,7 @@ impl crate::host::remote::remote_control::RemoteControl {
     }
 
     /// Tells the owner that a job won't go on by itself anymore, on every device.
-    async fn tell_wake_ended(&self, target: &str, family_id: &str, why: &str) {
+    pub(crate) async fn tell_wake_ended(&self, target: &str, family_id: &str, why: &str) {
         self.clients
             .tell_apps(&misty_core::protocol::HostEvent::AgentNotice {
                 notice: misty_core::protocol::agent_runs::write(
@@ -3066,8 +2817,6 @@ impl crate::host::remote::remote_control::RemoteControl {
                 tracing::warn!(%why, "wake-ups an earlier start was busy with couldn't be read");
             }
         }
-        // Agents of an earlier start of this program ended with it. Whoever waits for them is told once.
-        self.report_lost_helpers();
         self.report_expired_exchanges();
         if self.realtime.status().signed_in {
             self.end_lost_runs().await;

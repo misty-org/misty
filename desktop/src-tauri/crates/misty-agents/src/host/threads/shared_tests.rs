@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use misty_core::project::shared_workspace::save_json;
 
-use super::super::tests::{device_fixture, use_test_agent};
 use super::*;
+use crate::host::remote::remote_control::tests::{device_fixture, use_test_agent};
 
 const COMPUTER: &str = "dev-computer";
 const BRANCH: &str = "misty/shared/app";
@@ -65,6 +65,15 @@ impl Server {
                 json!({ "documents": [{ "page": "work", "version": "1", "rules": rules }] }),
             );
         }
+        if path == "/me/runs" {
+            let run = json!({ "id": body["id"], "root_run_id": body["id"], "depth": 0, "space_ids": body["space_ids"] });
+            self.heard.push(("POST /me/runs".into(), body.clone()));
+            return (200, json!({ "run": run, "pass": { "token": "mrp_test" } }));
+        }
+        if path.starts_with("/me/runs/") {
+            self.heard.push((format!("{method} {path}"), body.clone()));
+            return (200, json!({}));
+        }
         if path == "/me/permission-documents" {
             let own = json!([{ "page": "work", "version": "0", "revision": 0, "rules": {} }]);
             return (200, json!({ "documents": own }));
@@ -83,6 +92,19 @@ impl Server {
             ("GET", "") => (200, self.workspace.clone()),
             ("GET", "/chats/chat-1/turns") => {
                 (200, json!({ "turns": self.chat, "has_more": false }))
+            }
+            ("GET", "/chats") => (
+                200,
+                json!({ "chats": [{ "id": "chat-1", "title": "First" }] }),
+            ),
+            ("GET", "/queue") => (200, json!({ "turns": self.queue })),
+            ("POST", "/turns") => {
+                let mut turn = body.clone();
+                turn["user_id"] = json!("owner");
+                turn["device_id"] = json!(COMPUTER);
+                turn["engine_id"] = json!("claude");
+                self.queue.push(turn.clone());
+                (201, turn)
             }
             ("POST", "/next") if self.queue.is_empty() => (204, Value::Null),
             ("POST", "/next") => (200, self.queue.remove(0)),
@@ -158,13 +180,37 @@ fn git(dir: &Path, args: &[&str]) -> String {
 }
 
 struct World {
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
+    origin: String,
     bare: PathBuf,
     root: PathBuf,
     known: Known,
     runtime: tokio::runtime::Runtime,
     remote: Arc<RemoteControl>,
     server: Arc<Mutex<Server>>,
+}
+
+/// The host as it starts, maybe after an earlier one worked in the same folder.
+fn computer(
+    dir: &Path,
+    runtime: &tokio::runtime::Runtime,
+    origin: &str,
+    root: &Path,
+) -> Arc<RemoteControl> {
+    let (remote, _, _) = device_fixture(dir, runtime, origin, "owner");
+    runtime.block_on(remote.threads.looked.notified());
+    remote.set_device_id(Some(COMPUTER.to_owned()));
+    remote
+        .realtime
+        .keep(
+            origin.to_owned(),
+            "owner".into(),
+            "access".into(),
+            "refresh".into(),
+        )
+        .unwrap();
+    use_test_agent(&remote, dir, root, dir.join("fake-claude"));
+    remote
 }
 
 impl World {
@@ -209,15 +255,10 @@ impl World {
             heard: Vec::new(),
         }));
         let origin = serve(server.clone());
-        let (remote, _, _) = device_fixture(dir.path(), &runtime, &origin, "owner");
-        remote.set_device_id(Some(COMPUTER.to_owned()));
-        remote
-            .realtime
-            .keep(origin, "owner".into(), "access".into(), "refresh".into())
-            .unwrap();
-        use_test_agent(&remote, dir.path(), &root, cli);
+        let remote = computer(dir.path(), &runtime, &origin, &root);
         Self {
-            _dir: dir,
+            dir,
+            origin,
             bare,
             root,
             known,
@@ -232,6 +273,47 @@ impl World {
             "id": id, "chat_id": "chat-1", "user_id": "owner", "device_id": COMPUTER, "engine_id": "claude",
             "text": text, "state": "running",
         }));
+    }
+
+    /// Somebody else has all the workers of this computer.
+    fn has_no_workers(&self) {
+        let all = u32::try_from(super::super::WORKERS).unwrap();
+        let workers = self.remote.threads.workers.clone();
+        let all = self.runtime.block_on(workers.acquire_many_owned(all));
+        std::mem::forget(all.unwrap());
+    }
+
+    /// The program stops here and starts again.
+    fn restart(&mut self) {
+        self.runtime = tokio::runtime::Runtime::new().unwrap();
+        self.remote = computer(self.dir.path(), &self.runtime, &self.origin, &self.root);
+    }
+
+    fn ticket(&self, id: &str) -> Option<Ticket> {
+        self.remote.threads.store().unwrap().get(id).unwrap()
+    }
+
+    /// A turn whose agent was at work when the program stopped.
+    fn was_working(&self, id: &str, text: &str) {
+        let project = lock(&self.server).workspace.clone();
+        let ticket = Ticket {
+            id: id.to_owned(),
+            thread: thread_of("ws-1"),
+            setup: serde_json::from_value(json!({ "shared": {
+                "space": "space-1", "workspace": "ws-1", "chat": "chat-1", "asked": true,
+                "start": {
+                    "project": project, "head": null, "who": "Ana", "message": text,
+                    "policy": { "run": "yes", "edit": "yes", "push": "yes", "notes": "" },
+                },
+            } }))
+            .unwrap(),
+            ..self.remote.empty_ticket()
+        };
+        let store = self.remote.threads.store().unwrap();
+        self.has_no_workers();
+        store.add(&ticket, &[], false).unwrap();
+        store.set_state(id, State::Running, "").unwrap();
+        save_json(&self.known.place.file(TURN), &json!({ "turn": id })).unwrap();
     }
 
     fn take(&self) {
@@ -314,6 +396,16 @@ fn an_own_turn_goes_on_with_the_chat_and_is_saved_and_pushed() {
     );
     assert_eq!(finish["commit"], world.pushed());
     assert_eq!(finish["document"]["run"]["id"], "turn-1");
+    // It has a pass for this Space only, and its end is on the server too.
+    let run = world.heard("POST /me/runs").remove(0);
+    assert_eq!(run["space_ids"], json!(["space-1"]));
+    assert_eq!(run["session_id"], "shared-turn-turn-1");
+    world.until("the run's end", |world| {
+        world
+            .heard("PATCH /me/runs/turn-1")
+            .iter()
+            .any(|end| end["state"] == "done")
+    });
     assert_eq!(
         finish["document"]["run"]["session_id"],
         "shared-turn-turn-1"
@@ -327,6 +419,61 @@ fn an_own_turn_goes_on_with_the_chat_and_is_saved_and_pushed() {
     assert_eq!(log, "Ana: Add the file\nAna: Edit typed.txt");
     assert_eq!(git(&world.bare, &["rev-parse", "main"]), main);
     assert!(!world.known.place.file("turn.json").exists());
+}
+
+#[test]
+fn a_shared_turn_is_saved_waits_survives_a_crash_and_is_held_by_stop() {
+    let mut world = World::new();
+    world.has_no_workers();
+    world.wants("turn-1", "Add the file");
+    let taking = world.start();
+    // It is in the queue, with nothing done for it yet.
+    world.until("it is saved", |world| world.ticket("turn-1").is_some());
+    let saved = world.ticket("turn-1").unwrap();
+    assert_eq!(saved.state, State::Waiting);
+    assert_eq!(saved.started_by, "shared");
+    assert_eq!(world.agent_heard(), "");
+    assert!(world.known.place.in_turn());
+    // No window shows it, since everyone reads it in the workspace.
+    let open = world.remote.handle_threads(r#"{"ask":"open"}"#);
+    let open = world.runtime.block_on(open).unwrap();
+    assert!(!format!("{open:?}").contains("turn-1"));
+    taking.abort();
+
+    // It runs once after the restart, as it is still this computer's turn.
+    world.restart();
+    world.take();
+    assert_eq!(world.finish("turn-1")["state"], "done");
+    assert_eq!(world.finish("turn-1")["commit"], world.pushed());
+    assert_eq!(world.agent_heard().lines().count(), 1);
+    assert_eq!(world.ticket("turn-1").unwrap().state, State::Done);
+    assert!(!world.known.place.in_turn());
+
+    // Someone cancels the next one before its agent starts.
+    world.has_no_workers();
+    lock(&world.server).stop = true;
+    world.wants("turn-2", "never do this");
+    let taking = world.start();
+    world.until("it is saved", |world| world.ticket("turn-2").is_some());
+    lock(&world.remote.threads.shared.claims)["turn-2"]
+        .ask
+        .notify_one();
+    world.end(taking);
+    assert_eq!(world.finish("turn-2")["state"], "canceled");
+    assert_eq!(world.ticket("turn-2").unwrap().state, State::Stopped);
+
+    // One that isn't this computer's anymore after a restart never runs.
+    lock(&world.server).stop = false;
+    world.wants("turn-3", "never do this either");
+    let taking = world.start();
+    world.until("it is saved", |world| world.ticket("turn-3").is_some());
+    taking.abort();
+    world.restart();
+    lock(&world.server).over = true;
+    world.take();
+    assert_eq!(world.ticket("turn-3").unwrap().state, State::Stopped);
+    assert!(world.heard("POST /turns/turn-3/finish").is_empty());
+    assert_eq!(world.agent_heard().lines().count(), 1);
 }
 
 #[test]
@@ -414,7 +561,7 @@ fn a_turn_that_was_given_up_sends_nothing_more() {
         world.root.join("part.txt").exists()
     });
     lock(&world.server).over = true;
-    lock(&world.remote.shared_workspaces.claims)["turn-1"]
+    lock(&world.remote.threads.shared.claims)["turn-1"]
         .ask
         .notify_one();
     world.end(taking);
@@ -422,6 +569,7 @@ fn a_turn_that_was_given_up_sends_nothing_more() {
     assert_eq!(world.pushed(), before);
     // The work stays, and goes with this person's next turn.
     assert!(world.root.join("part.txt").exists());
+    assert_eq!(world.ticket("turn-1").unwrap().state, State::Stopped);
     lock(&world.server).over = false;
     world.wants("turn-2", "Add the file");
     world.take();
@@ -434,18 +582,20 @@ fn a_turn_that_was_given_up_sends_nothing_more() {
 
 #[test]
 fn an_answer_that_got_lost_is_sent_later_and_the_turn_never_runs_twice() {
-    let world = World::new();
+    let mut world = World::new();
     world.wants("turn-1", "Add the file");
     lock(&world.server).lose_finish = true;
     let taking = world.start();
-    world.until("the answer", |world| {
-        misty_core::project::shared_workspace::read_json::<Value>(
-            &world.known.place.file("turn.json"),
-        )
-        .is_some_and(|left| left["finish"].is_object())
+    world.until("the end of the work", |world| {
+        world
+            .ticket("turn-1")
+            .is_some_and(|ticket| ticket.state.is_over())
     });
+    // The app leaves the checkout alone until everyone knows.
+    assert!(world.known.place.in_turn());
     // This program stops here, and starts again when the server can be reached.
     taking.abort();
+    world.restart();
     lock(&world.server).lose_finish = false;
     world.take();
     assert_eq!(world.finish("turn-1")["state"], "done");
@@ -457,8 +607,7 @@ fn an_answer_that_got_lost_is_sent_later_and_the_turn_never_runs_twice() {
 #[test]
 fn a_turn_cut_off_by_a_restart_is_saved_and_marked() {
     let world = World::new();
-    let left = json!({ "turn": "turn-1", "message": "Add the file" });
-    save_json(&world.known.place.file("turn.json"), &left).unwrap();
+    world.was_working("turn-1", "Add the file");
     std::fs::write(world.root.join("half.txt"), "half\n").unwrap();
     world.take();
     let finish = world.finish("turn-1");
@@ -467,7 +616,7 @@ fn a_turn_cut_off_by_a_restart_is_saved_and_marked() {
         .as_str()
         .unwrap()
         .starts_with("interrupted: "));
-    assert_eq!(finish["commit"], world.pushed());
+    assert_eq!(finish["commit"], world.pushed(), "{}", finish["reason"]);
     assert!(git(&world.bare, &["ls-tree", "--name-only", BRANCH]).contains("half.txt"));
     assert!(!world.known.place.file("turn.json").exists());
 }
@@ -478,8 +627,7 @@ fn a_turn_cut_off_is_sent_only_where_the_space_lets_agents_push() {
         let world = World::new();
         lock(&world.server).push = push;
         let before = world.pushed();
-        let left = json!({ "turn": "turn-1", "message": "Add the file" });
-        save_json(&world.known.place.file("turn.json"), &left).unwrap();
+        world.was_working("turn-1", "Add the file");
         std::fs::write(world.root.join("half.txt"), "half\n").unwrap();
         world.take();
         let finish = world.finish("turn-1");
@@ -544,11 +692,11 @@ fn a_missing_agent_ends_the_turn_and_says_so() {
 fn someone_elses_running_agent_wakes_nobody() {
     let world = World::new();
     let says = |payload: Value| {
-        lock(&world.remote.shared_workspaces.asked).ids.clear();
+        lock(&world.remote.threads.shared.asked).ids.clear();
         world
             .remote
             .heard_shared_workspace(&json!({ "type": "shared_workspace", "payload": payload }));
-        lock(&world.remote.shared_workspaces.asked)
+        lock(&world.remote.threads.shared.asked)
             .ids
             .contains("ws-1")
     };
@@ -596,4 +744,52 @@ fn a_later_order_wins() {
     claim.hear(&Err(Failure::Server("/x answered 409".into())));
     claim.hear(&Ok(json!({ "stop": true })));
     assert_eq!(claim.order(), Order::Gone);
+}
+
+#[test]
+fn an_agent_can_write_in_a_shared_chat_as_far_as_its_person_lets_it() {
+    use super::super::tests::agent_in;
+    let world = World::new();
+    let one = agent_in("one");
+    world.remote.mcp_server.register_run(one.clone());
+    let send = |body: &str, wait: Option<Duration>| {
+        let sent = world.remote.message_chat(&one, &["chat-1"], body, wait);
+        world.runtime.block_on(sent)
+    };
+    let sent = send("Add the file", None).unwrap();
+    assert_eq!(sent["status"], "queued", "{sent}");
+    let id = sent["turn_id"].as_str().unwrap().to_owned();
+    // It waits in the workspace's queue, where everyone sees that an agent wrote it.
+    let asked = world.heard("POST /turns").remove(0);
+    assert_eq!(asked["id"], id.as_str());
+    assert!(asked["text"]
+        .as_str()
+        .unwrap()
+        .contains("Written by the agent Codex"));
+    let ticket = world.ticket(&id).unwrap();
+    assert_eq!(
+        (ticket.state, ticket.held.as_str()),
+        (State::Waiting, "shared")
+    );
+    world.take();
+    assert_eq!(world.finish(&id)["state"], "done");
+    assert!(world.agent_heard().contains("<written_by>"));
+    let over = world.ticket(&id).unwrap();
+    assert_eq!(world.remote.answer_of(&over), "All done.");
+
+    // One that somebody cancels while it waits is gone here too.
+    let sent = send("Never mind", None).unwrap();
+    lock(&world.server).queue.clear();
+    world.take();
+    let gone = world.ticket(sent["turn_id"].as_str().unwrap()).unwrap();
+    assert_eq!(gone.state, State::Stopped);
+
+    // What it read somewhere else doesn't reach the others without its person's yes.
+    world
+        .remote
+        .mcp_server
+        .record_outside_read(&one.run_token, "a website");
+    assert!(send("Look at this", None).is_err());
+    assert_eq!(world.heard("POST /turns").len(), 2);
+    assert_eq!(world.agent_heard().lines().count(), 1);
 }

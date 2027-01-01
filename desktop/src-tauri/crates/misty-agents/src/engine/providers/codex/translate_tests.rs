@@ -610,6 +610,15 @@ fn a_command_that_goes_on_outlives_its_turn() {
 }
 
 #[test]
+fn a_stop_is_for_the_commands_of_its_own_turn() {
+    let mut state = running(false);
+    step(&mut state, "item/started", command("inProgress"), 2);
+    assert_eq!(state.running_commands(), ["p1"]);
+    end(&mut state, "completed", Value::Null, 3);
+    assert!(state.running_commands().is_empty());
+}
+
+#[test]
 fn a_command_codex_no_longer_runs_is_not_left_open() {
     let mut state = running(false);
     step(&mut state, "item/started", command("inProgress"), 2);

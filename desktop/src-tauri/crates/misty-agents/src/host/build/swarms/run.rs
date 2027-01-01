@@ -1213,26 +1213,15 @@ pub(super) async fn join_part(
     })
 }
 
-/// How many agents a chat started that still work. One can be known in two places, and counts once.
+/// How many agents a chat started that still work.
 fn helpers_of(control: &RemoteControl, conversation: &str) -> usize {
     if conversation.is_empty() {
         return 0;
     }
-    let mut runs: HashSet<String> = control
-        .helpers
-        .working_for(conversation)
-        .into_iter()
-        .map(|helper| helper.id)
-        .collect();
-    runs.extend(
-        control
-            .agent_runs
-            .all()
-            .into_iter()
-            .filter(|run| run.parent_session == conversation)
-            .map(|run| run.run_id),
-    );
-    runs.len()
+    let started = control.agent_runs.all().into_iter();
+    started
+        .filter(|run| run.parent_session == conversation)
+        .count()
 }
 
 /// How many of the swarm's places are taken.

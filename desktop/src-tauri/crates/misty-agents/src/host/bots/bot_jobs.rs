@@ -118,15 +118,19 @@ fn safe_segment(raw: &str) -> String {
 
 /// Creates a per-job isolated scratch folder `<base_dir>/bots/<bot_id>/<job_id>`,
 /// replacing the removed `"first open folder"` fallback.
+pub(crate) fn job_scratch_dir(base_dir: &Path, bot_id: &str, job_id: &str) -> PathBuf {
+    base_dir
+        .join("bots")
+        .join(safe_segment(bot_id))
+        .join(safe_segment(job_id))
+}
+
 pub(crate) fn create_job_scratch_dir(
     base_dir: &Path,
     bot_id: &str,
     job_id: &str,
 ) -> std::io::Result<PathBuf> {
-    let dir = base_dir
-        .join("bots")
-        .join(safe_segment(bot_id))
-        .join(safe_segment(job_id));
+    let dir = job_scratch_dir(base_dir, bot_id, job_id);
     std::fs::create_dir_all(&dir)?;
     std::fs::canonicalize(&dir).or(Ok(dir))
 }

@@ -33,6 +33,7 @@ pub(crate) fn on_this_computer(control: &RemoteControl, ticket: &Ticket) -> Resu
             "The computer that sent this isn't one of yours anymore.",
         ));
     }
+    control.may_start_for_bot(ticket).map_err(NoStart::failed)?;
     if let Some(from) = &ticket.setup.elsewhere {
         control
             .may_from_elsewhere(ticket, from)
@@ -60,10 +61,14 @@ pub(crate) async fn ask(
     ticket: &Ticket,
     run: &AgentRun,
 ) -> Result<TrackedRun, NoStart> {
+    // A Bot answers in one turn, and nothing of it goes on afterwards.
+    if ticket.setup.question.is_some() {
+        return Err(NoStart::stopped());
+    }
     let mut run = run.clone();
     run.run_id.clone_from(&ticket.id);
     run.account.clone_from(&ticket.account);
-    run.session_id.clone_from(&ticket.thread);
+    run.session_id = ticket.conversation();
     run.engine.clone_from(&ticket.engine);
     run.parent_run_id.clone_from(&ticket.parent);
     if run.title.trim().is_empty() {
@@ -75,7 +80,12 @@ pub(crate) async fn ask(
         own_family: ticket.work.own_family.clone(),
     });
     let run = control
-        .start_chat_run(&run, &ticket.account, handed)
+        .start_chat_run(
+            &run,
+            &ticket.account,
+            handed,
+            ticket.setup.started_for.as_ref(),
+        )
         .await
         .map_err(|(code, why)| match code {
             "stopped" => NoStart::stopped(),

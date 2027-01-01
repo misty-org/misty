@@ -137,8 +137,8 @@ pub fn build_macos_dev_profile(
     // person's own secret places before they got here.
     profile.push_str(
         r#"
-; Read/write/delete ONLY inside project copy, scratch dir, and private temp dir.
-(allow file-read* file-write*
+; Read/write/delete ONLY inside project copy, scratch dir, and private temp dir, and run the project's own programs.
+(allow file-read* file-write* process-exec
   (subpath (param "PROJECT_COPY"))
   (subpath (param "SCRATCH"))
   (subpath (param "PRIVATE_TMP")))
@@ -505,6 +505,36 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(project.join("built.out")).unwrap(),
             "subproc-ok:cached-artifact-v1"
+        );
+    }
+
+    #[test]
+    fn a_program_of_the_project_runs_also_where_bots_work() {
+        use std::os::unix::fs::PermissionsExt;
+        // A Bot's copy of a project is inside Misty's own folder, which is closed to commands otherwise.
+        let (root, _, scratch, _, _) = make_dirs();
+        let project = root.path().join(".misty/bots/copy");
+        std::fs::create_dir_all(&project).unwrap();
+        let program = project.join("check.sh");
+        std::fs::write(&program, "#!/bin/sh\necho checked\n").unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let cfg = CommandLockConfig {
+            project_copy_root: project,
+            work_dir: None,
+            scratch_dir: scratch,
+            env: Vec::new(),
+            readonly_caches: Vec::new(),
+            allowed_network_hosts: Vec::new(),
+            allow_network: false,
+            timeout_secs: 20,
+            trial_enabled: false,
+        };
+        let ran = run_locked_command("./check.sh", &[], &cfg).unwrap();
+        assert_eq!(
+            (ran.exit_code, ran.stdout.trim()),
+            (0, "checked"),
+            "{}",
+            ran.stderr
         );
     }
 

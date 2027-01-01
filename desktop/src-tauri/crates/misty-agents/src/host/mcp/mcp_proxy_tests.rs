@@ -308,3 +308,21 @@ async fn one_run_cannot_use_the_session_of_another() {
         "the caller's own token decides, not the session: {names:?}"
     );
 }
+
+#[tokio::test]
+async fn stopping_all_bots_ends_the_agents_they_started_too() {
+    let (_dir, server) = server();
+    let chat = |token: &str, card| HostMcpRun {
+        bot_id: String::new(),
+        caller: crate::tools::CallerKind::OrdinaryChat,
+        card,
+        ..run(token)
+    };
+    let card = crate::tools::BotCardScope::default();
+    let helper = card.for_helper("b1", Vec::new(), "/copy".into());
+    server.register_run(chat("helper", helper));
+    server.register_run(chat("own-chat", card));
+    let mut ended = server.revoke_all_bot_runs();
+    ended.sort();
+    assert_eq!(ended, ["helper", RUN]);
+}

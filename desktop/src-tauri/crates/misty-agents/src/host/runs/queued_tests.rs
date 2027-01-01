@@ -17,10 +17,10 @@ mod lease;
 
 /// The parts of the server the queue uses.
 #[derive(Default)]
-struct Server {
+pub(crate) struct Server {
     messages: Vec<Value>,
     posted_queued: Vec<Value>,
-    exchange_patches: Vec<(String, Value)>,
+    pub(crate) exchange_patches: Vec<(String, Value)>,
     questions: HashMap<String, Value>,
     files: HashMap<String, Vec<u8>>,
     bots: Vec<Value>,
@@ -31,6 +31,8 @@ struct Server {
     /// Whether the server takes up a job it gave up, when its computer comes back.
     comes_back: bool,
     two_factor: bool,
+    /// The owner turned off that agents give work to Bots.
+    pub(crate) bots_off: bool,
     /// Answers `finish` with an error, like a connection that drops.
     lose_finish: bool,
     /// What was taken and finished, in order.
@@ -51,6 +53,15 @@ impl Server {
                 return (503, b"{\"error\":\"unavailable\"}".to_vec());
             }
             return json(json!({ "bots": self.bots }));
+        }
+        if (method, path) == ("GET", "/me/permission-documents") {
+            let rules = if self.bots_off {
+                json!({ "change": { "ask_bots": "no" } })
+            } else {
+                json!({})
+            };
+            let rules = json!({ "page": "bots", "revision": 0, "rules": rules });
+            return json(json!({ "documents": [rules] }));
         }
         if (method, path) == ("GET", PATH) {
             return json(json!({ "messages": self.messages }));
@@ -171,12 +182,13 @@ fn serve(server: Arc<Mutex<Server>>) -> String {
     origin
 }
 
-struct World {
-    _dir: tempfile::TempDir,
+pub(crate) struct World {
+    dir: tempfile::TempDir,
+    origin: String,
     folder: PathBuf,
-    runtime: tokio::runtime::Runtime,
-    remote: Arc<RemoteControl>,
-    server: Arc<Mutex<Server>>,
+    pub(crate) runtime: tokio::runtime::Runtime,
+    pub(crate) remote: Arc<RemoteControl>,
+    pub(crate) server: Arc<Mutex<Server>>,
     phone: ProofKey,
 }
 
@@ -184,6 +196,7 @@ struct World {
 const AGENT: &str = r#"#!/bin/sh
 echo '{"type":"system","subtype":"init","session_id":"s","model":"haiku","tools":[],"mcp_servers":[]}'
 while read -r line; do
+  case "$line" in *'"type":"user"'*) ;; *) continue ;; esac
   printf '%s\n' "$line" >> "${0%/*}/work/heard.jsonl"
   case "$line" in *"take your time"*) sleep 4 ;; *) sleep 0.3 ;; esac
   echo '{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"Done."}]}}'
@@ -191,8 +204,50 @@ while read -r line; do
 done
 "#;
 
+/// The host as it starts, maybe after an earlier one worked in the same folder.
+fn computer(
+    dir: &Path,
+    runtime: &tokio::runtime::Runtime,
+    origin: &str,
+    folder: &Path,
+) -> Arc<RemoteControl> {
+    let (remote, settings, _) = device_fixture(dir, runtime, origin, "owner");
+    remote.set_device_id(Some(COMPUTER.to_owned()));
+    settings
+        .apply(misty_core::protocol::HostSettingsPatch {
+            remote_control: Some(true),
+            ..Default::default()
+        })
+        .unwrap();
+    remote
+        .realtime
+        .keep(
+            origin.to_owned(),
+            "owner".into(),
+            "access".into(),
+            "refresh".into(),
+        )
+        .unwrap();
+    use_test_agent(&remote, dir, folder, dir.join("fake-claude"));
+    remote
+}
+
 impl World {
-    fn new() -> Self {
+    /// The program stops here and starts again.
+    pub(crate) fn restart(&mut self) {
+        self.runtime = tokio::runtime::Runtime::new().unwrap();
+        self.remote = computer(self.dir.path(), &self.runtime, &self.origin, &self.folder);
+        self.trust_phone();
+    }
+
+    fn trust_phone(&self) {
+        let key = self.phone.thumbprint().to_owned();
+        self.remote
+            .trust(PHONE.to_owned(), key.clone(), key)
+            .unwrap();
+    }
+
+    pub(crate) fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join("work");
         std::fs::create_dir_all(&folder).unwrap();
@@ -206,27 +261,8 @@ impl World {
             ..Server::default()
         }));
         let origin = serve(server.clone());
-        let (remote, settings, _) = device_fixture(dir.path(), &runtime, &origin, "owner");
-        remote.set_device_id(Some(COMPUTER.to_owned()));
-        settings
-            .apply(misty_core::protocol::HostSettingsPatch {
-                remote_control: Some(true),
-                ..Default::default()
-            })
-            .unwrap();
-        remote
-            .realtime
-            .keep(origin, "owner".into(), "access".into(), "refresh".into())
-            .unwrap();
-        use_test_agent(&remote, dir.path(), &folder, cli);
+        let remote = computer(dir.path(), &runtime, &origin, &folder);
         let phone = ProofKey::generate().unwrap();
-        remote
-            .trust(
-                PHONE.to_owned(),
-                phone.thumbprint().to_owned(),
-                phone.thumbprint().to_owned(),
-            )
-            .unwrap();
         // Serve a real owner-signed Bot card for "bot-1" on GET /me/bots (fail-closed B8).
         let card = json!({
             "job": "Test Bot",
@@ -264,14 +300,17 @@ impl World {
             "signed_by_device_id": PHONE,
             "requires_reconfirm": false,
         }));
-        Self {
-            _dir: dir,
+        let world = Self {
+            dir,
+            origin,
             folder,
             runtime,
             remote,
             server,
             phone,
-        }
+        };
+        world.trust_phone();
+        world
     }
 
     fn message(&self, id: &str, op: &str, sent_at: u64, args: &Value) -> Value {
@@ -293,7 +332,7 @@ impl World {
         })
     }
 
-    fn bot(&self, id: &str, text: &str) -> Value {
+    pub(crate) fn bot(&self, id: &str, text: &str) -> Value {
         self.message(id, BOT_MESSAGE, now_secs(), &self.bot_args(text))
     }
 
@@ -301,7 +340,7 @@ impl World {
         json!({ "session": "bot-1", "bot_id": "bot-1", "text": text, "provider": "claude", "location": self.folder })
     }
 
-    fn queue(&self, message: Value) {
+    pub(crate) fn queue(&self, message: Value) {
         lock(&self.server).messages.push(message);
     }
 
@@ -311,11 +350,15 @@ impl World {
         json!({ "id": id, "name": name, "mime": mime, "sha256": sha256 })
     }
 
-    fn server_heard(&self) -> Vec<String> {
+    pub(crate) fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    pub(crate) fn server_heard(&self) -> Vec<String> {
         lock(&self.server).heard.clone()
     }
 
-    fn agent_heard(&self) -> Vec<String> {
+    pub(crate) fn agent_heard(&self) -> Vec<String> {
         std::fs::read_to_string(self.folder.join("heard.jsonl"))
             .unwrap_or_default()
             .lines()
@@ -323,7 +366,7 @@ impl World {
             .collect()
     }
 
-    fn read(&self) {
+    pub(crate) fn read(&self) {
         self.remote
             .handle_frame(&json!({ "type": "host.queue", "session_id": "bot-1" }));
     }

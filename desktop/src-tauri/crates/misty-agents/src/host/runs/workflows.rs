@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, Weak};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::engine::bot_lockdown::BotLockdownConfig;
 use crate::engine::EngineKind;
@@ -11,7 +11,6 @@ use crate::host::bots::bot_card::VerifiedBotCard;
 use crate::host::build::new_chats::{NewChat, StartedBy};
 use crate::host::build::{own_family, OwnTurn, TurnEnd};
 use crate::host::runs::provider_probe::is_ready;
-use crate::host::runs::run_family::NoRun;
 use crate::host::runs::wakes::{WakeKind, WakeSources};
 use crate::workflows::{
     Asked, BotReply, BotRunning, BotStart, BotsFuture, ChatEnded, ChatMade, ChatStart, NoStart,
@@ -22,10 +21,7 @@ use misty_core::protocol::{HostError, HostEvent, NotificationSeverity, Reply, Wo
 use serde_json::{json, Value};
 
 use super::queued::Problem;
-use super::{
-    computer_name, random_id, turn_end, BotTurnExtra, RemoteControl, RemoteTurnStartParams,
-    RemoteTurnStartResult, REMOTE_ENGINE_CLIENT,
-};
+use super::{computer_name, RemoteControl};
 
 /// Where the secrets and accounts of workflows are sealed.
 const SECRETS: &str = "misty.workflows";
@@ -231,51 +227,24 @@ fn last_answer(control: &RemoteControl, run_id: &str) -> String {
     }
 }
 
-/// How long a workflow's Bot block waits for its Bot to finish another job.
-const BOT_WAIT_MAX: Duration = Duration::from_secs(6 * 60 * 60);
-const BOT_WAIT_POLL: Duration = if cfg!(test) {
-    Duration::from_millis(50)
-} else {
-    Duration::from_secs(15)
-};
-const BOT_START_RETRIES: [Duration; 3] = [
+/// The Bot's card couldn't be read from the server. It is tried again after these.
+const CARD_RETRIES: [Duration; 3] = [
     Duration::from_secs(30),
     Duration::from_secs(2 * 60),
     Duration::from_secs(10 * 60),
 ];
 
-fn bot_session_of(card: &VerifiedBotCard) -> String {
-    match card.thread_id.trim() {
-        "" => format!("bot:{}", card.bot_id),
-        thread => thread.to_owned(),
-    }
-}
-
-fn may_pass_bot(code: &str) -> bool {
-    matches!(code, "unavailable" | "card_unavailable" | "failed")
-}
-
-async fn start_bot_patiently<T, F, Fut>(mut start: F) -> Result<T, NoRun>
-where
-    F: FnMut() -> Fut,
-    Fut: std::future::Future<Output = Result<T, NoRun>>,
-{
-    let asked = Instant::now();
-    let mut delays = BOT_START_RETRIES.into_iter();
+async fn card_of(control: &RemoteControl, bot_id: &str) -> Result<VerifiedBotCard, String> {
+    let mut delays = CARD_RETRIES.into_iter();
     loop {
-        let wait = match start().await {
-            Ok(started) => return Ok(started),
-            Err(("bot_busy", why)) if asked.elapsed() >= BOT_WAIT_MAX => {
-                return Err(("bot_busy", why));
-            }
-            Err(("bot_busy", _)) => BOT_WAIT_POLL,
-            Err(refused) if !may_pass_bot(refused.0) => return Err(refused),
-            Err(refused) => match delays.next() {
-                Some(delay) => delay,
-                None => return Err(refused),
+        match control.fetch_verified_card("", Some(bot_id), None).await {
+            Ok(card) => return Ok(card),
+            Err(Problem::Refused(why)) => return Err(why),
+            Err(Problem::Later(why)) => match delays.next() {
+                Some(delay) => tokio::time::sleep(delay).await,
+                None => return Err(why),
             },
-        };
-        tokio::time::sleep(wait).await;
+        }
     }
 }
 
@@ -291,94 +260,18 @@ async fn run_workflow_bot(control: &Arc<RemoteControl>, bot: BotStart) -> Result
     if bot_id.is_empty() {
         return Err("Choose a Bot first.".into());
     }
-    let card = start_bot_patiently(|| async {
-        control
-            .fetch_verified_card("", Some(&bot_id), None)
-            .await
-            .map_err(|problem| match problem {
-                Problem::Later(why) => ("card_unavailable", why),
-                Problem::Refused(why) => ("card_refused", why),
-            })
-    })
-    .await
-    .map_err(|(_, why)| why)?;
+    let card = card_of(control, &bot_id).await?;
     if card.default_device_id.as_deref() != Some(own_device.as_str()) {
         return Err("This Bot lives on another computer.".into());
     }
-    let session = bot_session_of(&card);
-    let run_id = random_id("job");
-    let policy = match card.permission_mode {
-        crate::tools::PermissionMode::Bypass => "full_access",
-        crate::tools::PermissionMode::ApprovedAhead => "accept_edits",
-        crate::tools::PermissionMode::Ask => "supervised",
-    };
-    let (sink, mut hears) = control.hear_session(&session);
-    let begin = || async {
-        let params = RemoteTurnStartParams {
-            session: session.clone(),
-            run_id: run_id.clone(),
-            request_id: run_id.clone(),
-            client_message_id: run_id.clone(),
-            provider: card.provider.clone(),
-            model: card.model.clone(),
-            effort: None,
-            location: None,
-            instructions: card.instructions.clone(),
-            approval_policy: Some(policy.to_owned()),
-            prompt: bot.prompt.clone(),
-            prompt_prefix: None,
-            attachments: Vec::new(),
-            files: Vec::new(),
-            sender: format!("workflow:{}", bot.run_id),
-            owner_client: REMOTE_ENGINE_CLIENT,
-            host_label: computer_name(),
-            approved_here: false,
-            verified_card: Some(card.clone()),
-            origin_kind: "automation".to_owned(),
-        };
-        let extra = BotTurnExtra {
-            initial_sources: bot.outside.then(|| WakeSources {
-                taint_outside: true,
-                labels: vec!["workflow".into()],
-                outside: vec!["workflow".into()],
-                ..WakeSources::default()
-            }),
-            ..BotTurnExtra::default()
-        };
-        let started = control.start_bot_turn_with_extra(params, extra).await?;
-        let RemoteTurnStartResult::Dispatched {
-            request_id, fut, ..
-        } = started
-        else {
-            return Ok(());
-        };
-        match fut.await {
-            Ok(_) => {
-                control.complete_remote_turn_ledger(&request_id, json!("started"));
-                Ok(())
-            }
-            Err(error) => {
-                control.rollback_remote_turn_ledger(&request_id);
-                Err(("failed", error.to_string()))
-            }
-        }
-    };
-    if let Err((_, why)) = start_bot_patiently(begin).await {
-        control.clients.remove_broadcast_sink(sink);
-        control.end_failed_start(&card.bot_id, &run_id, &why).await;
-        return Err(why);
-    }
-    let (outcome, reply, error) = turn_end(&run_id, &mut hears).await;
-    control.clients.remove_broadcast_sink(sink);
-    match outcome {
-        "failed" => Err(error.unwrap_or_else(|| "The Bot run failed.".into())),
-        "canceled" => Err(error.unwrap_or_else(|| "The Bot run was stopped.".into())),
-        _ => Ok(BotReply {
-            answer: reply,
-            bot_id: card.bot_id,
-            chat_id: session,
-        }),
-    }
+    let (answer, chat_id) = control
+        .work_for_workflow(&card, &bot.run_id, &bot.prompt, bot.outside)
+        .await?;
+    Ok(BotReply {
+        answer,
+        bot_id: card.bot_id,
+        chat_id,
+    })
 }
 
 impl Outside for Computer {

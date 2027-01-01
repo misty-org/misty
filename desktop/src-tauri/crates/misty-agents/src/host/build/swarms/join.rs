@@ -3,6 +3,7 @@
 //! own branch is only read.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use misty_core::project::git::{Failure, Repo, LONG};
@@ -60,6 +61,9 @@ fn is_ours(branch: &str) -> Result<(), String> {
 
 /// Makes a worktree with a branch of its own, or finds the one made before a restart.
 fn worktree(folder: &Path, branch: &str, base: &str, name: &str) -> Result<PathBuf, String> {
+    // Parts that start together all need the swarm's own branch first, and only one of them can make it.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     is_ours(branch)?;
     let path = folder.join(".worktrees").join(name);
     if path.is_dir() {

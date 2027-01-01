@@ -272,6 +272,24 @@ impl Transcript {
         &self.reply
     }
 
+    /// The last message of the reply, without what the agent said on the way.
+    pub(crate) fn last_message(&self) -> &str {
+        self.message
+            .as_ref()
+            .and_then(|item| self.drafts.get(item))
+            .map_or(self.reply.as_str(), String::as_str)
+    }
+
+    /// Why the turn failed.
+    pub(crate) fn failure(&self) -> &str {
+        self.events
+            .iter()
+            .rev()
+            .find(|event| event.kind == "failed")
+            .and_then(|event| event.payload["error"].as_str())
+            .unwrap_or("its agent failed.")
+    }
+
     fn push(&mut self, kind: &'static str, payload: Value) {
         self.events.push(Event {
             kind,

@@ -349,6 +349,18 @@ impl TicketStore {
         rows.collect::<rusqlite::Result<_>>().map_err(text)
     }
 
+    /// Every ticket of a thread that is still known, oldest first.
+    pub(crate) fn of_thread(&self, account: &str, thread: &str) -> Result<Vec<Ticket>, String> {
+        let db = self.connect()?;
+        let mut read_all = db
+            .prepare(&format!(
+                "SELECT {COLUMNS} FROM tickets WHERE account = ?1 AND thread = ?2 ORDER BY created_at, position"
+            ))
+            .map_err(text)?;
+        let rows = read_all.query_map([account, thread], read).map_err(text)?;
+        rows.collect::<rusqlite::Result<_>>().map_err(text)
+    }
+
     /// The tickets the agents of a thread made, oldest first.
     pub(crate) fn asked_by(&self, account: &str, thread: &str) -> Result<Vec<Ticket>, String> {
         let db = self.connect()?;
@@ -456,8 +468,9 @@ impl TicketStore {
         self.write(|db| {
             set_state(db, &ticket.id, state, why)?;
             queue_after(db, ticket, state)?;
-            // A run without a conversation has nothing to be read again.
-            if ticket.thread == ticket.id {
+            // A run without a conversation has nothing to be read again, and a shared one is read on the server.
+            // A Bot's conversation is kept on the server too.
+            if ticket.thread == ticket.id || ticket.is_apart() || ticket.setup.job.is_some() {
                 return Ok(());
             }
             let forgotten: Option<bool> = db

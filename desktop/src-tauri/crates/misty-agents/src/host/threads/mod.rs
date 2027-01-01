@@ -2,11 +2,18 @@
 //! queue first (`store`), a worker takes it and owns it to its end (`worker`), the permission wall says whether it may
 //! run (`wall`), and the runner keeps the real agent program (`runner`).
 
+mod bot_agents;
+pub(in crate::host) mod bot_questions;
 mod elsewhere;
+mod jobs;
 mod messages;
 mod native;
 mod replay;
 mod runner;
+mod shared_messages;
+mod shared_questions;
+mod shared_turn;
+mod shared_workspaces;
 mod start;
 mod store;
 mod switching;
@@ -30,17 +37,19 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::{mpsc, oneshot, Notify, Semaphore};
 
+pub(crate) use self::bot_agents::{sources_from_far, FarTask, StartedFor};
 pub(crate) use self::elsewhere::{Sent, OVER_SSH};
 use self::runner::Runner;
 pub(crate) use self::runner::RUNNER_CLIENT;
 use self::store::TicketStore;
-use self::ticket::{Setup, State, Ticket, Work, WrittenBy};
+use self::ticket::{Setup, Ticket, Work, WrittenBy};
+pub(crate) use self::ticket::{State, WritingAgent};
 use self::worker::{Tell, TurnNow};
 use crate::engine::harness::RequestAnswer;
 use crate::engine::items::Attachment;
 use crate::engine::turn_runner::StopOutcome;
 use crate::host::clients::Clients;
-use crate::host::remote::remote_control::{computer_name, RemoteControl};
+use crate::host::remote::remote_control::{computer_name, JobEnd, RemoteControl};
 use crate::host::runs::agent_runs::Handed;
 use crate::host::runs::engines::Engines;
 use crate::host::runs::wakes::WakeEvent;
@@ -77,9 +86,15 @@ pub(crate) struct Threads {
     unresponsive: Mutex<HashSet<String>>,
     /// Runs that wait in a tool call for the agents they started.
     waits: Mutex<HashMap<String, usize>>,
+    /// Questions to Bots, and jobs of workflows, whose asker listens for the answer.
+    heard: Mutex<HashSet<String>>,
     /// A ticket changed. Whoever waits for one looks again.
     changed: Notify,
     worktrees: crate::host::projects::git::Worktrees,
+    shared: shared_workspaces::SharedWorkspaces,
+    /// The look at what an earlier start left behind is over, so a test can go on.
+    #[cfg(test)]
+    looked: Notify,
 }
 
 /// A test never opens the threads of whoever runs it.
@@ -110,8 +125,12 @@ impl Threads {
             unseen: Mutex::default(),
             unresponsive: Mutex::default(),
             waits: Mutex::default(),
+            heard: Mutex::default(),
             changed: Notify::new(),
             worktrees: crate::host::projects::git::Worktrees::default(),
+            shared: shared_workspaces::SharedWorkspaces::default(),
+            #[cfg(test)]
+            looked: Notify::new(),
         })
     }
 
@@ -297,7 +316,9 @@ impl RemoteControl {
     }
 
     fn tell_ticket(&self, ticket: &Ticket) {
-        self.tell_threads(json!({ "type": "ticket", "ticket": ticket.told() }));
+        if !ticket.is_hidden() {
+            self.tell_threads(json!({ "type": "ticket", "ticket": ticket.told() }));
+        }
         if let Some(asker) = &ticket.written_by.agent {
             self.tell_chat_agents(&asker.thread);
         }
@@ -325,6 +346,7 @@ impl RemoteControl {
             Ask::Submit(submit) => self.submit(*submit)?.told(),
             Ask::Open { thread } => {
                 let mut open = store.open(&account, thread.as_deref())?;
+                open.retain(|ticket| !ticket.is_hidden());
                 // A plan can wait for its answer after the turn, and work can go on in the background.
                 let worked_on: Vec<String> = lock(&self.threads.working).keys().cloned().collect();
                 for id in worked_on {
@@ -642,6 +664,10 @@ impl RemoteControl {
     }
 
     pub(super) fn tell_queue(&self, thread: &str) {
+        // The queue of a shared workspace is on the server.
+        if thread.starts_with(shared_workspaces::THREADS) {
+            return;
+        }
         let waiting = self
             .threads
             .store()
@@ -689,6 +715,12 @@ impl RemoteControl {
             .change_waiting(&id, |ticket| "stopped".clone_into(&mut ticket.held))
             .ok()
             .flatten();
+        if let Some(job) = waited.as_ref().and_then(|waited| waited.setup.job.clone()) {
+            self.job_over(ticket.clone(), &job, JobEnd::stopped(), false)
+                .await;
+            self.threads.poke();
+            return true;
+        }
         if let Some(mut waited) = waited {
             let _ = store.set_state(&id, State::Stopped, "");
             waited.state = State::Stopped;
@@ -705,6 +737,13 @@ impl RemoteControl {
             .map_or(State::Unknown, |ticket| ticket.state);
         if matches!(state, State::Checking | State::Sending) {
             self.threads.stop_start(&id);
+        }
+        // A Bot's program does only its job, and ends with it.
+        if ticket.setup.job.is_some() {
+            return match state {
+                State::Running => self.stop_session(&ticket.thread).await,
+                state => matches!(state, State::Checking | State::Sending),
+            };
         }
         // One program does all of a thread's turns, so this one is stopped only while it works on this ticket.
         if !self.threads.runner.works_on(&key, &id) {
@@ -727,6 +766,13 @@ impl RemoteControl {
             .ok()?
             .into_iter()
             .find(|ticket| ticket.state != State::Waiting && ticket.session_key() == session)?;
+        // What else waits for a Bot goes on. Each of them is stopped by itself.
+        if ticket.setup.job.is_some() {
+            if matches!(ticket.state, State::Checking | State::Sending) {
+                self.threads.stop_start(&ticket.id);
+            }
+            return None;
+        }
         if let Err(why) = store.hold(&account, &ticket.thread, "paused") {
             tracing::warn!(%why, "the messages that wait couldn't be held");
         }
@@ -783,7 +829,7 @@ impl RemoteControl {
 
     /// The agents a thread started that aren't done.
     pub(crate) fn chat_agents(&self, thread: &str) -> Vec<ChatAgent> {
-        let of_tickets = self
+        let mut agents: Vec<ChatAgent> = self
             .threads
             .store()
             .and_then(|store| store.asked_by(&self.threads_account(), thread))
@@ -799,15 +845,9 @@ impl RemoteControl {
                 .to_owned(),
                 title: ticket.setup.run.title.clone(),
                 id: ticket.id,
-            });
-        let mut agents: Vec<ChatAgent> = self
-            .helpers
-            .working_for(thread)
-            .into_iter()
-            .chain(of_tickets)
+            })
             .collect();
         agents.sort_by(|a, b| a.id.cmp(&b.id));
-        agents.dedup_by(|a, b| a.id == b.id);
         agents
     }
 

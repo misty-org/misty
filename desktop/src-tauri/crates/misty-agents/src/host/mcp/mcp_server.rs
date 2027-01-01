@@ -256,6 +256,15 @@ impl HostMcpRun {
             .find(|id| !id.is_empty())
             .unwrap_or_default()
     }
+
+    /// The Bot this is, or the one that started it. Empty for the owner's own agents.
+    pub(crate) fn bot_over_it(&self) -> &str {
+        if self.bot_id.is_empty() {
+            &self.card.helper_of
+        } else {
+            &self.bot_id
+        }
+    }
 }
 
 pub(crate) struct DispatchContext<'a> {
@@ -773,7 +782,9 @@ impl HostMcpServer {
 
     /// Ends every Bot run at once (called by `stop_all_bots()`).
     pub(crate) fn revoke_all_bot_runs(&self) -> Vec<String> {
-        self.end_where(|_, run| run.caller != CallerKind::OrdinaryChat)
+        self.end_where(|_, run| {
+            run.caller != CallerKind::OrdinaryChat || !run.bot_over_it().is_empty()
+        })
     }
 
     fn end_where(&self, ends: impl Fn(&str, &HostMcpRun) -> bool) -> Vec<String> {
@@ -917,13 +928,6 @@ impl HostMcpServer {
             .values()
             .find(|run| run.config.job_id == run_id)
             .map(|run| run.config.clone())
-    }
-
-    pub(crate) fn taint_by_run(&self, run_id: &str) -> Option<TaintState> {
-        lock(&self.runs)
-            .values()
-            .find(|run| run.config.job_id == run_id)
-            .map(|run| run.taint.clone())
     }
 
     /// Adds what was read before this run, or by an agent whose report it gets.
@@ -1173,11 +1177,49 @@ impl HostMcpServer {
 
     /// Stop all Bots holds a Bot, and the agents it started, until its owner confirms it again. Ordinary chats go on.
     fn is_halted(&self, run: &HostMcpRun) -> bool {
-        run.caller != CallerKind::OrdinaryChat
+        let bot = run.bot_over_it();
+        (run.caller != CallerKind::OrdinaryChat || !bot.is_empty())
             && self
                 .trust
                 .as_ref()
-                .is_some_and(|trust| trust.bot_halted(&run.bot_id))
+                .is_some_and(|trust| trust.bot_halted(bot))
+    }
+
+    /// Whether a run may write to a Bot, or to an agent it started. That hands the Bot work, so it goes by the same rules, whatever it is called.
+    pub(crate) async fn may_give_to_bot(
+        &self,
+        config: &HostMcpRun,
+        bot_id: &str,
+        card: &crate::tools::BotCardScope,
+        text: &str,
+    ) -> Result<(), String> {
+        const REFUSED: &str = "This may not be given to that Bot.";
+        let spec = lookup("bots", "delegate").ok_or(REFUSED)?;
+        let may_use = |allowed: &Vec<String>| allowed.contains(&spec.full_name());
+        if config.inside_ask_turn || !config.allowed_tools.as_ref().is_none_or(may_use) {
+            return Err(REFUSED.to_owned());
+        }
+        let arguments = json!({ "toBotId": bot_id, "prompt": text });
+        let call = CallToClear {
+            spec,
+            arguments: &arguments,
+            call_id: None,
+            job_id: &config.job_id,
+            target_bot: Some(card),
+            involved_teams: None,
+            install: None,
+            only_asking: false,
+            action: spec.id.as_host_action(),
+            held: None,
+        };
+        // Boxed, since it is asked from inside another call, which goes through the same.
+        match Box::pin(self.clear_call(&config.run_token, &call)).await {
+            Ok(_) => Ok(()),
+            Err(no) => Err(no.result["content"][0]["text"]
+                .as_str()
+                .unwrap_or(REFUSED)
+                .to_owned()),
+        }
     }
 
     /// Takes a call through the rules, asking the owner where they say so. Everything is looked at again after each

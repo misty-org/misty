@@ -1,6 +1,5 @@
 //! Bots: their cards, jobs and the agents they start.
 
-pub(in crate::host) mod bot_asks;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,

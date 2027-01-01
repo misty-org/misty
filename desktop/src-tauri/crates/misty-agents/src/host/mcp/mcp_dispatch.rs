@@ -264,32 +264,19 @@ impl HostMcpServer {
             HostAction::ProjectsSearch => {
                 blocking(|| self.exec_projects_search(config, args, ctx.owner_approved))
             }
-            HostAction::AgentsList if config.caller == CallerKind::OrdinaryChat => {
-                self.control()?.list_ticket_agents(config)
-            }
-            HostAction::AgentsList => self.control().map(|c| c.list_agents_for_bot(config)),
+            HostAction::AgentsList => self.control()?.list_ticket_agents(config),
             HostAction::AgentsStart => {
                 let control = self.control()?;
                 let plan = match helper_plan {
                     Some(plan) => plan,
                     None => control.plan_agents(config, args)?,
                 };
-                if config.caller == CallerKind::OrdinaryChat {
-                    control.start_ticket_agents(config, plan).await
-                } else {
-                    control.start_agents(config, plan).await
-                }
+                control.start_ticket_agents(config, plan).await
             }
             HostAction::AgentsWait => {
                 let control = self.control()?;
                 report_progress("Waiting for agents to finish...").await;
-                let mut wait_fut = std::pin::pin!(async {
-                    if config.caller == CallerKind::OrdinaryChat {
-                        control.wait_for_ticket_agents(config).await
-                    } else {
-                        control.wait_for_agents(config).await
-                    }
-                });
+                let mut wait_fut = std::pin::pin!(control.wait_for_ticket_agents(config));
                 let mut ticker = tokio::time::interval(Duration::from_secs(2));
                 ticker.tick().await;
                 loop {
@@ -301,25 +288,14 @@ impl HostMcpServer {
                     }
                 }
             }
-            HostAction::AgentsMessage => {
-                let control = self.control()?;
-                if config.caller == CallerKind::OrdinaryChat {
-                    control.message_ticket_agent(config, args)
-                } else {
-                    control.message_agent_for_run(config, args).await
-                }
-            }
+            HostAction::AgentsMessage => self.control()?.message_ticket_agent(config, args),
             HostAction::AgentsSendMessage => {
                 let control = self.control()?;
                 control.send_agent_message(config, args).await
             }
             HostAction::AgentsStop => {
                 let control = self.control()?;
-                if config.caller == CallerKind::OrdinaryChat {
-                    control.stop_ticket_agent(config, args).await
-                } else {
-                    control.stop_agent_for_run(config, args).await
-                }
+                control.stop_ticket_agent(config, args).await
             }
             HostAction::BotsUpdateSelf => self.exec_bots_update_self(config, args).await,
             HostAction::BotsPropose => blocking(|| self.exec_bots_propose(config, args)),
@@ -460,7 +436,7 @@ impl HostMcpServer {
                 report_progress("Waiting for the other Bot's answer...").await;
                 let mut answer = std::pin::pin!(control.ask_bot(
                     config,
-                    crate::host::bots::bot_asks::Question {
+                    crate::host::threads::bot_questions::Question {
                         exchange_id: plan.exchange_id,
                         card: card.clone(),
                         text: ask_req.question,

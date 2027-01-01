@@ -12,16 +12,18 @@ use misty_core::protocol::{Reply, WorktreeRequest};
 use misty_core::text::clip;
 use serde_json::{json, Value};
 
+use super::bot_agents::{agent_item, StartedFor};
+use super::bot_questions::Rests;
 use super::lock;
 use super::ticket::{Setup, State, Ticket, Work, WritingAgent, WrittenBy};
 use super::worker::Tell;
 use crate::engine::items::{Item, ItemBody, ItemStatus};
-use crate::engine::{EngineKind, ItemId, ThreadId, TurnId};
+use crate::engine::{EngineKind, ThreadId, TurnId};
 use crate::host::bots::bot_helpers::HelperPlan;
 use crate::host::mcp::mcp_server::HostMcpRun;
 use crate::host::remote::remote_control::{random_id, RemoteControl};
 use crate::host::runs::wakes::{NewWakeEvent, WakeEvent, WakeKind, WakeTargetKind};
-use crate::tools::PermissionMode;
+use crate::tools::{CallerKind, PermissionMode};
 
 /// How many agents may be started for one message of the person.
 const PER_JOB: usize = 16;
@@ -30,7 +32,7 @@ const SUMMARY_CHARS: usize = 2_000;
 /// Longer than this no tool call waits. The agent can ask again, or finish and be told.
 const HOLD: Duration = Duration::from_secs(60);
 
-fn task_for(task: &str, own_copy: bool) -> String {
+pub(super) fn task_for(task: &str, own_copy: bool) -> String {
     let place = if own_copy {
         "You work in a copy of the project of your own (a git worktree), so nobody else changes these files. Leave your \
 changes uncommitted there."
@@ -44,7 +46,7 @@ part:\n{task}\n\nEnd with one or two plain sentences that say what you did."
     )
 }
 
-fn mode_name(mode: PermissionMode) -> &'static str {
+pub(super) fn mode_name(mode: PermissionMode) -> &'static str {
     match mode {
         PermissionMode::Bypass => "bypass",
         PermissionMode::ApprovedAhead => "approved_ahead",
@@ -119,16 +121,19 @@ impl Drop for Waits<'_> {
 }
 
 impl RemoteControl {
-    /// The agents this thread started since the person last wrote in it.
+    /// The agents this thread started since the person last wrote in it, or a Bot for the job it is on.
     fn started_agents(&self, config: &HostMcpRun) -> Result<Vec<Ticket>, String> {
         let store = self.threads.store()?;
         let account = self.threads_account();
+        let mut agents = store.asked_by(&account, &config.session_id)?;
+        // A Bot does one job after another in its chat, and only the agents of this one count.
+        if config.caller != CallerKind::OrdinaryChat {
+            agents.retain(|ticket| ticket.work.own_family == config.family());
+            return Ok(agents);
+        }
         let since = store.person_wrote_at(&account, &config.session_id)?;
-        Ok(store
-            .asked_by(&account, &config.session_id)?
-            .into_iter()
-            .filter(|ticket| ticket.created_at >= since || !ticket.state.is_over())
-            .collect())
+        agents.retain(|ticket| ticket.created_at >= since || !ticket.state.is_over());
+        Ok(agents)
     }
 
     fn told_to_agent(&self, ticket: &Ticket) -> Value {
@@ -150,7 +155,7 @@ impl RemoteControl {
     }
 
     pub(crate) fn list_ticket_agents(&self, config: &HostMcpRun) -> Result<Value, String> {
-        let mut all = self.list_agents_for_bot(config);
+        let mut all = self.agents_here();
         all["started"] = self
             .started_agents(config)?
             .iter()
@@ -178,7 +183,9 @@ impl RemoteControl {
         if self.started_agents(config)?.len() + plan.entries.len() > PER_JOB {
             return Err(format!("One job can start up to {PER_JOB} agents."));
         }
-        let several = plan.entries.len() > 1;
+        let started_for = self.started_for(config)?;
+        // The agents of a Bot work in the folder its owner put on its card.
+        let several = plan.entries.len() > 1 && started_for.is_none();
         let mut started = Vec::new();
         for entry in plan.entries {
             if let Some(host) = entry.target_host_id.as_deref() {
@@ -219,12 +226,16 @@ impl RemoteControl {
                         ..AgentRun::default()
                     },
                     locked: true,
+                    started_for: started_for.clone(),
                     ..Setup::default()
                 },
                 id,
                 ..empty
             };
             let ticket = self.add_ticket(ticket, &[], false)?;
+            if started_for.is_some() {
+                self.note_agent(config, &ticket);
+            }
             started.push(self.told_to_agent(&ticket));
         }
         Ok(json!({
@@ -345,7 +356,11 @@ impl RemoteControl {
         if self.started_agents(config)?.len() >= PER_JOB {
             return Err(format!("One job can start up to {PER_JOB} agents."));
         }
-        let last = self.started_agent(config, to)?;
+        let mut last = self.started_agent(config, to)?;
+        if let Some(started_for) = self.started_for(config)? {
+            last.setup.started_for = Some(started_for);
+            mode_name(config.mode).clone_into(&mut last.setup.run.mode);
+        }
         let empty = self.empty_ticket();
         let ticket = Ticket {
             id: random_id("agent_"),
@@ -380,6 +395,7 @@ impl RemoteControl {
         config: &HostMcpRun,
     ) -> Result<Value, String> {
         let _waits = Waits::begin(self, &config.session_id);
+        let _rests = Rests::begin(self, &config.job_id);
         let until = tokio::time::Instant::now() + HOLD;
         loop {
             let changed = self.threads.changed.notified();
@@ -418,8 +434,11 @@ impl RemoteControl {
     /// A ticket is over. When another agent made it, that agent's thread gets the result, as a ticket of its own.
     pub(super) async fn ticket_over(self: &Arc<Self>, ticket: &Ticket, reply: &str) {
         lock(&self.threads.on_pages).remove(&ticket.id);
-        self.tell_queue(&ticket.thread);
+        if !ticket.is_hidden() {
+            self.tell_queue(&ticket.thread);
+        }
         self.answer_relayed(ticket);
+        self.question_over(ticket);
         let Some(asker) = ticket
             .written_by
             .agent
@@ -428,7 +447,19 @@ impl RemoteControl {
         else {
             return;
         };
+        let started_for = ticket.setup.started_for.as_ref();
+        if started_for.is_some_and(StartedFor::is_far) {
+            return;
+        }
         self.show_in_asker(ticket, asker, reply);
+        // A Bot that is stopped goes on with nothing.
+        if ticket
+            .bot_over_it()
+            .is_some_and(|started| self.device_trust.bot_halted(&started.bot))
+        {
+            self.threads.changed.notify_waiters();
+            return;
+        }
         // Whoever stopped it knows.
         if ticket.state == State::Stopped {
             self.threads.changed.notify_waiters();
@@ -448,10 +479,11 @@ impl RemoteControl {
         } else {
             reply
         };
+        let bot_id = started_for.map_or("", StartedFor::asker);
         let saved = self.wakes.save_event(NewWakeEvent {
             target: asker.thread.clone(),
-            target_kind: WakeTargetKind::Chat,
-            bot_id: String::new(),
+            target_kind: WakeTargetKind::of_asker(bot_id),
+            bot_id: bot_id.to_owned(),
             target_device_id: self.own_device_id(),
             kind,
             dedup_key,
@@ -481,7 +513,7 @@ impl RemoteControl {
     /// Shows the agent as a step in the turn that started it, while that turn goes on.
     pub(super) fn show_in_asker(&self, ticket: &Ticket, asker: &WritingAgent, reply: &str) {
         let mut item = Item::new(
-            ItemId::new(format!("agent:{}", ticket.id)),
+            agent_item(&ticket.id),
             ThreadId::from(asker.thread.as_str()),
             TurnId::from(asker.ticket.as_str()),
             0,
@@ -496,6 +528,7 @@ impl RemoteControl {
             State::Done => ItemStatus::Completed,
             State::Failed | State::Unknown => ItemStatus::Failed,
             State::Stopped => ItemStatus::Cancelled,
+            State::NeedsYou => ItemStatus::Waiting,
             _ => ItemStatus::Running,
         };
         let name = EngineKind::from_id(&ticket.engine)
@@ -503,6 +536,14 @@ impl RemoteControl {
         item.title = Some(format!("{name}: {}", ticket.setup.run.title));
         item.started_at_ms = Some(ticket.started_at.unwrap_or(ticket.created_at));
         item.completed_at_ms = ticket.state.is_over().then(now_ms);
+        // What a Bot does isn't followed by a worker of the queue.
+        if let Some(started) = &ticket.setup.started_for {
+            if !started.is_far() {
+                item.turn_id = TurnId::from(started.turn());
+                self.show_in_turn(&asker.thread, &item);
+            }
+            return;
+        }
         if let Some(worker) = lock(&self.threads.working).get(&asker.ticket) {
             let _ = worker.send(Tell::Show(Box::new(item)));
         }

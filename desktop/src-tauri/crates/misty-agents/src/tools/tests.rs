@@ -20,7 +20,53 @@ fn default_card() -> BotCardScope {
         can_modify_spaces: true,
         default_branches: vec!["main".into(), "production".into()],
         allowed_mcp_servers: vec![],
+        helper_of: String::new(),
     }
+}
+
+/// An agent a Bot started is a chat in everything but this: what its Bot may never do, it may never do either.
+#[test]
+fn an_agent_a_bot_started_keeps_the_limits_of_its_bot() {
+    let helper = default_card().for_helper("bot_1", vec!["spc_harbor".into()], "/copy".into());
+    let own = BotCardScope::default();
+    let clean = TaintState::default();
+    let refused = |card, tool, params: &serde_json::Value| {
+        let call = input(
+            CallerKind::OrdinaryChat,
+            PermissionMode::Bypass,
+            tool,
+            params,
+            &clean,
+            card,
+        );
+        matches!(evaluate_call(&call), GateDecision::Deny { .. })
+    };
+    for (tool, params) in [
+        (
+            ("forge", "branch_push"),
+            json!({ "projectId": "/copy", "branch": "production" }),
+        ),
+        (
+            ("worktree", "remove"),
+            json!({ "path": "/copy/a", "force": true }),
+        ),
+        (
+            ("forge", "pr_merge"),
+            json!({ "projectId": "/copy", "number": 1 }),
+        ),
+        (
+            ("projects", "search"),
+            json!({ "projectId": "/other", "query": "key" }),
+        ),
+    ] {
+        assert!(refused(&helper, tool, &params), "{tool:?}");
+        assert!(
+            !refused(&own, tool, &params),
+            "{tool:?} in the owner's chat"
+        );
+    }
+    let branch = json!({ "projectId": "/copy", "branch": "misty/fix" });
+    assert!(!refused(&helper, ("forge", "branch_push"), &branch));
 }
 
 #[test]
