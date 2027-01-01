@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { requireDesktopHost } from "@/setup/requireDesktopHost";
-import { showStartupFailure } from "@/setup/startupFailure";
+import { requireDesktopHost } from "@app/setup/requireDesktopHost";
+import { showStartupFailure } from "@app/setup/startupFailure";
 
 const view: unknown = Reflect.get(window, "__MISTY_VIEW__");
 
@@ -13,7 +13,7 @@ if (import.meta.env.DEV) {
 function startDesktop() {
   const marks = document.documentElement.dataset;
   marks.mistyStarting = "";
-  void import("./desktop/Desktop")
+  void import("./app/Desktop")
     .then(({ startup }) => startup)
     .then(
       () => {
@@ -32,13 +32,13 @@ function startDesktop() {
 }
 
 if (view === "cursor") {
-  void import("./overlay/Overlay");
+  void import("./app/overlay/Overlay");
 } else if (view === "buddy") {
-  void import("./overlay/BuddyWindow");
+  void import("./app/overlay/BuddyWindow");
 } else if (view === "annotations") {
-  void import("./overlay/AnnotationsWindow");
+  void import("./app/overlay/AnnotationsWindow");
 } else if (view === "rich-card") {
-  void import("./overlay/RichCardWindow");
+  void import("./app/overlay/RichCardWindow");
 } else if (requireDesktopHost()) {
   startDesktop();
 }

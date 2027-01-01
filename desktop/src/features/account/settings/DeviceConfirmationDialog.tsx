@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { confirmProblems } from "@misty/work/devices/confirmProblems";
-import type { DeviceConfirmationRequest } from "@misty/work/devices/deviceTrustTypes";
-import { DOMAIN_DEVICE_CONFIRM, deviceConfirmSignPayload } from "@misty/work/devices/signedRecords";
+import { confirmProblems } from "@misty/core/devices/confirmProblems";
+import type { DeviceConfirmationRequest } from "@misty/core/devices/deviceTrustTypes";
+import { DOMAIN_DEVICE_CONFIRM, deviceConfirmSignPayload } from "@misty/core/devices/signedRecords";
 import {
   Badge,
   Button,
@@ -25,11 +25,11 @@ import {
   checkBiometricAvailability,
   signDeviceRecordWithBiometrics,
   type BiometricAvailability,
-} from "@/shared/lib/agentControlPort";
-import { APIRequestError } from "@/api/client/errors";
-import { deviceTrustAPI } from "@/features/account/api/deviceTrust";
-import { useThisDevice } from "@/features/account/devices/confirmThisDevice";
-import { errorText } from "@/shared/lib/format";
+} from "@shared/lib/agentControlPort";
+import { APIRequestError } from "@api/client/errors";
+import { deviceTrustAPI } from "@features/account/api/deviceTrust";
+import { useThisDevice } from "@features/account/devices/confirmThisDevice";
+import { errorText } from "@shared/lib/format";
 import { AccountRecoverySection } from "./AccountRecoverySection";
 
 function formatShortCode(raw: string): string {

@@ -3,13 +3,13 @@ import {
   coalescedReload,
   coalescedReloadPending,
   resetCoalescedReloads,
-} from "@misty/work/realtime/coalescedReload";
+} from "@misty/live/realtime/coalescedReload";
 import {
   dispatchRealtimeExtra,
   onRealtimeOpen,
   sendRealtimeMessage,
   setRealtimeSender,
-} from "@/api/realtime/realtimeExtras";
+} from "@api/realtime/realtimeExtras";
 import { spaceTypingScopeKey } from "./realtimeTypes";
 import { resetVoicePresence, watchVoicePresence } from "./voicePresence";
 

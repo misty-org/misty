@@ -17,10 +17,10 @@ import {
   SidePanel,
   notify,
 } from "@misty-ui/desktop";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { ItemMenu } from "@/features/spaces/library/LibraryMenus";
-import { useLibraryChrome, type LibraryPanel } from "@/features/spaces/library/LibraryProvider";
-import { TaskPersonFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { ItemMenu } from "@features/spaces/library/LibraryMenus";
+import { useLibraryChrome, type LibraryPanel } from "@features/spaces/library/LibraryProvider";
+import { TaskPersonFace, useTaskPeople } from "@features/spaces/tasks/TaskFace";
 import type { RoomPerson } from "./roomPresence";
 
 export function roomTitle(name: string): string {

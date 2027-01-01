@@ -4,11 +4,11 @@ import {
   appZoomToStoredScale,
   getAppliedAppZoom,
   setAppZoom,
-} from "@/shared/hooks/useAppZoom";
-import { writeDevicePreference } from "@/features/settings/device-preferences/bridge";
-import { applyAppTheme } from "@/features/settings/preferences/appTheme";
-import { selectAppearancePreferences } from "@/features/settings/preferences/preferences";
-import { useSettingsStore } from "@/features/settings/preferences/useSettingsStore";
+} from "@shared/hooks/useAppZoom";
+import { writeDevicePreference } from "@features/settings/device-preferences/bridge";
+import { applyAppTheme } from "@features/settings/preferences/appTheme";
+import { selectAppearancePreferences } from "@features/settings/preferences/preferences";
+import { useSettingsStore } from "@features/settings/preferences/useSettingsStore";
 import { useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 

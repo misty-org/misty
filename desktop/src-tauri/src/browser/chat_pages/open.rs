@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use url::Url;
 
 use super::{
-    about, asks_sign_in, check, end_view, page_of, pages, profile, told_closed, with, woken,
+    about, asks_sign_in, check, end_view, page_of, pages, profile, seen, told_closed, with, woken,
     ChatPage, Step, CHANGED, CLOSED, TAB_PREFIX,
 };
 use crate::agents::run_control::local_tools::tools_window_label_of_run;
@@ -17,7 +17,7 @@ use crate::browser::bot_pages::open::{
     found_on, landed, results_on, search_address, search_words, sent_to, web_address, Landed,
     NOT_OPENED, NO_BROWSER,
 };
-use crate::browser::bot_pages::{blocked, links, sign_in};
+use crate::browser::bot_pages::{blocked, links, read, sign_in};
 use crate::browser::{
     app_windows, cef_bridge, register_session, BrowserSessionState, PARKED_POSITION,
 };
@@ -25,6 +25,12 @@ use crate::browser::{
 const MOST_PAGES: usize = 20;
 const WIDTH: f64 = 1280.0;
 const HEIGHT: f64 = 800.0;
+
+/// How long opening a page waits for its website. The tab shows right away, and the next step on the page waits for
+/// the rest. An agent that gets the page's words with it is spared asking for them, which takes longer than this.
+const ANSWER_AFTER: Duration = Duration::from_millis(1500);
+/// How much of a page's words come with opening it. Reading the page gives the rest.
+const FIRST_WORDS: usize = 6_000;
 
 /// Pages are made one at a time, so a page two sides wake at once gets one view.
 static MAKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -39,9 +45,36 @@ pub(super) async fn open(app: &AppHandle, step: &Step) -> Result<Value, String> 
     }
     if !step.text("tabId").is_empty() {
         let (tab, _) = page_of(step)?;
-        return go(app, step, &tab, &url).await;
+        let answer = go(app, step, &tab, &url).await?;
+        return with_first_words(app, step, answer).await;
     }
-    show_new(app, step, &url, false).await
+    let answer = show_new(app, step, &url, false).await?;
+    with_first_words(app, step, answer).await
+}
+
+/// Adds what a page that just opened says. Without it the answer is still right, so only a sign-in replaces it.
+async fn with_first_words(app: &AppHandle, step: &Step, answer: Value) -> Result<Value, String> {
+    if answer["needsSignIn"] == true || answer["loading"] == true || !answer["file"].is_null() {
+        return Ok(answer);
+    }
+    let tab = answer["tabId"].as_str().unwrap_or("").to_owned();
+    let Some(view) = live(app, &tab)? else {
+        return Ok(answer);
+    };
+    let before = about(&tab, &view);
+    let Ok(found) = read::text_of(&view, "").await else {
+        return Ok(answer);
+    };
+    let all = found["text"].as_str().unwrap_or("");
+    let text: String = all.chars().take(FIRST_WORDS).collect();
+    if text.is_empty() {
+        return Ok(answer);
+    }
+    let cut = found["truncated"] == true || text.len() < all.len();
+    let more = json!({ "text": text, "truncated": cut });
+    Ok(seen(step, &tab, &view, &before, more)
+        .await
+        .unwrap_or(answer))
 }
 
 pub(super) async fn search(app: &AppHandle, step: &Step) -> Result<Value, String> {
@@ -108,6 +141,7 @@ async fn show_new(
                 url: url.to_string(),
                 title: String::new(),
                 searches,
+                arriving: false,
                 used: super::tick(),
                 clicked: None,
             },
@@ -120,7 +154,27 @@ async fn show_new(
         kept: false,
     };
     let view = made(app, step, &tab, url).await?;
-    let landed = landed(&view, None).await;
+    let arrived = landed(&view, None);
+    let landed = if searches {
+        arrived.await
+    } else {
+        match tokio::time::timeout(ANSWER_AFTER, arrived).await {
+            Ok(landed) => landed,
+            Err(_) => {
+                if let Some(page) = pages().get_mut(&tab) {
+                    page.arriving = true;
+                }
+                fresh.kept = true;
+                return Ok(json!({
+                    "tabId": tab,
+                    "url": sign_in::clean(url).to_string(),
+                    "title": "",
+                    "loading": true,
+                    "message": "The page is open and still loading. The person can see it. To work on it, call the next browser tool, which waits for it.",
+                }));
+            }
+        }
+    };
     let answer = shown(step, &tab, &view, url, landed).await?;
     fresh.kept = true;
     Ok(answer)
@@ -130,6 +184,7 @@ async fn show_new(
 async fn go(app: &AppHandle, step: &Step, tab: &str, url: &Url) -> Result<Value, String> {
     if let Some(page) = pages().get_mut(tab) {
         page.searches &= links::is_search_engine(url);
+        page.arriving = false;
         page.clicked = None;
     }
     let (view, landed) = match live(app, tab)? {
@@ -147,6 +202,14 @@ async fn go(app: &AppHandle, step: &Step, tab: &str, url: &Url) -> Result<Value,
     shown(step, tab, &view, url, landed).await
 }
 
+fn in_chat_words(why: String) -> String {
+    if why == NOT_OPENED {
+        "That page didn't open. The website may be unreachable, or it sent the browser on to an address Misty keeps agents away from.".to_owned()
+    } else {
+        why
+    }
+}
+
 /// Says what is there after an address was brought up.
 async fn shown(
     step: &Step,
@@ -155,13 +218,7 @@ async fn shown(
     url: &Url,
     landed: Result<Landed, String>,
 ) -> Result<Value, String> {
-    let landed = landed.map_err(|why| {
-        if why == NOT_OPENED {
-            "That page didn't open. The website may be unreachable, or it sent the browser on to an address Misty keeps agents away from.".to_owned()
-        } else {
-            why
-        }
-    })?;
+    let landed = landed.map_err(in_chat_words)?;
     if let Landed::File(name) = landed {
         return Ok(with(
             about(tab, view),
@@ -205,9 +262,20 @@ fn live(app: &AppHandle, tab: &str) -> Result<Option<AgentPage>, String> {
     Ok(page)
 }
 
-/// The page's view. One that sleeps opens again where it was.
+/// The page's view. One that sleeps opens again where it was, and one that was only just opened is waited for.
 pub(super) async fn awake(app: &AppHandle, step: &Step, tab: &str) -> Result<AgentPage, String> {
     if let Some(view) = live(app, tab)? {
+        if pages().get(tab).is_some_and(|page| page.arriving) {
+            let landed = landed(&view, None).await.map_err(in_chat_words)?;
+            if let Some(page) = pages().get_mut(tab) {
+                page.arriving = false;
+            }
+            if let Landed::File(name) = landed {
+                return Err(format!(
+                    "That address is a file, not a page. {name} is saved in the person's Downloads folder."
+                ));
+            }
+        }
         return Ok(view);
     }
     let url = pages().get(tab).ok_or(CLOSED)?.url.clone();

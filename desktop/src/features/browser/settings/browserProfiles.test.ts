@@ -7,7 +7,7 @@ import {
 } from "./browserProfiles";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@api/native/invoke", () => ({ invoke: mocks.invoke }));
 
 describe("browser_profiles", () => {
   it("generates exact 64-char lowercase hex WebKit store identifiers", () => {

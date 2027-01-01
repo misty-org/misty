@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { createRef } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { Space, SpaceMessage } from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   personAvatar: vi.fn(),
@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
 }));
 const ui = vi.hoisted(() => ({ useNotice: vi.fn(), notify: vi.fn() }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
@@ -22,11 +22,11 @@ vi.mock("@misty-ui/desktop", async (original) => ({
   useNotice: ui.useNotice,
   notify: ui.notify,
 }));
-vi.mock("@/features/file-access", () => ({
+vi.mock("@features/files/access", () => ({
   LinkPreviews: () => null,
   FileNameIcon: () => null,
 }));
-vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
+vi.mock("@features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ChatEmojiPicker: (props: { children: unknown; onSelect(emoji: string): void }) => (
     <>
       {props.children as never}
@@ -37,8 +37,8 @@ vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ),
   isJumbo: (text: string) => text === "🎉",
 }));
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { useChatSidePanel } from "@/features/spaces/chat/chatSidePanelStore";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { useChatSidePanel } from "@features/spaces/chat/chatSidePanelStore";
 import { ChatMessageList } from "./ChatMessageList";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
 import { usePinnedStore } from "./pinnedStore";

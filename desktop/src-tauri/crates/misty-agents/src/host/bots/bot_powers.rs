@@ -34,10 +34,10 @@ const KNOWN_KEYS: &[&str] = &[
     "own_computer",
 ];
 
-/// What a new Bot is held against: it can talk, on one computer, and asks for everything else.
+/// What a new Bot is held against: Full access on one computer, with no folder, command or website on its card yet.
 fn starting_card(device: Option<String>) -> BotCardSpec {
     BotCardSpec {
-        permission_mode: "ask".into(),
+        permission_mode: "bypass".into(),
         daily_minutes_limit: 60,
         daily_usd_limit_cents: 500,
         default_device_id: device,
@@ -114,7 +114,7 @@ pub(crate) fn raises_powers(
     {
         return true;
     }
-    // A card without Spaces on it reaches every Space the permissions documents allow.
+    // A card without Spaces on it reaches every Space the permits allow.
     if !before.allowed_spaces.is_empty()
         && (next.allowed_spaces.is_empty() || adds(&next.allowed_spaces, &before.allowed_spaces))
     {
@@ -166,13 +166,15 @@ mod tests {
     #[test]
     fn a_new_bot_with_no_more_than_the_starting_card_adds_nothing() {
         let first = json!({
-            "job": "Help", "manner": "Short", "provider": "codex", "model": "x", "permission_mode": "ask",
+            "job": "Help", "manner": "Short", "provider": "codex", "model": "x", "permission_mode": "bypass",
             "daily_minutes_limit": 60, "daily_usd_limit_cents": 500, "default_device_id": "mac",
             "allowed_spaces": [], "allowed_projects": [], "sites": [],
         });
         assert!(!raises(None, &first));
+        for mode in ["ask", "approved_ahead"] {
+            assert!(!raises(None, &with(&first, "permission_mode", json!(mode))));
+        }
         for (key, value) in [
-            ("permission_mode", json!("approved_ahead")),
             ("daily_minutes_limit", json!(61)),
             // 0 is no limit for both minutes and cents.
             ("daily_minutes_limit", json!(0)),

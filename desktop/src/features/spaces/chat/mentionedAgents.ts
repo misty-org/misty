@@ -1,6 +1,6 @@
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useBotsStore } from "@/features/sessions";
-import type { MentionableAgent } from "@misty/work/spaces/messageList";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import { useBotsStore } from "@features/agents/sessions";
+import type { MentionableAgent } from "@misty/live/spaces/messageList";
 
 /**
  * Resolves `@mention` targets in a Space message strictly to the current user's own Bots

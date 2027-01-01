@@ -5,8 +5,8 @@ import type {
   SpaceInvitation,
   SpaceMember,
   SpaceMessage,
-} from "@/features/spaces/api/dto/entities";
-import type { SpaceMessageHistory } from "@misty/work/spaces/messageList";
+} from "@features/spaces/api/dto/entities";
+import type { SpaceMessageHistory } from "@misty/live/spaces/messageList";
 import type { SpacePresenceViewer } from "./realtimeTypes";
 
 export interface SpacesStore {

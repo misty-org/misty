@@ -2,26 +2,26 @@ import {
   mistyModesOf,
   savedModeKind,
   type EngineModeOption,
-} from "@misty/work/engines/engineModes";
-import { listEngineModels, listEngines } from "@/features/agents/engines/enginesApi";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
-import { LocalToolRejected } from "@/features/agents/tools/host";
-import { spacesSnapshot } from "@/features/app-windows";
-import { OFFERED_ENGINES } from "@/features/engine-config/channels";
+} from "@misty/agent-kit/engines/engineModes";
+import { listEngineModels, listEngines } from "@features/agents/engines/enginesApi";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
+import { LocalToolRejected } from "@features/agents/tools/host";
+import { spacesSnapshot } from "@app/windows";
+import { OFFERED_ENGINES } from "@features/agents/engine-config/channels";
 import {
   geminiRequirement,
   officialGemini,
   supportedGemini,
-} from "@/features/engine-config/gemini";
-import { invoke } from "@/native/invoke";
+} from "@features/agents/engine-config/gemini";
+import { invoke } from "@api/native/invoke";
 
-import type { WorkerPlacement } from "@/features/agents/tools/orchestration/contract";
+import type { WorkerPlacement } from "@features/agents/tools/orchestration/contract";
 import {
   selectedWorkerRef,
   validWorkerSelection,
   workerSelection,
   type WorkerSelection,
-} from "@/features/agents/tools/orchestration/workerSelection";
+} from "@features/agents/tools/orchestration/workerSelection";
 
 interface Parent {
   parentRunId?: string;

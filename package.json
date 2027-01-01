@@ -8,25 +8,24 @@
     "dev": "vite --mode desktop --config .config/vite.config.ts",
     "build": "tsc && node --max-old-space-size=8192 node_modules/vite/bin/vite.js build --mode desktop --config .config/vite.config.ts",
     "preview": "vite preview --mode desktop --config .config/vite.config.ts",
-    "tauri": "node tasks/tauri.ts",
-    "design:rules": "node tasks/designRules.ts",
-    "typecheck": "tsc --noEmit && npm run typecheck --workspace @misty/work",
+    "tauri": "node scripts/tauri.ts",
+    "typecheck": "tsc --noEmit",
     "lint": "oxlint --config .config/oxlint.json desktop/src",
     "lint:fix": "oxlint --config .config/oxlint.json --fix desktop/src",
     "test": "vitest run --config .config/vitest.config.ts",
-    "test:desktop:geometry": "node --test desktop/tests/desktop-geometry/framedBar.test.mjs desktop/tests/desktop-geometry/review.test.mjs desktop/tests/desktop-geometry/simulatorVideo.test.mjs",
+    "test:desktop:geometry": "node --test desktop/src/tests/geometry/framedBar.test.mjs desktop/src/tests/geometry/review.test.mjs desktop/src/tests/geometry/simulatorVideo.test.mjs",
     "test:coverage": "vitest run --coverage --config .config/vitest.config.ts",
-    "test:scripts": "node --test tasks/*.test.ts",
+    "test:scripts": "node --test scripts/*.test.ts",
     "audit:production": "npm audit --omit=dev --audit-level=high",
     "check:catalog": "cd desktop/src-tauri && cargo run -p misty-agents --no-default-features --bin export_actions_catalog -- --check",
     "check": "npm run check:catalog && npm run check:format && npm run typecheck:runtime && npm run typecheck && npm run lint && npm run test && npm run test:scripts && npm run check:size && npm run audit:production",
-    "check:size": "node --max-old-space-size=8192 tasks/bundleBudget.ts",
-    "format": "oxfmt --config .config/oxfmt.json --write desktop/src packages/work/src",
-    "check:format": "oxfmt --config .config/oxfmt.json --check desktop/src packages/work/src",
-    "build:engines": "bash tasks/build_engines.sh",
-    "build:workflows": "bash tasks/build_workflows.sh",
-    "typecheck:runtime": "npm run typecheck --workspace @misty/runtime",
-    "test:runtime": "npm test --workspace @misty/runtime"
+    "check:size": "node --max-old-space-size=8192 scripts/bundleBudget.ts",
+    "format": "oxfmt --config .config/oxfmt.json --write desktop/src sdk core",
+    "check:format": "oxfmt --config .config/oxfmt.json --check desktop/src sdk core",
+    "build:engines": "bash scripts/build_engines.sh",
+    "build:workflows": "bash scripts/build_workflows.sh",
+    "typecheck:runtime": "tsc --noEmit",
+    "test:runtime": "vitest run sdk/*/src core"
   },
   "dependencies": {
     "@codemirror/language": "^6.13.1",
@@ -42,8 +41,7 @@
     "@misty-ui/desktop": "file:../misty-ui/desktop",
     "@misty-ui/shared": "file:../misty-ui/shared",
     "@misty/runtime": "file:packages/runtime",
-    "@misty/work": "file:packages/work",
-    "@misty/workflows": "file:packages/workflows",
+    
     "@sapphi-red/web-noise-suppressor": "^0.4.2",
     "@tailwindcss/vite": "^4.3.1",
     "@tauri-apps/api": "3.0.0-alpha.4",
@@ -166,8 +164,7 @@
     "npm": ">=11"
   },
   "workspaces": [
-    "packages/runtime",
-    "packages/work",
-    "packages/workflows"
+    "sdk/*",
+    "core"
   ]
 }

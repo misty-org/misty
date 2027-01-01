@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { SpaceEvent } from "@/features/spaces/api/dto/core";
+import type { SpaceEvent } from "@features/spaces/api/dto/core";
 import {
   peekSpaceResource,
   refreshSpaceResource,
   setSpaceResource,
   useSpaceResource,
   useSpaceResources,
-} from "@/features/spaces/api/spaceResource";
-import { spaceTaskEvent } from "@/features/spaces/list/applyRealtimeEvent";
+} from "@features/spaces/api/spaceResource";
+import { spaceTaskEvent } from "@features/spaces/list/applyRealtimeEvent";
 import { tasksAPI } from "./tasksApi";
 import {
   placeArchived,
@@ -16,8 +16,8 @@ import {
   shownChange,
   spacePage,
   type ClosedPages,
-} from "@misty/work/tasks/taskLists";
-import type { SpaceTeam, SpaceTask, TaskChange, TaskWithin } from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskLists";
+import type { SpaceTeam, SpaceTask, TaskChange, TaskWithin } from "@misty/core/tasks/taskTypes";
 
 const teamsKey = (spaceId: string) => `tasks:teams:${spaceId}`;
 const openKey = (spaceId: string) => `tasks:open:${spaceId}`;

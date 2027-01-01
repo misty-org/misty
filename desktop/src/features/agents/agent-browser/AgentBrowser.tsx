@@ -23,17 +23,17 @@ import {
   OverflowFadeText,
   Text,
 } from "@misty-ui/desktop";
-import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
-import { BrowserLog } from "@/features/agents/browser-log/BrowserLog";
+import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
+import { BrowserLog } from "@features/agents/browser-log/BrowserLog";
 import {
   closeBrowserLog,
   openBrowserLog,
   useBrowserLog,
-} from "@/features/agents/browser-log/browserLogStore";
-import { agentTab } from "@/features/agents/tabs/agentTabs";
-import { isChatPage } from "@/features/agents/tabs/agentTabRecords";
-import { BrowserNavigationButtons, SignInsButton } from "@/features/browser";
-import { searchEngine, webAddress } from "@/features/browser/webAddress";
+} from "@features/agents/browser-log/browserLogStore";
+import { agentTab } from "@features/agents/tabs/agentTabs";
+import { isChatPage } from "@features/agents/tabs/agentTabRecords";
+import { BrowserNavigationButtons, SignInsButton } from "@features/browser";
+import { searchEngine, webAddress } from "@features/browser/webAddress";
 import { AgentBrowserStage } from "./AgentBrowserStage";
 import { AgentViewSwitcher } from "./AgentViewSwitcher";
 import { useAgentBrowser } from "./agentBrowserStore";

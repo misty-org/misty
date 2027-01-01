@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
-import { invoke } from "@/native/invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { invoke } from "@api/native/invoke";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 /** One piece of work an agent does in a thread, as this computer's queue knows it. */
 export interface ThreadTicket {

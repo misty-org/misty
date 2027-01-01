@@ -8,13 +8,13 @@ use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::engine::bot_lockdown::BotLockdownConfig;
+use crate::engine::engine::EngineKind;
+use crate::engine::gate::SharedGate;
 use crate::engine::harness::{
     EngineSession, ForkInput, NativeSession, OpenSession, RequestAnswer, RollbackTarget,
     RuntimePolicy, Selection, TurnInput,
 };
-use crate::engine::bot_lockdown::BotLockdownConfig;
-use crate::engine::engine::EngineKind;
-use crate::engine::gate::SharedGate;
 use crate::engine::ids::{RequestId, ThreadId, TurnId};
 use crate::engine::output::OutputSink;
 use crate::engine::providers::acp::{AcpAdapter, AcpSession};
@@ -1782,8 +1782,7 @@ pub fn open(spec: &HostedSpec, hooks: Hooks) -> Arc<dyn Driver> {
             })
         }
         EngineKind::MUSE => {
-            let mut adapter =
-                MuseAdapter::new(spawner, gate).with_writable(spec.writable.clone());
+            let mut adapter = MuseAdapter::new(spawner, gate).with_writable(spec.writable.clone());
             if let Some(observer) = observer {
                 adapter = adapter.with_observer(observer);
             }

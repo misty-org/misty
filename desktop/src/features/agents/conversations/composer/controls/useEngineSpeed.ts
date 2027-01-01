@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import type { ModelPickerSpeed } from "@misty-ui/desktop";
-import { invoke } from "@/native/invoke";
+import { invoke } from "@api/native/invoke";
 import {
   fastSpeed,
   runsFast,
   withSpeed,
   type EngineModel,
   type EngineSpeedSettings,
-} from "@misty/work/engines/engineModels";
+} from "@misty/agent-kit/engines/engineModels";
 
 /** The model's faster speed, which is a setting of this computer's own agents. */
 export function useEngineSpeed(

@@ -1,8 +1,13 @@
-use misty_core::project::run_snapshots::Record;
+use misty_core::project::run_snapshots::{begin_record, Record};
+use misty_core::storage::store::Store;
 use serde_json::json;
 
 use super::*;
 use crate::agents::run_control::step_pictures::tests::Fixture;
+
+fn store_of(fixture: &Fixture) -> Store {
+    fixture.app.state::<MistyRuntime>().environment.store()
+}
 
 fn folder_with(text: &str) -> tempfile::TempDir {
     let folder = tempfile::tempdir().unwrap();
@@ -78,15 +83,10 @@ fn a_turn_without_a_first_snapshot_is_never_finished() {
 }
 
 #[test]
-fn a_snapshot_needs_misty_running() {
-    let bare = Fixture::bare();
+fn a_snapshot_is_kept_in_misty_s_own_data() {
     let folder = folder_with("one");
-    assert_eq!(
-        snapshot_of(bare.app.handle(), folder.path()).unwrap_err(),
-        "Misty isn't ready yet."
-    );
     let fixture = Fixture::new();
-    let (root, id) = snapshot_of(fixture.app.handle(), folder.path()).unwrap();
+    let (root, id) = snapshot_of(&store_of(&fixture), folder.path()).unwrap();
     assert!(root.ends_with("turn-snapshots"));
     assert!(snapshot_repository(&root, folder.path())
         .unwrap()
@@ -97,17 +97,17 @@ fn a_snapshot_needs_misty_running() {
 #[tokio::test]
 async fn only_a_chats_run_with_a_folder_that_may_write_is_snapshotted() {
     let fixture = Fixture::new();
-    let app = fixture.handle();
-    let root = root(&app).unwrap();
+    let store = store_of(&fixture);
+    let root = root(&store_of(&fixture)).unwrap();
     before_run(
-        &app,
+        &store,
         "sub-run",
         &json!({ "account": "me", "conversation_id": "c", "parent_run_id": "top" }),
     )
     .await;
-    before_run(&app, "no-chat", &json!({ "account": "me" })).await;
+    before_run(&store, "no-chat", &json!({ "account": "me" })).await;
     before_run(
-        &app,
+        &store,
         "no-folder",
         &json!({ "account": "me", "conversation_id": "c" }),
     )
@@ -115,20 +115,13 @@ async fn only_a_chats_run_with_a_folder_that_may_write_is_snapshotted() {
     for run in ["sub-run", "no-chat", "no-folder"] {
         assert!(snapshots::read_record(&root, run).is_none(), "{run}");
     }
-    let bare = Fixture::bare();
-    before_run(
-        &bare.handle(),
-        "not-ready",
-        &json!({ "account": "me", "conversation_id": "c" }),
-    )
-    .await;
 }
 
 #[test]
 fn only_a_finished_run_takes_its_last_snapshot() {
     let fixture = Fixture::new();
     let app = fixture.handle();
-    let root = root(&app).unwrap();
+    let root = root(&store_of(&fixture)).unwrap();
     let folder = folder_with("one");
     begin_record(
         &root,

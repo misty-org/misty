@@ -2,8 +2,8 @@ import { Textarea } from "@misty-ui/desktop";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { reviewInterval, useReviewRefresh } from "./reviewPreferences";
-import { sourceControlValues } from "@/features/settings/sourceControl";
-import { sourcePrompt } from "@misty/work/git/sourceDrafts";
+import { sourceControlValues } from "@features/settings/sourceControl";
+import { sourcePrompt } from "@misty/core/git/sourceDrafts";
 
 afterEach(() => {
   cleanup();

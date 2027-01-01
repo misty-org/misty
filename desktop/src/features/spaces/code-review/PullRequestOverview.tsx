@@ -44,10 +44,10 @@ import {
   pullRequestMoves,
   relativeTime,
   reviewBadge,
-} from "@misty/work/git/forgeWords";
-import type { ForgePullRequest } from "@/features/agents/projectRepository";
-import type { PullRequestBlockerThread } from "@misty/work/git/prBlockers";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+} from "@misty/core/git/forgeWords";
+import type { ForgePullRequest } from "@features/agents/projectRepository";
+import type { PullRequestBlockerThread } from "@misty/core/git/prBlockers";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 import { ForgeLabelBadge, ForgeUserAvatar } from "./ForgeVisuals";
 import {
   PullRequestActivitySection,

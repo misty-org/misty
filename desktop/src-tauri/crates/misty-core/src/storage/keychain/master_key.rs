@@ -29,6 +29,26 @@ pub(crate) fn get() -> io::Result<Key> {
     Ok(key)
 }
 
+/// The key of the program that keeps its data in `folder`. It is never made here.
+#[cfg(debug_assertions)]
+pub(crate) fn kept_in(folder: &std::path::Path) -> io::Result<Key> {
+    let text = Zeroizing::new(std::fs::read_to_string(folder.join("dev-master.key"))?);
+    decode(&Zeroizing::new(
+        hex::decode(text.trim()).map_err(io::Error::other)?,
+    ))
+}
+
+#[cfg(all(unix, not(any(debug_assertions, target_vendor = "apple"))))]
+pub(crate) fn kept_in(folder: &std::path::Path) -> io::Result<Key> {
+    key_file::load(&folder.join("key"))
+}
+
+/// The system's keychain has one key for all of Misty's programs.
+#[cfg(all(not(debug_assertions), any(target_vendor = "apple", windows)))]
+pub(crate) fn kept_in(_folder: &std::path::Path) -> io::Result<Key> {
+    get()
+}
+
 fn random_key() -> io::Result<Key> {
     use chacha20poly1305::aead::{rand_core::RngCore, OsRng};
     let mut bytes = Zeroizing::new([0u8; 32]);

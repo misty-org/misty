@@ -1,4 +1,4 @@
-import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 
 const lastWorkspace = createDeviceSettingMap<string>({
   scope: "misty.work-draft.last-workspace.v1",

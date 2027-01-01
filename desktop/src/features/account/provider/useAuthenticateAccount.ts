@@ -1,6 +1,6 @@
-import { routes } from "@/shell";
-import { flushWorkspaceRecovery } from "@/features/app-windows";
-import { useNativeSessionStore } from "@/features/account/native-session";
+import { routes } from "@app/shell";
+import { flushWorkspaceRecovery } from "@app/windows";
+import { useNativeSessionStore } from "@features/account/native-session";
 import {
   adoptAccountWorkspace,
   liveWorkspace,
@@ -9,7 +9,7 @@ import {
   removeAccountWorkspace,
   restoreAccountWorkspace,
   saveAccountWorkspace,
-} from "@/features/app-windows";
+} from "@app/windows";
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -18,19 +18,19 @@ import {
   isInvalidAccountSessionError,
   resetAccountScopedState,
   type AuthUser,
-} from "@/features/account/sessions/authSession";
-import { tryRestoreSavedSession } from "@/features/account/sessions/sessionRecovery";
+} from "@features/account/sessions/authSession";
+import { tryRestoreSavedSession } from "@features/account/sessions/sessionRecovery";
 import {
   confirmThisDevice,
   DeviceNotConfirmedError,
-} from "@/features/account/devices/confirmThisDevice";
-import { accountFetchMe, accountLogout } from "@/features/account/sessions/useAccountStore";
+} from "@features/account/devices/confirmThisDevice";
+import { accountFetchMe, accountLogout } from "@features/account/sessions/useAccountStore";
 import {
   clearAccountAuthToken,
   listSavedAccountSessions,
   updateSavedAccountSession,
-} from "@/features/account/sessions/useAuthTokenStore";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
+} from "@features/account/sessions/useAuthTokenStore";
+import { useUserStore } from "@features/account/sessions/useUserStore";
 import type { AccountOperation, AccountStateSetters } from "./providerTypes";
 
 export function useAuthenticateAccount(

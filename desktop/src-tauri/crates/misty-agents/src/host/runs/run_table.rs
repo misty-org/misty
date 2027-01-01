@@ -10,6 +10,19 @@ use crate::host::runs::journal::{Journal, Meta};
 
 const API_SOCKET_ENV: &str = "MISTY_HOST_API";
 const API_TOKEN_ENV: &str = "MISTY_HOST_TOKEN";
+/// Where the app's own `misty` is. Only agents that use Misty through it get this.
+pub(crate) const APP_COMMAND_ENV: &str = "MISTY_APP_COMMAND";
+/// Carries the chat's token for Misty's tools to where its program is started. The program itself never gets it.
+pub(crate) const TOOLS_ENV: &str = "MISTY_TOOLS";
+
+const SHELL_FILE: &str = "agent-shell.sh";
+/// The person's own file of that kind, which still counts.
+pub(crate) const THEIR_SHELL_FILE_ENV: &str = "MISTY_THEIR_ENV_FILE";
+/// A person's shell start-up files can put another `misty` first. In an agent's chat this one is meant.
+#[cfg(unix)]
+const SHELL_TEXT: &str = r#"if [ -n "$MISTY_THEIR_ENV_FILE" ] && [ -f "$MISTY_THEIR_ENV_FILE" ]; then . "$MISTY_THEIR_ENV_FILE"; fi
+if [ -n "$MISTY_APP_COMMAND" ]; then export PATH="${MISTY_APP_COMMAND%/*}:$PATH"; fi
+"#;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Scope {
@@ -19,6 +32,9 @@ pub(crate) struct Scope {
     pub grants: Vec<(std::path::PathBuf, bool)>,
     #[serde(default)]
     pub is_bot: bool,
+    /// The chat's token for Misty's tools, when its agent uses them through the `misty` command.
+    #[serde(default)]
+    pub tools: String,
 }
 
 pub(crate) trait RunEnded: Send + Sync {
@@ -89,14 +105,26 @@ impl Runs {
         lock(&self.tokens).get(token).cloned()
     }
 
+    /// Whether agents here can use the `misty` command.
+    pub(crate) fn has_command(&self) -> bool {
+        self.bin.is_some()
+    }
+
+    /// The file Claude Code reads before each command.
+    pub(crate) fn shell_file(&self) -> Option<PathBuf> {
+        let file = self.bin.as_ref()?.parent()?.join(SHELL_FILE);
+        file.is_file().then_some(file)
+    }
+
     pub(crate) fn api_env(
         &self,
         run_id: &str,
         account: &str,
         grants: &[(std::path::PathBuf, bool)],
         path: Option<&str>,
+        tools: &str,
     ) -> Vec<(String, String)> {
-        self.api_env_with_kind(run_id, account, grants, path, false)
+        self.api_env_with_kind(run_id, account, grants, path, false, tools)
     }
 
     pub(crate) fn api_env_for_bot(
@@ -106,7 +134,7 @@ impl Runs {
         grants: &[(std::path::PathBuf, bool)],
         path: Option<&str>,
     ) -> Vec<(String, String)> {
-        self.api_env_with_kind(run_id, account, grants, path, true)
+        self.api_env_with_kind(run_id, account, grants, path, true, "")
     }
 
     fn api_env_with_kind(
@@ -116,6 +144,7 @@ impl Runs {
         grants: &[(std::path::PathBuf, bool)],
         path: Option<&str>,
         is_bot: bool,
+        tools: &str,
     ) -> Vec<(String, String)> {
         let token = {
             let mut tokens = lock(&self.tokens);
@@ -132,6 +161,7 @@ impl Runs {
                         run_id: run_id.to_owned(),
                         grants: grants.to_vec(),
                         is_bot,
+                        tools: tools.to_owned(),
                     },
                 );
                 token
@@ -144,6 +174,11 @@ impl Runs {
             ),
             (API_TOKEN_ENV.to_owned(), token),
         ];
+        if let Some(bin) = self.bin.as_ref().filter(|_| !tools.is_empty()) {
+            let name = if cfg!(windows) { "misty.exe" } else { "misty" };
+            let command = bin.join(name).to_string_lossy().into_owned();
+            env.push((APP_COMMAND_ENV.to_owned(), command));
+        }
         if let Some(bin) = &self.bin {
             let separator = if cfg!(windows) { ";" } else { ":" };
             let bin = bin.to_string_lossy();
@@ -244,6 +279,7 @@ pub(crate) fn prepare_bin(dir: &std::path::Path, program: &std::path::Path) -> O
         if !link(program, &bin.join("misty")) {
             return None;
         }
+        let _ = std::fs::write(dir.join(SHELL_FILE), SHELL_TEXT);
     }
     #[cfg(windows)]
     {

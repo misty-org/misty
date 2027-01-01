@@ -1,5 +1,5 @@
-import { useSidePanel } from "@/features/agents/context-panel/sidePanelStore";
-import { useChatFolders } from "@/features/agents/shared-folders/chatFolder";
+import { useSidePanel } from "@features/agents/context-panel/sidePanelStore";
+import { useChatFolders } from "@features/agents/shared-folders/chatFolder";
 import { useFileIndex, type IndexEntry } from "./fileIndex";
 import { joinPath, useFilesStore } from "./filesStore";
 

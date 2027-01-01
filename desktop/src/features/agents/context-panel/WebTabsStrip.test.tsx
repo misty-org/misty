@@ -7,18 +7,18 @@ import {
   openBrowserFor,
   updateGroup,
   useBrowserTabs,
-} from "@/features/browser/place/browserTabs";
-import { useBrowserSearch } from "@/features/browser/place/browserActions";
+} from "@features/browser/place/browserTabs";
+import { useBrowserSearch } from "@features/browser/place/browserActions";
 import {
   addBrowserTab,
   resetAgentBrowser,
   setBrowserExpanded,
-} from "@/features/agents/agent-browser/agentBrowserStore";
-import { moveWebTab } from "@/features/browser/WebTabs";
+} from "@features/agents/agent-browser/agentBrowserStore";
+import { moveWebTab } from "@features/browser/WebTabs";
 import { ChatSidePanelHeader } from "./ChatSidePanel";
 import { useSidePanel } from "./sidePanelStore";
 
-vi.mock("@/shared/platform/os", async (original) => ({
+vi.mock("@shared/platform/os", async (original) => ({
   ...(await original<object>()),
   browserAvailable: () => true,
 }));
@@ -27,7 +27,7 @@ vi.mock("./chatActivityApi", () => ({
   useChatChanges: () => ({ data: [] }),
   useChangeTotals: () => ({ files: 0 }),
 }));
-vi.mock("@/features/app-windows", async (original) => ({
+vi.mock("@app/windows", async (original) => ({
   ...(await original<object>()),
   useWorkspaceViewId: () => "work",
 }));

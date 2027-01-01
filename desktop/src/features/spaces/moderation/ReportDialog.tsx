@@ -13,8 +13,8 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { reportReasonChoices, type ReportReason } from "@misty/work/spaces/moderationApi";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { reportReasonChoices, type ReportReason } from "@misty/live/spaces/moderationApi";
+import { spacesAPI } from "@features/spaces/api/api";
 
 export function ReportDialog({
   spaceId,

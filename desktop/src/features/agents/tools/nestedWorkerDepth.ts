@@ -5,7 +5,7 @@ import { loadRunEntry, type RunEntry } from "./runContexts";
 import {
   ROOT_DISPATCH_DEPTH,
   resolveNestedWorkerMaxDepth,
-} from "@/features/agents/runs/local-run/workerLimits";
+} from "@features/agents/runs/local-run/workerLimits";
 
 export function nestedWorkerDepthExceededMessage(childDepth: number, maxDepth: number) {
   return (

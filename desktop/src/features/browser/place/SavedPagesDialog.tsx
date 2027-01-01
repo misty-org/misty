@@ -19,8 +19,8 @@ import {
   SearchField,
   useConfirmDelete,
 } from "@misty-ui/desktop";
-import { dayName, dayOf } from "@misty/work/time/days";
-import { pageLabel } from "@/features/browser/webviews/pageLabel";
+import { dayName, dayOf } from "@misty/core/time/days";
+import { pageLabel } from "@features/browser/webviews/pageLabel";
 import { openAddress } from "./browserActions";
 import { changeLibrary, useBrowserLibrary, useBrowserTabs, type SavedSite } from "./browserTabs";
 import { SiteMark } from "./SiteMark";

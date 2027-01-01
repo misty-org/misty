@@ -4,10 +4,10 @@ import {
   type MenuIcon,
   type SearchablePickerOption,
 } from "@misty-ui/desktop";
-import { laterChoices } from "@misty/work/tasks/inboxWords";
-import { statusChoiceChange, statusChoiceValue } from "@misty/work/tasks/taskColumns";
-import { labelChoices } from "@misty/work/tasks/taskLabels";
-import type { SpaceTask, TaskChange, TaskPriority } from "@misty/work/tasks/taskTypes";
+import { laterChoices } from "@misty/core/tasks/inboxWords";
+import { statusChoiceChange, statusChoiceValue } from "@misty/core/tasks/taskColumns";
+import { labelChoices } from "@misty/core/tasks/taskLabels";
+import type { SpaceTask, TaskChange, TaskPriority } from "@misty/core/tasks/taskTypes";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
 import {
   assigneeOptions,

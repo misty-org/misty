@@ -1,4 +1,4 @@
-import { invoke } from "@/shared/platform/nativeInvoke";
+import { invoke } from "@shared/platform/nativeInvoke";
 
 export interface FilePickOptions {
   title?: string;

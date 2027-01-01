@@ -2,11 +2,11 @@ import {
   accountLimitMessages,
   useAccountNotSetUp,
   useAccountSuspension,
-} from "@/api/client/accountLimits";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+} from "@api/client/accountLimits";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 import { useNotice } from "@misty-ui/desktop";
 import { useEffect } from "react";
-import { useAuth } from "@/features/account/sessions/authState";
+import { useAuth } from "@features/account/sessions/authState";
 
 const keptAccounts = 200;
 

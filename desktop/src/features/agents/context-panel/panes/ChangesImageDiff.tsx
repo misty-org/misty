@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import type { ChatFileChange } from "@/features/agents/context-panel/chatActivityApi";
-import { filesAPI } from "@/features/agents/context-panel/files/filesApi";
-import { ImageDiffView } from "@/features/file-access";
+import type { ChatFileChange } from "@features/agents/context-panel/chatActivityApi";
+import { filesAPI } from "@features/agents/context-panel/files/filesApi";
+import { ImageDiffView } from "@features/files/access";
 
 /** An image the chat changed, before and after. */
 export function ChangesImageDiff({ file }: { file: ChatFileChange }) {

@@ -1,9 +1,9 @@
 import { useNotice } from "@misty-ui/desktop";
 import { useEffect, useState, type ReactNode } from "react";
-import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
-import { type AiUserSettings } from "@/features/agents/runs/invocations/aiSettingsTypes";
-import { DesktopSettingsRow } from "@/features/settings";
-import { TextAreaControl } from "@/features/settings/SettingsControls";
+import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
+import { type AiUserSettings } from "@features/agents/runs/invocations/aiSettingsTypes";
+import { DesktopSettingsRow } from "@features/settings";
+import { TextAreaControl } from "@features/settings/SettingsControls";
 
 export function AgentSitesSection(props: { children?: ReactNode }) {
   const [settings, setSettings] = useState<AiUserSettings | null>(null);

@@ -1,0 +1,669 @@
+// SPDX-License-Identifier: Apache-2.0
+
+use super::*;
+
+use crate::docs::model::IdGenerator;
+use crate::docs::model::NodeId;
+use crate::docs::model::v1::{
+    BlockNode, CommentId, CommentRangeEnd, CommentRangeStart, Definitions, DocumentProtection,
+    DocumentProtectionEdit, InlineNode, Paragraph, ParagraphProperties, Revision, RevisionKind,
+    Run, RunProperties,
+};
+
+use crate::docs::edit::protection::{
+    ProtectionRefusal, exempt_from_protection, refuse_if_protected,
+};
+use crate::docs::edit::{Pos, Range, ReviewParagraphState};
+
+fn n(counter: u64) -> NodeId {
+    NodeId::from_parts(7, counter).expect("a node id")
+}
+
+fn run(id: u64, text: &str) -> InlineNode {
+    InlineNode::Run(Run {
+        id: n(id),
+        properties: RunProperties::default().into(),
+        text: text.to_owned(),
+    })
+}
+
+fn document(protection: Option<DocumentProtectionEdit>) -> Document {
+    let mut ids = IdGenerator::new(1);
+    let document_id = ids.next_id().expect("an id");
+    let mut definitions = Definitions::default();
+    definitions.settings.document_protection = protection.map(|edit| DocumentProtection {
+        edit,
+        enforcement: true,
+        formatting: false,
+        password: None,
+    });
+    Document::new(
+        document_id,
+        vec![BlockNode::Paragraph(Paragraph {
+            id: n(10),
+            properties: ParagraphProperties::default().into(),
+            inlines: vec![run(11, "abcdefgh")],
+        })],
+        definitions,
+    )
+    .expect("a valid document")
+}
+
+fn typing() -> Operation {
+    Operation::InsertText {
+        at: Pos::new(n(10), 0),
+        text: "x".to_owned(),
+    }
+}
+
+fn deleting() -> Operation {
+    Operation::DeleteText {
+        range: Range {
+            start: Pos::new(n(10), 0),
+            end: Pos::new(n(10), 1),
+        },
+    }
+}
+
+fn review(inlines: Vec<InlineNode>) -> Operation {
+    Operation::UpdateReviewState {
+        paragraphs: vec![ReviewParagraphState {
+            node: n(10),
+            inlines,
+        }],
+        comments: None,
+    }
+}
+
+fn lift() -> Operation {
+    Operation::SetDocumentProtection { protection: None }
+}
+
+fn impose(edit: DocumentProtectionEdit) -> Operation {
+    Operation::SetDocumentProtection {
+        protection: Some(DocumentProtection {
+            edit,
+            enforcement: true,
+            formatting: false,
+            password: None,
+        }),
+    }
+}
+
+fn anchored_comment() -> Operation {
+    review(vec![
+        InlineNode::CommentRangeStart(CommentRangeStart {
+            id: n(20),
+            comment: CommentId::new(n(21)),
+        }),
+        run(11, "abcdefgh"),
+        InlineNode::CommentRangeEnd(CommentRangeEnd {
+            id: n(22),
+            comment: CommentId::new(n(21)),
+        }),
+    ])
+}
+
+fn document_holding_a_suggestion() -> Document {
+    let mut document = document(None);
+    if let Some(BlockNode::Paragraph(paragraph)) = document.body_mut().first_mut() {
+        paragraph.inlines = vec![
+            run(11, "abcdefgh"),
+            InlineNode::Revision(Box::new(Revision {
+                id: n(30),
+                kind: RevisionKind::Insertion,
+                author: Some("Reviewer".to_owned()),
+                date: None,
+                revision_id: None,
+                editor_group: None,
+                inlines: vec![run(31, "!")],
+            })),
+        ];
+    }
+    document
+}
+
+fn accept_the_suggestion() -> Operation {
+    review(vec![run(11, "abcdefgh"), run(31, "!")])
+}
+
+fn reject_the_suggestion() -> Operation {
+    review(vec![run(11, "abcdefgh")])
+}
+
+fn tracked_suggestion() -> Operation {
+    review(vec![
+        run(11, "abcdefgh"),
+        InlineNode::Revision(Box::new(Revision {
+            id: n(30),
+            kind: RevisionKind::Insertion,
+            author: Some("Reviewer".to_owned()),
+            date: None,
+            revision_id: None,
+            editor_group: None,
+            inlines: vec![run(31, "!")],
+        })),
+    ])
+}
+
+fn untracked_typing_in_the_review_vehicle() -> Operation {
+    review(vec![run(11, "abcdefgh!")])
+}
+
+#[test]
+fn a_room_s_guest_cannot_lift_a_restriction_and_a_local_reader_still_can() {
+    let document = document(Some(DocumentProtectionEdit::ReadOnly));
+    for op in [lift(), impose(DocumentProtectionEdit::Comments)] {
+        assert!(
+            refuse_if_not_permitted(
+                Some(&document),
+                std::slice::from_ref(&op),
+                Capabilities::local()
+            )
+            .is_ok(),
+            "a local reader must still be able to change their own document's protection"
+        );
+        assert!(
+            exempt_from_protection(&op, Capabilities::local()),
+            "and the exemption must still fire for them"
+        );
+        assert_eq!(
+            refuse_if_protected(&document, std::slice::from_ref(&op), Capabilities::local()),
+            Ok(())
+        );
+
+        for (role, capabilities) in [
+            ("a read-only guest", Capabilities::viewer()),
+            ("a commenter", Capabilities::commenter()),
+            ("a suggester", Capabilities::suggester()),
+            (
+                "an editor without the protection right",
+                Capabilities::editor(),
+            ),
+        ] {
+            assert_eq!(
+                refuse_if_not_permitted(Some(&document), std::slice::from_ref(&op), capabilities),
+                Err(AccessRefusal::NoProtectionChange),
+                "{role} was allowed to change the document's restriction"
+            );
+            assert!(
+                !exempt_from_protection(&op, capabilities),
+                "{role} is exempt from the restriction, so the two checks can be reordered \
+                 into a hole"
+            );
+            assert_eq!(
+                refuse_if_protected(&document, std::slice::from_ref(&op), capabilities),
+                Err(ProtectionRefusal::ReadOnly),
+                "{role}'s protection change got past the document's own policy as well"
+            );
+        }
+
+        assert!(
+            refuse_if_not_permitted(
+                Some(&document),
+                std::slice::from_ref(&op),
+                Capabilities::owner()
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            refuse_if_protected(&document, std::slice::from_ref(&op), Capabilities::owner()),
+            Ok(())
+        );
+    }
+}
+
+#[test]
+fn a_read_only_participant_is_refused_on_an_unprotected_document() {
+    let document = document(None);
+    assert!(
+        document
+            .definitions()
+            .settings
+            .document_protection
+            .is_none(),
+        "the condition this guard needs is an UNPROTECTED document: the whole point is that the \
+         participant is refused anyway"
+    );
+    for op in [typing(), deleting(), anchored_comment()] {
+        assert_eq!(
+            refuse_if_protected(&document, std::slice::from_ref(&op), Capabilities::viewer()),
+            Ok(()),
+            "the document's own policy must allow {op:?}, or this guard measures the wrong thing"
+        );
+        assert_eq!(
+            refuse_if_not_permitted(
+                Some(&document),
+                std::slice::from_ref(&op),
+                Capabilities::viewer()
+            ),
+            Err(AccessRefusal::ReadOnly),
+            "a read-only participant was allowed to send {op:?}"
+        );
+        assert!(
+            refuse_if_not_permitted(
+                Some(&document),
+                std::slice::from_ref(&op),
+                Capabilities::editor()
+            )
+            .is_ok(),
+            "an editor must still be allowed {op:?}"
+        );
+    }
+}
+
+#[test]
+fn comment_suggest_and_type_travel_as_one_operation_and_are_told_apart_exactly() {
+    let document = document(None);
+    let cases = [
+        ("a comment anchor", anchored_comment()),
+        ("a tracked suggestion", tracked_suggestion()),
+        ("untracked typing", untracked_typing_in_the_review_vehicle()),
+    ];
+    let expected = [
+        (Capabilities::viewer(), [false, false, false]),
+        (Capabilities::commenter(), [true, false, false]),
+        (Capabilities::suggester(), [true, true, false]),
+        (Capabilities::reviewer(), [true, false, false]),
+        (Capabilities::editor(), [true, true, true]),
+    ];
+    for (capabilities, allowed) in expected {
+        for ((what, op), should_allow) in cases.iter().zip(allowed) {
+            let answer =
+                refuse_if_not_permitted(Some(&document), std::slice::from_ref(op), capabilities);
+            assert_eq!(
+                answer.is_ok(),
+                should_allow,
+                "{capabilities:?} and {what}: expected allowed={should_allow}, got {answer:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_reviewer_decides_what_it_did_not_author_and_a_suggester_does_not() {
+    let document = document_holding_a_suggestion();
+    let cases = [
+        ("accepting it", accept_the_suggestion()),
+        ("rejecting it", reject_the_suggestion()),
+    ];
+    let expected = [
+        (Capabilities::viewer(), [false, false]),
+        (Capabilities::commenter(), [false, false]),
+        (Capabilities::suggester(), [false, false]),
+        (Capabilities::reviewer(), [true, true]),
+        (Capabilities::editor(), [true, true]),
+    ];
+    for (capabilities, allowed) in expected {
+        for ((what, op), should_allow) in cases.iter().zip(allowed) {
+            let answer =
+                refuse_if_not_permitted(Some(&document), std::slice::from_ref(op), capabilities);
+            assert_eq!(
+                answer.is_ok(),
+                should_allow,
+                "{capabilities:?} and {what}: expected allowed={should_allow}, got {answer:?}"
+            );
+        }
+    }
+
+    assert_eq!(
+        refuse_if_not_permitted(
+            Some(&document),
+            &[review(vec![
+                run(11, "abcdefgh"),
+                InlineNode::Revision(Box::new(Revision {
+                    id: n(30),
+                    kind: RevisionKind::Insertion,
+                    author: Some("Reviewer".to_owned()),
+                    date: None,
+                    revision_id: None,
+                    editor_group: None,
+                    inlines: vec![run(31, "!")],
+                })),
+                InlineNode::Revision(Box::new(Revision {
+                    id: n(40),
+                    kind: RevisionKind::Insertion,
+                    author: Some("Someone else".to_owned()),
+                    date: None,
+                    revision_id: None,
+                    editor_group: None,
+                    inlines: vec![run(41, "?")],
+                })),
+            ])],
+            Capabilities::reviewer()
+        ),
+        Err(AccessRefusal::ReviewOnly),
+        "a reviewer authored a tracked change of its own: the class is `accept/reject and \
+         moderate comments`, and a preset that granted the wider right silently is how this \
+         capability spent its first increment"
+    );
+
+    assert_eq!(
+        refuse_if_not_permitted(
+            Some(&document),
+            &[untracked_typing_in_the_review_vehicle()],
+            Capabilities::reviewer()
+        ),
+        Err(AccessRefusal::ReviewOnly)
+    );
+}
+
+#[test]
+fn the_review_only_refusal_is_reachable() {
+    let bare_reviewer = Capabilities::viewer().with_review();
+    assert!(bare_reviewer.may_review());
+    assert!(
+        !bare_reviewer.may_comment() && !bare_reviewer.may_suggest() && !bare_reviewer.may_edit(),
+        "the point of this grant is that `review` is the ONLY thing it holds, or the refusal \
+         below could be charged to another class"
+    );
+    assert!(
+        bare_reviewer.may_write(),
+        "`review` must count as a write at the relay, which holds no document and can only ask \
+         whether this participant changes the document at all"
+    );
+    let document = document(None);
+    for op in [typing(), deleting()] {
+        assert_eq!(
+            refuse_if_not_permitted(Some(&document), std::slice::from_ref(&op), bare_reviewer),
+            Err(AccessRefusal::ReviewOnly),
+            "{op:?} from a review-only participant must be refused AS review-only"
+        );
+    }
+    assert_eq!(
+        refuse_if_not_permitted(Some(&document), &[typing()], Capabilities::reviewer()),
+        Err(AccessRefusal::ReviewOnly),
+        "a reviewer was told they may only comment, which names the narrower of the two rights \
+         they hold"
+    );
+    assert_eq!(
+        refuse_if_not_permitted(
+            Some(&document),
+            &[typing()],
+            Capabilities::suggester().with_review()
+        ),
+        Err(AccessRefusal::SuggestionsOnly)
+    );
+}
+
+#[test]
+fn the_relay_s_document_free_answer_never_refuses_what_a_replica_allows() {
+    let document = document(None);
+    let candidates = [
+        typing(),
+        deleting(),
+        lift(),
+        impose(DocumentProtectionEdit::ReadOnly),
+        anchored_comment(),
+        tracked_suggestion(),
+        untracked_typing_in_the_review_vehicle(),
+        accept_the_suggestion(),
+        reject_the_suggestion(),
+    ];
+    let holding_a_suggestion = document_holding_a_suggestion();
+    for capabilities in [
+        Capabilities::viewer(),
+        Capabilities::commenter(),
+        Capabilities::suggester(),
+        Capabilities::reviewer(),
+        Capabilities::editor(),
+        Capabilities::owner(),
+    ] {
+        for op in &candidates {
+            for replica_document in [&document, &holding_a_suggestion] {
+                let replica = refuse_if_not_permitted(
+                    Some(replica_document),
+                    std::slice::from_ref(op),
+                    capabilities,
+                );
+                let relay = refuse_if_not_permitted(None, std::slice::from_ref(op), capabilities);
+                if replica.is_ok() {
+                    assert!(
+                        relay.is_ok(),
+                        "the relay refused {op:?} for {capabilities:?} while a replica allows \
+                         it: the weaker answer is not weaker"
+                    );
+                }
+            }
+            let replica =
+                refuse_if_not_permitted(Some(&document), std::slice::from_ref(op), capabilities);
+            let relay = refuse_if_not_permitted(None, std::slice::from_ref(op), capabilities);
+            if replica.is_ok() {
+                assert!(
+                    relay.is_ok(),
+                    "the relay refused {op:?} for {capabilities:?} while a replica allows it: the \
+                     weaker answer is not weaker"
+                );
+            }
+        }
+    }
+
+    let sneaky = untracked_typing_in_the_review_vehicle();
+    assert!(
+        refuse_if_not_permitted(
+            None,
+            std::slice::from_ref(&sneaky),
+            Capabilities::commenter()
+        )
+        .is_ok(),
+        "the relay cannot tell typing from commenting without a document, and this guard is \
+         worthless if the two answers never differ"
+    );
+    assert!(
+        refuse_if_not_permitted(
+            Some(&document),
+            std::slice::from_ref(&sneaky),
+            Capabilities::commenter()
+        )
+        .is_err(),
+        "a replica can, which is the asymmetry the property is about"
+    );
+    for op in &candidates {
+        assert!(
+            refuse_if_not_permitted(None, std::slice::from_ref(op), Capabilities::viewer())
+                .is_err(),
+            "the relay must refuse {op:?} from a read-only participant with no document in hand"
+        );
+    }
+}
+
+#[test]
+fn a_batch_is_judged_on_its_worst_operation() {
+    let document = document(None);
+    let permitted = anchored_comment();
+    assert!(
+        refuse_if_not_permitted(
+            Some(&document),
+            std::slice::from_ref(&permitted),
+            Capabilities::commenter()
+        )
+        .is_ok(),
+        "the permitted operation alone must be permitted, or the batch guard proves nothing"
+    );
+    for batch in [
+        vec![permitted.clone(), typing()],
+        vec![typing(), permitted.clone()],
+    ] {
+        assert_eq!(
+            refuse_if_not_permitted(Some(&document), &batch, Capabilities::commenter()),
+            Err(AccessRefusal::CommentsOnly),
+            "a batch smuggled a keystroke past a commenter's grant"
+        );
+    }
+}
+
+#[test]
+fn a_capability_a_peer_does_not_understand_is_not_granted() {
+    let unknown: Capabilities =
+        serde_json::from_str(r#"{"comment":true,"restructureEverything":true,"review":true}"#)
+            .expect(
+                "an unknown capability must be ignored, not refused: an old peer has to be \
+                     able to read a newer grant at all",
+            );
+    assert!(unknown.may_comment());
+    assert!(!unknown.may_suggest());
+    assert!(!unknown.may_edit());
+    assert!(!unknown.may_manage_protection());
+
+    let absent: Capabilities = serde_json::from_str("{}").expect("every field defaults");
+    assert_eq!(absent, Capabilities::viewer());
+    assert!(!absent.may_write());
+
+    let granted = Capabilities::suggester().with_manage_protection();
+    let encoded = serde_json::to_string(&granted).expect("serialisable");
+    assert_eq!(
+        serde_json::from_str::<Capabilities>(&encoded).expect("decodable"),
+        granted
+    );
+}
+
+#[test]
+fn the_document_s_policy_and_the_participant_s_grant_are_enforced_independently() {
+    let unprotected = document(None);
+    let protected = document(Some(DocumentProtectionEdit::ReadOnly));
+    let ops = [typing()];
+
+    assert!(refuse_if_not_permitted(Some(&unprotected), &ops, Capabilities::editor()).is_ok());
+    assert_eq!(
+        refuse_if_protected(&unprotected, &ops, Capabilities::editor()),
+        Ok(())
+    );
+
+    assert!(refuse_if_not_permitted(Some(&unprotected), &ops, Capabilities::viewer()).is_err());
+    assert_eq!(
+        refuse_if_protected(&unprotected, &ops, Capabilities::viewer()),
+        Ok(())
+    );
+
+    assert!(refuse_if_not_permitted(Some(&protected), &ops, Capabilities::editor()).is_ok());
+    assert_eq!(
+        refuse_if_protected(&protected, &ops, Capabilities::editor()),
+        Err(ProtectionRefusal::ReadOnly)
+    );
+
+    let grant = refuse_if_not_permitted(Some(&protected), &ops, Capabilities::viewer())
+        .expect_err("a viewer is refused");
+    let policy = refuse_if_protected(&protected, &ops, Capabilities::viewer())
+        .expect_err("a protected document refuses");
+    assert_ne!(
+        grant.reason(),
+        policy.reason(),
+        "a read-only guest and a protected document must not produce the same sentence"
+    );
+    assert!(grant.reason().contains("session."));
+    assert!(policy.reason().contains("document."));
+}
+
+#[test]
+fn every_access_refusal_carries_a_distinct_routed_reason() {
+    let all = [
+        AccessRefusal::ReadOnly,
+        AccessRefusal::CommentsOnly,
+        AccessRefusal::SuggestionsOnly,
+        AccessRefusal::ReviewOnly,
+        AccessRefusal::NoProtectionChange,
+    ];
+    let mut codes = Vec::new();
+    for refusal in all {
+        let reason = refusal.reason();
+        assert!(
+            reason.starts_with(crate::docs::edit::refusal::MARKER),
+            "{refusal:?} is not marked as already explained, so the host replaces it with the \
+             generic sentence: {reason}"
+        );
+        let (_, code) = reason
+            .split_once(crate::docs::edit::refusal::CODE_SEPARATOR)
+            .expect("a routed reason carries its code");
+        assert!(code.starts_with("session."), "{refusal:?} -> {code}");
+        codes.push(code);
+    }
+    codes.sort_unstable();
+    let before = codes.len();
+    codes.dedup();
+    assert_eq!(before, codes.len(), "two refusals share a routing code");
+}
+
+#[test]
+fn managing_access_is_not_permission_to_change_the_document() {
+    let only_access = Capabilities::viewer().with_manage_access();
+    assert!(!only_access.may_write());
+    let document = document(None);
+    let refusal = refuse_if_not_permitted(Some(&document), &[typing()], only_access)
+        .expect_err("a rights manager who was granted no edit may not type");
+    assert_eq!(refusal, AccessRefusal::ReadOnly);
+    assert!(!only_access.may_comment());
+    assert!(!only_access.may_suggest());
+    assert!(!only_access.may_review());
+    assert!(!only_access.may_edit());
+    assert!(!only_access.may_manage_protection());
+}
+
+#[test]
+fn the_review_vehicle_is_not_admitted_by_manage_access_alone() {
+    let vehicle = review(vec![run(11, "abcdefgh")]);
+    let admitted = admitted_by(&vehicle);
+    assert!(
+        !admitted.may_manage_access(),
+        "the review vehicle admits a participant who may only manage access"
+    );
+    let document = document(None);
+    let refusal = refuse_if_not_permitted(
+        Some(&document),
+        &[vehicle],
+        Capabilities::viewer().with_manage_access(),
+    )
+    .expect_err("managing access is not a licence to decide somebody's revision");
+    assert_eq!(refusal, AccessRefusal::ReadOnly);
+}
+
+#[test]
+fn the_rights_dialog_is_for_an_owner_and_an_editor_and_for_nobody_below() {
+    assert!(Capabilities::owner().may_manage_access());
+    assert!(Capabilities::editor().may_manage_access());
+    for below in [
+        Capabilities::viewer(),
+        Capabilities::commenter(),
+        Capabilities::suggester(),
+        Capabilities::reviewer(),
+    ] {
+        assert!(
+            !below.may_manage_access(),
+            "{below:?} would be offered the rights dialog"
+        );
+    }
+    assert!(Capabilities::local().may_manage_access());
+}
+
+#[test]
+fn default_tab_stop_requires_editor_and_obeys_protection() {
+    let ops = [
+        Operation::SetDefaultTabStop {
+            position_twips: 1440,
+        },
+        Operation::RestoreDefaultTabStop {
+            position_twips: None,
+        },
+    ];
+    let d = document(None);
+    for op in &ops {
+        assert!(
+            refuse_if_not_permitted(Some(&d), std::slice::from_ref(op), Capabilities::viewer())
+                .is_err()
+        );
+        assert!(
+            refuse_if_not_permitted(Some(&d), std::slice::from_ref(op), Capabilities::editor())
+                .is_ok()
+        );
+        for restriction in [
+            DocumentProtectionEdit::ReadOnly,
+            DocumentProtectionEdit::Comments,
+            DocumentProtectionEdit::TrackedChanges,
+        ] {
+            let protected = document(Some(restriction));
+            assert!(
+                refuse_if_protected(&protected, std::slice::from_ref(op), Capabilities::editor())
+                    .is_err()
+            );
+        }
+    }
+}

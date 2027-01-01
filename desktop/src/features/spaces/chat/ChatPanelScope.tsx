@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { readAPISessionGeneration } from "@/api/client/session";
+import { readAPISessionGeneration } from "@api/client/session";
 import { ChatPanelContext, createChatSidePanel } from "./chatSidePanelStore";
 
 // The dock and a full tab may show different channels side by side. Opening a

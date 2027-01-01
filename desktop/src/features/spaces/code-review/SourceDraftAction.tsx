@@ -1,17 +1,17 @@
 import { FilePenLine, Footprints } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button, ButtonStack, IconButton, Text, notify } from "@misty-ui/desktop";
-import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflowSkills";
-import type { ForgePullRequest } from "@/features/agents/projectRepository";
-import { useSourceControl } from "@/features/settings/sourceControl";
+import { WORKFLOW_SKILL_MAP } from "@misty/agent-kit/composer/workflowSkills";
+import type { ForgePullRequest } from "@features/agents/projectRepository";
+import { useSourceControl } from "@features/settings/sourceControl";
 import { reviewGuideKey, type useReviewNotebook } from "./useReviewNotebook";
-import { WorkDraftDialog } from "@/features/spaces/tasks/WorkDraftDialog";
+import { WorkDraftDialog } from "@features/spaces/tasks/WorkDraftDialog";
 import {
   canGuide,
   draftTitles,
   noInstructions,
   type DraftContext,
-} from "@misty/work/git/sourceDrafts";
+} from "@misty/core/git/sourceDrafts";
 import { preparedPrompt, useInstructionScope } from "./sourceInstructions";
 
 type DraftProps = {

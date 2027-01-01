@@ -8,10 +8,10 @@ import {
   Textarea,
   type SourceControlToolStatus,
 } from "@misty-ui/desktop";
-import { invoke } from "@/native/invoke";
-import { DesktopSettingsRow as SettingsRow, type SettingsContentProps } from "@/features/settings";
-import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
-import { sourceControlValues } from "@/features/settings/sourceControl";
+import { invoke } from "@api/native/invoke";
+import { DesktopSettingsRow as SettingsRow, type SettingsContentProps } from "@features/settings";
+import { DropdownControl, SwitchControl } from "@features/settings/SettingsControls";
+import { sourceControlValues } from "@features/settings/sourceControl";
 import {
   maxInstructions,
   readInstructions,

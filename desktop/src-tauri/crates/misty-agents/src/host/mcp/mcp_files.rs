@@ -7,7 +7,7 @@ use std::future::Future;
 use std::time::Duration;
 
 use base64::Engine as _;
-use misty_canvas_model::page::Page;
+use misty_office::notes::model::page::Page;
 use reqwest::{Method, StatusCode};
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};

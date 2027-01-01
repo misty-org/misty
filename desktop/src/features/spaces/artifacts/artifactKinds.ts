@@ -16,8 +16,8 @@ import {
   fileTitle,
   formatBytes,
   type FileKind,
-} from "@misty/work/files/fileKinds";
-import { artifactKind, type ArtifactKind } from "@misty/work/files/libraryList";
+} from "@misty/core/files/fileKinds";
+import { artifactKind, type ArtifactKind } from "@misty/core/files/libraryList";
 import type { Artifact } from "./artifactTypes";
 
 export {
@@ -28,7 +28,7 @@ export {
   sortArtifacts,
   type ArtifactKind,
   type ArtifactSortOrder,
-} from "@misty/work/files/libraryList";
+} from "@misty/core/files/libraryList";
 
 export function htmlArtifact(item: Pick<Artifact, "mime" | "name">) {
   return (

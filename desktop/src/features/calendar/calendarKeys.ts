@@ -1,5 +1,5 @@
 import type { DayString } from "@misty-ui/desktop";
-import type { KeyPress } from "@/shared/hooks/useUnfocusedKeys";
+import type { KeyPress } from "@shared/hooks/useUnfocusedKeys";
 import { dayCounts, nextHourSize, stepFrom, type CalendarLook } from "./calendarView";
 
 function typingIn(target: EventTarget | null) {

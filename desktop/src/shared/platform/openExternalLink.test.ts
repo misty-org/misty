@@ -16,7 +16,7 @@ import {
   openExternalLink,
   openSystemExternalLink,
   revealInSystem,
-} from "@/shared/platform/openExternalLink";
+} from "@shared/platform/openExternalLink";
 
 afterEach(() => {
   mocks.openUrl.mockClear();

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { KeyRound, MonitorSmartphone } from "lucide-react";
 import { BrowserAddress, FramedBar, IconButton } from "@misty-ui/desktop";
-import { BrowserNavigationButtons } from "@/features/browser/webviews/BrowserNavigationButtons";
+import { BrowserNavigationButtons } from "@features/browser/webviews/BrowserNavigationButtons";
 import { editAddress } from "./browserActions";
 import { useBrowserDialogs } from "./BrowserDialogs";
 import { BrowserMenu, type BrowserDialog } from "./BrowserMenu";

@@ -7,10 +7,10 @@ const mocks = vi.hoisted(() => ({
   findFiles: vi.fn(async (_folder: string, _query: string): Promise<Found[]> => []),
 }));
 
-vi.mock("@/features/agents/context-panel/projectApi", () => ({
+vi.mock("@features/agents/context-panel/projectApi", () => ({
   projectAPI: { listDir: mocks.listDir },
 }));
-vi.mock("@/features/agents/engines/enginesApi", () => ({ findFiles: mocks.findFiles }));
+vi.mock("@features/agents/engines/enginesApi", () => ({ findFiles: mocks.findFiles }));
 
 const WS = "/Users/me/Work";
 const found = (relative: string): Found => ({ relative, path: `${WS}/${relative}`, isDir: false });

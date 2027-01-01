@@ -6,6 +6,10 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// What every browser step of an agent gets while the person has its page to themselves.
+pub const TAKEN_OVER: &str = "The person has taken over this page. Don't use Misty's \
+browser until they hand it back; carry on with other work or wait.";
+
 /// An agent's run in a thread. Its Space and account tools, and its questions, come from the background
 /// program.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -38,39 +42,6 @@ pub struct AgentRun {
     /// Where the memory its first message starts with came from, as the server says: `spaces` and `private`. Null
     /// when it starts without any.
     pub memory: Value,
-}
-
-/// One tool call, or one check of a call that the app carries out itself.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct AgentCall {
-    pub run_id: String,
-    pub call_id: String,
-    /// `teams.task_create`.
-    pub action: String,
-    pub arguments: Value,
-    /// Text from outside that the run read in the app, such as a website, by the name the owner sees.
-    pub read_outside: Vec<String>,
-}
-
-/// What a run has read so far, for the checks the app makes itself.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct AgentReads {
-    pub private: bool,
-    pub outside: bool,
-    pub sources: Vec<String>,
-}
-
-/// The answer to a call: an MCP tool result. The answer to a check: `allowed`, and why not in the result's text.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct AgentAnswer {
-    pub allowed: bool,
-    /// The owner was asked and said yes to this call.
-    pub approved: bool,
-    pub result: Value,
-    pub reads: AgentReads,
 }
 
 /// A website on a Bot's signed card.

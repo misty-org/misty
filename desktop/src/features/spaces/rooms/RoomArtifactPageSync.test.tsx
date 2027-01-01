@@ -3,16 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getArtifact = vi.hoisted(() => vi.fn());
 
-vi.mock("@/features/app-windows", async (original) => ({
+vi.mock("@app/windows", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   useWorkspaceViewTitle: () => undefined,
 }));
 
-vi.mock("@/shared/lib/workspaceTitlePort", () => ({
+vi.mock("@shared/lib/workspaceTitlePort", () => ({
   useWorkspaceViewTitleSafe: () => undefined,
 }));
 
-vi.mock("@/features/spaces/api/artifacts", () => ({
+vi.mock("@features/spaces/api/artifacts", () => ({
   artifactsAPI: {
     get: getArtifact,
     open: async (wire: unknown) => wire,
@@ -20,15 +20,15 @@ vi.mock("@/features/spaces/api/artifacts", () => ({
   },
 }));
 
-vi.mock("@/features/spaces/docs/DocsEditorView", () => ({
+vi.mock("@features/spaces/docs/DocsEditorView", () => ({
   DocsEditorView: ({ artifact }: { artifact: { name: string } }) => (
     <div data-testid="docs-editor">{artifact.name}</div>
   ),
 }));
 
-import { dispatchArtifactEvent } from "@/features/spaces/artifacts/artifactEvents";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { DocsPage } from "@/features/spaces/docs/DocsPage";
+import { dispatchArtifactEvent } from "@features/spaces/artifacts/artifactEvents";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { DocsPage } from "@features/spaces/docs/DocsPage";
 import { RoomArtifactPage } from "./RoomArtifactPage";
 
 function makeArtifact(id: string, name: string, version = 1) {

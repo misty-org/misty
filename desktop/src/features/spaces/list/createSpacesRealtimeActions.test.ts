@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "@/features/spaces/api/dto/entities";
+import type { Space } from "@features/spaces/api/dto/entities";
 import { resetSpacesAccountState, useSpacesStore } from "./useSpacesStore";
-import { readRealtimeCursor } from "@/features/spaces/api/realtimeCursor";
+import { readRealtimeCursor } from "@features/spaces/api/realtimeCursor";
 import { setViewingPlace } from "./createSpacesRealtimeActions";
 import {
   onRealtimeMessage,
   onRealtimeOpen,
   sendRealtimeMessage,
-} from "@/api/realtime/realtimeExtras";
+} from "@api/realtime/realtimeExtras";
 import { spaceTypingScopeKey } from "./realtimeTypes";
 import { useSpacesConnection } from "./spacesConnection";
 import { spacesResyncEvent } from "./spacesResync";
@@ -20,7 +20,7 @@ const api = vi.hoisted(() => ({
   messages: vi.fn(),
 }));
 
-vi.mock("@/features/spaces/api/api", () => ({
+vi.mock("@features/spaces/api/api", () => ({
   resolveSpacesAPIBase: vi.fn(async () => "https://spaces.test/api/"),
   spaceRequest: vi.fn(),
   SpaceRequestError: class SpaceRequestError extends Error {
@@ -309,7 +309,7 @@ describe("the Spaces realtime connection", () => {
 
   it("shows the error and waits before asking again when the ticket is refused", async () => {
     vi.useFakeTimers();
-    const { SpaceRequestError } = await import("@/features/spaces/api/api");
+    const { SpaceRequestError } = await import("@features/spaces/api/api");
     api.realtimeTicket.mockRejectedValueOnce(new SpaceRequestError("Slow down", 429));
     await useSpacesStore.getState().connectRealtime("me");
     expect(useSpacesStore.getState().error).toBe("Slow down");

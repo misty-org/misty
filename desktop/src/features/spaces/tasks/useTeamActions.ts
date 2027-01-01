@@ -1,5 +1,5 @@
 import { notify } from "@misty-ui/desktop";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import { failed } from "./taskErrors";
 import { tasksAPI } from "./tasksApi";
 import type { TasksPageState } from "./useTasksPageState";

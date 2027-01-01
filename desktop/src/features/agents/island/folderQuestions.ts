@@ -1,13 +1,13 @@
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { create } from "zustand";
-import { refreshWatchedCachedResources } from "@/api/cache/cachedResource";
-import { useUserStore } from "@/features/account/core";
+import { refreshWatchedCachedResources } from "@api/cache/cachedResource";
+import { useUserStore } from "@features/account/core";
 import {
   agentAccountId,
   startTellingNativeTheAccount,
-} from "@/features/agents/personal/agentAccount";
-import { disk, type FolderAnswer, type FolderQuestion } from "@/features/file-access";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+} from "@features/agents/personal/agentAccount";
+import { disk, type FolderAnswer, type FolderQuestion } from "@features/files/access";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 /** The one question about a folder that shows now. Misty sends the next one when it closes. */
 export const useFolderQuestion = create<{ question: FolderQuestion | null }>(() => ({

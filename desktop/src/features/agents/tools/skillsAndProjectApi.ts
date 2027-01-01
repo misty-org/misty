@@ -1,5 +1,5 @@
-import type { MistyJsonConfig } from "@misty/work/git/repositoryTypes";
-import { invoke } from "@/native/invoke";
+import type { MistyJsonConfig } from "@misty/core/git/repositoryTypes";
+import { invoke } from "@api/native/invoke";
 
 export interface SharedSkillEntry {
   id: string;

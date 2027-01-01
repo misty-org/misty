@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { APIRequestError } from "@/api/client/errors";
+import { APIRequestError } from "@api/client/errors";
 import type * as UiModule from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({
@@ -10,14 +10,14 @@ const mocks = vi.hoisted(() => ({
     undefined | { reauthenticate: (token: string) => Promise<void>; disabled?: boolean },
 }));
 
-vi.mock("@/api/client/request", () => ({ apiRequest: mocks.apiRequest }));
+vi.mock("@api/client/request", () => ({ apiRequest: mocks.apiRequest }));
 vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<typeof UiModule>()),
   useNotice: (show: boolean, options: { message: string }) => {
     if (show) mocks.notices.push(options.message);
   },
 }));
-vi.mock("@/features/account/components/GoogleSignInButton", () => ({
+vi.mock("@features/account/components/GoogleSignInButton", () => ({
   default: (props: NonNullable<typeof mocks.google>) => {
     mocks.google = props;
     return (

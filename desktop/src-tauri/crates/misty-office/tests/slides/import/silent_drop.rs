@@ -1,0 +1,314 @@
+use std::collections::HashSet;
+
+use misty_office::slides::import::color::Findings as ColorFindings;
+use misty_office::slides::import::properties::{Findings, ImportLimits};
+use misty_office::slides::import::slide::{SlideLimits, import_slide_part};
+use misty_office::slides::import::theme::import_theme;
+use misty_office::slides::model::slide::{SlideKind, SlidePart};
+use misty_office::slides::ooxml::{ElementId, OoxmlLimits, Relationship, XmlTree};
+
+const PART: &str = "ppt/slides/slide1.xml";
+const NAMELESS: [(&str, &str, &str); 1] = [("a:ext", "uri", "SLIDES-DRW docs/22")];
+
+const EMPTY_HOLDERS: [&str; 7] = [
+    "p:spPr",
+    "p:cNvSpPr",
+    "p:cNvGrpSpPr",
+    "p:cNvPicPr",
+    "p:cNvCxnSpPr",
+    "p:cNvGraphicFramePr",
+    "p:grpSpPr",
+];
+
+type Read = (SlidePart, Vec<String>, Vec<String>);
+
+fn read(xml: &[u8], rels: &[Relationship]) -> Option<Read> {
+    let tree = XmlTree::parse(xml, PART, &OoxmlLimits::default()).ok()?;
+    let import = ImportLimits::default();
+    let mut findings = Findings::new(import.max_findings);
+    let mut color = ColorFindings::default();
+    let part = import_slide_part(
+        &tree,
+        PART,
+        rels,
+        SlideKind::Slide,
+        0,
+        &SlideLimits::default(),
+        &import,
+        &mut findings,
+        &mut color,
+    )
+    .ok()?;
+    let report = findings
+        .iter()
+        .map(|f| format!("{} {} {:?}", f.kind.code(), f.element, f.attribute))
+        .collect();
+    let colors = color
+        .items
+        .iter()
+        .map(|f| format!("{} {} {}", f.kind.code(), f.element, f.detail))
+        .collect();
+    Some((part, report, colors))
+}
+
+fn local(name: &str) -> &str {
+    name.rsplit(':').next().unwrap_or(name)
+}
+
+fn elements(tree: &XmlTree) -> Vec<(ElementId, ElementId)> {
+    let mut out = Vec::new();
+    let mut stack = vec![tree.root()];
+    while let Some(parent) = stack.pop() {
+        for kid in tree.child_elements(parent) {
+            out.push((parent, kid));
+            stack.push(kid);
+        }
+    }
+    out
+}
+
+fn goes_unnoticed(
+    whole: &XmlTree,
+    rels: &[Relationship],
+    parent: ElementId,
+    kid: ElementId,
+    above: &[Held],
+) -> bool {
+    let without = |tree: &XmlTree| {
+        let mut gone = tree.clone();
+        gone.remove_child(parent, kid);
+        read(&gone.to_bytes(), rels)
+    };
+    let as_read = read(&whole.to_bytes(), rels);
+    if without(whole) != as_read {
+        return false;
+    }
+    let name = local(whole.qualified_name(kid)).to_owned();
+    let mut alone = whole.clone();
+    let others = elements(whole);
+    let inside = |candidate: ElementId| {
+        let mut stack = vec![candidate];
+        while let Some(id) = stack.pop() {
+            if id == kid {
+                return true;
+            }
+            stack.extend(whole.child_elements(id));
+        }
+        false
+    };
+    for (holder, other) in others {
+        if other != kid && local(whole.qualified_name(other)) == name && !inside(other) {
+            alone.remove_child(holder, other);
+        }
+    }
+    let Some(isolated) = read(&alone.to_bytes(), rels) else {
+        return false;
+    };
+    if without(&alone).as_ref() != Some(&isolated) {
+        return false;
+    }
+    !named_above(&alone, rels, &isolated, above)
+}
+
+fn silent_in(xml: &[u8], rels: &[Relationship]) -> Vec<String> {
+    let whole = XmlTree::parse(xml, PART, &OoxmlLimits::default()).unwrap();
+    let as_read = read(xml, rels).unwrap();
+    let mut silent = Vec::new();
+    let mut tried = HashSet::new();
+    let mut stack = vec![(whole.root(), Vec::<Held>::new())];
+    while let Some((parent, above)) = stack.pop() {
+        for kid in whole.child_elements(parent) {
+            let name = whole.qualified_name(kid).to_owned();
+            let attrs = whole.attributes(kid, PART).unwrap();
+            let mut path = above.clone();
+            path.push((parent, kid));
+            stack.push((kid, path));
+            if matches!(name.as_str(), "p:cSld" | "p:spTree" | "p:nvGrpSpPr") {
+                continue;
+            }
+            let held = whole.qualified_name(parent).to_owned();
+            let empty = attrs.is_empty() && whole.child_elements(kid).is_empty();
+            if !(empty && EMPTY_HOLDERS.contains(&name.as_str()))
+                && tried.insert((held.clone(), name.clone(), String::new()))
+                && goes_unnoticed(&whole, rels, parent, kid, &above)
+            {
+                silent.push(format!("<{name}> in <{held}>"));
+            }
+            for (attr, _) in attrs {
+                let skipped = attr == "xmlns"
+                    || attr.starts_with("xmlns:")
+                    || NAMELESS.iter().any(|(e, a, _)| *e == name && *a == attr);
+                if skipped || !tried.insert((held.clone(), name.clone(), attr.clone())) {
+                    continue;
+                }
+                let mut tree = whole.clone();
+                tree.remove_attribute(kid, &attr);
+                if read(&tree.to_bytes(), rels).as_ref() == Some(&as_read)
+                    && !named_above(&whole, rels, &as_read, &above)
+                {
+                    silent.push(format!("<{name}>/@{attr} in <{held}>"));
+                }
+            }
+        }
+    }
+    silent
+}
+
+type Held = (ElementId, ElementId);
+
+fn within(tree: &XmlTree, outer: ElementId, inner: ElementId) -> bool {
+    let mut stack = vec![outer];
+    while let Some(id) = stack.pop() {
+        if id == inner {
+            return true;
+        }
+        stack.extend(tree.child_elements(id));
+    }
+    false
+}
+
+fn named_above(tree: &XmlTree, rels: &[Relationship], as_read: &Read, above: &[Held]) -> bool {
+    let naming = |(_, report, colors): &Read, name: &str| -> Vec<String> {
+        report
+            .iter()
+            .chain(colors)
+            .filter(|line| line.split(' ').nth(1).is_some_and(|n| local(n) == name))
+            .cloned()
+            .collect()
+    };
+    above.iter().any(|&(holder, held)| {
+        let name = local(tree.qualified_name(held));
+        if naming(as_read, name).is_empty() {
+            return false;
+        }
+        let mut alone = tree.clone();
+        for (h, other) in elements(tree) {
+            if local(tree.qualified_name(other)) == name
+                && !within(tree, other, held)
+                && !within(tree, held, other)
+            {
+                alone.remove_child(h, other);
+            }
+        }
+        let Some(isolated) = read(&alone.to_bytes(), rels) else {
+            return true;
+        };
+        let before = naming(&isolated, name);
+        if before.is_empty() {
+            return false;
+        }
+        alone.remove_child(holder, held);
+        match read(&alone.to_bytes(), rels) {
+            Some(after) => {
+                let after = naming(&after, name);
+                before.iter().any(|line| !after.contains(line))
+            }
+            None => true,
+        }
+    })
+}
+
+#[test]
+fn something_unknown_is_reported_and_so_is_its_absence() {
+    let slide = |extra: &str| {
+        format!(
+            r#"<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr{extra}/><a:p/></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#
+        )
+    };
+    let plain = read(slide("").as_bytes(), &[]).unwrap();
+    let extra = read(slide(r#" madeUp="1""#).as_bytes(), &[]).unwrap();
+    assert_ne!(plain, extra, "an unknown attribute changes the report");
+    assert!(
+        extra.1.iter().any(|f| f.contains("bodyPr")),
+        "{:?}",
+        extra.1
+    );
+    assert_eq!(
+        silent_in(slide(r#" madeUp="1""#).as_bytes(), &[]),
+        Vec::<String>::new()
+    );
+}
+
+const RICH_THEME: &str = include_str!("data/rich-theme.xml");
+
+fn read_theme(xml: &[u8]) -> Option<(String, Vec<String>)> {
+    let tree = XmlTree::parse(xml, "t", &OoxmlLimits::default()).ok()?;
+    let imported = import_theme(&tree).ok()?;
+    let report = imported
+        .findings
+        .items
+        .iter()
+        .map(|f| format!("{} {} {}", f.kind.code(), f.element, f.detail))
+        .collect();
+    Some((format!("{:?}", imported.value), report))
+}
+
+#[test]
+fn a_stranger_on_a_format_scheme_or_object_default_is_reported_where_it_is() {
+    const A: &str = "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"";
+    let body = |marks: [&str; 14]| {
+        let [
+            fmt,
+            fills,
+            lines,
+            ln,
+            effects,
+            style,
+            bg,
+            defaults,
+            sp,
+            pr,
+            bp,
+            ls,
+            st,
+            tail,
+        ] = marks;
+        format!(
+            r#"<a:theme {A}><a:themeElements><a:fmtScheme name="f"{fmt}>
+<a:fillStyleLst{fills}><a:noFill/><a:noFill/><a:noFill/></a:fillStyleLst>
+<a:lnStyleLst{lines}><a:ln{ln}/><a:ln/><a:ln/></a:lnStyleLst>
+<a:effectStyleLst{effects}><a:effectStyle{style}/><a:effectStyle/><a:effectStyle/></a:effectStyleLst>
+<a:bgFillStyleLst{bg}><a:noFill/><a:noFill/><a:noFill/></a:bgFillStyleLst>
+</a:fmtScheme></a:themeElements><a:objectDefaults{defaults}><a:spDef{sp}><a:spPr{pr}/><a:bodyPr{bp}/><a:lstStyle{ls}/><a:style{st}/></a:spDef>{tail}</a:objectDefaults></a:theme>"#
+        )
+    };
+    let plain = read_theme(body([""; 14]).as_bytes()).unwrap();
+    let names = [
+        "fmtScheme",
+        "fillStyleLst",
+        "lnStyleLst",
+        "ln",
+        "effectStyleLst",
+        "effectStyle",
+        "bgFillStyleLst",
+        "objectDefaults",
+        "spDef",
+        "spPr",
+        "bodyPr",
+        "lstStyle",
+        "style",
+    ];
+    for (at, name) in names.iter().enumerate() {
+        let mut marks = [""; 14];
+        marks[at] = r#" madeUp="1""#;
+        let read = read_theme(body(marks).as_bytes()).unwrap();
+        assert_eq!(read.0, plain.0, "{name}: the model does not change");
+        assert_ne!(read.1, plain.1, "{name}: an unknown attribute is reported");
+    }
+}
+
+#[test]
+fn what_a_default_sp_pr_holds_beyond_the_model_is_reported() {
+    let xml = RICH_THEME.replacen(
+        "<a:spPr><a:solidFill>",
+        r#"<a:spPr bwMode="auto"><a:xfrm/><a:solidFill>"#,
+        1,
+    );
+    assert_ne!(xml, RICH_THEME);
+    let plain = read_theme(RICH_THEME.as_bytes()).unwrap();
+    let read = read_theme(xml.as_bytes()).unwrap();
+    assert_eq!(read.0, plain.0);
+    let added: Vec<&String> = read.1.iter().filter(|f| !plain.1.contains(f)).collect();
+    assert!(added.iter().any(|f| f.contains("xfrm")), "{added:?}");
+    assert!(added.iter().any(|f| f.contains("spPr")), "{added:?}");
+}

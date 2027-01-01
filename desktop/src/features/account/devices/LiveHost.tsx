@@ -21,10 +21,10 @@ import type {
   HostStatusResult,
   HostStreamHandle,
   HostSubscribeInitial,
-} from "@misty/work/host/hostTypes";
+} from "@misty/agent-kit/host/hostTypes";
 import { answerRefusal } from "./answerRefusal";
 import { hostAnswerApproval, hostStatus, hostStopTurn, hostSubscribe } from "./hostTransport";
-import { errorText } from "@/shared/lib/format";
+import { errorText } from "@shared/lib/format";
 
 export function useLiveHost(hostId: string | null) {
   const [status, setStatus] = useState<HostStatusResult | null>(null);

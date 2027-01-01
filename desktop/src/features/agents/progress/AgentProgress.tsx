@@ -1,6 +1,6 @@
 import { useContext, useId, useState, type ReactNode } from "react";
-import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import type { AiProgressItem } from "@misty/work/runs/invocationTypes";
+import { MistyMarkdown } from "@features/agents/runs/markdown/MistyMarkdown";
+import type { AiProgressItem } from "@misty/agent-kit/runs/invocationTypes";
 import {
   CodeText,
   Text,
@@ -17,14 +17,14 @@ import { Fold } from "./WorkGroup";
 import {
   EngineThinking,
   ThinkingStep,
-} from "@/features/agents/conversations/view/engine/EngineThinking";
+} from "@features/agents/conversations/view/engine/EngineThinking";
 import {
   runSummary,
   settleProgress,
   toolLabel,
   type ProgressStep,
   type ProgressTool,
-} from "@misty/work/progress/progressTimeline";
+} from "@misty/agent-kit/progress/progressTimeline";
 import {
   failureLine,
   LATEST_STEPS,
@@ -34,12 +34,12 @@ import {
   stepView,
   type NoteEntry,
   type StepEntry,
-} from "@misty/work/progress/stepView";
-import { usageLimitNotice, usageLimitNotices } from "@misty/work/progress/usageLimits";
+} from "@misty/agent-kit/progress/stepView";
+import { usageLimitNotice, usageLimitNotices } from "@misty/agent-kit/progress/usageLimits";
 import { ProjectFolder } from "./projectFolder";
 import { hasToolPayload, ToolPayloadViewer } from "./payload/ToolPayloadViewer";
-import { safeTauriAssetUrl } from "@/shared/platform/tauri";
-import { useStepFold } from "@/features/agents/conversations/view/allSteps";
+import { safeTauriAssetUrl } from "@shared/platform/tauri";
+import { useStepFold } from "@features/agents/conversations/view/allSteps";
 import { ImageGenerationCard } from "./ImageGenerationCard";
 import { isImageGenerationTool } from "./imageGeneration";
 

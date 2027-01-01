@@ -17,7 +17,7 @@ import {
   type EmojiChoice,
   type EmojiSection,
 } from "@misty-ui/desktop";
-import type { SpaceSticker } from "@misty/work/spaces/expressionApi";
+import type { SpaceSticker } from "@misty/live/spaces/expressionApi";
 import { emojiCategories } from "./emojiCategories";
 import {
   emojiName,

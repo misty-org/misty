@@ -1,8 +1,8 @@
 import { useCallback, useEffect } from "react";
 import { create } from "zustand";
-import { useUserStore } from "@/features/account/core";
-import { invoke } from "@/native/invoke";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
+import { useUserStore } from "@features/account/core";
+import { invoke } from "@api/native/invoke";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
 
 export type ChatFolderKind = "chat" | "none";
 

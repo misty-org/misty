@@ -4,8 +4,8 @@ import type {
   Space,
   SpaceChannelCategory,
   SpaceConversation,
-} from "@/features/spaces/api/dto/entities";
-import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
+} from "@features/spaces/api/dto/entities";
+import { forgetSpaceResources } from "@features/spaces/api/spaceResource";
 
 const api = vi.hoisted(() => ({
   conversations: vi.fn(),
@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 const agentList = vi.hoisted(() => vi.fn());
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
@@ -27,8 +27,8 @@ vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: ui.notify,
 }));
-vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
+vi.mock("@features/agents", () => ({
   ChannelHostingSection: () => null,
   mistyEngine: "misty",
   openAgentsHub: vi.fn(),
@@ -36,15 +36,15 @@ vi.mock("@/features/agents", () => ({
   spaceAgentsAPI: { list: agentList },
   useEnginesList: () => ({ data: [], loading: false }),
 }));
-vi.mock("@/features/spaces/components/space-row/SpaceDialogs", () => ({
+vi.mock("@features/spaces/components/space-row/SpaceDialogs", () => ({
   SpaceDialogs: (props: { open: string | null }) =>
     props.open ? <div role="dialog" aria-label={`Space dialog ${props.open}`} /> : null,
 }));
 
 import { Button } from "@misty-ui/desktop";
-import { useMessageNotices } from "@/shared/lib/messageNotices";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
+import { useMessageNotices } from "@shared/lib/messageNotices";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { useSpaceRolesStore } from "@features/spaces/roles/useSpaceRoles";
 import { useSpaceConversations } from "./useSpaceConversations";
 import { ChannelRowMenu } from "./SidebarChannelTools";
 

@@ -1,10 +1,10 @@
 import type { StorageQuotaDimension } from "./library";
-import type { Space, SpaceInvitation } from "@misty/work/spaces/spaceTypes";
-export type * from "@misty/work/spaces/spaceTypes";
-export type * from "@misty/work/spaces/memberTypes";
-export type * from "@misty/work/spaces/conversationTypes";
-export type * from "@misty/work/spaces/messageTypes";
-export type { SpaceEvent } from "@misty/work/realtime/liveTypes";
+import type { Space, SpaceInvitation } from "@misty/live/spaces/spaceTypes";
+export type * from "@misty/live/spaces/spaceTypes";
+export type * from "@misty/live/spaces/memberTypes";
+export type * from "@misty/live/spaces/conversationTypes";
+export type * from "@misty/live/spaces/messageTypes";
+export type { SpaceEvent } from "@misty/live/realtime/liveTypes";
 
 export interface SpacesSnapshot {
   spaces: Space[];

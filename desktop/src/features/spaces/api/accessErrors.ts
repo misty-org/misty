@@ -1,5 +1,5 @@
 import { SpaceRequestError } from "./api";
-import { notifyAPISessionInvalid } from "@/api/client/session";
+import { notifyAPISessionInvalid } from "@api/client/session";
 
 export function notifyAccountSessionInvalid(): void {
   notifyAPISessionInvalid();

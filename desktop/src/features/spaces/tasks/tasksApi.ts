@@ -1,5 +1,5 @@
-import { createTasksAPI } from "@misty/work/tasks/tasksApi";
-import { spaceRequest } from "@/features/spaces/api/api";
+import { createTasksAPI } from "@misty/core/tasks/tasksApi";
+import { spaceRequest } from "@features/spaces/api/api";
 
 const rawTasksAPI = createTasksAPI(spaceRequest);
 

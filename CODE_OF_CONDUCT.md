@@ -1,3 +1,5 @@
+> **READ ONLY — do not edit unless explicitly asked.**
+
 # Contributor Covenant Code of Conduct
 
 ## Our Pledge

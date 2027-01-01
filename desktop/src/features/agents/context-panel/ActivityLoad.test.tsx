@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@misty-ui/desktop";
 import { afterEach, expect, it, vi } from "vitest";
-import { readHostResources } from "@/native/hostResources";
+import { readHostResources } from "@api/native/hostResources";
 import {
   activityItems,
   defaultActivity,
@@ -11,8 +11,8 @@ import {
 import { ActivityLoad } from "./ActivityLoad";
 
 const host = vi.hoisted(() => vi.fn());
-vi.mock("@/native/invoke", () => ({ invoke: host }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@api/native/invoke", () => ({ invoke: host }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 const base = { cpuPercent: 24, cpuCount: 8, memoryUsed: 6e9, memoryTotal: 8e9 };
 afterEach(() => {
   cleanup();

@@ -1,5 +1,5 @@
-import type { GitCommitChange, GitCommitState } from "@misty/work/git/repositoryTypes";
-import { invoke } from "@/native/invoke";
+import type { GitCommitChange, GitCommitState } from "@misty/core/git/repositoryTypes";
+import { invoke } from "@api/native/invoke";
 
 export type { GitCommitChange, GitCommitState };
 

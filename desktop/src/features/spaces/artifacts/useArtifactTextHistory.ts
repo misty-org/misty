@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { notify } from "@misty-ui/desktop";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
 import { announceArtifact } from "./artifactEvents";
 import { rememberOwnArtifactText, type ArtifactTextSession } from "./artifactTextFindStore";
 import type { Artifact } from "./artifactTypes";

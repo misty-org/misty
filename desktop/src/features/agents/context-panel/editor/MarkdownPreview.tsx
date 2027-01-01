@@ -6,18 +6,18 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import { folderOn, parseRemoteFolder } from "@misty/work/project/remoteFolder";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { folderOn, parseRemoteFolder } from "@misty/core/project/remoteFolder";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 import { FindBar, Text } from "@misty-ui/desktop";
-import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import { imageBlobUrl, imageFileUrl } from "@/features/agents/context-panel/files/filesApi";
-import { useFilesStore } from "@/features/agents/context-panel/files/filesStore";
+import { MistyMarkdown } from "@features/agents/runs/markdown/MistyMarkdown";
+import { imageBlobUrl, imageFileUrl } from "@features/agents/context-panel/files/filesApi";
+import { useFilesStore } from "@features/agents/context-panel/files/filesStore";
 import {
   clearMarkdownSearchHighlights,
   findMarkdownMatches,
   paintMarkdownSearchHighlights,
 } from "./markdownSearch";
-import { scrollRangeIntoView } from "@/features/agents/conversations/view/navigation/domTextSearch";
+import { scrollRangeIntoView } from "@features/agents/conversations/view/navigation/domTextSearch";
 
 const IMAGE_RE = /\.(?:apng|avif|bmp|gif|ico|jpe?g|png|svg|webp)(?:[?#].*)?$/i;
 

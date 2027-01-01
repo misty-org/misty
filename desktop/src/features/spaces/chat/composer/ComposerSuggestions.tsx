@@ -1,7 +1,7 @@
 import { Bot, Hash, Terminal } from "lucide-react";
 import { Emoji, RoleDot, SuggestionItem, SuggestionPopup, Text } from "@misty-ui/desktop";
-import type { ChatComposerSuggestion } from "@/features/spaces/api/dto/spaceChat";
-import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
+import type { ChatComposerSuggestion } from "@features/spaces/api/dto/spaceChat";
+import { ChatAvatar } from "@features/spaces/chat/components/ChatAvatar";
 
 const groupTitles: Record<ChatComposerSuggestion["kind"], string> = {
   member: "Members",

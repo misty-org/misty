@@ -15,14 +15,14 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { useAuth } from "@/features/account";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
-import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
-import { reloadSpaceConversations } from "@/features/spaces/chat/spaceConversationsResource";
-import { useVersionedPicture } from "@/shared/lib/versionedPicture";
+import { useAuth } from "@features/account";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
+import { ChatAvatar } from "@features/spaces/chat/components/ChatAvatar";
+import { reloadSpaceConversations } from "@features/spaces/chat/spaceConversationsResource";
+import { useVersionedPicture } from "@shared/lib/versionedPicture";
 
 export function useGroupPicture(spaceId: string, conversationId: string, version = 0) {
   return useVersionedPicture(`group-avatar:${spaceId}:${conversationId}`, version, (asked) =>

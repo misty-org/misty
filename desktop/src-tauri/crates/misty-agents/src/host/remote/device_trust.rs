@@ -27,7 +27,7 @@ use crate::host::remote::realtime::{Vault, SERVICE};
 
 const TRUST_STORE_KEY_PREFIX: &str = "device-trust/v1/";
 const CARD_BASELINE_KEY_PREFIX: &str = "bot-card-baseline/v1/";
-const DOCUMENT_BASELINE_KEY_PREFIX: &str = "permission-baseline/v1/";
+const PERMIT_BASELINE_KEY_PREFIX: &str = "permission-baseline/v1/";
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -239,14 +239,14 @@ impl DeviceTrust {
         self.vault.load(SERVICE, &slot).ok().flatten()
     }
 
-    /// The newest permission document of the owner's that counted here, so that an older one never counts again.
-    pub(crate) fn load_document_baseline(&self, page: &str) -> Result<Option<String>, String> {
-        let slot = format!("{DOCUMENT_BASELINE_KEY_PREFIX}{}/{page}", self.account());
+    /// The newest permit of the owner's that counted here, so that an older one never counts again.
+    pub(crate) fn load_permit_baseline(&self, page: &str) -> Result<Option<String>, String> {
+        let slot = format!("{PERMIT_BASELINE_KEY_PREFIX}{}/{page}", self.account());
         self.vault.load(SERVICE, &slot)
     }
 
-    pub(crate) fn save_document_baseline(&self, page: &str, raw: &str) -> Result<(), String> {
-        let slot = format!("{DOCUMENT_BASELINE_KEY_PREFIX}{}/{page}", self.account());
+    pub(crate) fn save_permit_baseline(&self, page: &str, raw: &str) -> Result<(), String> {
+        let slot = format!("{PERMIT_BASELINE_KEY_PREFIX}{}/{page}", self.account());
         self.vault.store(SERVICE, &slot, raw)
     }
 

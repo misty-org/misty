@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { create, useStore } from "zustand";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 
 interface ChatSidePanelState {
   threadRootId: string;

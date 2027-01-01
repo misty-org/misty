@@ -6,7 +6,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { readAPIAccountId } from "@/api/client/session";
+import { readAPIAccountId } from "@api/client/session";
 import { readAPICache, writeAPICache } from "./apiCache";
 
 export type CachePersistence = "device" | "account" | false;

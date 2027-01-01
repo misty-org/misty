@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { formatDeviceCode } from "./deviceCode";
-import { accountResets } from "@/features/account/accountSeams";
+import { accountResets } from "@features/account/accountSeams";
 
 interface DeviceApprovalState {
   open: boolean;

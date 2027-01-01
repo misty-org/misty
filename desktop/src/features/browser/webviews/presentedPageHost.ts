@@ -1,5 +1,5 @@
 import { useLayoutEffect } from "react";
-import { hasBrowserWebviewSuspensions, reconcileBrowserOverlayState } from "@/features/app-windows";
+import { hasBrowserWebviewSuspensions, reconcileBrowserOverlayState } from "@app/windows";
 
 const presentedHosts = new Set<string>();
 

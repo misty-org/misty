@@ -3,7 +3,7 @@ import MistyOfficeEngine
 import PDFKit
 
 /// Passes requests to the shared Rust engines, and draws PDF pages with the system's own reader.
-/// Nothing is decided here: what a request means is in `packages/office`.
+/// Nothing is decided here: what a request means is in `desktop/src-tauri/crates/misty-office`.
 public class OfficeModule: Module {
   // One queue, so a page is never drawn while an edit is changing it.
   private let queue = DispatchQueue(label: "com.mistysys.office", qos: .userInitiated)

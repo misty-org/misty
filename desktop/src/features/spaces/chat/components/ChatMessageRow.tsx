@@ -27,21 +27,21 @@ import {
   ThreadRepliesButton,
   useNotice,
 } from "@misty-ui/desktop";
-import { LinkPreviews } from "@/features/file-access";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { LinkPreviews } from "@features/files/access";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
 import { MessageAttachments } from "./MessageAttachments";
 import { ChatAvatar } from "./ChatAvatar";
 import { usePinTool } from "./pinTool";
 import { spansToText } from "./messageText";
-import { useScopedChatPanel } from "@/features/spaces/chat/chatSidePanelStore";
-import { usePersonOpener } from "@/features/spaces/members/personOpener";
-import { claimedWork } from "@misty/work/spaces/claimedWork";
-import { isBroadcastMentionSpan } from "@misty/work/spaces/messageList";
+import { useScopedChatPanel } from "@features/spaces/chat/chatSidePanelStore";
+import { usePersonOpener } from "@features/spaces/members/personOpener";
+import { claimedWork } from "@misty/live/spaces/claimedWork";
+import { isBroadcastMentionSpan } from "@misty/live/spaces/messageList";
 import { ClaimCard } from "./ClaimCard";
 import { PollCard } from "./PollCard";
 import { EventCard } from "./EventCard";
-import { ChatEmojiPicker, isJumbo } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
+import { ChatEmojiPicker, isJumbo } from "@features/spaces/chat/emoji/ChatEmojiPicker";
 import {
   messageTextForLinks,
   FormattedMessageContent,
@@ -53,7 +53,7 @@ import {
   MessageReferenceCards,
   ReactionChipWithWho,
 } from "./ChatMessageExtras";
-import { useMentionableAgents } from "@/features/spaces/chat/ownAgents";
+import { useMentionableAgents } from "@features/spaces/chat/ownAgents";
 import { ChatMessageRowDialogs } from "./ChatMessageRowDialogs";
 import { buildMessageRowTools } from "./messageRowTools";
 

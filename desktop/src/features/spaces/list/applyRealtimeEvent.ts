@@ -1,11 +1,11 @@
-import { useSpaceRolesStore } from "@/features/spaces/roles/spaceRolesStore";
-import { useSpaceExpressionStore } from "@/features/spaces/chat/emoji/spaceExpressionStore";
-import * as accessErrors from "@/features/spaces/api/accessErrors";
-import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
-import { beginRealtimeEvent, finishRealtimeEvent } from "@/features/spaces/api/realtimeCursor";
-import { errorText } from "@/shared/lib/format";
-import { readAvatarDecoration } from "@/shared/lib/avatarDecoration";
-import { useUserStore } from "@/features/account/core";
+import { useSpaceRolesStore } from "@features/spaces/roles/spaceRolesStore";
+import { useSpaceExpressionStore } from "@features/spaces/chat/emoji/spaceExpressionStore";
+import * as accessErrors from "@features/spaces/api/accessErrors";
+import type { SpaceEvent } from "@features/spaces/api/dto/entities";
+import { beginRealtimeEvent, finishRealtimeEvent } from "@features/spaces/api/realtimeCursor";
+import { errorText } from "@shared/lib/format";
+import { readAvatarDecoration } from "@shared/lib/avatarDecoration";
+import { useUserStore } from "@features/account/core";
 import {
   mergeSpaceMessages,
   messageFromSpaceEvent,
@@ -13,17 +13,17 @@ import {
   patchedBySpaceEvent,
   withThreadReply,
   withoutThreadReply,
-} from "@misty/work/spaces/messageList";
-import { coalescedReload } from "@misty/work/realtime/coalescedReload";
-import { permissionsTopic } from "@misty/work/permissions/permissionsApi";
-import { sharedWorkspaceTopic } from "@misty/work/spaces/sharedWorkspaces";
-import { spacePermissionsEvent } from "@/shared/lib/spacePermissionsEvent";
-import { dispatchArtifactEvent } from "@/features/spaces/artifacts/artifactEvents";
+} from "@misty/live/spaces/messageList";
+import { coalescedReload } from "@misty/live/realtime/coalescedReload";
+import { permissionsTopic } from "@misty/live/permissions/permissionsApi";
+import { sharedWorkspaceTopic } from "@misty/live/spaces/sharedWorkspaces";
+import { spacePermissionsEvent } from "@shared/lib/spacePermissionsEvent";
+import { dispatchArtifactEvent } from "@features/spaces/artifacts/artifactEvents";
 import {
   applySpaceChatReadMarker,
   reloadSpaceConversations,
   reloadSpaceConversationsForMessage,
-} from "@/features/spaces/chat/spaceConversationsResource";
+} from "@features/spaces/chat/spaceConversationsResource";
 import type { SpacesStore } from "./spacesStoreTypes";
 import { spacesSnapshotLoadedSince, spacesSnapshotReloadQueued } from "./spacesSnapshotFreshness";
 import { spaceReadEvent } from "./spacesResync";

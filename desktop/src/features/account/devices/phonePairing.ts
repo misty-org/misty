@@ -1,7 +1,7 @@
-import { readDeviceHeaders } from "@/api/client/deviceHeaders";
-import { apiRequest } from "@/api/client/request";
+import { readDeviceHeaders } from "@api/client/deviceHeaders";
+import { apiRequest } from "@api/client/request";
 
-export { pairVerificationDigits } from "@misty/work/devices/pairVerification";
+export { pairVerificationDigits } from "@misty/core/devices/pairVerification";
 
 export interface PhonePairingOffer {
   id: string;

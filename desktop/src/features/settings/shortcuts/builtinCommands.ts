@@ -1,0 +1,28 @@
+import {
+  canInvokeShortcutCommand,
+  invokeShortcutCommand,
+  shortcutCommandRegistry,
+  shortcutSearchTerms,
+} from "./index";
+import { commandRegistry } from "@shared/commands";
+
+const hidden = new Set(["app.command_palette", "workspace.show_commands"]);
+
+export function registerBuiltinCommands() {
+  for (const definition of shortcutCommandRegistry) {
+    if (hidden.has(definition.id)) continue;
+    commandRegistry.register({
+      id: `shortcut:${definition.id}`,
+      title: () => definition.label,
+      keywords: () => [
+        definition.id,
+        definition.category,
+        ...definition.aliases,
+        ...shortcutSearchTerms(definition.id),
+      ],
+      shortcutId: definition.id,
+      available: () => canInvokeShortcutCommand(definition.id),
+      run: () => requestAnimationFrame(() => void invokeShortcutCommand(definition.id, "palette")),
+    });
+  }
+}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
+import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
 import { startLocalRun } from "./startRun";
 
 const host = vi.hoisted(() => ({
@@ -10,15 +10,15 @@ const host = vi.hoisted(() => ({
   remember: vi.fn(),
   invoke: vi.fn(),
 }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({
+vi.mock("@features/agents/personal/agentAccount", () => ({
   agentAccountId: () => host.account,
 }));
-vi.mock("@/features/agents/localRun", () => ({ rememberRun: host.remember }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@features/agents/localRun", () => ({ rememberRun: host.remember }));
+vi.mock("@app/windows", () => ({
   spacesSnapshot: () => ({ spaces: host.spaces.map((id) => ({ id })) }),
 }));
-vi.mock("@/native/invoke", () => ({ invoke: host.invoke }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@api/native/invoke", () => ({ invoke: host.invoke }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("./runBody", () => ({ buildRunBody: host.build }));
 vi.mock("./runIdentity", () => ({
   runIdFor: async () => "run",

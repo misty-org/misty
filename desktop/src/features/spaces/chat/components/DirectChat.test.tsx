@@ -1,11 +1,11 @@
 import { cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
 
-vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
-vi.mock("@/features/spaces/members/memberPictures", () => ({ useMemberPicture: () => null }));
+vi.mock("@features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
+vi.mock("@features/spaces/members/memberPictures", () => ({ useMemberPicture: () => null }));
 
-import { conversationName } from "@/features/spaces/chat/sidebar/conversationGroups";
+import { conversationName } from "@features/spaces/chat/sidebar/conversationGroups";
 import { useDirectChat } from "./DirectChat";
 
 const direct = (patch: Partial<SpaceConversation> = {}) =>

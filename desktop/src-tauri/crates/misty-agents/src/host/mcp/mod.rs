@@ -11,4 +11,4 @@ pub(in crate::host) mod mcp_proxy;
     )
 )]
 pub mod mcp_server;
-pub(crate) mod permission_docs;
+pub(crate) mod permits;

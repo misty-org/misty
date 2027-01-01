@@ -1,17 +1,17 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import * as Y from "yjs";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 
 const api = vi.hoisted(() => ({ saveVersion: vi.fn(), bytes: vi.fn(), content: vi.fn() }));
-vi.mock("@/features/spaces/api/artifacts", () => ({ artifactsAPI: api }));
+vi.mock("@features/spaces/api/artifacts", () => ({ artifactsAPI: api }));
 // Nobody can be reached, so the page opens from its file alone.
-vi.mock("@/features/spaces/rooms/roomTransport", () => ({
+vi.mock("@features/spaces/rooms/roomTransport", () => ({
   roomTransport: () => Promise.reject(new Error("offline")),
 }));
 
-import { spaceArtifactEvent } from "@/features/spaces/artifacts/artifactEvents";
-import { pageCodec, savePage } from "@/features/spaces/page/pageCodec";
+import { spaceArtifactEvent } from "@features/spaces/artifacts/artifactEvents";
+import { pageCodec, savePage } from "@features/spaces/page/pageCodec";
 import { useJsonRoom } from "./useJsonRoom";
 
 const artifact = {

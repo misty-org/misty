@@ -1,6 +1,6 @@
-import { invoke } from "@/native/invoke";
-import type { AgentGrant } from "@/features/agents/grants/api";
-import type { AppRequest, AppRequestDecision } from "@misty/work/conversation/appRequest";
+import { invoke } from "@api/native/invoke";
+import type { AgentGrant } from "@features/agents/grants/api";
+import type { AppRequest, AppRequestDecision } from "@misty/live/conversation/appRequest";
 
 const grantIdPrefix = "localgrant_";
 export const localGrantHolder = "this_computer";

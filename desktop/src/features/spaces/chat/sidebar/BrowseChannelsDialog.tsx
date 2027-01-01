@@ -14,11 +14,11 @@ import {
   SearchField,
   Text,
 } from "@misty-ui/desktop";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
-import { isPrivateAudience } from "@misty/work/spaces/channelAudience";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
+import { isPrivateAudience } from "@misty/live/spaces/channelAudience";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
 import { useSpaceConversations } from "./useSpaceConversations";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });

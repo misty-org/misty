@@ -16,3 +16,5 @@ pub use capture::{start, start_share, Capture};
 pub use resample::Resampler;
 
 pub use types::{CaptureError, SAMPLE_RATE};
+
+pub(crate) mod voice;

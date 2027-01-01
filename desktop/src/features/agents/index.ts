@@ -48,7 +48,7 @@ export { MistyComposer } from "./conversations/composer/MistyComposer";
 export { EngineSection } from "./engines/EngineSection";
 export { defaultChoices, useDefaultEngine } from "./engines/defaultEngine";
 export { grantsAPI } from "./grants/api";
-export { personTone } from "@/shared/lib/personTone";
+export { personTone } from "@shared/lib/personTone";
 export { openFolderFile, searchFolderFiles } from "./context-panel/files/folderFileSearch";
 export { loadRunEntry } from "./tools/runContexts";
 export { LocalToolRejected, type LocalToolHandler } from "./tools/host";

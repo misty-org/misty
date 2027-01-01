@@ -1,9 +1,9 @@
-import { ProjectTrackerPicker } from "@/features/spaces/tasks/trackers/ProjectTrackerPicker";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import { ProjectTrackerPicker } from "@features/spaces/tasks/trackers/ProjectTrackerPicker";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import {
   includeTrackerSelection,
   type LocalTrackerTarget as TrackerTarget,
-} from "@misty/work/git/trackerPages";
+} from "@misty/core/git/trackerPages";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   EmptyState,
@@ -13,15 +13,15 @@ import {
   TabStrip,
   notify,
 } from "@misty-ui/desktop";
-import { forgeKindFromUrl, forgeLabelName, formatForgeError } from "@misty/work/git/forgeWords";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
-import { repositoryForgeAPI, type ForgeIssue } from "@/features/agents/projectRepository";
+import { forgeKindFromUrl, forgeLabelName, formatForgeError } from "@misty/core/git/forgeWords";
+import { openExternalLink } from "@shared/platform/openExternalLink";
+import { repositoryForgeAPI, type ForgeIssue } from "@features/agents/projectRepository";
 import { IssueStateIcon } from "./ForgeVisuals";
-import type { IssueStateFilter } from "@misty/work/git/issueList";
+import type { IssueStateFilter } from "@misty/core/git/issueList";
 import { IssueList } from "./IssueList";
 import { IssueOverview } from "./IssueOverview";
 import { IssueDialog } from "./IssueDialog";
-import { trackerFieldLookup } from "@/features/spaces/tasks/trackers/trackerFieldLookup";
+import { trackerFieldLookup } from "@features/spaces/tasks/trackers/trackerFieldLookup";
 import { forgeUrl } from "./ProjectRepositorySurface";
 
 interface IssueProps {

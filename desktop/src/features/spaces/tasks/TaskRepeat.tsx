@@ -23,8 +23,8 @@ import {
   units,
   weekdayNames,
   type Frequency,
-} from "@misty/work/tasks/recurrence";
-import type { TaskRecurrence } from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/recurrence";
+import type { TaskRecurrence } from "@misty/core/tasks/taskTypes";
 
 function RepeatDialog({
   start,

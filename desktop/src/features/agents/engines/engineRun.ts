@@ -1,14 +1,14 @@
-import { runBodyOf } from "@/features/agents/runs/local-run/startRun";
-import { apiRequest } from "@/api/client/request";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
-import { stopRunFamily } from "@misty/work/runs/ownerRuns";
-import { aiSurfaceAPI, subscribeToAiInvocation } from "@/features/agents/runs/invocations/api";
-import type { AiInvocationEvent } from "@misty/work/runs/invocationTypes";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
-import { followAddress, runIdFor } from "@/features/agents/runs/local-run/runIdentity";
+import { runBodyOf } from "@features/agents/runs/local-run/startRun";
+import { apiRequest } from "@api/client/request";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
+import { stopRunFamily } from "@misty/agent-kit/runs/ownerRuns";
+import { aiSurfaceAPI, subscribeToAiInvocation } from "@features/agents/runs/invocations/api";
+import type { AiInvocationEvent } from "@misty/agent-kit/runs/invocationTypes";
+import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
+import { followAddress, runIdFor } from "@features/agents/runs/local-run/runIdentity";
 import { resolveDefaultEngine } from "./defaultEngine";
-import type { OpenPage } from "@misty/work/runs/openPage";
-import { mistyEngine } from "@misty/work/engines/engineModels";
+import type { OpenPage } from "@misty/agent-kit/runs/openPage";
+import { mistyEngine } from "@misty/agent-kit/engines/engineModels";
 import { listEngines } from "./enginesApi";
 
 export const noDefaultEngine = "Pick a default engine in Hub › Agents.";
@@ -29,6 +29,7 @@ export interface EngineRunInput {
   history?: { prompt: string; reply?: string; at: string }[];
   agent?: { id: string; engine: string };
   conversationId?: string;
+  buddyChat?: boolean;
   workspaceFolder?: string;
   images?: { mimeType: string; dataUrl: string }[];
   files?: EngineRunFile[];
@@ -92,6 +93,7 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
     conversationId:
       input.conversationId ??
       `misty_${(input.session ?? input.key).replace(/[^A-Za-z0-9_-]/g, "_")}`,
+    buddyChat: input.buddyChat,
     workspaceFolder: input.workspaceFolder,
     executionMode: "user",
     collaborationMode: "act",

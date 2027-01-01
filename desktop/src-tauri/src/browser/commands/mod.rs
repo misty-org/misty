@@ -4,6 +4,16 @@ mod page_media;
 mod pages;
 mod site_data;
 
+pub(crate) use crate::browser::agent_pages::cursor::{
+    __cmd__browser_agent_pacing_get, __cmd__browser_agent_pacing_set,
+    __tauri_command_name_browser_agent_pacing_get, __tauri_command_name_browser_agent_pacing_set,
+    browser_agent_pacing_get, browser_agent_pacing_set,
+};
+pub(crate) use crate::browser::cdp_bridge::{
+    __cmd__browser_cdp_bridge_start, __cmd__browser_cdp_bridge_stop,
+    __tauri_command_name_browser_cdp_bridge_start, __tauri_command_name_browser_cdp_bridge_stop,
+    browser_cdp_bridge_start, browser_cdp_bridge_stop,
+};
 pub(crate) use crate::browser::cef_commands::{
     __cmd__browser_devtools_toggle, __cmd__browser_download_control, __cmd__browser_downloads_list,
     __cmd__browser_extension_install_web_store, __cmd__browser_extension_set_enabled,

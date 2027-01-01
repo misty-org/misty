@@ -1,7 +1,7 @@
 import { indentUnit } from "@codemirror/language";
 import { Prec } from "@codemirror/state";
 import { EditorView, lineNumbers } from "@codemirror/view";
-import { indentationOf } from "@misty/work/text/indentation";
+import { indentationOf } from "@misty/core/text/indentation";
 
 /** New lines and Tab go on as the file is written already. Its start is enough to tell. */
 export const fileIndentation = (name: string) =>

@@ -1,8 +1,8 @@
 use serde_json::json;
 
 use crate::tools::{
-    evaluate_call, need_of, BotCardScope, CallerKind, DocumentDecision, GateDecision, GateInput,
-    PermissionMode, TaintState, Verdict,
+    evaluate_call, need_of, BotCardScope, CallerKind, GateDecision, GateInput, PermissionMode,
+    PermitDecision, TaintState, Verdict,
 };
 
 fn default_card() -> BotCardScope {
@@ -23,7 +23,7 @@ fn judge_team_tool(
     params["spaceId"] = json!("spc_harbor");
     // The Space's document says yes, so only the card can hold this back.
     let need = need_of("teams", action, &params).unwrap();
-    let document = DocumentDecision {
+    let document = PermitDecision {
         page: need.page,
         rule: need.rule.into(),
         space_id: "spc_harbor".into(),
@@ -45,7 +45,7 @@ fn judge_team_tool(
         target_bot_card: None,
         involved_teams: involved,
         script_is_approved: false,
-        document: Some(&document),
+        permit: Some(&document),
         tab_url: None,
     })
 }

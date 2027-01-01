@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { Text } from "@codemirror/state";
 import { notify, type WorkspaceSymbolAction } from "@misty-ui/desktop";
-import { errorText } from "@/features/agents/context-panel/projectApi";
-import { IS_MAC } from "@/features/agents/context-panel/editor/editorPaneSetup";
+import { errorText } from "@features/agents/context-panel/projectApi";
+import { IS_MAC } from "@features/agents/context-panel/editor/editorPaneSetup";
 import { resolveSymbols, type EditorSymbols } from "./symbolQuery";
 import type { SymbolSite } from "./symbolSyntax";
 

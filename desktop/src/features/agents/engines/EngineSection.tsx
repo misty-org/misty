@@ -3,10 +3,10 @@ import {
   DesktopSettingsRow as Row,
   useDevicePreferences,
   useSettingsStore,
-} from "@/features/settings";
+} from "@features/settings";
 import { AgentLogo, EmptyState } from "@misty-ui/desktop";
-import { DropdownControl } from "@/features/settings/SettingsControls";
-import { openHubSection } from "@/shared/lib/hubRoute";
+import { DropdownControl } from "@features/settings/SettingsControls";
+import { openHubSection } from "@shared/lib/hubRoute";
 import { setDefaultEngine, useDefaultEngine } from "./defaultEngine";
 
 export function EngineSection() {

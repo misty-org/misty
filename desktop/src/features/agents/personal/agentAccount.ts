@@ -1,6 +1,6 @@
-import { useUserStore } from "@/features/account/core";
-import { invoke } from "@/native/invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { useUserStore } from "@features/account/core";
+import { invoke } from "@api/native/invoke";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 export const agentAccountId = (): string => {
   const { me, accountId } = useUserStore.getState();

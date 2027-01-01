@@ -7,10 +7,10 @@ import type {
   McpAppsServer,
   McpCallToolResult,
   McpReadResourceResult,
-} from "@misty/runtime/mcp-apps";
-import type { ItemOf } from "@misty/work/turns/turnItemTypes";
-import { invoke } from "@/native/invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+} from "@misty/agent-kit/mcp-apps";
+import type { ItemOf } from "@misty/agent-kit/turns/turnItemTypes";
+import { invoke } from "@api/native/invoke";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { McpAppSandboxFrame } from "./McpAppSandboxFrame";
 
 interface EngineMcpAppOpened {

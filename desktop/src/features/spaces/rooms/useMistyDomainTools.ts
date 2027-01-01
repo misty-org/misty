@@ -13,10 +13,10 @@ import {
   type NativeDomainHandler,
   type WindowAction,
   type WindowActionHandler,
-} from "@misty/runtime";
+} from "@misty/agent-kit";
 import { notify } from "@misty-ui/desktop";
-import type { LocalToolHandler } from "@/features/agents";
-import { invoke } from "@/native";
+import type { LocalToolHandler } from "@features/agents";
+import { invoke } from "@api/native";
 import {
   activeLayoutView,
   allLayoutViews,
@@ -27,32 +27,32 @@ import {
   useWorkspaceStore,
   workspaceSurfaceFromRoute,
   type WorkspaceDockNode,
-} from "@/features/app-windows";
-import { isSettingsSection, openSettings } from "@/features/settings";
+} from "@app/windows";
+import { isSettingsSection, openSettings } from "@features/settings";
 import {
   applyAppTheme,
   appThemeSnapshot,
   cachedAppThemeMode,
   type AppThemeMode,
-} from "@/features/settings/appTheme";
-import { spaceChatConversationPath } from "@/features/spaces/chat/chatRoute";
-import { usePreviewTarget } from "@/features/work/previewTarget";
+} from "@features/settings/appTheme";
+import { spaceChatConversationPath } from "@features/spaces/chat/chatRoute";
+import { usePreviewTarget } from "@features/agents/work/previewTarget";
 import {
   resolveSetting,
   settingDefinitions,
   settingFits,
   useDevicePreferences,
   writeDevicePreference,
-} from "@/features/settings/preferenceAccess";
-import { movedSettingsRoute } from "@/shared/lib/hubRoute";
-import { openRouteEvent } from "@/shared/lib/openRoute";
-import { errorText } from "@/shared/lib/format";
-import { agentOfRun } from "@/features/spaces/rooms/runAgent";
+} from "@features/settings/preferenceAccess";
+import { movedSettingsRoute } from "@shared/lib/hubRoute";
+import { openRouteEvent } from "@shared/lib/openRoute";
+import { errorText } from "@shared/lib/format";
+import { agentOfRun } from "@features/spaces/rooms/runAgent";
 import {
   offerSpaceTools,
   serveSpaceTools,
   withdrawSpaceTools,
-} from "@/features/spaces/rooms/spaceToolServer";
+} from "@features/spaces/rooms/spaceToolServer";
 import { isLocalOrigin, livePreviews, previewAt } from "./livePreviews";
 import { checkDomainOwner } from "./mistyDomainOwner";
 import { roomPath } from "./roomKinds";

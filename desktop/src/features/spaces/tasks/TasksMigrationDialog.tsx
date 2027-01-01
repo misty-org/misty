@@ -17,7 +17,7 @@ import {
   Text,
   type MigrationSourceItem,
 } from "@misty-ui/desktop";
-import { spaceNavigationName } from "@/features/spaces";
+import { spaceNavigationName } from "@features/spaces";
 import type { TasksPageState } from "./useTasksPageState";
 import { useTasksMigration, type TasksMigrationSourceId } from "./useTasksMigration";
 

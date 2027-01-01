@@ -5,9 +5,9 @@ import type {
   SpaceMessage,
   SpaceMessageArtifact,
   SpaceThread,
-} from "@/features/spaces/api/dto/entities";
-import type { MentionableAgent } from "@misty/work/spaces/messageList";
-import type { MistyPickerSource } from "@/features/file-access";
+} from "@features/spaces/api/dto/entities";
+import type { MentionableAgent } from "@misty/live/spaces/messageList";
+import type { MistyPickerSource } from "@features/files/access";
 import {
   Button,
   ChannelDivider,
@@ -19,7 +19,7 @@ import {
   PaneLoading,
   Text,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { spacesAPI } from "@features/spaces/api/api";
 import {
   buildChatDisplayRows,
   memberOutlineFor,
@@ -28,13 +28,13 @@ import {
 } from "./ChatDisplay";
 import { DeleteMessageDialog } from "./ChatMessages";
 import { spansToText } from "./messageText";
-import { useChatScroll } from "@/shared/hooks/useChatScroll";
-import { useSpaceChatDraft } from "@/features/spaces/chat/composer/useSpaceChatDraft";
-import { SpaceChatComposer } from "@/features/spaces/chat/composer/SpaceChatComposer";
-import { useChatSuggestions } from "@/features/spaces/chat/hooks/useChatSuggestions";
-import { useComposerInput } from "@/features/spaces/chat/hooks/useComposerInput";
-import type { useSpaceChatTyping } from "@/features/spaces/chat/hooks/useSpaceChatTyping";
-import { useUserStore } from "@/features/account/core";
+import { useChatScroll } from "@shared/hooks/useChatScroll";
+import { useSpaceChatDraft } from "@features/spaces/chat/composer/useSpaceChatDraft";
+import { SpaceChatComposer } from "@features/spaces/chat/composer/SpaceChatComposer";
+import { useChatSuggestions } from "@features/spaces/chat/hooks/useChatSuggestions";
+import { useComposerInput } from "@features/spaces/chat/hooks/useComposerInput";
+import type { useSpaceChatTyping } from "@features/spaces/chat/hooks/useSpaceChatTyping";
+import { useUserStore } from "@features/account/core";
 import { ThreadMessageRow } from "./ThreadMessageRow";
 export { ChatThreadHeader } from "./ChatThreadHeader";
 

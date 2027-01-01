@@ -1,9 +1,9 @@
 import { useMemo } from "react";
-import { useCachedResource } from "@/api/cache/cachedResource";
-import { invoke } from "@/native/invoke";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
-import { useRunEvents } from "@/features/agents/activity/useRunSteps";
-import { threadFoldersPort } from "@/shared/lib/threadFoldersPort";
+import { useCachedResource } from "@api/cache/cachedResource";
+import { invoke } from "@api/native/invoke";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
+import { useRunEvents } from "@features/agents/activity/useRunSteps";
+import { threadFoldersPort } from "@shared/lib/threadFoldersPort";
 import type { FileContent } from "./files/filesApi";
 
 export interface ChatFileChange {

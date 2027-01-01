@@ -1,7 +1,7 @@
-import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
+import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
 import { useCallback, useMemo } from "react";
-import { me, useChats } from "@/model/chatStore";
-import type { Person } from "@/model/chatTypes";
+import { me, useChats } from "@/state/chatStore";
+import type { Person } from "@/state/chatTypes";
 
 /** Someone in a Space, from their ID. Whoever left it is still someone. */
 export function usePersonOf() {

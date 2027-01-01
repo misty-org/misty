@@ -17,11 +17,11 @@ import {
   useConfirmDelete,
   type PropertyListItem,
 } from "@misty-ui/desktop";
-import { PlaceRules } from "@/features/permissions";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { isShared } from "@/features/spaces/library/libraryShelf";
-import { roomOf } from "@/features/spaces/rooms/roomKinds";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { PlaceRules } from "@features/spaces/permissions";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { isShared } from "@features/spaces/library/libraryShelf";
+import { roomOf } from "@features/spaces/rooms/roomKinds";
+import { requestOpenRoute } from "@shared/lib/openRoute";
 import { announceArtifact } from "./artifactEvents";
 import {
   artifactKind,
@@ -37,7 +37,7 @@ import { ArtifactContentPreview } from "./ArtifactContentPreview";
 import { ArtifactVersionDiffDialog } from "./ArtifactVersionDiffDialog";
 import { docTypeMeta } from "./docTypes";
 import { useArtifactThumbs } from "./useArtifactContent";
-import { TaskPersonFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
+import { TaskPersonFace, useTaskPeople } from "@features/spaces/tasks/TaskFace";
 
 export interface ArtifactNames {
   project(id: string): string;

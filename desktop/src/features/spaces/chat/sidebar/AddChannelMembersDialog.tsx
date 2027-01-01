@@ -14,10 +14,10 @@ import {
   SearchField,
   Text,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { loadSpaceMembers } from "@/features/spaces/chat/loadSpaceMembers";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
+import { loadSpaceMembers } from "@features/spaces/chat/loadSpaceMembers";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { useSpaceConversations } from "./useSpaceConversations";
 
 export function AddChannelMembersDialog(props: {

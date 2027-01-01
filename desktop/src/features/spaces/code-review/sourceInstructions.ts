@@ -1,15 +1,15 @@
 // Only device-wide presentation defaults may live in app.git. Never put
 // user-written text into the device-wide settings document or Space API.
-import { useUserStore } from "@/features/account/core";
-import { useProfileWindowStore } from "@/features/app-windows";
-import { mutateState, readDeviceState } from "@/features/settings";
-import { readSourceControl } from "@/features/settings/sourceControl";
+import { useUserStore } from "@features/account/core";
+import { useProfileWindowStore } from "@app/windows";
+import { mutateState, readDeviceState } from "@features/settings";
+import { readSourceControl } from "@features/settings/sourceControl";
 import {
   noInstructions,
   sourcePrompt,
   type DraftContext,
   type WritingStyle,
-} from "@misty/work/git/sourceDrafts";
+} from "@misty/core/git/sourceDrafts";
 
 export type InstructionKind = "writing" | "guide";
 type Instructions = Partial<Record<InstructionKind, string>>;

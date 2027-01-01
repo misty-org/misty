@@ -14,13 +14,13 @@ const host = vi.hoisted(() => ({
   entry: vi.fn(),
 }));
 
-vi.mock("@/api/client/session", () => ({
+vi.mock("@api/client/session", () => ({
   readAPISessionGeneration: () => host.generation,
   isAPISessionTransitioning: () => host.switching,
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ label: host.label }) }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents", () => ({
   loadRunEntry: host.entry,
   agentAccountId: () => host.account,
   LocalToolRejected: class extends Error {
@@ -32,13 +32,13 @@ vi.mock("@/features/agents", () => ({
     }
   },
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   spaceWindow: () => ({ spaceId: host.space }),
   useProfileWindowStore: {
     getState: () => ({ windowId: host.windowId, profile: { id: host.profile } }),
   },
 }));
-vi.mock("@/features/spaces/list/useSpacesStore", () => ({
+vi.mock("@features/spaces/list/useSpacesStore", () => ({
   useSpacesStore: {
     getState: () => ({ referenceOnly: host.reference, spaces: host.joined ? [{ id: "s" }] : [] }),
   },

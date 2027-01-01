@@ -1,15 +1,15 @@
-import type * as SpacesAPIModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@features/spaces/api/api";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceEvent, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { configureAPISession } from "@/api/client/session";
-import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
-import { spacesResyncEvent } from "@/features/spaces/list/spacesResync";
+import type { SpaceEvent, SpaceMessage } from "@features/spaces/api/dto/entities";
+import { configureAPISession } from "@api/client/session";
+import { forgetSpaceResources } from "@features/spaces/api/spaceResource";
+import { spacesResyncEvent } from "@features/spaces/list/spacesResync";
 import { useSpaceConversationChat } from "./useSpaceConversationChat";
 
 const api = vi.hoisted(() => ({ conversations: vi.fn(), conversationMessages: vi.fn() }));
 
-vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
+vi.mock("@features/spaces/api/api", async (importOriginal) => ({
   ...(await importOriginal<typeof SpacesAPIModule>()),
   spacesAPI: api,
 }));

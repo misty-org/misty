@@ -11,7 +11,7 @@ import {
   notify,
   useConfirmDelete,
 } from "@misty-ui/desktop";
-import { useTaskPeople } from "@/features/spaces/tasks/TaskFace";
+import { useTaskPeople } from "@features/spaces/tasks/TaskFace";
 import {
   extractHtmlSourceAnchors,
   useArtifactComments,

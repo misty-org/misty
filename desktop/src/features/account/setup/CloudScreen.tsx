@@ -1,7 +1,7 @@
-import { currentAPIBase } from "@/api/deployment/serverChoice";
-import { useAuth } from "@/features/account/sessions/authState";
-import AuthField from "@/features/account/components/AuthField";
-import { accountRedeemSetupKey } from "@/features/account/sessions/useAccountStore";
+import { currentAPIBase } from "@api/deployment/serverChoice";
+import { useAuth } from "@features/account/sessions/authState";
+import AuthField from "@features/account/components/AuthField";
+import { accountRedeemSetupKey } from "@features/account/sessions/useAccountStore";
 import { Button, ButtonStack } from "@misty-ui/desktop";
 import { useEffect, useState, type FormEvent } from "react";
 import { isSetupKey, parseServerAddress, parseSetupLink } from "./serverAddress";

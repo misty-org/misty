@@ -1,9 +1,9 @@
 import {
   isAccountSessionTransitioning,
   readAccountSessionGeneration,
-} from "@/features/account/sessions/useAuthTokenStore";
+} from "@features/account/sessions/useAuthTokenStore";
 import type { CurrentUser, NativeSession } from "./nativeSessionTypes";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 

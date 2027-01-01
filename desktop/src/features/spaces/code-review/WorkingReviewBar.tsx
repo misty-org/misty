@@ -11,7 +11,7 @@ import {
   MenuItem,
   notify,
 } from "@misty-ui/desktop";
-import { commentDraftPort } from "@/shared/lib/commentDraftPort";
+import { commentDraftPort } from "@shared/lib/commentDraftPort";
 import type { useReviewDraftController } from "./ReviewDraftButtons";
 import type { useWorkingReview } from "./useWorkingReview";
 

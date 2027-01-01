@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { MentionableAgent } from "@misty/work/spaces/messageList";
-import { useBotsStore, type StoredBotRecord } from "@/features/sessions";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { MentionableAgent } from "@misty/live/spaces/messageList";
+import { useBotsStore, type StoredBotRecord } from "@features/agents/sessions";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import { startBotMentions } from "./mentionRuns";
 import { mentionedAgents } from "./mentionedAgents";
 
@@ -10,8 +10,8 @@ vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: mocks.notify,
 }));
-vi.mock("@misty/work/bots/botMentions", () => ({ askBotAboutMention: mocks.ask }));
-vi.mock("@/shared/lib/openRoute", () => ({ requestOpenRoute: mocks.open }));
+vi.mock("@misty/agent-kit/bots/botMentions", () => ({ askBotAboutMention: mocks.ask }));
+vi.mock("@shared/lib/openRoute", () => ({ requestOpenRoute: mocks.open }));
 
 const agent = (agent_id: string, owner_user_id = "me") =>
   ({ agent_id, agent_name: agent_id, owner_user_id }) as MentionableAgent;

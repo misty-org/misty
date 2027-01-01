@@ -8,13 +8,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("@/features/agents/grants/localSiteGrants", () => ({
+vi.mock("@features/agents/grants/localSiteGrants", () => ({
   rememberSiteGrant: mocks.remember,
 }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({
+vi.mock("@features/agents/personal/agentAccount", () => ({
   startTellingNativeTheAccount: vi.fn(),
 }));
-vi.mock("@/shared/lib/liveAgentsPort", () => ({
+vi.mock("@shared/lib/liveAgentsPort", () => ({
   liveAgentName: (id: string) => (id === "a1" ? "Scout" : ""),
 }));
 

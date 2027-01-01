@@ -1,6 +1,6 @@
-import { isAuthPath, isSignedOutPath, routes } from "@/shell/routes";
-import { useSetupStore } from "@/features/account/setup/useSetupStore";
-import { setBrowserWebviewsSuspended } from "@/features/app-windows";
+import { isAuthPath, isSignedOutPath, routes } from "@app/shell/routes";
+import { useSetupStore } from "@features/account/setup/useSetupStore";
+import { setBrowserWebviewsSuspended } from "@app/windows";
 import {
   BackButton,
   Button,
@@ -13,11 +13,11 @@ import {
 } from "@misty-ui/desktop";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import RegisterForm from "@/features/account/components/RegisterForm";
-import SignInForm from "@/features/account/components/SignInForm";
-import { ChoosePasswordScreen } from "@/features/account/setup/ChoosePasswordScreen";
-import { CloudScreen } from "@/features/account/setup/CloudScreen";
-import { useSetupLinkStore } from "@/features/account/setup/setupLinkStore";
+import RegisterForm from "@features/account/components/RegisterForm";
+import SignInForm from "@features/account/components/SignInForm";
+import { ChoosePasswordScreen } from "@features/account/setup/ChoosePasswordScreen";
+import { CloudScreen } from "@features/account/setup/CloudScreen";
+import { useSetupLinkStore } from "@features/account/setup/setupLinkStore";
 import { isSetupReason, setupReasonTitle, useSignInSheetStore } from "./signInSheetStore";
 
 type Screen = "cloud" | "password" | "signin" | "register";

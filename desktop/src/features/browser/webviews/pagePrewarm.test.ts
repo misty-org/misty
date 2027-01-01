@@ -4,7 +4,7 @@ import type * as PagePrewarmModule from "./pagePrewarm";
 
 const stores = vi.hoisted(() => ({ runtime: null as unknown, workspace: null as unknown }));
 const bounds = vi.hoisted(() => ({ visibleBrowserBounds: vi.fn() }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   get useBrowserRuntimeStore() {
     return stores.runtime;
   },
@@ -12,7 +12,7 @@ vi.mock("@/features/app-windows", () => ({
     return stores.workspace;
   },
 }));
-vi.mock("@/features/browser/webviews/browserHostBounds", () => bounds);
+vi.mock("@features/browser/webviews/browserHostBounds", () => bounds);
 vi.mock("./hostShown", () => ({
   hostShown: (host: HTMLElement) => !host.closest("[hidden]"),
 }));

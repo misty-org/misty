@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { createPort } from "@/shared/lib/seams";
+import { createPort } from "@shared/lib/seams";
 
 interface VoiceActivity {
   useActiveVoiceChannel(): { spaceId: string; channelId: string } | undefined;

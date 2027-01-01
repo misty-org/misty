@@ -1,12 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { AiInvocationEvent } from "@misty/work/runs/invocationTypes";
+import type { AiInvocationEvent } from "@misty/agent-kit/runs/invocationTypes";
 
 const native = vi.hoisted(() => ({
   follow: vi.fn(),
   live: undefined as undefined | ((event: unknown) => void),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: native.follow }));
-vi.mock("@/features/agents/runs/local-run/localRunEvents", () => ({
+vi.mock("@features/agents/runs/local-run/localRunEvents", () => ({
   followLocalRunEvents: (_run: string, listener: (event: unknown) => void) => {
     native.live = listener;
     return () => {

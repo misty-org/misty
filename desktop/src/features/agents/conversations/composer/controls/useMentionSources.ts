@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import type { GitBranchCatalog } from "@misty-ui/desktop";
-import { filesAPI, type FileIndexEntry } from "@/features/agents/context-panel/files/filesApi";
+import { filesAPI, type FileIndexEntry } from "@features/agents/context-panel/files/filesApi";
 import {
   repositoryForgeAPI,
   type ForgeIssue,
   type ForgePullRequest,
   type GitCommitItem,
-} from "@/features/agents/context-panel/repositoryForgeApi";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
-import { invoke } from "@/native/invoke";
+} from "@features/agents/context-panel/repositoryForgeApi";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
+import { invoke } from "@api/native/invoke";
 import type { AtMentionArtifact } from "./atMentionReferences";
 
 interface LibraryArtifactRow {

@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { useAuth } from "./sessions/authState";
-import { useSettingsStore } from "@/features/settings";
-import { useDevicePreferences } from "@/features/settings";
-import { mutateState } from "@/features/settings";
+import { useSettingsStore } from "@features/settings";
+import { useDevicePreferences } from "@features/settings";
+import { mutateState } from "@features/settings";
 
 const scope = "hosted";
 

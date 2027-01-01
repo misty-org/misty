@@ -75,7 +75,6 @@ impl Host {
             body,
             ClientMessage::AppRequestTake { .. }
                 | ClientMessage::AppRequestAnswer { .. }
-                | ClientMessage::AgentRunCheck { .. }
                 | ClientMessage::AppCallAnswer { .. }
                 | ClientMessage::Threads { .. }
                 | ClientMessage::Workflows { .. }
@@ -496,11 +495,6 @@ impl Host {
             ClientMessage::AppCallAnswer { id, result } => {
                 self.remote.app_calls().answer(&id, result);
                 now(Ok(Reply::Done))
-            }
-            ClientMessage::AgentRunCheck { call } => {
-                let remote = self.remote.clone();
-                let fut = Box::pin(async move { remote.handle_agent_run_check(&call).await });
-                self.engine_later(client, req, Ok(fut))
             }
             ClientMessage::Threads { ask } => {
                 let remote = self.remote.clone();

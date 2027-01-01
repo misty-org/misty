@@ -10,12 +10,12 @@ import {
   RowGroupStack,
   Text,
 } from "@misty-ui/desktop";
-import type { Space } from "@/features/spaces/api/dto/entities";
-import { spaceNavigationName } from "@misty/work/spaces/spaceLifecycle";
+import type { Space } from "@features/spaces/api/dto/entities";
+import { spaceNavigationName } from "@misty/live/spaces/spaceLifecycle";
 import { TeamApprovalRulesPanel } from "./TeamApprovalRulesPanel";
 import { TeamExtensionsPanel } from "./TeamExtensionsPanel";
 import { TeamModelGuidePanel } from "./TeamModelGuidePanel";
-import { useTeamEnvStore } from "@/features/team-environment";
+import { useTeamEnvStore } from "@features/spaces/team-environment";
 
 type TeamEnvTab = "policy" | "extensions" | "guide";
 

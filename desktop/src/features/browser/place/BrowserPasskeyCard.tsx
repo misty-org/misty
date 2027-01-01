@@ -14,8 +14,8 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { invoke } from "@/native/invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { invoke } from "@api/native/invoke";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 export interface BrowserPasskeyAccount {
   credentialId: string;

@@ -10,12 +10,12 @@ const fixture = vi.hoisted(() => ({
   list: vi.fn(),
   invoke: vi.fn(),
 }));
-vi.mock("@/features/agents", () => ({ listLocalAgentDraftTargets: fixture.list }));
-vi.mock("@/native/invoke", () => ({ invoke: fixture.invoke }));
-vi.mock("@/features/account/core", () => ({
+vi.mock("@features/agents", () => ({ listLocalAgentDraftTargets: fixture.list }));
+vi.mock("@api/native/invoke", () => ({ invoke: fixture.invoke }));
+vi.mock("@features/account/core", () => ({
   useUserStore: (read: (s: unknown) => unknown) => read({ me: { id: fixture.account } }),
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   useSpaceWindowStore: (read: (s: unknown) => unknown) =>
     read({ identity: { spaceId: fixture.space } }),
   useProfileWindowStore: (read: (s: unknown) => unknown) =>

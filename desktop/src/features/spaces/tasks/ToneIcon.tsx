@@ -1,7 +1,7 @@
 import { FolderKanban, Box, Layers, RefreshCw, Tag, type LucideIcon } from "lucide-react";
 import { itemToneClass, projectIcons, tagToneItem } from "@misty-ui/desktop";
-import type { SavedView, SpaceProject } from "@misty/work/tasks/projectTypes";
-import type { TeamSetup } from "@misty/work/tasks/taskTypes";
+import type { SavedView, SpaceProject } from "@misty/core/tasks/projectTypes";
+import type { TeamSetup } from "@misty/core/tasks/taskTypes";
 
 export { Box as ProjectIcon, Layers as ViewIcon, RefreshCw as CycleIcon, Tag as LabelIcon };
 

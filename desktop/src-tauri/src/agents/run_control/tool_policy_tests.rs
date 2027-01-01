@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::engines::modes::ModeKind;
 
 fn run(accepts_edits: bool) -> RunFacts {
     RunFacts {

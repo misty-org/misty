@@ -1,7 +1,7 @@
-import { engineName } from "@misty/work/engines/engineNames";
-import type { EngineId } from "@/features/engine-config/channels";
-import { invoke } from "@/native/invoke";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
+import { engineName } from "@misty/agent-kit/engines/engineNames";
+import type { EngineId } from "@features/agents/engine-config/channels";
+import { invoke } from "@api/native/invoke";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
 
 // The agents beyond the standard engines. A person can run any of them in an ordinary terminal,
 // where Misty names the one it notices. It offers a chat only where `hasChat` says so.

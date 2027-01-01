@@ -10,12 +10,12 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { worktreePrefix } from "@misty/work/workspaces/worktreeNames";
-import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
-import { SwitchControl } from "@/features/settings/SettingsControls";
-import { worktreeDefaults, type AgentWorktreePolicy } from "@/features/settings/worktreeDefaults";
-import type { SettingsContentProps } from "@/features/settings/settingsTypes";
-import { invoke } from "@/native/invoke";
+import { worktreePrefix } from "@misty/core/workspaces/worktreeNames";
+import { DesktopSettingsRow as SettingsRow } from "@features/settings/components/DesktopSettingsUI";
+import { SwitchControl } from "@features/settings/SettingsControls";
+import { worktreeDefaults, type AgentWorktreePolicy } from "@features/settings/worktreeDefaults";
+import type { SettingsContentProps } from "@features/settings/settingsTypes";
+import { invoke } from "@api/native/invoke";
 
 export function WorktreesSection({
   document,

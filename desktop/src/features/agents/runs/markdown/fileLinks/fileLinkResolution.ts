@@ -1,5 +1,5 @@
-import { findFiles } from "@/features/agents/engines/enginesApi";
-import { projectAPI } from "@/features/agents/context-panel/projectApi";
+import { findFiles } from "@features/agents/engines/enginesApi";
+import { projectAPI } from "@features/agents/context-panel/projectApi";
 import { resolveFilePath } from "./fileLinks";
 
 function pathKey(path: string): string {

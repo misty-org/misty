@@ -1,6 +1,6 @@
-import { getAppliedAppRenderScale } from "@/shared/hooks/useAppZoom";
+import { getAppliedAppRenderScale } from "@shared/hooks/useAppZoom";
 import { cssLengthPx } from "@misty-ui/desktop";
-import type { BrowserBounds } from "@/features/app-windows";
+import type { BrowserBounds } from "@app/windows";
 
 const clipsOverflow = (value: string) =>
   value === "hidden" || value === "clip" || value === "scroll" || value === "auto";

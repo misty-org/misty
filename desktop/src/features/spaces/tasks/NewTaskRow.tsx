@@ -11,7 +11,7 @@ import {
 import { teamOptions, type SpaceName } from "./TeamOptions";
 import { failed } from "./taskErrors";
 import { tasksAPI } from "./tasksApi";
-import type { SpaceTask, TeamSetup, SpaceTeam, TaskStatus } from "@misty/work/tasks/taskTypes";
+import type { SpaceTask, TeamSetup, SpaceTeam, TaskStatus } from "@misty/core/tasks/taskTypes";
 
 /** The most tasks one pasted list makes. */
 const mostPasted = 50;

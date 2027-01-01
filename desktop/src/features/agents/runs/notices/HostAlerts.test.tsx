@@ -1,9 +1,9 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { useSoundPreferences } from "@/shared/lib/soundPreferences";
+import { useSoundPreferences } from "@shared/lib/soundPreferences";
 
-vi.mock("@/shared/platform/nativeInvoke", () => ({
+vi.mock("@shared/platform/nativeInvoke", () => ({
   invoke: vi.fn(async () => ({ revision: 0, state: null })),
 }));
 
@@ -41,7 +41,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     host.calls.push([command, args]);
   }),
 }));
-vi.mock("@/features/settings", () => ({
+vi.mock("@features/settings", () => ({
   useDevicePreferences: {
     getState: () => ({ state: {} }),
     subscribe: (listener: () => void) => {
@@ -51,7 +51,7 @@ vi.mock("@/features/settings", () => ({
   },
   resolveSetting: (_state: unknown, id: string) => ({ value: host.settings[id] ?? true }),
 }));
-vi.mock("@/shared/lib/doNotDisturb", () => ({
+vi.mock("@shared/lib/doNotDisturb", () => ({
   useDoNotDisturb: {
     getState: () => ({ value: host.dnd }),
     subscribe: (listener: () => void) => {
@@ -60,8 +60,8 @@ vi.mock("@/shared/lib/doNotDisturb", () => ({
     },
   },
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({ useAgentAccountId: () => "acct" }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@features/agents/personal/agentAccount", () => ({ useAgentAccountId: () => "acct" }));
 
 import { HostAlerts } from "./HostAlerts";
 

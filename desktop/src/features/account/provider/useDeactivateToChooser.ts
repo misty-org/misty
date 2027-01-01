@@ -1,23 +1,23 @@
-import { flushWorkspaceRecovery } from "@/features/app-windows";
-import { useNativeSessionStore } from "@/features/account/native-session";
-import { routes } from "@/shell";
-import { deviceDataErasers } from "@/features/account/accountSeams";
+import { flushWorkspaceRecovery } from "@app/windows";
+import { useNativeSessionStore } from "@features/account/native-session";
+import { routes } from "@app/shell";
+import { deviceDataErasers } from "@features/account/accountSeams";
 import {
   localAccountScope,
   removeAccountWorkspace,
   restoreAccountWorkspace,
   saveAccountWorkspace,
-} from "@/features/app-windows";
-import { reportSystemError } from "@/shared/platform/systemErrors";
+} from "@app/windows";
+import { reportSystemError } from "@shared/platform/systemErrors";
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { resetAccountScopedState } from "@/features/account/sessions/authSession";
-import { accountLogout } from "@/features/account/sessions/useAccountStore";
+import { resetAccountScopedState } from "@features/account/sessions/authSession";
+import { accountLogout } from "@features/account/sessions/useAccountStore";
 import {
   deactivateActiveAccount,
   listSavedAccountSessions,
   removeSavedAccountSession,
-} from "@/features/account/sessions/useAuthTokenStore";
+} from "@features/account/sessions/useAuthTokenStore";
 import type { AccountStateSetters } from "./providerTypes";
 
 async function eraseDeviceBrowsingData() {

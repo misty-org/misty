@@ -34,11 +34,11 @@ import {
   type ProjectShown,
   type ProjectSortField,
   type ProjectSubject,
-} from "@misty/work/tasks/projectLists";
-import { failed } from "@/features/spaces/tasks/taskErrors";
-import type { ProjectLookState } from "@/features/spaces/tasks/useProjectLook";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
-import { projectSubjectOptions } from "@/features/spaces/tasks/WorkOptions";
+} from "@misty/core/tasks/projectLists";
+import { failed } from "@features/spaces/tasks/taskErrors";
+import type { ProjectLookState } from "@features/spaces/tasks/useProjectLook";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
+import { projectSubjectOptions } from "@features/spaces/tasks/WorkOptions";
 import { projectFrom } from "./ProjectFacts";
 
 const optionsOf = <Value extends string>(names: Record<Value, string>) =>

@@ -1,8 +1,8 @@
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceInvitation } from "@/features/spaces/api/dto/entities";
-import { refreshSpaceResource, useSpaceResource } from "@/features/spaces/api/spaceResource";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceInvitation } from "@features/spaces/api/dto/entities";
+import { refreshSpaceResource, useSpaceResource } from "@features/spaces/api/spaceResource";
 
-export { expiresLine, invitationName } from "@misty/work/spaces/invitations";
+export { expiresLine, invitationName } from "@misty/live/spaces/invitations";
 
 const invitationsPath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/invitations`;
 

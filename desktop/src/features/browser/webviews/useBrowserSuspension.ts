@@ -9,7 +9,7 @@ import {
   reconcileBrowserOverlayState,
   setBrowserPointerGestureActive,
   setBrowserWebviewsSuspended,
-} from "@/features/app-windows";
+} from "@app/windows";
 
 export function useBrowserPointerSuspension(): void {
   useEffect(() => {

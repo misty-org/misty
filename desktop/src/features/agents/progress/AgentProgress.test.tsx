@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { TooltipProvider } from "@misty-ui/desktop";
 import { AgentProgress, runningOutput } from "./AgentProgress";
 import { ProjectFolder } from "./projectFolder";
-import type { AiProgressItem } from "@misty/work/runs/invocationTypes";
+import type { AiProgressItem } from "@misty/agent-kit/runs/invocationTypes";
 
 const tool = (id: string, name: string, extra: Record<string, unknown> = {}): AiProgressItem =>
   ({ type: "tool", id, name, state: "completed", ...extra }) as AiProgressItem;

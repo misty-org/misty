@@ -1,17 +1,17 @@
-import { refreshCachedResource, useCachedResource } from "@/api/cache/cachedResource";
-import { OFFERED_ENGINES } from "@/features/engine-config/channels";
-import { supportedGemini } from "@/features/engine-config/gemini";
-import { invoke } from "@/native/invoke";
-import { spaceWindow } from "@/features/app-windows";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
+import { refreshCachedResource, useCachedResource } from "@api/cache/cachedResource";
+import { OFFERED_ENGINES } from "@features/agents/engine-config/channels";
+import { supportedGemini } from "@features/agents/engine-config/gemini";
+import { invoke } from "@api/native/invoke";
+import { spaceWindow } from "@app/windows";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
 import {
   mayBeChatCommand,
   type ChatCommand,
   type ListedCommand,
-} from "@misty/work/composer/chatCommands";
-import type { EngineCatalog } from "@misty/work/composer/engineCatalogTypes";
-import type { EngineInfo, EngineModel } from "@misty/work/engines/engineModels";
-import { modelName, rememberModelNames } from "@misty/work/engines/modelNames";
+} from "@misty/agent-kit/composer/chatCommands";
+import type { EngineCatalog } from "@misty/agent-kit/composer/engineCatalogTypes";
+import type { EngineInfo, EngineModel } from "@misty/agent-kit/engines/engineModels";
+import { modelName, rememberModelNames } from "@misty/agent-kit/engines/modelNames";
 
 const enginesKey = "engines/list";
 const loadEngines = () =>

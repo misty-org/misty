@@ -7,10 +7,10 @@ import {
   type Transport,
   type TransportConnection,
   type TransportEvents,
-} from "@misty/runtime";
-import { resolveAPIBase } from "@/api/deployment/api";
-import { collabAddress } from "@/api/deployment/collabAddress";
-import { invoke } from "@/native/invoke";
+} from "@misty/live";
+import { resolveAPIBase } from "@api/deployment/api";
+import { collabAddress } from "@api/deployment/collabAddress";
+import { invoke } from "@api/native/invoke";
 
 const SIGNED_OUT = "signed_out";
 

@@ -1,4 +1,4 @@
-import { apiRequest, apiResponse } from "@/api/client/request";
+import { apiRequest, apiResponse } from "@api/client/request";
 
 export interface DeviceSignInRequest {
   name: string;

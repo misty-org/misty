@@ -18,7 +18,7 @@ import {
   VIEWPORT_MIN_EDGE,
   viewportPresets,
   viewportScaleOptions,
-} from "@/features/browser/settings/browserDisplay";
+} from "@features/browser/settings/browserDisplay";
 import type { WebTab } from "./browserTabs";
 import {
   resetViewport,

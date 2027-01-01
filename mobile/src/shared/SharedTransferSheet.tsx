@@ -3,8 +3,8 @@ import {
   memberCountLabel,
   transferExpiryLabel,
   type SharedWorkspaceTransfer,
-} from "@misty/work/spaces/sharedWorkspaceAccess";
-import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
+} from "@misty/live/spaces/sharedWorkspaceAccess";
+import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
 import {
   BottomSheet,
   Button,
@@ -21,14 +21,14 @@ import {
 } from "@misty-ui/mobile";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
-import { Face } from "@/chats/Face";
-import { me } from "@/model/chatStore";
-import { ownerServer } from "@/model/ownerServer";
-import { reasonOf } from "@/model/reason";
-import { useShared } from "@/model/sharedStore";
-import { useSpace } from "@/model/spaceStore";
-import { useTasks } from "@/model/taskStore";
-import { say } from "@/notices/passing";
+import { Face } from "@/features/spaces/chats/Face";
+import { me } from "@/state/chatStore";
+import { ownerServer } from "@/state/ownerServer";
+import { reasonOf } from "@/state/reason";
+import { useShared } from "@/state/sharedStore";
+import { useSpace } from "@/state/spaceStore";
+import { useTasks } from "@/state/taskStore";
+import { say } from "@/features/settings/notices/passing";
 import { nameTo, usePersonOf } from "./people";
 
 const accessApi = createSharedWorkspaceAccessApi(ownerServer);

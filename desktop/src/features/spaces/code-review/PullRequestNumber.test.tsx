@@ -1,14 +1,14 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act } from "react";
-import { dispatchShortcutEvent, invokeShortcutCommand } from "@/features/shortcuts";
+import { dispatchShortcutEvent, invokeShortcutCommand } from "@features/settings/shortcuts";
 import { PullRequestOverview } from "./PullRequestOverview";
 const write = vi.fn();
-vi.mock("@/shared/shortcuts/bindings", async (original) => ({
+vi.mock("@shared/shortcuts/bindings", async (original) => ({
   ...(await original<object>()),
   detectShortcutPlatform: () => "macos",
 }));
-vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
+vi.mock("@features/agents", () => ({ MistyMarkdown: () => null }));
 vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: vi.fn(),

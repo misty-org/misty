@@ -114,8 +114,15 @@ pub fn wanted(approval: &wire::Approval) -> Wanted {
     let kind = client_policy::request_kind(&call);
     Wanted {
         rule: client_policy::rule_of(&call),
-        action: action(kind, subject, &args, command.as_deref(), path.as_deref(), shell)
-            .filter(|_| !differs),
+        action: action(
+            kind,
+            subject,
+            &args,
+            command.as_deref(),
+            path.as_deref(),
+            shell,
+        )
+        .filter(|_| !differs),
         prompt: lines.join("\n"),
         reason: text(&args["description"]),
         person_only: approval.protected_write || approval.judge_escalated || differs,
@@ -179,7 +186,9 @@ pub fn same_thing(one: &wire::Approval, other: &wire::Approval) -> bool {
 pub fn allow_choice(choices: &[wire::Choice]) -> Option<&str> {
     choices
         .iter()
-        .find(|choice| choice.decision == "approved" && matches!(choice.scope.as_str(), "once" | ""))
+        .find(|choice| {
+            choice.decision == "approved" && matches!(choice.scope.as_str(), "once" | "")
+        })
         .map(|choice| choice.choice_id.as_str())
 }
 
@@ -275,7 +284,11 @@ pub fn answers(asked: &wire::UserInput, given: &Value) -> Result<Value, &'static
             }
         }
         if !own.is_empty() {
-            let field = if chosen.is_empty() { "freeText" } else { "note" };
+            let field = if chosen.is_empty() {
+                "freeText"
+            } else {
+                "note"
+            };
             answer[field] = json!(own);
         }
         out.push(answer);

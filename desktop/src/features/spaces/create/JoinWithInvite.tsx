@@ -12,7 +12,7 @@ import {
   InlineLink,
   Input,
 } from "@misty-ui/desktop";
-import { inviteToken } from "@misty/work/spaces/inviteToken";
+import { inviteToken } from "@misty/live/spaces/inviteToken";
 
 export function JoinWithInvite({
   inline = false,

@@ -117,7 +117,12 @@ pub fn read(answer: &Value) -> Vec<MuseModel> {
         let efforts = efforts(told);
         let default_effort = told["defaultReasoningEffort"]
             .as_str()
-            .or_else(|| told["variants"].as_array().is_none().then_some(USUAL_EFFORT))
+            .or_else(|| {
+                told["variants"]
+                    .as_array()
+                    .is_none()
+                    .then_some(USUAL_EFFORT)
+            })
             .filter(|effort| efforts.iter().any(|one| one.id == *effort))
             .map(str::to_owned)
             .or_else(|| efforts.first().map(|one| one.id.clone()));

@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Channel } from "@tauri-apps/api/core";
 import { Mic, Square, X } from "lucide-react";
 import { Button, IconButton, Text, notify } from "@misty-ui/desktop";
-import { whisperServerAPI } from "@/features/buddy";
-import { draftSpeechOptions } from "@/shared/lib/speech";
-import { invoke } from "@/native/invoke";
-import { voiceNoteFile } from "@/features/agents";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { MessageAttachment } from "@/features/spaces/api/dto/entities";
-import { formatVoiceDuration } from "@/features/spaces/chat/components/VoiceMessagePlayer";
+import { whisperServerAPI } from "@features/agents/buddy";
+import { draftSpeechOptions } from "@shared/lib/speech";
+import { invoke } from "@api/native/invoke";
+import { voiceNoteFile } from "@features/agents";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { MessageAttachment } from "@features/spaces/api/dto/entities";
+import { formatVoiceDuration } from "@features/spaces/chat/components/VoiceMessagePlayer";
 
 type RecorderPhase = "idle" | "recording" | "processing";
 

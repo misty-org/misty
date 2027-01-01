@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { coverKind, coverTheme } from "@/features/spaces/artifacts/artifactCovers";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { coverKind, coverTheme } from "@features/spaces/artifacts/artifactCovers";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 
 /** Twice the width of a page's column, so it is sharp on every screen. */
 const WIDTH = 1416;

@@ -1,4 +1,4 @@
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 export const useCollapsedCategories = createDeviceSetting<string[]>({
   scope: "sidebar-collapsed-categories",

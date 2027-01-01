@@ -22,25 +22,25 @@ vi.mock("@tauri-apps/api/webview", () => ({
     },
   }),
 }));
-vi.mock("@/shared/platform/tauri", async (importOriginal) => ({
+vi.mock("@shared/platform/tauri", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   hasTauriInternals: () => true,
 }));
-vi.mock("@/features/agents/runs/local-run/localRunEvents", () => ({
+vi.mock("@features/agents/runs/local-run/localRunEvents", () => ({
   watchAllRunEvents: (watcher: typeof calls.run) => {
     calls.run = watcher;
     return () => (calls.run = undefined);
   },
 }));
-vi.mock("@/features/agents/agent-browser/agentPageEvents", () => ({
+vi.mock("@features/agents/agent-browser/agentPageEvents", () => ({
   followAgentPages: () => undefined,
 }));
 
 import {
   resetAgentBrowser,
   useAgentBrowser,
-} from "@/features/agents/agent-browser/agentBrowserStore";
-import { useSessionRegistry, type AgentSession } from "@/features/sessions";
+} from "@features/agents/agent-browser/agentBrowserStore";
+import { useSessionRegistry, type AgentSession } from "@features/agents/sessions";
 import { agentTab, closeAgentTab, resetAgentTabs, sleepAgentTab, wakeAgentTab } from "./agentTabs";
 import { followChatPages, type ChatPageChange } from "./chatPages";
 

@@ -1,4 +1,4 @@
-import { markdownToSpokenText } from "@/features/agents/conversations/view/readAloud";
+import { markdownToSpokenText } from "@features/agents/conversations/view/readAloud";
 
 const MOST_SENTENCES = 3;
 const MOST_CHARS = 280;

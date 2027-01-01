@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { Lock } from "lucide-react";
 import { CountMark, DisclosureButton, NavBranch, NavRow, NavRowLabel } from "@misty-ui/desktop";
-import type { SpaceThread } from "@/features/spaces/api/dto/entities";
-import { spansToText } from "@/features/spaces/chat/components/messageText";
+import type { SpaceThread } from "@features/spaces/api/dto/entities";
+import { spansToText } from "@features/spaces/chat/components/messageText";
 
 const firstThreads = 5;
 

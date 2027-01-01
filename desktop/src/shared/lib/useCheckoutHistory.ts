@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { useCheckoutUpdates } from "@/shared/lib/checkoutUpdates";
+import { useCheckoutUpdates } from "@shared/lib/checkoutUpdates";
 
 const pageSize = 100;
 

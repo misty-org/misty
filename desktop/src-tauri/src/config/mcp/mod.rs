@@ -13,6 +13,7 @@
 // credentials, auth headers and environment values. - Misty's own server (`misty`, injected by
 // the background program) is never listed as editable and never written.
 
+pub(crate) use misty_agents::starts::config::mcp::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -25,8 +26,6 @@ mod sources;
 use config::*;
 pub use misty_core::clock::now_ms;
 use sources::engine_of_source;
-
-pub const MISTY_SERVER_NAME: &str = "misty";
 
 pub fn source_in_workspace(source: &str) -> bool {
     if source == sources::SOURCE_CLAUDE_LOCAL {

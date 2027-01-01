@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
 import { ProjectIssuesView } from "./ProjectIssuesView";
-import { trackerFieldLookup } from "@/features/spaces/tasks/trackers/trackerFieldLookup";
+import { trackerFieldLookup } from "@features/spaces/tasks/trackers/trackerFieldLookup";
 
 const api = vi.hoisted(() => ({
   profile: "desktop",
@@ -22,14 +22,14 @@ const api = vi.hoisted(() => ({
   open: vi.fn(),
   invalidate: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@features/agents", () => ({
   MistyMarkdown: () => null,
   useAgentAccountId: () => api.account,
   draftRequestForLocalAgent: api.open,
 }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@app/windows", () => ({
   currentProfile: () => ({ id: api.profile }),
   spaceWindow: () => ({ spaceId: api.space }),
   onSpaceWindowSwitch: (fn: () => void) => {
@@ -37,7 +37,7 @@ vi.mock("@/features/app-windows", () => ({
     return () => api.invalidate.mockReset();
   },
 }));
-vi.mock("@/api/client/session", async (original) => ({
+vi.mock("@api/client/session", async (original) => ({
   ...(await original<object>()),
   readAPIAccountId: () => api.account,
   readAPISessionGeneration: () => api.generation,

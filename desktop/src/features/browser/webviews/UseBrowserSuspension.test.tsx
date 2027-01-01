@@ -10,7 +10,7 @@ const windows = vi.hoisted(() => ({
   setBrowserPointerGestureActive: vi.fn(),
   setBrowserWebviewsSuspended: vi.fn(),
 }));
-vi.mock("@/features/app-windows", async (original) => ({
+vi.mock("@app/windows", async (original) => ({
   ...(await original<object>()),
   ...windows,
 }));

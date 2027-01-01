@@ -1,6 +1,6 @@
 import { notify } from "@misty-ui/desktop";
-import { repositoryForgeAPI } from "@/features/agents/projectRepository";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 import { reviewRemote } from "./reviewRemote";
 
 const validSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;

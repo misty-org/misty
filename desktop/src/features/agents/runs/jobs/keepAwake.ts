@@ -2,9 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 import { create } from "zustand";
-import { announceDeviceSetting, onDeviceSettingChange } from "@/shared/lib/deviceSetting";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
+import { announceDeviceSetting, onDeviceSettingChange } from "@shared/lib/deviceSetting";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
 
 interface AwakeStatus {
   active: boolean;

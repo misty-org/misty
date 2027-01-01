@@ -1,7 +1,7 @@
 //! Steps for a document. They work on the engine's document itself and not on a session of it, because only that can
 //! select words, take in Markdown and make a tracked change.
 
-use misty_docs_wasm::{EditResult, WasmDocument};
+use misty_office::docs::wasm::{EditResult, WasmDocument};
 use serde_json::{json, Value};
 
 use super::docs_place::{
@@ -51,7 +51,7 @@ impl From<&Span> for Range {
 
 /// The engine keeps what it says to people aside, since its own error can't be read outside a browser.
 fn said<T, E>(result: Result<T, E>) -> Result<T, String> {
-    result.map_err(|_| misty_docs_wasm::take_last_error())
+    result.map_err(|_| misty_office::docs::wasm::take_last_error())
 }
 
 fn now() -> Option<String> {
@@ -65,7 +65,7 @@ pub(super) struct Editor {
 
 impl Editor {
     pub fn open(bytes: &[u8], author: Option<&str>) -> Result<Self, String> {
-        let mut doc = said(misty_docs_wasm::open(bytes))?;
+        let mut doc = said(misty_office::docs::wasm::open(bytes))?;
         let author = author
             .map(str::trim)
             .filter(|name| !name.is_empty())

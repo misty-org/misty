@@ -27,18 +27,18 @@ import {
   reorderIds,
   usePointerReorder,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { spacesAPI } from "@features/spaces/api/api";
 import type {
   ChannelOverwrite,
   Space,
   SpaceConversation,
-} from "@/features/spaces/api/dto/entities";
-import { channelLayout } from "@misty/work/spaces/channelLayout";
-import { channelAudience } from "@misty/work/spaces/channelAudience";
-import { useSpaceConversations } from "@/features/spaces/chat/sidebar/useSpaceConversations";
-import { useSettingsDraftsHost } from "@/features/spaces/components/SettingsDrafts";
-import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
-import { spaceNavigationName } from "@misty/work/spaces/spaceLifecycle";
+} from "@features/spaces/api/dto/entities";
+import { channelLayout } from "@misty/live/spaces/channelLayout";
+import { channelAudience } from "@misty/live/spaces/channelAudience";
+import { useSpaceConversations } from "@features/spaces/chat/sidebar/useSpaceConversations";
+import { useSettingsDraftsHost } from "@features/spaces/components/SettingsDrafts";
+import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
+import { spaceNavigationName } from "@misty/live/spaces/spaceLifecycle";
 import { useSpaceRolesState } from "./RolesPage";
 import { SpaceSettingsContent } from "./SpaceSettingsContent";
 import { SpaceSettingsRolesAndChannelsNav } from "./SpaceSettingsRolesAndChannelsNav";
@@ -50,7 +50,7 @@ import {
   canManageSecurity,
   spaceSettingsPages,
   type SpaceSettingsPage,
-} from "@misty/work/spaces/spaceSettingsPages";
+} from "@misty/live/spaces/spaceSettingsPages";
 
 type Route =
   | { kind: "general" }

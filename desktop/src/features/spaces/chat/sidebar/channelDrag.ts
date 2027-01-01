@@ -1,13 +1,13 @@
 import { notify } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { isPrivateAudience } from "@misty/work/spaces/channelAudience";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceChannelCategory, SpaceConversation } from "@features/spaces/api/dto/entities";
+import { isPrivateAudience } from "@misty/live/spaces/channelAudience";
 import {
   peekSpaceConversation,
   reloadSpaceConversations,
   updateSpaceChannelCategories,
   updateSpaceConversations,
-} from "@/features/spaces/chat/spaceConversationsResource";
+} from "@features/spaces/chat/spaceConversationsResource";
 
 export const channelDragScope = (spaceId: string) => `space-channels:${spaceId}`;
 export const categoryDragScope = (spaceId: string) => `space-categories:${spaceId}`;

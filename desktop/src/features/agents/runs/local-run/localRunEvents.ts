@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { startTellingNativeTheAccount } from "@/features/agents/personal/agentAccount";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import type { AiInvocationEvent } from "@misty/work/runs/invocationTypes";
+import { startTellingNativeTheAccount } from "@features/agents/personal/agentAccount";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import type { AiInvocationEvent } from "@misty/agent-kit/runs/invocationTypes";
 
 const eventName = "misty://agent-run-event";
 

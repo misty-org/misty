@@ -20,12 +20,12 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { accountAPI } from "@/features/account/api/api";
-import type { AccountDeviceRow } from "@/features/account/api/accountTypes";
-import { sendHostRequest, useHostsStore } from "@/features/account/devices/remoteControl";
-import { hostStatus } from "@/features/account/devices/hostTransport";
-import type { HostStatusResult } from "@misty/work/host/hostTypes";
-import { errorText } from "@/shared/lib/format";
+import { accountAPI } from "@features/account/api/api";
+import type { AccountDeviceRow } from "@features/account/api/accountTypes";
+import { sendHostRequest, useHostsStore } from "@features/account/devices/remoteControl";
+import { hostStatus } from "@features/account/devices/hostTransport";
+import type { HostStatusResult } from "@misty/agent-kit/host/hostTypes";
+import { errorText } from "@shared/lib/format";
 
 interface HostInfoReply {
   version?: string;

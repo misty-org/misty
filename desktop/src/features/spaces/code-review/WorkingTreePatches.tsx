@@ -8,10 +8,10 @@ import {
   SkippedConflictNotice,
   Text,
 } from "@misty-ui/desktop";
-import type { GitPatchDiff, WorkingDiffScope } from "@/features/agents/projectRepository";
-import { FileNameIcon } from "@/features/file-access";
-import { useDiffDisplay } from "@/features/settings/diffDisplay";
-import { InlineDiffEditor } from "@/features/agents/toolHost";
+import type { GitPatchDiff, WorkingDiffScope } from "@features/agents/projectRepository";
+import { FileNameIcon } from "@features/files/access";
+import { useDiffDisplay } from "@features/settings/diffDisplay";
+import { InlineDiffEditor } from "@features/agents/toolHost";
 import { ReviewDraftButtons, useReviewDraftController } from "./ReviewDraftButtons";
 import { formatWorkingDiffDraft, type ReviewDraftMode } from "./reviewDraftPrompts";
 import { useFileSteps } from "./useFileSteps";

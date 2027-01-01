@@ -1,0 +1,9899 @@
+use crate::docs::model::v1::MAX_DESCR_BYTES;
+use crate::docs::model::v1::{
+    Alignment, BlockNode, Break, BreakKind, Color, DocumentProtectionEdit, HyperlinkTarget,
+    InlineNode, LevelJustification, LevelSuffix, MathExpression, MoveKind, NumberFormat, Paragraph,
+    PositionalTabAlignment, PositionalTabLeader, PositionalTabRelativeTo, ProofState, RevisionKind,
+    RgbColor, SdtControlKind, StyleKind, Symbol,
+};
+use crate::docs::model::v1::{PasswordAttribute, PasswordVerifier};
+use crate::docs::ooxml::DocxPackage;
+
+use crate::docs::import::{
+    Import, ImportConfig, ImportError, ImportMode, ModelOutcome, RetentionOutcome,
+    import_main_document_xml, import_package, import_with_sources,
+};
+
+fn import(xml: &[u8]) -> Import {
+    import_main_document_xml(xml, ImportConfig::default()).unwrap()
+}
+
+fn import_with_styles(document: &[u8], styles: &[u8]) -> Import {
+    import_with_sources(
+        document,
+        Some(styles),
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap()
+}
+
+fn import_with_numbering(document: &[u8], numbering: &[u8]) -> Import {
+    import_with_sources(
+        document,
+        None,
+        Some(numbering),
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap()
+}
+
+fn import_with_settings(document: &[u8], settings: &[u8]) -> Import {
+    import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        Some(settings),
+        None,
+        None,
+        &[],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap()
+}
+
+fn part_sources(xml: &[u8]) -> crate::docs::import::PartSources {
+    crate::docs::import::PartSources {
+        xml: xml.to_vec(),
+        ..Default::default()
+    }
+}
+
+fn import_with_notes(document: &[u8], footnotes: Option<&[u8]>, endnotes: Option<&[u8]>) -> Import {
+    let footnotes = footnotes.map(part_sources);
+    let endnotes = endnotes.map(part_sources);
+    import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        footnotes.as_ref(),
+        endnotes.as_ref(),
+        &[],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap()
+}
+
+fn import_with_comments(document: &[u8], comments: &[u8]) -> Import {
+    let comments = part_sources(comments);
+    import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[],
+        &[],
+        Some(&comments),
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap()
+}
+
+fn features(import: &Import) -> Vec<&str> {
+    import
+        .report
+        .entries
+        .iter()
+        .map(|entry| entry.feature.as_str())
+        .collect()
+}
+
+fn paragraph(import: &Import, index: usize) -> &Paragraph {
+    match &import.document.body()[index] {
+        BlockNode::Paragraph(paragraph) => paragraph,
+        BlockNode::Table(_) | BlockNode::Sdt(_) | BlockNode::AltChunk(_) => {
+            panic!("expected a paragraph at index {index}")
+        }
+    }
+}
+
+fn collect_block_texts(blocks: &[BlockNode], out: &mut Vec<String>) {
+    for block in blocks {
+        match block {
+            BlockNode::Paragraph(paragraph) => {
+                let text: String = paragraph
+                    .inlines
+                    .iter()
+                    .filter_map(|inline| match inline {
+                        InlineNode::Run(run) => Some(run.text.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                out.push(text);
+            }
+            BlockNode::Table(table) => {
+                for row in &table.rows {
+                    for cell in &row.cells {
+                        collect_block_texts(&cell.blocks, out);
+                    }
+                }
+            }
+            BlockNode::Sdt(sdt) => collect_block_texts(&sdt.blocks, out),
+            BlockNode::AltChunk(_) => {}
+        }
+    }
+}
+
+fn nonempty_block_texts(import: &Import) -> Vec<String> {
+    let mut texts = Vec::new();
+    collect_block_texts(import.document.body(), &mut texts);
+    texts.retain(|text| !text.is_empty());
+    texts
+}
+
+fn first_table(import: &Import) -> Option<&crate::docs::model::v1::Table> {
+    import.document.body().iter().find_map(|block| match block {
+        BlockNode::Table(table) => Some(&**table),
+        BlockNode::Paragraph(_) | BlockNode::Sdt(_) | BlockNode::AltChunk(_) => None,
+    })
+}
+
+#[test]
+fn paragraphs_runs_and_run_properties_are_mapped() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Hello</w:t></w:r>
+                 <w:r><w:t xml:space="preserve"> world</w:t></w:r></w:p>
+            <w:p><w:r><w:t>Second</w:t></w:r></w:p>
+        </w:body></w:document>"#;
+    let import = import(xml);
+    assert_eq!(import.document.body().len(), 2);
+
+    let first = paragraph(&import, 0);
+    assert_eq!(first.inlines.len(), 2);
+    let InlineNode::Run(bold) = &first.inlines[0] else {
+        panic!("expected run");
+    };
+    assert_eq!(bold.text, "Hello");
+    assert_eq!(bold.properties.bold, Some(true));
+    let InlineNode::Run(plain) = &first.inlines[1] else {
+        panic!("expected run");
+    };
+    assert_eq!(plain.text, " world");
+    assert_eq!(plain.properties.bold, None);
+
+    assert_eq!(paragraph(&import, 1).inlines.len(), 1);
+}
+
+#[test]
+fn underline_style_and_color_are_imported_from_w_u() {
+    use crate::docs::model::v1::{RgbColor, UnderlineStyle};
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:r><w:rPr><w:u w:val="double" w:color="FF0000"/></w:rPr>
+                <w:t>link</w:t></w:r></w:p>
+            <w:p><w:r><w:rPr><w:u w:val="wavyHeavy"/></w:rPr><w:t>x</w:t></w:r></w:p>
+        </w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Run(run) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected run");
+    };
+    assert_eq!(run.properties.underline, Some(true));
+    assert_eq!(run.properties.underline_style, Some(UnderlineStyle::Double));
+    assert_eq!(
+        run.properties.underline_color,
+        Some(RgbColor {
+            r: 0xFF,
+            g: 0x00,
+            b: 0x00
+        }),
+        "w:u@color imports as the underline color"
+    );
+    let InlineNode::Run(wavy) = &paragraph(&import, 1).inlines[0] else {
+        panic!("expected run");
+    };
+    assert_eq!(wavy.properties.underline_style, Some(UnderlineStyle::Wavy));
+}
+
+#[test]
+fn automatic_color_and_no_proof_are_typed_not_dropped() {
+    use crate::docs::model::v1::Color;
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:r><w:rPr><w:color w:val="auto"/><w:noProof/></w:rPr>
+                <w:t>x</w:t></w:r></w:p>
+        </w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Run(run) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected run");
+    };
+    assert_eq!(
+        run.properties.color,
+        Some(Color::Auto),
+        "w:color=auto is typed as Color::Auto (overrides an inherited color) not dropped"
+    );
+    assert_eq!(run.properties.no_proof, Some(true));
+    assert!(
+        !features(&import).contains(&"color") && !features(&import).contains(&"noProof"),
+        "both are mapped, not reported unsupported"
+    );
+}
+
+#[test]
+fn adjacent_equal_property_runs_are_merged() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:r><w:t>a</w:t></w:r><w:r><w:t>b</w:t></w:r></w:p>
+        </w:body></w:document>"#;
+    let import = import(xml);
+    let para = paragraph(&import, 0);
+    assert_eq!(para.inlines.len(), 1);
+    let InlineNode::Run(run) = &para.inlines[0] else {
+        panic!("expected run");
+    };
+    assert_eq!(run.text, "ab");
+}
+
+#[test]
+fn xml_references_are_preserved_in_run_text() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>A &amp; B &#x2014; C &lt; D &apos;x&apos; &quot;y&quot;</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Run(run) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected run");
+    };
+    assert_eq!(run.text, "A & B — C < D 'x' \"y\"");
+}
+
+#[test]
+fn tabs_breaks_and_color_are_mapped() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>a</w:t><w:tab/><w:t>b</w:t>
+                 <w:br w:type="page"/></w:r></w:p>
+        </w:body></w:document>"#;
+    let import = import(xml);
+    let para = paragraph(&import, 0);
+    assert_eq!(para.inlines.len(), 4);
+    assert!(matches!(para.inlines[0], InlineNode::Run(_)));
+    assert!(matches!(para.inlines[1], InlineNode::Tab(_)));
+    assert!(matches!(para.inlines[2], InlineNode::Run(_)));
+    assert!(matches!(
+        para.inlines[3],
+        InlineNode::Break(Break {
+            kind: BreakKind::Page,
+            ..
+        })
+    ));
+    let InlineNode::Run(run) = &para.inlines[0] else {
+        panic!();
+    };
+    assert_eq!(
+        run.properties.color,
+        Some(Color::Rgb(RgbColor { r: 255, g: 0, b: 0 }))
+    );
+}
+
+fn first_run_props(import: &Import) -> &crate::docs::model::v1::RunProperties {
+    match &paragraph(import, 0).inlines[0] {
+        InlineNode::Run(run) => &run.properties,
+        _ => panic!("expected a run"),
+    }
+}
+
+#[test]
+fn run_toggle_marks_are_mapped() {
+    use crate::docs::model::v1::RunProperties;
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:rPr>
+            <w:caps/><w:smallCaps/><w:vanish/><w:webHidden/><w:dstrike w:val="0"/>
+        </w:rPr><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let p: &RunProperties = first_run_props(&import);
+    assert_eq!(p.all_caps, Some(true));
+    assert_eq!(p.small_caps, Some(true));
+    assert_eq!(p.hidden, Some(true));
+    assert_eq!(p.web_hidden, Some(true));
+    assert_eq!(p.double_strike, Some(false), "val=0 clears the toggle");
+}
+
+#[test]
+fn run_fonts_named_and_theme_slots_are_mapped() {
+    use crate::docs::model::v1::{FontName, FontRef, ThemeFont, ThemeFontRef};
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:rPr>
+            <w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Arial" w:eastAsiaTheme="minorEastAsia"/>
+        </w:rPr><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let p = first_run_props(&import);
+    assert_eq!(
+        p.font_ref,
+        Some(FontRef::Named(FontName {
+            name: "Calibri".to_owned()
+        })),
+        "the ascii slot finally populates font_ref"
+    );
+    assert_eq!(
+        p.font_ref_cs,
+        Some(FontRef::Named(FontName {
+            name: "Arial".to_owned()
+        }))
+    );
+    assert_eq!(
+        p.font_ref_east_asia,
+        Some(FontRef::Theme(ThemeFont {
+            slot: ThemeFontRef::MinorEastAsia
+        })),
+        "eastAsiaTheme=minorEastAsia -> MinorEastAsia slot"
+    );
+}
+
+#[test]
+fn rfonts_bogus_theme_falls_through_to_the_named_family() {
+    use crate::docs::model::v1::{FontName, FontRef};
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:rPr>
+            <w:rFonts w:asciiTheme="bogus" w:ascii="Calibri" w:cs="Arial"/>
+        </w:rPr><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let p = first_run_props(&import);
+    assert_eq!(
+        p.font_ref,
+        Some(FontRef::Named(FontName {
+            name: "Calibri".to_owned()
+        })),
+        "bogus asciiTheme falls through to the named ascii family"
+    );
+    assert_eq!(
+        p.font_ref_cs,
+        Some(FontRef::Named(FontName {
+            name: "Arial".to_owned()
+        }))
+    );
+}
+
+#[test]
+fn rfonts_with_only_a_recognized_hint_is_modeled() {
+    use crate::docs::model::v1::RunFontHint;
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:rPr><w:rFonts w:hint="eastAsia"/></w:rPr><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let p = first_run_props(&import);
+    assert!(p.font_ref.is_none());
+    assert_eq!(p.font_hint, Some(RunFontHint::EastAsia));
+    assert!(!features(&import).contains(&"rFonts"));
+}
+
+#[test]
+fn rfonts_with_only_an_unknown_hint_is_reported() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:rPr><w:rFonts w:hint="bogus"/></w:rPr><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let p = first_run_props(&import);
+    assert!(p.font_hint.is_none());
+    assert!(features(&import).contains(&"rFonts"));
+}
+
+#[test]
+fn font_table_descriptors_are_parsed() {
+    use crate::docs::model::v1::{FontFamilyKind, FontPitch};
+    let xml = br#"<w:fonts xmlns:w="urn:w">
+        <w:font w:name="Calibri"><w:altName w:val="Carlito"/><w:panose1 w:val="020F0502"/>
+            <w:charset w:val="00"/><w:family w:val="swiss"/><w:pitch w:val="variable"/>
+            <w:sig w:usb0="E4002EFF" w:csb0="0000019F"/><w:notTrueType/></w:font>
+        <w:font w:name="Symbol"/>
+    </w:fonts>"#;
+    let mut reporter = crate::docs::import::report::Reporter::new(
+        crate::docs::import::report::SourceRetention::Regenerated,
+    );
+    let fonts = crate::docs::import::font_table::parse(
+        xml,
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+        &mut reporter,
+    )
+    .unwrap();
+    assert!(
+        reporter
+            .into_report(&mut crate::docs::import::PreservationLedger::default())
+            .is_empty(),
+        "a font table the parser fully understands raises nothing"
+    );
+    assert_eq!(fonts.len(), 2);
+    assert_eq!(fonts[0].name, "Calibri");
+    assert_eq!(fonts[0].alt_name.as_deref(), Some("Carlito"));
+    assert_eq!(fonts[0].panose1.as_deref(), Some("020F0502"));
+    assert_eq!(fonts[0].charset.as_deref(), Some("00"));
+    assert_eq!(fonts[0].family, Some(FontFamilyKind::Swiss));
+    assert_eq!(fonts[0].pitch, Some(FontPitch::Variable));
+    assert_eq!(fonts[0].sig.usb0.as_deref(), Some("E4002EFF"));
+    assert_eq!(fonts[0].sig.csb0.as_deref(), Some("0000019F"));
+    assert!(fonts[0].not_true_type);
+    assert_eq!(fonts[1].name, "Symbol");
+    assert!(fonts[1].alt_name.is_none() && !fonts[1].not_true_type);
+}
+
+#[test]
+fn what_the_font_table_cannot_carry_is_reported() {
+    let xml = br#"<w:fonts xmlns:w="urn:w" xmlns:r="urn:r">
+        <w:font w:name="Calibri">
+            <w:family w:val="handwritten"/>
+            <w:pitch w:val="elastic"/>
+            <w:sig w:usb0="E4002EFF" w:usb1="000000000000000000000000000000000000000000000000"/>
+            <w:embedRegular r:id="rIdMissing" w:fontKey="{0}"/>
+            <w:futureFontDetail w:val="1"/>
+        </w:font>
+        <w:font w:name=""><w:family w:val="swiss"/></w:font>
+    </w:fonts>"#;
+    let mut reporter = crate::docs::import::report::Reporter::new(
+        crate::docs::import::report::SourceRetention::Regenerated,
+    );
+    let fonts = crate::docs::import::font_table::parse(
+        xml,
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+        &mut reporter,
+    )
+    .unwrap();
+    assert_eq!(fonts.len(), 1);
+    let report = reporter.into_report(&mut crate::docs::import::PreservationLedger::default());
+    let features: Vec<(&str, ModelOutcome, RetentionOutcome)> = report
+        .entries
+        .iter()
+        .map(|entry| {
+            (
+                entry.feature.as_str(),
+                entry.model_outcome(),
+                entry.retention_outcome(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        features,
+        vec![
+            (
+                "embedRegular",
+                ModelOutcome::Omitted,
+                RetentionOutcome::Rejected
+            ),
+            (
+                "family/@val",
+                ModelOutcome::Degraded,
+                RetentionOutcome::NotRetained
+            ),
+            ("font", ModelOutcome::Omitted, RetentionOutcome::Rejected),
+            (
+                "futureFontDetail",
+                ModelOutcome::Omitted,
+                RetentionOutcome::NotRetained
+            ),
+            (
+                "pitch/@val",
+                ModelOutcome::Degraded,
+                RetentionOutcome::NotRetained
+            ),
+            (
+                "sig/@usb1",
+                ModelOutcome::Degraded,
+                RetentionOutcome::NotRetained
+            ),
+        ]
+    );
+}
+
+#[test]
+fn the_format_scheme_is_parsed_into_resolvable_styles_beside_the_retained_xml() {
+    use crate::docs::model::v1::{DashStyle, FillStyle, LineStyle, Rgba, StyleColor};
+
+    let xml = br#"<a:theme xmlns:a="urn:a"><a:themeElements>
+        <a:clrScheme name="Office"><a:dk1><a:srgbClr val="000000"/></a:dk1></a:clrScheme>
+        <a:fmtScheme name="Office">
+          <a:fillStyleLst>
+            <a:solidFill><a:schemeClr val="phClr"/></a:solidFill>
+            <a:gradFill rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="phClr"/></a:gs></a:gsLst></a:gradFill>
+            <a:solidFill><a:srgbClr val="112233"/></a:solidFill>
+          </a:fillStyleLst>
+          <a:lnStyleLst>
+            <a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="dash"/></a:ln>
+            <a:ln w="12700"><a:gradFill><a:gsLst/></a:gradFill></a:ln>
+          </a:lnStyleLst>
+          <a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>
+          <a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst>
+        </a:fmtScheme>
+    </a:themeElements></a:theme>"#;
+    let mut reporter = crate::docs::import::report::Reporter::new(
+        crate::docs::import::report::SourceRetention::Regenerated,
+    );
+    let parsed =
+        crate::docs::import::theme::parse(xml, &mut reporter, ImportConfig::default()).unwrap();
+
+    assert!(parsed.format_scheme_xml.is_some());
+
+    let scheme = parsed.format_scheme.expect("the format scheme is parsed");
+    assert_eq!(
+        scheme.fill_styles,
+        vec![
+            Some(FillStyle {
+                color: StyleColor::Placeholder
+            }),
+            None,
+            Some(FillStyle {
+                color: StyleColor::Fixed(Rgba {
+                    r: 0x11,
+                    g: 0x22,
+                    b: 0x33,
+                    a: 255
+                })
+            }),
+        ],
+        "an unmodeled gradient holds its place so later indices stay correct"
+    );
+    assert_eq!(
+        scheme.line_styles,
+        vec![
+            Some(LineStyle {
+                width_emu: 6_350,
+                color: StyleColor::Placeholder,
+                dash: Some(DashStyle::Dash),
+            }),
+            None,
+        ],
+    );
+    assert_eq!(
+        scheme.fill_style(1),
+        Some(FillStyle {
+            color: StyleColor::Placeholder
+        })
+    );
+    assert_eq!(scheme.fill_style(2), None, "the unmodeled entry");
+    assert_eq!(scheme.fill_style(0), None, "idx 0 means no fill");
+    assert_eq!(scheme.fill_style(4), None, "past the list");
+    assert_eq!(
+        scheme.fill_style(1001),
+        None,
+        "1000+ selects the background list, which is not modeled"
+    );
+    assert_eq!(scheme.fill_styles.len(), 3);
+}
+
+#[test]
+fn a_shapes_wps_style_reference_is_captured_with_its_substituted_colour() {
+    use crate::docs::model::v1::{GroupChild, Rgba};
+
+    let import =
+        import_standalone_drawingml_shape(r#"<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>"#);
+    assert!(
+        import.document.definitions().shape_styles.is_empty(),
+        "a shape with no wps:style must not get an entry"
+    );
+
+    let import = import_standalone_drawingml_shape_with_style(
+        r#"<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>"#,
+        r#"<wps:style><a:lnRef idx="2"><a:srgbClr val="FF0000"/></a:lnRef><a:fillRef idx="3"><a:srgbClr val="00FF00"/></a:fillRef><a:effectRef idx="1"><a:srgbClr val="0000FF"/></a:effectRef><a:fontRef idx="minor"><a:srgbClr val="FFFF00"/></a:fontRef></wps:style>"#,
+    );
+    let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a standalone shape group");
+    };
+    let GroupChild::Shape(shape) = &group.children[0] else {
+        panic!("expected the group child to be a shape");
+    };
+    assert!(shape.fill.is_none(), "a fillRef is not an spPr fill");
+    assert!(shape.stroke.is_none(), "a lnRef is not an spPr outline");
+
+    let reference = import
+        .document
+        .definitions()
+        .shape_styles
+        .get(&shape.id)
+        .copied()
+        .expect("the shape carries a style reference");
+    assert_eq!(reference.fill_idx, Some(3));
+    assert_eq!(
+        reference.fill_color,
+        Some(Rgba {
+            r: 0,
+            g: 255,
+            b: 0,
+            a: 255
+        })
+    );
+    assert_eq!(reference.line_idx, Some(2));
+    assert_eq!(
+        reference.line_color,
+        Some(Rgba {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 255
+        })
+    );
+    for color in [reference.fill_color, reference.line_color] {
+        assert_ne!(
+            color,
+            Some(Rgba {
+                r: 0,
+                g: 0,
+                b: 255,
+                a: 255
+            }),
+            "an effectRef colour must not leak into the fill or line"
+        );
+    }
+}
+
+#[test]
+fn theme_font_color_and_format_schemes_are_parsed() {
+    use crate::docs::model::v1::{RgbColor, SchemeColor};
+
+    let xml = br#"<a:theme xmlns:a="urn:a"><a:themeElements>
+        <a:clrScheme name="Office">
+            <a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>
+            <a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>
+            <a:dk2><a:srgbClr val="44546A"/></a:dk2>
+            <a:accent1><a:srgbClr val="4472C4"/></a:accent1>
+        </a:clrScheme>
+        <a:fontScheme name="Office">
+            <a:majorFont>
+                <a:latin typeface="Calibri Light" panose="020F0302" pitchFamily="34" charset="0"/>
+                <a:ea typeface=""/><a:cs typeface=""/>
+                <a:font script="Hang" typeface="Malgun Gothic"/></a:majorFont>
+            <a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
+        </a:fontScheme>
+        <a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst></a:fmtScheme>
+    </a:themeElements></a:theme>"#;
+    let mut reporter = crate::docs::import::report::Reporter::new(
+        crate::docs::import::report::SourceRetention::Regenerated,
+    );
+    let parsed =
+        crate::docs::import::theme::parse(xml, &mut reporter, ImportConfig::default()).unwrap();
+    let scheme = parsed.font_scheme.unwrap();
+    assert_eq!(scheme.major.latin.typeface, "Calibri Light");
+    assert_eq!(scheme.major.latin.panose.as_deref(), Some("020F0302"));
+    assert_eq!(scheme.major.latin.pitch_family.as_deref(), Some("34"));
+    assert!(scheme.major.ea.typeface.is_empty());
+    assert_eq!(scheme.major.script_overrides.len(), 1);
+    assert_eq!(scheme.major.script_overrides[0].script, "Hang");
+    assert_eq!(scheme.minor.latin.typeface, "Calibri");
+    let colors = parsed.color_scheme.unwrap();
+    assert_eq!(colors.name, "Office");
+    match colors.dark1 {
+        SchemeColor::System(system) => {
+            assert_eq!(system.value, "windowText");
+            assert_eq!(system.last_color, Some(RgbColor { r: 0, g: 0, b: 0 }));
+        }
+        other => panic!("dk1 should be a sysClr, got {other:?}"),
+    }
+    assert_eq!(
+        colors.accent1,
+        SchemeColor::Srgb(RgbColor {
+            r: 0x44,
+            g: 0x72,
+            b: 0xC4
+        })
+    );
+    assert_eq!(
+        colors.light2,
+        SchemeColor::Srgb(RgbColor { r: 0, g: 0, b: 0 })
+    );
+    let retained = parsed.format_scheme_xml.unwrap();
+    assert!(retained.contains("fillStyleLst"));
+    let none = crate::docs::import::theme::parse(
+        br#"<a:theme xmlns:a="urn:a"/>"#,
+        &mut reporter,
+        ImportConfig::default(),
+    )
+    .unwrap();
+    assert!(none.font_scheme.is_none());
+    assert!(none.color_scheme.is_none());
+    assert!(none.format_scheme_xml.is_none());
+}
+
+#[test]
+fn run_named_vocabularies_are_mapped_and_unknown_values_reported() {
+    use crate::docs::model::v1::{EmphasisMark, HighlightColor, VerticalAlignment};
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:rPr>
+            <w:vertAlign w:val="superscript"/><w:highlight w:val="yellow"/><w:em w:val="dot"/>
+        </w:rPr><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let good = import(xml);
+    let p = first_run_props(&good);
+    assert_eq!(p.vertical_alignment, Some(VerticalAlignment::Superscript));
+    assert_eq!(p.highlight, Some(HighlightColor::Yellow));
+    assert_eq!(p.emphasis, Some(EmphasisMark::Dot));
+
+    let bad = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:rPr><w:highlight w:val="chartreuse"/></w:rPr><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let bad_import = import(bad);
+    assert!(first_run_props(&bad_import).highlight.is_none());
+    assert!(features(&bad_import).contains(&"highlight"));
+}
+
+#[test]
+fn table_is_modeled_as_a_block_with_cell_content() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:tbl><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+        </w:body></w:document>"#;
+    let import = import(xml);
+    assert_eq!(import.document.body().len(), 1);
+    let table = first_table(&import).expect("table modeled in body");
+    assert_eq!(table.rows.len(), 1);
+    assert_eq!(table.rows[0].cells.len(), 1);
+    let cell = &table.rows[0].cells[0];
+    let BlockNode::Paragraph(cell_paragraph) = &cell.blocks[0] else {
+        panic!("expected a paragraph in the cell");
+    };
+    let InlineNode::Run(run) = &cell_paragraph.inlines[0] else {
+        panic!("expected run");
+    };
+    assert_eq!(run.text, "cell");
+    assert!(!features(&import).contains(&"tbl"));
+}
+
+#[test]
+fn table_row_and_cell_properties_are_mapped() {
+    use crate::docs::model::v1::{CellVerticalAlignment, HeightRule, RgbColor, TableLayout};
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl>
+            <w:tblPr>
+                <w:jc w:val="center"/>
+                <w:tblW w:type="dxa" w:w="9000"/>
+                <w:tblLayout w:type="fixed"/>
+                <w:tblLook w:firstRow="1" w:noVBand="1"/>
+                <w:shd w:val="clear" w:fill="EEEEEE"/>
+            </w:tblPr>
+            <w:tr>
+                <w:trPr><w:trHeight w:val="500" w:hRule="atLeast"/><w:tblHeader/></w:trPr>
+                <w:tc>
+                    <w:tcPr>
+                        <w:shd w:val="clear" w:fill="FF0000"/>
+                        <w:vAlign w:val="center"/>
+                        <w:noWrap/>
+                        <w:textDirection w:val="tbRl"/>
+                    </w:tcPr>
+                    <w:p><w:r><w:t>c</w:t></w:r></w:p>
+                </w:tc>
+            </w:tr>
+        </w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let table = first_table(&import).expect("table modeled");
+    assert_eq!(table.properties.alignment, Some(Alignment::Center));
+    assert_eq!(
+        table.properties.width,
+        Some(crate::docs::model::v1::TableWidth::dxa(9000))
+    );
+    assert_eq!(table.properties.layout, Some(TableLayout::Fixed));
+    assert!(table.properties.look.first_row);
+    assert!(table.properties.look.no_v_band);
+    assert!(!table.properties.look.last_row);
+    assert_eq!(
+        table.properties.shading.fill,
+        Some(RgbColor {
+            r: 0xEE,
+            g: 0xEE,
+            b: 0xEE
+        })
+    );
+    let row = &table.rows[0];
+    assert_eq!(row.properties.height.value_twips, Some(500));
+    assert_eq!(row.properties.height.rule, Some(HeightRule::AtLeast));
+    assert!(row.properties.header);
+    assert!(!row.properties.cant_split);
+    let cell = &row.cells[0];
+    assert_eq!(
+        cell.properties.shading.fill,
+        Some(RgbColor { r: 255, g: 0, b: 0 })
+    );
+    assert_eq!(
+        cell.properties.vertical_alignment,
+        Some(CellVerticalAlignment::Center)
+    );
+    assert!(cell.properties.no_wrap);
+    assert_eq!(
+        cell.properties.text_direction,
+        Some(crate::docs::model::v1::TextDirection::TbRl)
+    );
+}
+
+#[test]
+fn floating_table_position_is_mapped_and_bounded() {
+    use crate::docs::model::v1::{TableAnchor, TableXAlign};
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl>
+            <w:tblPr>
+                <w:tblpPr w:horzAnchor="text" w:vertAnchor="bogus"
+                          w:tblpXSpec="center" w:leftFromText="99999"/>
+            </w:tblPr>
+            <w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr>
+        </w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let table = first_table(&import).expect("table modeled");
+    let float = table
+        .properties
+        .float_position
+        .as_ref()
+        .expect("float position modeled");
+    assert_eq!(float.horz_anchor, Some(TableAnchor::Text));
+    assert_eq!(float.vert_anchor, None, "unknown anchor token dropped");
+    assert_eq!(float.x_spec, Some(TableXAlign::Center));
+    assert_eq!(float.tbl_px_twips, None, "no absolute offset given");
+    assert_eq!(
+        float.left_from_text_twips,
+        Some(31_680),
+        "from-text distance clamped to the twip bound"
+    );
+}
+
+#[test]
+fn cell_property_change_revision_captures_prior_without_overwriting_current() {
+    use crate::docs::model::v1::RgbColor;
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl><w:tr><w:tc>
+            <w:tcPr>
+                <w:shd w:val="clear" w:color="auto" w:fill="00FF00"/>
+                <w:tcPrChange w:id="1" w:author="A" w:date="2020-01-01T00:00:00Z">
+                    <w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="FF0000"/></w:tcPr>
+                </w:tcPrChange>
+            </w:tcPr>
+            <w:p><w:r><w:t>c</w:t></w:r></w:p>
+        </w:tc></w:tr></w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let cell = &first_table(&import).expect("table").rows[0].cells[0];
+    assert_eq!(
+        cell.properties.shading.fill,
+        Some(RgbColor { r: 0, g: 255, b: 0 }),
+        "current (00FF00) kept, not the historical FF0000"
+    );
+    let change = cell
+        .properties
+        .prop_change
+        .as_ref()
+        .expect("tcPrChange modeled");
+    assert_eq!(
+        change.prior.shading.fill,
+        Some(RgbColor { r: 255, g: 0, b: 0 }),
+        "prior (FF0000) captured on the change"
+    );
+    assert_eq!(change.author.as_deref(), Some("A"));
+    assert_eq!(change.revision_id.as_deref(), Some("1"));
+    assert!(
+        !features(&import).contains(&"tcPrChange"),
+        "modeled, not reported"
+    );
+}
+
+#[test]
+fn table_and_row_property_change_revisions_do_not_overwrite() {
+    use crate::docs::model::v1::Alignment;
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl>
+            <w:tblPr>
+                <w:jc w:val="center"/>
+                <w:tblPrChange w:id="1" w:author="A" w:date="2020-01-01T00:00:00Z">
+                    <w:tblPr><w:jc w:val="start"/></w:tblPr>
+                </w:tblPrChange>
+            </w:tblPr>
+            <w:tr>
+                <w:trPr>
+                    <w:tblHeader/>
+                    <w:trPrChange w:id="2" w:author="A" w:date="2020-01-01T00:00:00Z">
+                        <w:trPr><w:trHeight w:val="5000" w:hRule="exact"/></w:trPr>
+                    </w:trPrChange>
+                </w:trPr>
+                <w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc>
+            </w:tr>
+        </w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let table = first_table(&import).expect("table");
+    assert_eq!(
+        table.properties.alignment,
+        Some(Alignment::Center),
+        "current Center kept, not the historical Start"
+    );
+    let row = &table.rows[0];
+    assert!(row.properties.header, "current tblHeader kept");
+    assert!(
+        row.properties.height.value_twips.is_none(),
+        "no phantom historical height"
+    );
+}
+
+#[test]
+fn theme_shading_fill_is_captured_not_reported() {
+    use crate::docs::model::v1::{ThemeColor, ThemeColorRef};
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl><w:tr><w:tc>
+            <w:tcPr><w:shd w:val="clear" w:color="auto" w:themeFill="accent1" w:themeFillShade="80"/></w:tcPr>
+            <w:p><w:r><w:t>c</w:t></w:r></w:p>
+        </w:tc></w:tr></w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let cell = &first_table(&import).expect("table").rows[0].cells[0];
+    assert!(
+        cell.properties.shading.fill.is_none(),
+        "theme fill carries no concrete sRGB"
+    );
+    assert_eq!(
+        cell.properties.shading.theme_fill,
+        Some(ThemeColor {
+            slot: ThemeColorRef::Accent1,
+            theme_tint: None,
+            theme_shade: Some(0x80),
+        }),
+        "the themeFill slot and shade are captured"
+    );
+    assert!(
+        !features(&import).contains(&"shd"),
+        "a modeled theme fill is not reported as degraded"
+    );
+}
+
+#[test]
+fn table_and_cell_borders_and_margins_are_captured_without_collision() {
+    use crate::docs::model::v1::RgbColor;
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl>
+            <w:tblPr>
+                <w:tblBorders>
+                    <w:top w:val="single" w:sz="8" w:color="FF0000" w:space="4"/>
+                    <w:insideH w:val="dotted"/>
+                </w:tblBorders>
+                <w:tblCellMar>
+                    <w:top w:type="dxa" w:w="120"/>
+                    <w:start w:type="dxa" w:w="60"/>
+                </w:tblCellMar>
+            </w:tblPr>
+            <w:tr><w:tc>
+                <w:tcPr>
+                    <w:tcBorders><w:bottom w:val="double" w:sz="16"/></w:tcBorders>
+                    <w:tcMar><w:end w:type="dxa" w:w="90"/></w:tcMar>
+                </w:tcPr>
+                <w:p><w:r><w:t>c</w:t></w:r></w:p>
+            </w:tc></w:tr>
+        </w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let table = first_table(&import).expect("table");
+    let top = table
+        .properties
+        .borders
+        .top
+        .as_ref()
+        .expect("table top border");
+    assert_eq!(top.style, "single");
+    assert_eq!(top.size_eighth_points, Some(8));
+    assert_eq!(top.color, Some(RgbColor { r: 255, g: 0, b: 0 }));
+    assert_eq!(top.space_points, Some(4));
+    assert_eq!(
+        table
+            .properties
+            .borders
+            .inside_h
+            .as_ref()
+            .map(|e| e.style.as_str()),
+        Some("dotted")
+    );
+    assert_eq!(table.properties.cell_margins.top_twips, Some(120));
+    assert_eq!(table.properties.cell_margins.start_twips, Some(60));
+    let cell = &table.rows[0].cells[0];
+    assert_eq!(
+        cell.properties
+            .borders
+            .bottom
+            .as_ref()
+            .map(|e| e.style.as_str()),
+        Some("double")
+    );
+    assert_eq!(cell.properties.margins.end_twips, Some(90));
+}
+
+#[test]
+fn edge_scope_does_not_leak_across_a_text_box() {
+    let xml = br#"<w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body>
+        <w:tbl><w:tblPr><w:tblBorders>
+            <w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx>
+                <w:txbxContent>
+                    <w:tbl><w:tblPr><w:tblBorders><w:top w:val="single"/></w:tblBorders></w:tblPr>
+                        <w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>
+                </w:txbxContent>
+            </wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>
+            <w:bottom w:val="double"/>
+        </w:tblBorders></w:tblPr>
+            <w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr>
+        </w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let outer = first_table(&import).expect("outer table");
+    assert_eq!(
+        outer
+            .properties
+            .borders
+            .bottom
+            .as_ref()
+            .map(|e| e.style.as_str()),
+        Some("double"),
+        "outer table bottom border survives the nested text-box table"
+    );
+}
+
+#[test]
+fn border_edge_without_a_style_is_reported_not_modeled() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl><w:tblPr><w:tblBorders><w:top w:sz="8"/></w:tblBorders></w:tblPr>
+            <w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let table = first_table(&import).expect("table");
+    assert!(
+        table.properties.borders.top.is_none(),
+        "no style -> not modeled"
+    );
+    assert!(features(&import).contains(&"tblBorders"));
+}
+
+#[test]
+fn degraded_table_properties_are_reported_not_silently_mapped() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl>
+            <w:tblPr><w:tblW w:type="pct" w:w="5000"/><w:jc w:val="both"/></w:tblPr>
+            <w:tr><w:tc>
+                <w:tcPr><w:vAlign w:val="both"/><w:shd w:val="pct25" w:fill="00FF00"/></w:tcPr>
+                <w:p><w:r><w:t>c</w:t></w:r></w:p>
+            </w:tc></w:tr>
+        </w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let table = first_table(&import).expect("table modeled");
+    assert_eq!(
+        table.properties.width,
+        Some(crate::docs::model::v1::TableWidth::pct(5000)),
+        "pct width is typed"
+    );
+    assert_eq!(table.properties.alignment, None, "justify not modeled");
+    assert!(
+        !features(&import).contains(&"tblW"),
+        "pct width not reported"
+    );
+    assert!(features(&import).contains(&"jc"));
+    assert!(features(&import).contains(&"vAlign"));
+    assert!(features(&import).contains(&"shd"));
+    assert_eq!(
+        table.rows[0].cells[0].properties.shading.fill,
+        Some(crate::docs::model::v1::RgbColor { r: 0, g: 255, b: 0 })
+    );
+}
+
+#[test]
+fn paragraph_direct_formatting_is_mapped() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:pPr>
+                <w:jc w:val="center"/>
+                <w:ind w:left="720" w:right="360"/>
+                <w:spacing w:before="120" w:after="240" w:line="360" w:lineRule="auto"/>
+            </w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+        </w:body></w:document>"#;
+    let import = import(xml);
+    let props = &paragraph(&import, 0).properties;
+    assert_eq!(props.alignment, Some(Alignment::Center));
+    let indentation = props.indentation.unwrap();
+    assert_eq!(indentation.start_twips, Some(720));
+    assert_eq!(indentation.end_twips, Some(360));
+    let spacing = props.spacing.unwrap();
+    assert_eq!(spacing.before_twips, Some(120));
+    assert_eq!(spacing.after_twips, Some(240));
+    assert_eq!(spacing.line_percent, Some(150));
+    let features: Vec<&str> = import
+        .report
+        .entries
+        .iter()
+        .map(|entry| entry.feature.as_str())
+        .collect();
+    assert!(!features.contains(&"jc"));
+    assert!(!features.contains(&"ind"));
+    assert!(!features.contains(&"spacing"));
+}
+
+#[test]
+fn a_literal_tab_inside_text_is_normalized_to_a_tab_node() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p>
+                <w:r><w:t xml:space="preserve">left	right</w:t></w:r>
+            </w:p>
+        </w:body></w:document>"#;
+    let import = import(xml);
+    let inlines = &paragraph(&import, 0).inlines;
+    assert_eq!(inlines.len(), 3);
+    assert!(matches!(&inlines[0], InlineNode::Run(run) if run.text == "left"));
+    assert!(matches!(&inlines[1], InlineNode::Tab(_)));
+    assert!(matches!(&inlines[2], InlineNode::Run(run) if run.text == "right"));
+}
+
+#[test]
+fn paragraph_flag_and_outline_properties_are_mapped() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr>
+            <w:keepNext/>
+            <w:keepLines w:val="1"/>
+            <w:pageBreakBefore/>
+            <w:widowControl w:val="0"/>
+            <w:contextualSpacing/>
+            <w:suppressLineNumbers/>
+            <w:outlineLvl w:val="2"/>
+        </w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let props = &paragraph(&import, 0).properties;
+    assert_eq!(props.keep_next, Some(true));
+    assert_eq!(props.keep_lines, Some(true));
+    assert_eq!(props.page_break_before, Some(true));
+    assert_eq!(
+        props.widow_control,
+        Some(false),
+        "explicit val=0 records an off that survives (default is ON)"
+    );
+    assert_eq!(props.contextual_spacing, Some(true));
+    assert_eq!(props.suppress_line_numbers, Some(true));
+    assert_eq!(props.outline_level, Some(2));
+}
+
+#[test]
+fn drop_cap_frame_properties_are_mapped_without_a_compatibility_drop() {
+    use crate::docs::model::v1::{
+        DropCapMode, FrameHorizontalAlignment, FrameHorizontalAnchor, FrameVerticalAlignment,
+        FrameVerticalAnchor, FrameWrap,
+    };
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr>
+            <w:framePr w:dropCap="drop" w:lines="3" w:wrap="around"
+                w:hAnchor="text" w:vAnchor="margin" w:xAlign="left" w:yAlign="top"
+                w:x="-120" w:y="80" w:hSpace="90" w:vSpace="40"/>
+        </w:pPr><w:r><w:t>D</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let frame = paragraph(&import, 0)
+        .properties
+        .drop_cap_frame
+        .expect("drop-cap frame");
+    assert_eq!(frame.mode, DropCapMode::Drop);
+    assert_eq!(frame.lines, 3);
+    assert_eq!(frame.wrap, Some(FrameWrap::Around));
+    assert_eq!(frame.horizontal_anchor, Some(FrameHorizontalAnchor::Text));
+    assert_eq!(frame.vertical_anchor, Some(FrameVerticalAnchor::Margin));
+    assert_eq!(
+        frame.horizontal_alignment,
+        Some(FrameHorizontalAlignment::Left)
+    );
+    assert_eq!(frame.vertical_alignment, Some(FrameVerticalAlignment::Top));
+    assert_eq!(frame.horizontal_position_twips, Some(-120));
+    assert_eq!(frame.vertical_position_twips, Some(80));
+    assert_eq!(frame.horizontal_space_twips, Some(90));
+    assert_eq!(frame.vertical_space_twips, Some(40));
+    assert!(!features(&import).contains(&"framePr"));
+}
+
+#[test]
+fn generic_or_malformed_frames_are_reported_not_misrepresented() {
+    for frame in [
+        r#"<w:framePr w:dropCap="none" w:lines="3"/>"#,
+        r#"<w:framePr w:dropCap="drop" w:lines="0"/>"#,
+        r#"<w:framePr w:dropCap="drop" w:lines="3" w:x="999999"/>"#,
+    ] {
+        let xml = format!(
+            r#"<w:document xmlns:w="urn:w"><w:body><w:p><w:pPr>{frame}</w:pPr><w:r><w:t>D</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let import = import(xml.as_bytes());
+        assert_eq!(paragraph(&import, 0).properties.drop_cap_frame, None);
+        assert!(features(&import).contains(&"framePr"));
+    }
+}
+
+#[test]
+fn paragraph_borders_shading_and_tabs_are_mapped() {
+    use crate::docs::model::v1::{RgbColor, TabAlignment, TabLeader};
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr>
+            <w:pBdr>
+                <w:top w:val="single" w:sz="8" w:color="112233" w:space="4"/>
+                <w:between w:val="dotted"/>
+            </w:pBdr>
+            <w:shd w:val="clear" w:fill="EEEEEE"/>
+            <w:tabs>
+                <w:tab w:val="center" w:pos="2160" w:leader="dot"/>
+                <w:tab w:val="right" w:pos="4320"/>
+                <w:tab w:val="clear" w:pos="100"/>
+            </w:tabs>
+        </w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let p = &paragraph(&import, 0).properties;
+    let top = p.borders.top.as_ref().expect("top border");
+    assert_eq!(top.style, "single");
+    assert_eq!(top.size_eighth_points, Some(8));
+    assert_eq!(
+        top.color,
+        Some(RgbColor {
+            r: 0x11,
+            g: 0x22,
+            b: 0x33
+        })
+    );
+    assert_eq!(
+        p.borders.between.as_ref().map(|e| e.style.as_str()),
+        Some("dotted")
+    );
+    assert_eq!(
+        p.shading.fill,
+        Some(RgbColor {
+            r: 0xEE,
+            g: 0xEE,
+            b: 0xEE
+        })
+    );
+    assert_eq!(p.tabs.len(), 3);
+    assert_eq!(p.tabs[0].alignment, TabAlignment::Center);
+    assert_eq!(p.tabs[0].position_twips, 2160);
+    assert_eq!(p.tabs[0].leader, Some(TabLeader::Dot));
+    assert_eq!(p.tabs[1].alignment, TabAlignment::End);
+    assert_eq!(p.tabs[2].alignment, TabAlignment::Clear);
+    assert_eq!(p.tabs[2].position_twips, 100);
+    assert!(
+        !features(&import).contains(&"tab"),
+        "a modeled clear tab is not reported"
+    );
+}
+
+#[test]
+fn a_paragraph_style_pbdr_bottom_border_is_captured() {
+    use crate::docs::model::v1::RgbColor;
+    let styles = br#"<w:styles xmlns:w="urn:w">
+        <w:style w:type="paragraph" w:styleId="Title">
+            <w:pPr><w:pBdr>
+                <w:bottom w:val="single" w:sz="8" w:space="4" w:color="4F81BD"/>
+            </w:pBdr></w:pPr>
+        </w:style>
+    </w:styles>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import_with_styles(document, styles);
+    let style = import
+        .document
+        .definitions()
+        .styles
+        .iter()
+        .map(|(_, style)| style)
+        .find(|style| {
+            style
+                .paragraph
+                .as_ref()
+                .is_some_and(|p| p.borders.bottom.is_some())
+        })
+        .expect("the Title style carries a bottom paragraph border");
+    let bottom = style
+        .paragraph
+        .as_ref()
+        .unwrap()
+        .borders
+        .bottom
+        .as_ref()
+        .unwrap();
+    assert_eq!(bottom.style, "single");
+    assert_eq!(bottom.size_eighth_points, Some(8));
+    assert_eq!(bottom.space_points, Some(4));
+    assert_eq!(
+        bottom.color,
+        Some(RgbColor {
+            r: 0x4F,
+            g: 0x81,
+            b: 0xBD
+        })
+    );
+}
+
+#[test]
+fn paragraph_mark_rpr_shading_is_not_mapped_as_paragraph_shading() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:rPr><w:shd w:val="clear" w:fill="FF0000"/></w:rPr></w:pPr>
+            <w:r><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(
+        paragraph(&import, 0).properties.shading.fill.is_none(),
+        "mark-rPr shd is not paragraph shading"
+    );
+    assert!(features(&import).contains(&"shd"));
+}
+
+#[test]
+fn run_rpr_nested_in_a_mark_rpr_does_not_steal_the_mark_shd() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:rPr><w:r><w:rPr/></w:r><w:shd w:fill="00FF00"/></w:rPr></w:pPr></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(
+        paragraph(&import, 0).properties.shading.fill.is_none(),
+        "the mark-rPr shd is not paragraph shading"
+    );
+}
+
+#[test]
+fn paragraph_shd_in_a_cell_is_paragraph_shading_not_cell_shading() {
+    use crate::docs::model::v1::RgbColor;
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl><w:tr><w:tc>
+            <w:tcPr><w:shd w:val="clear" w:fill="0000FF"/></w:tcPr>
+            <w:p><w:pPr><w:shd w:val="clear" w:fill="FF0000"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+        </w:tc></w:tr></w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let cell = &first_table(&import).expect("table").rows[0].cells[0];
+    assert_eq!(
+        cell.properties.shading.fill,
+        Some(RgbColor { r: 0, g: 0, b: 255 }),
+        "cell shd stays the cell's"
+    );
+    let BlockNode::Paragraph(para) = &cell.blocks[0] else {
+        panic!("expected a paragraph");
+    };
+    assert_eq!(
+        para.properties.shading.fill,
+        Some(RgbColor { r: 255, g: 0, b: 0 }),
+        "paragraph shd is the paragraph's, not stolen by the cell"
+    );
+}
+
+#[test]
+fn tabs_scope_does_not_leak_across_a_text_box() {
+    let xml = br#"<w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body>
+        <w:p><w:pPr><w:tabs>
+            <w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx>
+                <w:txbxContent><w:p><w:r><w:t>boxed</w:t></w:r></w:p></w:txbxContent>
+            </wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>
+            <w:tab w:val="center" w:pos="2160"/>
+        </w:tabs></w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert_eq!(
+        paragraph(&import, 0).properties.tabs.len(),
+        1,
+        "the outer paragraph's tab stop survives the nested text box"
+    );
+}
+
+#[test]
+fn out_of_range_outline_level_is_reported_not_mapped() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:outlineLvl w:val="42"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert_eq!(paragraph(&import, 0).properties.outline_level, None);
+    assert!(features(&import).contains(&"outlineLvl"));
+}
+
+#[test]
+fn unmapped_paragraph_property_children_are_still_reported() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+        </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(
+        import
+            .report
+            .entries
+            .iter()
+            .any(|entry| entry.feature == "pStyle")
+    );
+    assert_eq!(paragraph(&import, 0).properties.style_ref, None);
+}
+
+#[test]
+fn styles_are_mapped_and_paragraph_style_reference_resolves() {
+    let styles = br#"<w:styles xmlns:w="urn:w">
+            <w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+            <w:style w:type="paragraph" w:styleId="Heading1"><w:basedOn w:val="Normal"/>
+                <w:rPr><w:b/></w:rPr></w:style>
+        </w:styles>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+        </w:body></w:document>"#;
+    let import = import_with_styles(document, styles);
+    let definitions = import.document.definitions();
+    assert_eq!(definitions.styles.len(), 2);
+
+    let style_ref = paragraph(&import, 0).properties.style_ref.unwrap();
+    let heading = definitions.styles.get(&style_ref).unwrap();
+    assert_eq!(heading.kind, StyleKind::Paragraph);
+    assert_eq!(heading.run.as_ref().unwrap().bold, Some(true));
+    let base = definitions.styles.get(&heading.based_on.unwrap()).unwrap();
+    assert_eq!(base.kind, StyleKind::Paragraph);
+    assert!(!features(&import).contains(&"pStyle"));
+}
+
+#[test]
+fn dangling_paragraph_style_reference_is_reported_not_emitted() {
+    let styles = br#"<w:styles xmlns:w="urn:w"/>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:pPr><w:pStyle w:val="Missing"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+        </w:body></w:document>"#;
+    let import = import_with_styles(document, styles);
+    assert_eq!(paragraph(&import, 0).properties.style_ref, None);
+    assert!(features(&import).contains(&"pStyle"));
+}
+
+#[test]
+fn based_on_kind_mismatch_is_dropped_and_reported() {
+    let styles = br#"<w:styles xmlns:w="urn:w">
+            <w:style w:type="paragraph" w:styleId="H"><w:basedOn w:val="C"/></w:style>
+            <w:style w:type="character" w:styleId="C"/>
+        </w:styles>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:pPr><w:pStyle w:val="H"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+        </w:body></w:document>"#;
+    let import = import_with_styles(document, styles);
+    let style_ref = paragraph(&import, 0).properties.style_ref.unwrap();
+    assert_eq!(
+        import
+            .document
+            .definitions()
+            .styles
+            .get(&style_ref)
+            .unwrap()
+            .based_on,
+        None
+    );
+    assert!(features(&import).contains(&"basedOn"));
+}
+
+#[test]
+fn run_style_reference_resolves() {
+    let styles = br#"<w:styles xmlns:w="urn:w">
+            <w:style w:type="character" w:styleId="Strong"><w:rPr><w:b/></w:rPr></w:style>
+        </w:styles>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:r><w:rPr><w:rStyle w:val="Strong"/></w:rPr><w:t>x</w:t></w:r></w:p>
+        </w:body></w:document>"#;
+    let import = import_with_styles(document, styles);
+    let InlineNode::Run(run) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected run");
+    };
+    assert!(run.properties.style_ref.is_some());
+    assert!(!features(&import).contains(&"rStyle"));
+}
+
+#[test]
+fn end_to_end_with_styles_part() {
+    use std::io::{Cursor, Write};
+    use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, ZipWriter};
+
+    let content_types = br#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
+    let document_rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#;
+    let styles = br#"<w:styles xmlns:w="urn:w"><w:style w:type="paragraph" w:styleId="Heading1"><w:rPr><w:b/></w:rPr></w:style></w:styles>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Titled</w:t></w:r></w:p></w:body></w:document>"#;
+
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, bytes) in [
+        ("[Content_Types].xml", content_types.as_slice()),
+        ("_rels/.rels", rels.as_slice()),
+        ("word/document.xml", document.as_slice()),
+        ("word/_rels/document.xml.rels", document_rels.as_slice()),
+        ("word/styles.xml", styles.as_slice()),
+    ] {
+        writer
+            .start_file(
+                name,
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+            )
+            .unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    let package_bytes = writer.finish().unwrap().into_inner();
+
+    let mut package =
+        DocxPackage::open(&package_bytes, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    let import = import_package(&mut package, ImportConfig::default()).unwrap();
+    assert_eq!(import.document.definitions().styles.len(), 1);
+    assert!(paragraph(&import, 0).properties.style_ref.is_some());
+}
+
+#[test]
+fn based_on_cycle_does_not_abort_import() {
+    let styles = br#"<w:styles xmlns:w="urn:w">
+            <w:style w:type="paragraph" w:styleId="A"><w:basedOn w:val="B"/></w:style>
+            <w:style w:type="paragraph" w:styleId="B"><w:basedOn w:val="A"/></w:style>
+        </w:styles>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
+    let import = import_with_styles(document, styles);
+    assert_eq!(import.document.definitions().styles.len(), 2);
+    import.document.to_json().unwrap();
+    assert!(features(&import).contains(&"basedOn"));
+}
+
+#[test]
+fn out_of_domain_run_size_degrades_instead_of_aborting() {
+    for size in ["0", "70000"] {
+        let xml = format!(
+            "<w:document xmlns:w=\"urn:w\"><w:body><w:p><w:r><w:rPr>\
+                 <w:sz w:val=\"{size}\"/></w:rPr><w:t>x</w:t></w:r></w:p></w:body></w:document>"
+        );
+        let import = import(xml.as_bytes());
+        let InlineNode::Run(run) = &paragraph(&import, 0).inlines[0] else {
+            panic!("expected run");
+        };
+        assert_eq!(run.text, "x");
+        assert_eq!(run.properties.size_half_points, None);
+    }
+}
+
+#[test]
+fn run_style_reference_to_a_paragraph_style_is_rejected() {
+    let styles = br#"<w:styles xmlns:w="urn:w">
+            <w:style w:type="paragraph" w:styleId="Body"/>
+        </w:styles>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:r><w:rPr><w:rStyle w:val="Body"/></w:rPr><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
+    let import = import_with_styles(document, styles);
+    let InlineNode::Run(run) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected run");
+    };
+    assert_eq!(run.properties.style_ref, None);
+    assert!(features(&import).contains(&"rStyle"));
+}
+
+#[test]
+fn empty_body_yields_a_single_empty_paragraph() {
+    let import = import(br#"<w:document xmlns:w="urn:w"><w:body/></w:document>"#);
+    assert_eq!(import.document.body().len(), 1);
+    assert!(paragraph(&import, 0).inlines.is_empty());
+}
+
+#[test]
+fn import_is_deterministic() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+            <w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
+    let first = import(xml).document.to_json().unwrap();
+    let second = import(xml).document.to_json().unwrap();
+    assert_eq!(first, second);
+}
+
+#[test]
+fn dtd_bearing_xml_is_rejected() {
+    let xml = br#"<!DOCTYPE w:document><w:document xmlns:w="urn:w"><w:body/></w:document>"#;
+    assert_eq!(
+        import_main_document_xml(xml, ImportConfig::default()),
+        Err(ImportError::MalformedXml)
+    );
+}
+
+#[test]
+fn end_to_end_from_admitted_package() {
+    use std::io::{Cursor, Write};
+    use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, ZipWriter};
+
+    let content_types = br#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body><w:p><w:r><w:t>Hello DOCX</w:t></w:r></w:p></w:body></w:document>"#;
+
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, bytes) in [
+        ("[Content_Types].xml", content_types.as_slice()),
+        ("_rels/.rels", rels.as_slice()),
+        ("word/document.xml", document.as_slice()),
+    ] {
+        writer
+            .start_file(
+                name,
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+            )
+            .unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    let package_bytes = writer.finish().unwrap().into_inner();
+
+    let mut package =
+        DocxPackage::open(&package_bytes, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    let import = import_package(&mut package, ImportConfig::default()).unwrap();
+    let InlineNode::Run(run) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected run");
+    };
+    assert_eq!(run.text, "Hello DOCX");
+}
+
+#[test]
+fn character_spacing_in_rpr_is_the_run_metric_not_paragraph_spacing() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:rPr><w:spacing w:val="-20"/><w:w w:val="95"/><w:kern w:val="28"/><w:position w:val="6"/>
+            <w:lang w:val="en-US" w:eastAsia="ja-JP"/></w:rPr><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let p = first_run_props(&import);
+    assert_eq!(p.character_spacing_twips, Some(-20));
+    assert_eq!(p.character_scale_percent, Some(95));
+    assert_eq!(p.kerning_half_points, Some(28));
+    assert_eq!(p.position_half_points, Some(6));
+    let lang = p.language.as_ref().expect("lang modeled");
+    assert_eq!(lang.value.as_deref(), Some("en-US"));
+    assert_eq!(lang.east_asia.as_deref(), Some("ja-JP"));
+    assert_eq!(paragraph(&import, 0).properties.spacing, None);
+    assert!(!features(&import).contains(&"spacing"));
+}
+
+#[test]
+fn style_metadata_is_modeled_and_truly_unmapped_constructs_are_reported() {
+    let styles = br#"<w:styles xmlns:w="urn:w">
+        <w:style w:type="paragraph" w:styleId="A"><w:qFormat/><w:uiPriority w:val="1"/>
+            <w:autoRedefine/></w:style>
+    </w:styles>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
+    let import = import_with_styles(document, styles);
+    let (_, style) = import
+        .document
+        .definitions()
+        .styles
+        .iter()
+        .next()
+        .expect("one style");
+    assert!(style.q_format);
+    assert_eq!(style.ui_priority, Some(1));
+    let feats = features(&import);
+    assert!(feats.contains(&"autoRedefine"));
+    assert!(!feats.contains(&"qFormat"));
+    assert!(!feats.contains(&"uiPriority"));
+}
+
+#[test]
+fn constructs_outside_the_body_are_reported() {
+    let xml = br#"<w:document xmlns:w="urn:w">
+        <w:background w:themeColor="accent1"/>
+        <w:body><w:p><w:r><w:t>x</w:t></w:r></w:p></w:body>
+    </w:document>"#;
+    let import = import(xml);
+    assert!(features(&import).contains(&"background"));
+}
+
+#[test]
+fn page_background_color_is_captured() {
+    let xml = br#"<w:document xmlns:w="urn:w">
+        <w:background w:color="FFF9ED"/>
+        <w:body><w:p><w:r><w:t>x</w:t></w:r></w:p></w:body>
+    </w:document>"#;
+    let import = import(xml);
+    assert_eq!(
+        import.document.background(),
+        Some(RgbColor {
+            r: 0xFF,
+            g: 0xF9,
+            b: 0xED
+        })
+    );
+    assert!(!features(&import).contains(&"background"));
+}
+
+#[test]
+fn cdata_text_is_captured() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t><![CDATA[hi & bye]]></w:t></w:r></w:p></w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Run(run) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected run");
+    };
+    assert_eq!(run.text, "hi & bye");
+}
+
+#[test]
+fn nested_rpr_does_not_drop_following_formatting() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:rPr><w:rPr/><w:b/></w:rPr><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Run(run) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected run");
+    };
+    assert_eq!(run.properties.bold, Some(true));
+}
+
+#[test]
+fn retention_mode_retains_source_and_marks_unmapped_preserved() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/></w:tblPr>
+            <w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+    </w:body></w:document>"#;
+    let config = ImportConfig {
+        mode: ImportMode::Retention,
+        ..ImportConfig::default()
+    };
+    let import = import_main_document_xml(xml, config).unwrap();
+
+    assert_eq!(
+        import.retained_source.as_ref().unwrap().main_document,
+        xml.to_vec()
+    );
+
+    assert!(features(&import).contains(&"tblStyle"));
+    assert!(!import.report.entries.is_empty());
+    for entry in &import.report.entries {
+        assert_eq!(entry.model_outcome(), ModelOutcome::Omitted);
+        assert_eq!(entry.retention_outcome(), RetentionOutcome::Preserved);
+    }
+
+    let semantic = import_main_document_xml(xml, ImportConfig::default()).unwrap();
+    assert!(semantic.retained_source.is_none());
+    assert!(
+        semantic
+            .report
+            .entries
+            .iter()
+            .all(|entry| entry.retention_outcome() == RetentionOutcome::NotRetained)
+    );
+}
+
+#[test]
+fn retention_over_the_byte_ceiling_fails_closed() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body><w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
+    let config = ImportConfig {
+        mode: ImportMode::Retention,
+        max_text_bytes: xml.len() - 1,
+        ..ImportConfig::default()
+    };
+    assert_eq!(
+        import_main_document_xml(xml, config),
+        Err(ImportError::LimitExceeded {
+            limit: "retained_bytes"
+        })
+    );
+}
+
+#[test]
+fn retention_mode_via_package_retains_all_parts_verbatim() {
+    use std::io::{Cursor, Write};
+    use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, ZipWriter};
+
+    let content_types = br#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>"#;
+
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, bytes) in [
+        ("[Content_Types].xml", content_types.as_slice()),
+        ("_rels/.rels", rels.as_slice()),
+        ("word/document.xml", document.as_slice()),
+    ] {
+        writer
+            .start_file(
+                name,
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+            )
+            .unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    let package_bytes = writer.finish().unwrap().into_inner();
+
+    let mut package =
+        DocxPackage::open(&package_bytes, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    let config = ImportConfig {
+        mode: ImportMode::Retention,
+        ..ImportConfig::default()
+    };
+    let import = import_package(&mut package, config).unwrap();
+    let retained = import.retained_source.unwrap();
+    assert_eq!(retained.main_document, document.to_vec());
+    assert_eq!(
+        retained.parts.get("word/document.xml").map(Vec::as_slice),
+        Some(document.as_slice())
+    );
+    assert_eq!(
+        retained.parts.get("[Content_Types].xml").map(Vec::as_slice),
+        Some(content_types.as_slice())
+    );
+    assert!(retained.parts.contains_key("_rels/.rels"));
+}
+
+#[test]
+fn document_properties_discovered_by_well_known_names_without_relationships() {
+    let content_types = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>"#;
+    let root_rels = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
+    let document = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
+    let core = br#"<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Fallback Title</dc:title></cp:coreProperties>"#;
+    use std::io::{Cursor, Write};
+
+    use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, ZipWriter};
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, bytes) in [
+        ("[Content_Types].xml", content_types.as_slice()),
+        ("_rels/.rels", root_rels.as_slice()),
+        ("word/document.xml", document.as_slice()),
+        ("docProps/core.xml", core.as_slice()),
+    ] {
+        writer
+            .start_file(
+                name,
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+            )
+            .unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    let package = writer.finish().unwrap().into_inner();
+    let mut package =
+        DocxPackage::open(&package, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    let import = import_package(&mut package, ImportConfig::default()).unwrap();
+    assert_eq!(
+        import
+            .document
+            .properties()
+            .and_then(|properties| properties.core.title.as_deref()),
+        Some("Fallback Title")
+    );
+}
+
+#[test]
+fn numbering_reference_resolves_to_a_definition() {
+    let numbering = br#"<w:numbering xmlns:w="urn:w">
+        <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>
+        <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+    </w:numbering>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>
+            <w:r><w:t>item</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import_with_numbering(document, numbering);
+
+    let reference = paragraph(&import, 0).properties.numbering.unwrap();
+    assert_eq!(reference.level, 0);
+    let definitions = import.document.definitions();
+    assert_eq!(definitions.abstract_numbering.len(), 1);
+    assert_eq!(definitions.numbering.len(), 1);
+    assert!(definitions.numbering.get(&reference.instance).is_some());
+    let (_, abstract_num) = definitions.abstract_numbering.iter().next().unwrap();
+    assert_eq!(abstract_num.levels[0].num_fmt, Some(NumberFormat::Bullet));
+    assert!(!features(&import).contains(&"numFmt"));
+}
+
+const LIST_STYLE_STYLES: &[u8] = br#"<w:styles xmlns:w="urn:w">
+    <w:style w:type="paragraph" w:styleId="MyListStyle"><w:name w:val="My List Style"/>
+        <w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr>
+    </w:style>
+</w:styles>"#;
+
+const LIST_STYLE_NUMBERING: &[u8] = br#"<w:numbering xmlns:w="urn:w">
+    <w:abstractNum w:abstractNumId="0"><w:numStyleLink w:val="MyListStyle"/></w:abstractNum>
+    <w:abstractNum w:abstractNumId="1"><w:styleLink w:val="MyListStyle"/>
+        <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/>
+            <w:lvlText w:val="%1."/></w:lvl>
+    </w:abstractNum>
+    <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+    <w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>
+</w:numbering>"#;
+
+const LIST_STYLE_BODY: &[u8] = br#"<w:document xmlns:w="urn:w"><w:body>
+    <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>
+        <w:r><w:t>item</w:t></w:r></w:p>
+</w:body></w:document>"#;
+
+fn import_with_styles_and_numbering(document: &[u8], styles: &[u8], numbering: &[u8]) -> Import {
+    import_with_sources(
+        document,
+        Some(styles),
+        Some(numbering),
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_num_style_link_abstract_resolves_through_to_the_defining_levels() {
+    let import =
+        import_with_styles_and_numbering(LIST_STYLE_BODY, LIST_STYLE_STYLES, LIST_STYLE_NUMBERING);
+
+    let reference = paragraph(&import, 0)
+        .properties
+        .numbering
+        .expect("a List-Style paragraph must keep its numbering reference");
+    assert_eq!(reference.level, 0);
+    let definitions = import.document.definitions();
+    let level = definitions
+        .numbering_resolver()
+        .level(reference)
+        .expect("the level resolves through the numStyleLink");
+    assert_eq!(level.lvl_text.as_deref(), Some("%1."));
+    assert_eq!(level.num_fmt, Some(NumberFormat::Decimal));
+    assert!(!features(&import).contains(&"numPr"));
+    assert!(!features(&import).contains(&"numStyleLink"));
+}
+
+#[test]
+fn a_dangling_num_style_link_is_reported_not_silently_unnumbered() {
+    let styles: &[u8] = br#"<w:styles xmlns:w="urn:w">
+        <w:style w:type="paragraph" w:styleId="MyListStyle"><w:name w:val="My List Style"/></w:style>
+    </w:styles>"#;
+    let import = import_with_styles_and_numbering(LIST_STYLE_BODY, styles, LIST_STYLE_NUMBERING);
+
+    assert_eq!(paragraph(&import, 0).properties.numbering, None);
+    assert!(
+        features(&import).contains(&"numStyleLink"),
+        "an unfollowable List-Style link must be its own finding; got {:?}",
+        features(&import)
+    );
+}
+
+#[test]
+fn a_num_style_link_cycle_terminates_and_is_reported() {
+    let styles: &[u8] = br#"<w:styles xmlns:w="urn:w">
+        <w:style w:type="paragraph" w:styleId="StyleA"><w:name w:val="A"/>
+            <w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr></w:style>
+        <w:style w:type="paragraph" w:styleId="StyleB"><w:name w:val="B"/>
+            <w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr></w:style>
+    </w:styles>"#;
+    let numbering: &[u8] = br#"<w:numbering xmlns:w="urn:w">
+        <w:abstractNum w:abstractNumId="0"><w:numStyleLink w:val="StyleA"/>
+            <w:styleLink w:val="StyleB"/></w:abstractNum>
+        <w:abstractNum w:abstractNumId="1"><w:numStyleLink w:val="StyleB"/>
+            <w:styleLink w:val="StyleA"/></w:abstractNum>
+        <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+        <w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>
+    </w:numbering>"#;
+    let import = import_with_styles_and_numbering(LIST_STYLE_BODY, styles, numbering);
+
+    assert_eq!(paragraph(&import, 0).properties.numbering, None);
+    assert!(
+        features(&import).contains(&"numStyleLink"),
+        "a numStyleLink cycle must be named, not defaulted; got {:?}",
+        features(&import)
+    );
+}
+
+#[test]
+fn a_level_supplied_only_by_an_instance_override_resolves() {
+    let numbering = br#"<w:numbering xmlns:w="urn:w">
+        <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/>
+            <w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum>
+        <w:num w:numId="1"><w:abstractNumId w:val="0"/>
+            <w:lvlOverride w:ilvl="3"><w:lvl w:ilvl="3"><w:start w:val="1"/>
+                <w:numFmt w:val="upperRoman"/><w:lvlText w:val="%4."/></w:lvl></w:lvlOverride>
+        </w:num>
+    </w:numbering>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:numPr><w:ilvl w:val="3"/><w:numId w:val="1"/></w:numPr></w:pPr>
+            <w:r><w:t>deep</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import_with_numbering(document, numbering);
+
+    let reference = paragraph(&import, 0)
+        .properties
+        .numbering
+        .expect("an override-supplied level must resolve");
+    assert_eq!(reference.level, 3);
+    let level = import
+        .document
+        .definitions()
+        .numbering_resolver()
+        .level(reference)
+        .expect("the override's own redefinition is the level");
+    assert_eq!(level.num_fmt, Some(NumberFormat::UpperRoman));
+    assert!(!features(&import).contains(&"numPr"));
+}
+
+#[test]
+fn level_attributes_the_model_cannot_carry_are_reported_not_dropped() {
+    let numbering = br#"<w:numbering xmlns:w="urn:w">
+        <w:abstractNum w:abstractNumId="0">
+            <w:lvl w:ilvl="0" w:tplc="04090001" w:tentative="1">
+                <w:start w:val="1"/><w:numFmt w:val="custom" w:format="001, 002, 003, ..."/>
+                <w:lvlText w:val="%1."/></w:lvl>
+            <w:lvl w:ilvl="1" w:tplc="not hex">
+                <w:start w:val="1"/><w:lvlText w:val="%2."/></w:lvl></w:abstractNum>
+        <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+    </w:numbering>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>
+            <w:r><w:t>item</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import_with_numbering(document, numbering);
+
+    let reference = paragraph(&import, 0)
+        .properties
+        .numbering
+        .expect("the paragraph is numbered");
+    let level = import
+        .document
+        .definitions()
+        .numbering_resolver()
+        .level(reference)
+        .expect("the level resolves");
+    assert_eq!(
+        level.template_code.as_deref(),
+        Some("04090001"),
+        "the level's List Library key is modeled"
+    );
+    assert!(level.tentative, "the placeholder flag is modeled");
+
+    for feature in ["numFmt/@format", "lvl/@tplc"] {
+        assert!(
+            features(&import).contains(&feature),
+            "{feature} is not carried here and must be reported; got {:?}",
+            features(&import)
+        );
+    }
+    assert_eq!(
+        import
+            .report
+            .entries
+            .iter()
+            .find(|entry| entry.feature == "lvl/@tplc")
+            .map(|entry| entry.occurrences),
+        Some(1),
+        "only the code that is not hex is a loss"
+    );
+    assert!(!features(&import).contains(&"lvl/@tentative"));
+    for feature in ["lvl", "numPr", "start", "lvlText"] {
+        assert!(
+            !features(&import).contains(&feature),
+            "{feature} is modeled and must not be reported"
+        );
+    }
+    for feature in ["lvl/@ilvl", "num/@numId", "abstractNum/@abstractNumId"] {
+        assert!(
+            !features(&import).contains(&feature),
+            "{feature} is consumed and must not be reported"
+        );
+    }
+}
+
+#[test]
+fn instance_start_override_is_imported_not_dropped() {
+    let numbering = br#"<w:numbering xmlns:w="urn:w">
+        <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/>
+            <w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>
+        <w:num w:numId="1"><w:abstractNumId w:val="0"/>
+            <w:lvlOverride w:ilvl="0"><w:startOverride w:val="5"/></w:lvlOverride>
+        </w:num>
+    </w:numbering>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>
+            <w:r><w:t>item</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import_with_numbering(document, numbering);
+
+    let reference = paragraph(&import, 0).properties.numbering.unwrap();
+    let definitions = import.document.definitions();
+    let instance = definitions.numbering.get(&reference.instance).unwrap();
+    assert_eq!(instance.overrides.len(), 1, "the startOverride is captured");
+    assert_eq!(instance.overrides[0].level, 0);
+    assert_eq!(instance.overrides[0].start, Some(5));
+    assert!(
+        !features(&import).contains(&"lvlOverride")
+            && !features(&import).contains(&"startOverride"),
+        "the override is mapped, not reported unsupported"
+    );
+}
+
+#[test]
+fn style_inherited_numbering_is_resolved_not_dropped() {
+    let styles = br#"<w:styles xmlns:w="urn:w">
+        <w:style w:type="paragraph" w:styleId="ListBullet">
+            <w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>
+        </w:style>
+    </w:styles>"#;
+    let numbering = br#"<w:numbering xmlns:w="urn:w">
+        <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>
+        <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+    </w:numbering>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:pStyle w:val="ListBullet"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import_with_sources(
+        document,
+        Some(styles),
+        Some(numbering),
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap();
+
+    let numbered_style = import
+        .document
+        .definitions()
+        .styles
+        .iter()
+        .map(|(_, style)| style)
+        .find(|style| {
+            style
+                .paragraph
+                .as_ref()
+                .is_some_and(|p| p.numbering.is_some())
+        });
+    assert!(
+        numbered_style.is_some(),
+        "a paragraph style's w:numPr must be resolved, not dropped"
+    );
+    assert!(!features(&import).contains(&"numPr"));
+}
+
+#[test]
+fn numbering_level_detail_is_modeled_not_reported() {
+    let numbering = br#"<w:numbering xmlns:w="urn:w">
+        <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="decimal"/>
+            <w:isLgl/>
+            <w:suff w:val="space"/>
+            <w:lvlText w:val="%1."/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr><w:ind w:start="720" w:hanging="360"/></w:pPr>
+            <w:rPr><w:b/></w:rPr>
+        </w:lvl></w:abstractNum>
+        <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+    </w:numbering>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>
+            <w:r><w:t>item</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import_with_numbering(document, numbering);
+    let definitions = import.document.definitions();
+    let (_, abstract_num) = definitions.abstract_numbering.iter().next().unwrap();
+    let level = &abstract_num.levels[0];
+    assert_eq!(level.num_fmt, Some(NumberFormat::Decimal));
+    assert_eq!(level.lvl_text.as_deref(), Some("%1."));
+    assert_eq!(level.lvl_jc, Some(LevelJustification::Start));
+    assert_eq!(level.suff, Some(LevelSuffix::Space));
+    assert!(level.is_lgl);
+    assert!(level.paragraph_properties.is_some());
+    assert_eq!(level.run_properties.as_ref().unwrap().bold, Some(true));
+    for feature in [
+        "numFmt", "lvlText", "lvlJc", "suff", "isLgl", "pPr", "rPr", "ind", "b",
+    ] {
+        assert!(
+            !features(&import).contains(&feature),
+            "{feature} must be modeled, not reported"
+        );
+    }
+}
+
+#[test]
+fn modeled_settings_are_captured_and_unmodeled_settings_are_reported() {
+    let settings = br#"<w:settings xmlns:w="urn:w">
+        <w:writeProtection w:recommended="1"/>
+        <w:zoom w:percent="150"/>
+        <w:evenAndOddHeaders/>
+        <w:proofState w:spelling="clean" w:grammar="dirty"/>
+        <w:trackChanges/>
+        <w:documentProtection w:edit="readOnly" w:enforcement="1"/>
+        <w:defaultTabStop w:val="720"/>
+        <w:hideSpellingErrors/>
+        <w:compat>
+            <w:compatSetting w:name="compatibilityMode" w:uri="urn:x" w:val="15"/>
+            <w:adjustLineHeightInTable/>
+            <w:doNotExpandShiftReturn/>
+            <w:notACompatSwitch/>
+        </w:compat>
+    </w:settings>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
+    let import = import_with_settings(document, settings);
+    let s = &import.document.definitions().settings;
+    assert!(s.even_and_odd_headers);
+    assert!(s.track_changes);
+    assert_eq!(s.default_tab_stop, Some(720));
+    assert_eq!(s.proof_state.spelling, Some(ProofState::Clean));
+    assert_eq!(s.proof_state.grammar, Some(ProofState::Dirty));
+    assert_eq!(s.zoom.percent, Some(150));
+    assert_eq!(
+        s.document_protection
+            .as_ref()
+            .map(|p| (p.edit, p.enforcement)),
+        Some((DocumentProtectionEdit::ReadOnly, true))
+    );
+    assert!(s.write_protection.as_ref().is_some_and(|p| p.recommended));
+    assert_eq!(s.compat.len(), 1);
+    assert_eq!(s.compat[0].name, "compatibilityMode");
+    assert!(s.adjust_line_height_in_table);
+    assert!(features(&import).contains(&"hideSpellingErrors"));
+    assert!(features(&import).contains(&"notACompatSwitch"));
+    assert_eq!(s.compat_options, vec!["doNotExpandShiftReturn".to_owned()]);
+    assert!(!features(&import).contains(&"doNotExpandShiftReturn"));
+    assert!(!features(&import).contains(&"compatSetting"));
+    assert!(!features(&import).contains(&"adjustLineHeightInTable"));
+}
+
+#[test]
+fn an_absent_w_enforcement_means_enforced_and_an_explicit_zero_still_means_off() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
+    let protection = |attributes: &str| {
+        let settings = format!(
+            r#"<w:settings xmlns:w="urn:w">
+                <w:documentProtection w:edit="readOnly" {attributes}/>
+            </w:settings>"#
+        );
+        import_with_settings(document, settings.as_bytes())
+            .document
+            .definitions()
+            .settings
+            .document_protection
+            .clone()
+            .expect("the element is present, so the model carries a restriction")
+    };
+
+    assert!(
+        protection("").enforcement,
+        "an absent w:enforcement must be ENFORCED (MS-OI29500 §17.15.1.29); \
+         reading it as off opens a Word-protected document fully editable"
+    );
+    for off in [
+        "w:enforcement=\"0\"",
+        "w:enforcement=\"false\"",
+        "w:enforcement=\"off\"",
+    ] {
+        assert!(
+            !protection(off).enforcement,
+            "{off} must stay NOT enforced - the explicit-zero case was already right"
+        );
+    }
+    for on in [
+        "w:enforcement=\"1\"",
+        "w:enforcement=\"true\"",
+        "w:enforcement=\"on\"",
+    ] {
+        assert!(protection(on).enforcement, "{on} must be enforced");
+    }
+    assert_eq!(protection("").edit, DocumentProtectionEdit::ReadOnly);
+}
+
+#[test]
+fn the_protection_password_groups_are_kept_verbatim_and_not_reported() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
+    let long = "A".repeat(PasswordVerifier::MAX_VALUE_LEN + 1);
+    let settings = format!(
+        r#"<w:settings xmlns:w="urn:w">
+        <w:writeProtection w:recommended="1" w:algorithmName="SHA-512"
+            w:hashValue="Zm9v" w:saltValue="YmFy" w:spinCount="100000"/>
+        <w:documentProtection w:edit="readOnly" w:enforcement="1"
+            w:cryptProviderType="rsaAES" w:cryptAlgorithmClass="hash"
+            w:cryptAlgorithmType="typeAny" w:cryptAlgorithmSid="14"
+            w:cryptSpinCount="100000" w:cryptProvider="Microsoft Enhanced RSA and AES"
+            w:algIdExt="00000000" w:algIdExtSource="com.microsoft.office"
+            w:cryptProviderTypeExt="00000000" w:cryptProviderTypeExtSource="com.microsoft.office"
+            w:hash="" w:salt="{long}"
+            w:algorithmName="SHA-512" w:hashValue="Z3JhdWx0" w:saltValue="Z2FycGx5"
+            w:spinCount="100000"/>
+    </w:settings>"#
+    );
+    let import = import_with_settings(document, settings.as_bytes());
+    let protection = import
+        .document
+        .definitions()
+        .settings
+        .document_protection
+        .clone()
+        .expect("the restriction is modeled");
+    let verifier = protection.password.as_ref();
+    assert!(verifier.is_some(), "the verifier is carried: {verifier:?}");
+    let verifier = verifier.unwrap();
+    for (attribute, value) in [
+        (PasswordAttribute::AlgorithmName, "SHA-512"),
+        (PasswordAttribute::HashValue, "Z3JhdWx0"),
+        (PasswordAttribute::SaltValue, "Z2FycGx5"),
+        (PasswordAttribute::SpinCount, "100000"),
+        (PasswordAttribute::CryptProviderType, "rsaAES"),
+        (PasswordAttribute::CryptAlgorithmClass, "hash"),
+        (PasswordAttribute::CryptAlgorithmType, "typeAny"),
+        (PasswordAttribute::CryptAlgorithmSid, "14"),
+        (PasswordAttribute::CryptSpinCount, "100000"),
+        (
+            PasswordAttribute::CryptProvider,
+            "Microsoft Enhanced RSA and AES",
+        ),
+        (PasswordAttribute::AlgIdExt, "00000000"),
+        (PasswordAttribute::AlgIdExtSource, "com.microsoft.office"),
+        (PasswordAttribute::CryptProviderTypeExt, "00000000"),
+        (
+            PasswordAttribute::CryptProviderTypeExtSource,
+            "com.microsoft.office",
+        ),
+    ] {
+        assert_eq!(verifier.get(attribute), Some(value), "{attribute:?}");
+    }
+    assert_eq!(
+        verifier.get(PasswordAttribute::Hash),
+        None,
+        "an empty value says nothing"
+    );
+    assert_eq!(
+        verifier.get(PasswordAttribute::Salt),
+        None,
+        "an over-long value is not stored"
+    );
+
+    let write = import
+        .document
+        .definitions()
+        .settings
+        .write_protection
+        .clone();
+    let write_verifier = write
+        .and_then(|write| write.password)
+        .expect("write protection's verifier");
+    assert_eq!(
+        write_verifier.get(PasswordAttribute::HashValue),
+        Some("Zm9v")
+    );
+    assert_eq!(
+        write_verifier.get(PasswordAttribute::SpinCount),
+        Some("100000")
+    );
+
+    let reported = features(&import);
+    assert_eq!(
+        reported
+            .iter()
+            .filter(|feature| feature.starts_with("documentProtection")
+                || feature.starts_with("writeProtection"))
+            .collect::<Vec<_>>(),
+        vec![&"documentProtection/@salt"],
+        "only the refused value is a loss; it held {reported:?}"
+    );
+}
+
+#[test]
+fn dangling_numbering_reference_is_reported_not_emitted() {
+    let numbering = br#"<w:numbering xmlns:w="urn:w"/>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="99"/></w:numPr></w:pPr>
+            <w:r><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import_with_numbering(document, numbering);
+    assert_eq!(paragraph(&import, 0).properties.numbering, None);
+    assert!(features(&import).contains(&"numPr"));
+}
+
+#[test]
+fn body_level_section_geometry_is_mapped() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>x</w:t></w:r></w:p>
+        <w:sectPr>
+            <w:pgSz w:w="12240" w:h="15840"/>
+            <w:pgMar w:top="1440" w:bottom="1440" w:left="1800" w:right="1800" w:header="708" w:footer="709" w:gutter="360"/>
+            <w:cols w:num="2"/>
+        </w:sectPr>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let sections = &import.document.definitions().sections;
+    assert_eq!(sections.len(), 1);
+    let section = &sections[0];
+    assert_eq!(section.page_size.width_twips, 12240);
+    assert_eq!(section.page_size.height_twips, 15840);
+    assert_eq!(section.page_margins.start_twips, 1800);
+    assert_eq!(section.page_margins.end_twips, 1800);
+    assert_eq!(section.page_margins.header_twips, Some(708));
+    assert_eq!(section.page_margins.footer_twips, Some(709));
+    assert_eq!(section.page_margins.gutter_twips, Some(360));
+    assert_eq!(section.columns.count, 2);
+    assert!(!features(&import).contains(&"sectPr"));
+}
+
+#[test]
+fn unequal_column_widths_and_separator_are_mapped() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>x</w:t></w:r></w:p>
+        <w:sectPr>
+            <w:pgSz w:w="12240" w:h="15840"/>
+            <w:cols w:num="2" w:equalWidth="0" w:sep="1">
+                <w:col w:w="3163" w:space="40"/>
+                <w:col w:w="6447"/>
+            </w:cols>
+        </w:sectPr>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let section = &import.document.definitions().sections[0];
+    let cols = &section.columns;
+    assert_eq!(cols.count, 2);
+    assert_eq!(cols.equal_width, Some(false));
+    assert_eq!(cols.separator, Some(true));
+    assert_eq!(cols.columns.len(), 2);
+    assert_eq!(cols.columns[0].width_twips, 3163);
+    assert_eq!(cols.columns[0].space_twips, Some(40));
+    assert_eq!(cols.columns[1].width_twips, 6447);
+    assert_eq!(cols.columns[1].space_twips, None);
+}
+
+#[test]
+fn image_relationships_map_to_media_references() {
+    use std::io::{Cursor, Write};
+    use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, ZipWriter};
+
+    let content_types = br#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
+    let document_rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>"#;
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body><w:p><w:r><w:drawing/></w:r></w:p></w:body></w:document>"#;
+
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, bytes) in [
+        ("[Content_Types].xml", content_types.as_slice()),
+        ("_rels/.rels", rels.as_slice()),
+        ("word/document.xml", document.as_slice()),
+        ("word/_rels/document.xml.rels", document_rels.as_slice()),
+        ("word/media/image1.png", b"PNGDATA".as_slice()),
+    ] {
+        writer
+            .start_file(
+                name,
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+            )
+            .unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    let package_bytes = writer.finish().unwrap().into_inner();
+
+    let mut package =
+        DocxPackage::open(&package_bytes, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    let import = import_package(&mut package, ImportConfig::default()).unwrap();
+
+    let media = &import.document.definitions().media;
+    assert_eq!(media.len(), 1);
+    let (_, reference) = media.iter().next().unwrap();
+    assert_eq!(reference.relationship_id, "rId7");
+    assert_eq!(reference.media_type, "image/png");
+    assert_eq!(reference.part_name, "word/media/image1.png");
+}
+
+fn build_package(document: &[u8], document_rels: &[u8], extra: &[(&str, &[u8])]) -> Vec<u8> {
+    use std::io::{Cursor, Write};
+    use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, ZipWriter};
+
+    let content_types = br#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
+
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    let mut write = |name: &str, bytes: &[u8]| {
+        writer
+            .start_file(
+                name,
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+            )
+            .unwrap();
+        writer.write_all(bytes).unwrap();
+    };
+    write("[Content_Types].xml", content_types);
+    write("_rels/.rels", rels);
+    write("word/document.xml", document);
+    write("word/_rels/document.xml.rels", document_rels);
+    for (name, bytes) in extra {
+        write(name, bytes);
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+fn import_bytes(bytes: &[u8]) -> Import {
+    let mut package =
+        DocxPackage::open(bytes, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    import_package(&mut package, ImportConfig::default()).unwrap()
+}
+
+const IMAGE_REL: &[u8] = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>"#;
+
+const DRAWING_INLINE: &str = r#"<w:drawing><wp:inline><wp:extent cx="9525" cy="19050"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"#;
+
+#[test]
+fn inline_drawing_with_embed_maps_to_a_drawing_node() {
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{DRAWING_INLINE}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let (media_id, _) = import.document.definitions().media.iter().next().unwrap();
+    let inlines = &paragraph(&import, 0).inlines;
+    assert_eq!(inlines.len(), 1);
+    let InlineNode::Drawing(drawing) = &inlines[0] else {
+        panic!("expected a drawing, got {:?}", inlines[0]);
+    };
+    assert_eq!(drawing.media, *media_id);
+    let extent = drawing.extent.expect("extent parsed");
+    assert_eq!(extent.width_emu, 9525);
+    assert_eq!(extent.height_emu, 19050);
+    assert!(!features(&import).contains(&"drawing"));
+}
+
+const DRAWING_INLINE_CROP_DESCR: &str = r#"<w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Pic 1" descr="A cropped logo"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"/><a:srcRect l="10000" t="20000" r="5000" b="15000"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"#;
+
+#[test]
+fn inline_drawing_carries_alt_text_and_crop() {
+    use crate::docs::model::v1::CropRect;
+
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{DRAWING_INLINE_CROP_DESCR}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let InlineNode::Drawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected an inline drawing");
+    };
+    assert_eq!(drawing.descr.as_deref(), Some("A cropped logo"));
+    assert_eq!(
+        drawing.crop,
+        Some(CropRect {
+            left: 10_000,
+            top: 20_000,
+            right: 5_000,
+            bottom: 15_000,
+        })
+    );
+    assert!(!features(&import).contains(&"drawing"));
+}
+
+#[test]
+fn an_empty_alt_text_is_absent_rather_than_lost() {
+    let inline = r#"<w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Pic 1" descr=""/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"#;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{inline}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let InlineNode::Drawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected an inline drawing");
+    };
+    assert_eq!(drawing.descr, None, "an empty alt text is no alt text");
+    assert!(
+        !features(&import).contains(&"drawing"),
+        "nothing was lost, so nothing should be reported: {:?}",
+        features(&import),
+    );
+}
+
+#[test]
+fn an_over_long_alt_text_is_still_reported_as_lost() {
+    let long = "A".repeat(MAX_DESCR_BYTES + 1);
+    let inline = format!(
+        r#"<w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Pic 1" descr="{long}"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"#
+    );
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{inline}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let InlineNode::Drawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected an inline drawing");
+    };
+    assert_eq!(drawing.descr, None, "it was too long to store");
+    assert!(
+        features(&import).contains(&"drawing"),
+        "alt text a screen reader needed was dropped in silence",
+    );
+}
+
+#[test]
+fn a_picture_alpha_is_imported_as_an_opacity() {
+    let inline = r#"<w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"><a:alphaModFix amt="20000"/></a:blip></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"#;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{inline}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+    let InlineNode::Drawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected an inline drawing");
+    };
+    assert_eq!(drawing.opacity, Some(20_000));
+}
+
+#[test]
+fn a_fully_opaque_alpha_is_not_modelled() {
+    for amt in ["100000", "120000"] {
+        let inline = format!(
+            r#"<w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"><a:alphaModFix amt="{amt}"/></a:blip></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"#
+        );
+        let document = format!(
+            r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{inline}</w:r></w:p></w:body></w:document>"#
+        );
+        let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+        let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+        let InlineNode::Drawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+            panic!("expected an inline drawing");
+        };
+        assert_eq!(drawing.opacity, None, "amt={amt} is fully opaque");
+    }
+}
+
+#[test]
+fn inline_drawing_identity_srcrect_is_dropped_as_no_crop() {
+    let inline = r#"<w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"/><a:srcRect l="0" t="0" r="0" b="0"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"#;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{inline}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+    let InlineNode::Drawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected an inline drawing");
+    };
+    assert_eq!(drawing.crop, None);
+}
+
+const DRAWING_ANCHOR: &str = r#"<w:drawing><wp:anchor behindDoc="1" simplePos="0" distT="12700" distB="25400" distL="38100" distR="50800"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionH><wp:positionV relativeFrom="margin"><wp:posOffset>228600</wp:posOffset></wp:positionV><wp:extent cx="1828800" cy="1219200"/><wp:wrapNone/><wp:docPr id="1" name="Pic 1" descr="Company logo"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing>"#;
+
+#[test]
+fn anchored_drawing_maps_to_an_anchored_drawing_node() {
+    use crate::docs::model::v1::{
+        HorizontalAnchor, HorizontalPosition, VerticalAnchor, VerticalPosition, WrapMode,
+    };
+
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{DRAWING_ANCHOR}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let (media_id, _) = import.document.definitions().media.iter().next().unwrap();
+    let inlines = &paragraph(&import, 0).inlines;
+    assert_eq!(inlines.len(), 1);
+    let InlineNode::AnchoredDrawing(drawing) = &inlines[0] else {
+        panic!("expected an anchored drawing, got {:?}", inlines[0]);
+    };
+    assert_eq!(drawing.media, *media_id);
+    assert_eq!(drawing.extent.width_emu, 1_828_800);
+    assert_eq!(drawing.extent.height_emu, 1_219_200);
+    assert_eq!(
+        drawing.anchor.horizontal.relative_from,
+        HorizontalAnchor::Page
+    );
+    assert_eq!(
+        drawing.anchor.horizontal.position,
+        HorizontalPosition::Offset(914_400)
+    );
+    assert_eq!(
+        drawing.anchor.vertical.relative_from,
+        VerticalAnchor::Margin
+    );
+    assert_eq!(
+        drawing.anchor.vertical.position,
+        VerticalPosition::Offset(228_600)
+    );
+    assert_eq!(drawing.anchor.wrap, WrapMode::None);
+    assert_eq!(drawing.anchor.wrap_distances.top_emu, 12_700);
+    assert_eq!(drawing.anchor.wrap_distances.bottom_emu, 25_400);
+    assert_eq!(drawing.anchor.wrap_distances.start_emu, 38_100);
+    assert_eq!(drawing.anchor.wrap_distances.end_emu, 50_800);
+    assert!(
+        drawing.anchor.behind_doc,
+        "behindDoc=\"1\" sets the z-order"
+    );
+    assert_eq!(drawing.descr.as_deref(), Some("Company logo"));
+    assert!(!features(&import).contains(&"drawing"));
+}
+
+#[test]
+fn invalid_anchor_wrap_distances_are_bounded_and_reported() {
+    use crate::docs::model::v1::MAX_EMU;
+
+    let anchor = DRAWING_ANCHOR
+        .replace(r#"distT="12700""#, r#"distT="-1""#)
+        .replace(r#"distB="25400""#, &format!(r#"distB="{}""#, MAX_EMU + 1))
+        .replace(r#"distL="38100""#, r#"distL="not-a-number""#);
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{anchor}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+    let InlineNode::AnchoredDrawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected an anchored drawing");
+    };
+
+    assert_eq!(drawing.anchor.wrap_distances.top_emu, 0);
+    assert_eq!(drawing.anchor.wrap_distances.bottom_emu, MAX_EMU);
+    assert_eq!(drawing.anchor.wrap_distances.start_emu, 0);
+    assert_eq!(drawing.anchor.wrap_distances.end_emu, 50_800);
+    let reported = features(&import);
+    assert!(reported.contains(&"anchor/@distT"), "{reported:?}");
+    assert!(reported.contains(&"anchor/@distB"), "{reported:?}");
+    assert!(reported.contains(&"anchor/@distL"), "{reported:?}");
+    let entry = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.feature == "anchor/@distT")
+        .expect("the clamped distT is reported");
+    assert_eq!(entry.location.element.as_deref(), Some("anchor"));
+    assert_eq!(entry.location.attribute.as_deref(), Some("distT"));
+    assert_eq!(
+        entry.model_outcome(),
+        ModelOutcome::Degraded,
+        "the anchor IS modeled; only this attribute's value was not carried"
+    );
+}
+
+#[test]
+fn anchored_drawing_with_align_and_default_z_order() {
+    use crate::docs::model::v1::{HorizontalAlign, HorizontalPosition, WrapMode};
+
+    let anchor = r#"<w:drawing><wp:anchor simplePos="0"><wp:positionH relativeFrom="margin"><wp:align>center</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="914400" cy="914400"/><wp:wrapSquare wrapText="bothSides"/><wp:docPr id="1" name="Pic 1"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing>"#;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{anchor}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let InlineNode::AnchoredDrawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected an anchored drawing");
+    };
+    assert_eq!(
+        drawing.anchor.horizontal.position,
+        HorizontalPosition::Align(HorizontalAlign::Center)
+    );
+    assert_eq!(drawing.anchor.wrap, WrapMode::Square);
+    assert!(!drawing.anchor.behind_doc, "no behindDoc → in front");
+    assert!(drawing.descr.is_none(), "no descr declared");
+}
+
+#[test]
+fn anchored_wrap_text_reads_every_side_and_the_absence() {
+    use crate::docs::model::v1::{WrapMode, WrapSide};
+
+    let sides = [
+        Some("bothSides"),
+        Some("left"),
+        Some("right"),
+        Some("largest"),
+        None,
+    ];
+    let mut paragraphs = String::new();
+    for (index, side) in sides.iter().enumerate() {
+        let element = match (index, side) {
+            (3, Some(value)) => format!(r#"<wp:wrapTight wrapText="{value}"/>"#),
+            (_, Some(value)) => format!(r#"<wp:wrapSquare wrapText="{value}"/>"#),
+            (_, None) => "<wp:wrapSquare/>".to_owned(),
+        };
+        paragraphs.push_str(&format!(
+            r#"<w:p><w:r><w:drawing><wp:anchor simplePos="0"><wp:positionH relativeFrom="column"><wp:posOffset>914400</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="914400" cy="914400"/>{element}<wp:docPr id="1" name="Pic 1"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>"#
+        ));
+    }
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body>{paragraphs}</w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let read: Vec<(WrapMode, Option<WrapSide>, WrapSide)> = (0..sides.len())
+        .map(|index| {
+            let InlineNode::AnchoredDrawing(drawing) = &paragraph(&import, index).inlines[0] else {
+                panic!("paragraph {index} must hold an anchored drawing");
+            };
+            (
+                drawing.anchor.wrap,
+                drawing.anchor.wrap_text,
+                drawing.anchor.wrap_side(),
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        read,
+        vec![
+            (
+                WrapMode::Square,
+                Some(WrapSide::BothSides),
+                WrapSide::BothSides
+            ),
+            (WrapMode::Square, Some(WrapSide::Left), WrapSide::Left),
+            (WrapMode::Square, Some(WrapSide::Right), WrapSide::Right),
+            (WrapMode::Tight, Some(WrapSide::Largest), WrapSide::Largest),
+            (WrapMode::Square, None, WrapSide::BothSides),
+        ],
+        "the five floats' `(wrap, wrap_text, wrap_side())` triples, in document order"
+    );
+}
+
+#[test]
+fn an_unmappable_wrap_text_is_reported_and_only_where_the_schema_puts_it() {
+    use crate::docs::model::v1::WrapSide;
+
+    let float = |wrap: &str| {
+        format!(
+            r#"<w:p><w:r><w:drawing><wp:anchor simplePos="0"><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="914400" cy="914400"/>{wrap}<wp:docPr id="1" name="Pic 1"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>"#
+        )
+    };
+    let body = format!(
+        "{}{}",
+        float(r#"<wp:wrapSquare wrapText="bothsides"/>"#),
+        float(r#"<wp:wrapTopAndBottom wrapText="left"/>"#)
+    );
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body>{body}</w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let InlineNode::AnchoredDrawing(square) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected an anchored drawing");
+    };
+    assert_eq!(
+        square.anchor.wrap_text, None,
+        "an unmappable value must leave the field absent rather than pick a side; \
+         `bothsides` is not `bothSides` and `ST_WrapText` is case-sensitive"
+    );
+    assert_eq!(
+        square.anchor.wrap_side(),
+        WrapSide::BothSides,
+        "and the accessor still answers Word's absent-attribute default"
+    );
+
+    let reported: Vec<(&str, Option<&str>, Option<&str>)> = import
+        .report
+        .entries
+        .iter()
+        .filter(|entry| entry.location.attribute.as_deref() == Some("wrapText"))
+        .map(|entry| {
+            (
+                entry.feature.as_str(),
+                entry.location.element.as_deref(),
+                entry.location.attribute.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        reported,
+        vec![("wrapSquare/@wrapText", Some("wrapSquare"), Some("wrapText"))],
+        "exactly one finding, charged to the side-wrap element that carried the \
+         unmappable value — and none for the `wrapTopAndBottom`, which has no \
+         `@wrapText` to lose"
+    );
+    let entry = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.feature == "wrapSquare/@wrapText")
+        .expect("the unmappable wrapText is reported");
+    assert_eq!(
+        entry.model_outcome(),
+        ModelOutcome::Degraded,
+        "the anchor IS modeled; only this attribute's value was not carried"
+    );
+
+    let InlineNode::AnchoredDrawing(top_bottom) = &paragraph(&import, 1).inlines[0] else {
+        panic!("expected an anchored drawing");
+    };
+    assert_eq!(
+        top_bottom.anchor.wrap_text, None,
+        "a `wrapTopAndBottom` has no side channels, so no side may be read onto it \
+         even when a malformed producer writes the attribute there"
+    );
+}
+
+#[test]
+fn wpg_group_maps_to_a_group_with_children_sized_by_their_own_extent() {
+    use crate::docs::model::v1::{GroupChild, ShapeGeometry};
+
+    let group = r#"<w:drawing><wp:anchor behindDoc="0" relativeHeight="251659264" simplePos="0"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="2000000" cy="1000000"/><wp:wrapNone/><wp:docPr id="1" name="Group 1"/><a:graphic><a:graphicData uri="urn:wpg"><wpg:wgp><wpg:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2000000" cy="1000000"/><a:chOff x="0" y="0"/><a:chExt cx="2000000" cy="1000000"/></a:xfrm></wpg:grpSpPr><wps:wsp><wps:cNvPr id="2" name="Rectangle"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2000000" cy="1000000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></a:ln></wps:spPr><wps:bodyPr/></wps:wsp><pic:pic><pic:nvPicPr><pic:cNvPr id="3" name="Pic"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill><pic:spPr><a:xfrm><a:off x="100000" y="50000"/><a:ext cx="500000" cy="500000"/></a:xfrm><a:prstGeom prst="rect"/></pic:spPr></pic:pic><wps:wsp><wps:cNvPr id="4" name="Text Box"/><wps:spPr><a:xfrm><a:off x="200000" y="100000"/><a:ext cx="800000" cy="300000"/></a:xfrm><a:prstGeom prst="rect"/></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>Boxed</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr lIns="12700" tIns="25400" rIns="38100" bIns="50800" anchor="b" vertOverflow="clip"><a:spAutoFit/></wps:bodyPr></wps:wsp></wpg:wgp></a:graphicData></a:graphic></wp:anchor></w:drawing>"#;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic" xmlns:wps="urn:wps" xmlns:wpg="urn:wpg"><w:body><w:p><w:r>{group}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+        panic!(
+            "expected a group, got {:?}",
+            paragraph(&import, 0).inlines[0]
+        );
+    };
+    assert!(
+        group.anchor.is_some(),
+        "the top-level group carries the anchor"
+    );
+    assert_eq!(group.relative_height, Some(251_659_264));
+    assert_eq!(group.extent.width_emu, 2_000_000);
+    assert_eq!(group.children.len(), 3, "three children, in document order");
+
+    let GroupChild::Shape(rect) = &group.children[0] else {
+        panic!("expected a shape first, got {:?}", group.children[0]);
+    };
+    assert_eq!(rect.geometry, ShapeGeometry::Rectangle);
+    assert_eq!(
+        rect.fill.as_ref().map(|fill| {
+            let c = fill.flat_color();
+            [c.r, c.g, c.b]
+        }),
+        Some([255, 0, 0])
+    );
+    let stroke = rect.stroke.expect("the outline");
+    assert_eq!(
+        [stroke.color.r, stroke.color.g, stroke.color.b],
+        [0, 255, 0]
+    );
+    assert_eq!(stroke.width_emu, 9525);
+
+    let GroupChild::Picture(pic) = &group.children[1] else {
+        panic!("expected a picture second");
+    };
+    assert_eq!(
+        pic.extent.width_emu, 500_000,
+        "picture keeps its own extent"
+    );
+    assert_eq!(pic.extent.height_emu, 500_000);
+    assert_eq!(pic.offset.x_emu, 100_000);
+
+    let GroupChild::TextBox(text_box) = &group.children[2] else {
+        panic!("expected a text box third");
+    };
+    assert_eq!(text_box.extent.width_emu, 800_000);
+    assert_eq!(text_box.blocks.len(), 1, "the text box flows its paragraph");
+    assert_eq!(text_box.body_properties.insets.left_emu, 12_700);
+    assert_eq!(text_box.body_properties.insets.bottom_emu, 50_800);
+    assert_eq!(
+        text_box.body_properties.vertical_anchor,
+        crate::docs::model::v1::TextBoxVerticalAnchor::Bottom
+    );
+    assert_eq!(
+        text_box.body_properties.vertical_overflow,
+        crate::docs::model::v1::TextBoxVerticalOverflow::Clip
+    );
+    assert_eq!(
+        text_box.body_properties.auto_fit,
+        crate::docs::model::v1::TextBoxAutoFit::Shape
+    );
+    assert!(!features(&import).contains(&"drawing"));
+}
+
+fn import_standalone_drawingml_shape_with_style(geometry: &str, style: &str) -> Import {
+    let drawing = format!(
+        r#"<w:drawing><wp:anchor behindDoc="0" relativeHeight="17" simplePos="0"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>457200</wp:posOffset></wp:positionV><wp:extent cx="1828800" cy="914400"/><wp:wrapNone/><wp:docPr id="1" name="Styled shape"/><a:graphic><a:graphicData><wps:wsp><wps:cNvPr id="2" name="Shape"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1828800" cy="914400"/></a:xfrm>{geometry}</wps:spPr>{style}<wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>"#
+    );
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body><w:p><w:r>{drawing}</w:r></w:p></w:body></w:document>"#
+    );
+    import(document.as_bytes())
+}
+
+fn import_standalone_drawingml_shape(geometry: &str) -> Import {
+    let drawing = format!(
+        r#"<w:drawing><wp:anchor behindDoc="0" relativeHeight="17" simplePos="0"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>457200</wp:posOffset></wp:positionV><wp:extent cx="1828800" cy="914400"/><wp:wrapNone/><wp:docPr id="1" name="Standalone shape"/><a:graphic><a:graphicData><wps:wsp><wps:cNvPr id="2" name="Shape"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1828800" cy="914400"/></a:xfrm>{geometry}<a:solidFill><a:srgbClr val="336699"/></a:solidFill></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>"#
+    );
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body><w:p><w:r>{drawing}</w:r></w:p></w:body></w:document>"#
+    );
+    import(document.as_bytes())
+}
+
+#[test]
+fn standalone_anchored_ellipse_is_preserved_as_a_group_of_one() {
+    use crate::docs::model::v1::{GroupChild, ShapeGeometry};
+
+    let import =
+        import_standalone_drawingml_shape(r#"<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>"#);
+    let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a standalone shape group");
+    };
+    assert!(group.anchor.is_some(), "the authored anchor is preserved");
+    assert_eq!(group.relative_height, Some(17));
+    assert_eq!(group.extent.width_emu, 1_828_800);
+    assert_eq!(group.children.len(), 1);
+    let GroupChild::Shape(shape) = &group.children[0] else {
+        panic!("expected the group child to be a shape");
+    };
+    assert_eq!(shape.geometry, ShapeGeometry::Ellipse);
+    assert_eq!(shape.extent, group.extent);
+    assert!(!features(&import).contains(&"wsp"));
+    assert!(!features(&import).contains(&"drawing"));
+}
+
+#[test]
+fn angular_shape_presets_are_modeled_explicitly() {
+    use crate::docs::model::v1::{GroupChild, ShapeGeometry};
+
+    for (preset, expected) in [
+        ("triangle", ShapeGeometry::Triangle),
+        ("rtTriangle", ShapeGeometry::RightTriangle),
+        ("diamond", ShapeGeometry::Diamond),
+    ] {
+        let geometry = format!(r#"<a:prstGeom prst="{preset}"><a:avLst/></a:prstGeom>"#);
+        let import = import_standalone_drawingml_shape(&geometry);
+        let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+            panic!("expected a standalone {preset} group");
+        };
+        let GroupChild::Shape(shape) = &group.children[0] else {
+            panic!("expected a standalone {preset} shape");
+        };
+        assert_eq!(shape.geometry, expected, "preset {preset}");
+        assert_eq!(shape.preset, None, "typed preset does not need retention");
+        assert!(!features(&import).contains(&"prstGeom"));
+    }
+}
+
+#[test]
+fn unknown_preset_and_adjustment_guides_are_retained() {
+    use crate::docs::model::v1::{GroupChild, ShapeAdjustment, ShapeGeometry};
+
+    let import = import_standalone_drawingml_shape(
+        r#"<a:prstGeom prst="cloud"><a:avLst><a:gd name="adj" fmla="val 25000"/><a:gd name="hf" fmla="*/ h 1 2"/></a:avLst></a:prstGeom>"#,
+    );
+    let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a standalone shape group");
+    };
+    let GroupChild::Shape(shape) = &group.children[0] else {
+        panic!("expected the group child to be a shape");
+    };
+    assert_eq!(shape.geometry, ShapeGeometry::Other);
+    assert_eq!(shape.preset.as_deref(), Some("cloud"));
+    assert_eq!(
+        shape.adjustments,
+        vec![
+            ShapeAdjustment {
+                name: "adj".to_owned(),
+                formula: "val 25000".to_owned(),
+            },
+            ShapeAdjustment {
+                name: "hf".to_owned(),
+                formula: "*/ h 1 2".to_owned(),
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_curve_with_the_wrong_point_count_is_refused_rather_than_guessed() {
+    use crate::docs::model::v1::GroupChild;
+
+    for (what, path) in [
+        (
+            "a cubic with two points",
+            r#"<a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:cubicBezTo><a:pt x="30" y="80"/><a:pt x="100" y="0"/></a:cubicBezTo>"#,
+        ),
+        (
+            "a quadratic with one point",
+            r#"<a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:quadBezTo><a:pt x="50" y="100"/></a:quadBezTo>"#,
+        ),
+        (
+            "a cubic interrupted by the next command",
+            r#"<a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:cubicBezTo><a:pt x="30" y="80"/><a:lnTo><a:pt x="100" y="0"/></a:lnTo></a:cubicBezTo>"#,
+        ),
+    ] {
+        let import = import_standalone_drawingml_shape(&format!(
+            r#"<a:custGeom><a:avLst/><a:pathLst><a:path w="100" h="100">{path}</a:path></a:pathLst></a:custGeom>"#
+        ));
+        let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+            panic!("expected a standalone shape group");
+        };
+        let GroupChild::Shape(shape) = &group.children[0] else {
+            panic!("expected the group child to be a shape");
+        };
+        assert!(shape.path.is_none(), "{what} must not produce a path");
+        assert!(
+            features(&import).contains(&"custGeom"),
+            "{what} is reported rather than silently dropped"
+        );
+    }
+}
+
+#[test]
+fn custom_shape_geometry_is_preserved_as_other_and_reported() {
+    use crate::docs::model::v1::{GroupChild, ShapeGeometry};
+
+    let import = import_standalone_drawingml_shape(
+        r#"<a:custGeom><a:avLst/><a:pathLst><a:path w="100" h="100"><a:moveTo><a:pt x="0" y="0"/></a:moveTo></a:path></a:pathLst></a:custGeom>"#,
+    );
+    let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a standalone shape group");
+    };
+    let GroupChild::Shape(shape) = &group.children[0] else {
+        panic!("expected the group child to be a shape");
+    };
+    assert_eq!(shape.geometry, ShapeGeometry::Other);
+    assert!(shape.preset.is_none());
+    assert!(shape.adjustments.is_empty());
+    assert!(
+        features(&import).contains(&"custGeom"),
+        "unsupported custom geometry is reported rather than silently claimed"
+    );
+}
+
+#[test]
+fn vml_rect_horizon_rule_maps_to_a_behind_text_shape_float() {
+    use crate::docs::model::v1::{GroupChild, HorizontalAnchor, HorizontalPosition, ShapeGeometry};
+
+    let pict = r##"<w:pict><v:rect style="position:absolute;margin-left:69.503998pt;margin-top:15.339811pt;width:456.55pt;height:.48001pt;mso-position-horizontal-relative:page;mso-position-vertical-relative:paragraph;z-index:-15728640" id="docshape10" filled="true" fillcolor="#000000" stroked="false"><v:fill type="solid"/></v:rect></w:pict>"##;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:v="urn:v"><w:body><w:p><w:r>{pict}</w:r></w:p></w:body></w:document>"#
+    );
+    let import = import(document.as_bytes());
+
+    let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+        panic!(
+            "expected a group-of-one shape float, got {:?}",
+            paragraph(&import, 0).inlines[0]
+        );
+    };
+    let anchor = group
+        .anchor
+        .clone()
+        .expect("the shape float carries the VML anchor");
+    assert!(
+        anchor.behind_doc,
+        "a negative z-index paints behind the text"
+    );
+    assert_eq!(anchor.horizontal.relative_from, HorizontalAnchor::Page);
+    assert_eq!(
+        anchor.horizontal.position,
+        HorizontalPosition::Offset(1390 * 635)
+    );
+    assert_eq!(group.extent.width_emu, 9131 * 635);
+    assert_eq!(group.extent.height_emu, 10 * 635);
+    let GroupChild::Shape(shape) = &group.children[0] else {
+        panic!("expected a single shape child");
+    };
+    assert_eq!(shape.geometry, ShapeGeometry::Rectangle);
+    assert_eq!(
+        shape.fill.as_ref().map(|fill| {
+            let c = fill.flat_color();
+            [c.r, c.g, c.b]
+        }),
+        Some([0, 0, 0])
+    );
+    assert!(
+        shape.stroke.is_none(),
+        "stroked=\"false\" leaves no outline"
+    );
+}
+
+#[test]
+fn vml_shape_preserves_mirrored_margin_frames_and_relative_alignment() {
+    use crate::docs::model::v1::{
+        HorizontalAlign, HorizontalAnchor, HorizontalPosition, VerticalAlign, VerticalAnchor,
+        VerticalPosition,
+    };
+
+    let pict = r##"<w:pict><v:rect style="position:absolute;width:50pt;height:20pt;mso-position-horizontal:inside;mso-position-horizontal-relative:inner-margin-area;mso-position-vertical:outside;mso-position-vertical-relative:outer-margin-area" fillcolor="#010203"/></w:pict>"##;
+    let document = format!(
+        r#"<w:document xmlns:w="urn:w" xmlns:v="urn:v"><w:body><w:p><w:r>{pict}</w:r></w:p></w:body></w:document>"#
+    );
+    let import = import(document.as_bytes());
+    let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a positioned VML shape");
+    };
+    let anchor = group
+        .anchor
+        .clone()
+        .expect("relative alignment creates a float");
+    assert_eq!(
+        anchor.horizontal.relative_from,
+        HorizontalAnchor::InsideMargin
+    );
+    assert_eq!(
+        anchor.horizontal.position,
+        HorizontalPosition::Align(HorizontalAlign::Inside)
+    );
+    assert_eq!(anchor.vertical.relative_from, VerticalAnchor::OutsideMargin);
+    assert_eq!(
+        anchor.vertical.position,
+        VerticalPosition::Align(VerticalAlign::Outside)
+    );
+}
+
+#[test]
+fn vml_imagedata_shape_maps_to_a_positioned_picture() {
+    use crate::docs::model::v1::{HorizontalAnchor, HorizontalPosition, VerticalAnchor, WrapMode};
+
+    let pict = r##"<w:pict><v:shape style="position:absolute;margin-left:10pt;margin-top:20pt;width:100pt;height:50pt;z-index:-5;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;mso-wrap-distance-top:1pt;mso-wrap-distance-bottom:2pt;mso-wrap-distance-left:3pt;mso-wrap-distance-right:4pt" type="#_x0000_t75" id="img"><v:imagedata r:id="rId7" o:title=""/><w10:wrap type="topAndBottom"/></v:shape></w:pict>"##;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:v="urn:v" xmlns:o="urn:o" xmlns:w10="urn:w10"><w:body><w:p><w:r>{pict}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let (media_id, _) = import.document.definitions().media.iter().next().unwrap();
+    let InlineNode::AnchoredDrawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+        panic!(
+            "expected a positioned picture, got {:?}",
+            paragraph(&import, 0).inlines[0]
+        );
+    };
+    assert_eq!(drawing.media, *media_id);
+    assert_eq!(drawing.extent.width_emu, 2000 * 635);
+    assert_eq!(drawing.extent.height_emu, 1000 * 635);
+    assert_eq!(
+        drawing.anchor.horizontal.relative_from,
+        HorizontalAnchor::Page
+    );
+    assert_eq!(drawing.anchor.vertical.relative_from, VerticalAnchor::Page);
+    assert_eq!(
+        drawing.anchor.horizontal.position,
+        HorizontalPosition::Offset(200 * 635)
+    );
+    assert!(
+        drawing.anchor.behind_doc,
+        "a negative z-index paints behind"
+    );
+    assert_eq!(drawing.anchor.wrap, WrapMode::TopAndBottom);
+    assert_eq!(drawing.anchor.wrap_distances.top_emu, 20 * 635);
+    assert_eq!(drawing.anchor.wrap_distances.bottom_emu, 40 * 635);
+    assert_eq!(drawing.anchor.wrap_distances.start_emu, 60 * 635);
+    assert_eq!(drawing.anchor.wrap_distances.end_emu, 80 * 635);
+}
+
+#[test]
+fn vml_textbox_maps_to_an_inline_text_box_with_flowed_content() {
+    let pict = r##"<w:pict><v:shape style="position:absolute;margin-left:70pt;margin-top:36pt;width:157pt;height:28pt;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:-16121856" type="#_x0000_t202" id="tb" filled="false" stroked="false"><v:textbox inset="0,0,0,0"><w:txbxContent><w:p><w:r><w:t>Header box</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict>"##;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:v="urn:v"><w:body><w:p><w:r>{pict}</w:r></w:p></w:body></w:document>"#
+    );
+    let import = import(document.as_bytes());
+
+    let InlineNode::TextBox(text_box) = &paragraph(&import, 0).inlines[0] else {
+        panic!(
+            "expected an inline text box, got {:?}",
+            paragraph(&import, 0).inlines[0]
+        );
+    };
+    assert!(
+        text_box.anchor.is_none(),
+        "a VML text box renders inline, not floated at its absolute VML box"
+    );
+    assert!(
+        text_box.extent.is_none(),
+        "an inline box carries no absolute extent"
+    );
+    assert_eq!(
+        text_box.blocks.len(),
+        1,
+        "its txbxContent flowed one paragraph"
+    );
+}
+
+#[test]
+fn vml_hr_rect_maps_to_a_full_width_horizontal_rule() {
+    use crate::docs::model::v1::HorizontalRuleAlign;
+
+    let pict = r##"<w:pict><v:rect style="width:0.0pt;height:1.5pt" o:hr="t" o:hrstd="t" o:hralign="center" fillcolor="#A0A0A0" stroked="f"/></w:pict>"##;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:v="urn:v" xmlns:o="urn:o"><w:body><w:p><w:r>{pict}</w:r></w:p></w:body></w:document>"#
+    );
+    let import = import(document.as_bytes());
+
+    let InlineNode::HorizontalRule(rule) = &paragraph(&import, 0).inlines[0] else {
+        panic!(
+            "expected a horizontal rule, got {:?}",
+            paragraph(&import, 0).inlines[0]
+        );
+    };
+    assert_eq!(rule.align, HorizontalRuleAlign::Center);
+    assert_eq!(rule.width_permille, 1000);
+    assert_eq!(rule.thickness_emu, 30 * 635);
+    assert_eq!(
+        [rule.color.r, rule.color.g, rule.color.b],
+        [0xA0, 0xA0, 0xA0]
+    );
+}
+
+#[test]
+fn vml_hr_rect_without_height_or_fill_uses_grey_and_default_thickness() {
+    let pict = r##"<w:pict><v:rect style="width:0" o:hr="t"/></w:pict>"##;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:v="urn:v" xmlns:o="urn:o"><w:body><w:p><w:r>{pict}</w:r></w:p></w:body></w:document>"#
+    );
+    let import = import(document.as_bytes());
+    let InlineNode::HorizontalRule(rule) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a horizontal rule");
+    };
+    assert_eq!(rule.thickness_emu, 30 * 635);
+    assert_eq!(
+        [rule.color.r, rule.color.g, rule.color.b],
+        [0xA0, 0xA0, 0xA0]
+    );
+}
+
+#[test]
+fn header_vml_text_box_with_absolute_position_is_a_positioned_float() {
+    use crate::docs::model::v1::HorizontalAnchor;
+
+    let box1 = r##"<w:pict><v:shape style="position:absolute;margin-left:257.5pt;margin-top:135.4pt;width:94.75pt;height:12pt;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:-16120832" type="#_x0000_t202" id="d1" filled="false" stroked="false"><v:textbox inset="0,0,0,0"><w:txbxContent><w:p><w:r><w:t>修订日期</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict>"##;
+    let header = format!(
+        r#"<w:hdr xmlns:w="urn:w" xmlns:v="urn:v" xmlns:o="urn:o"><w:p><w:r>{box1}</w:r></w:p></w:hdr>"#
+    );
+    let document = br#"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+        <w:p><w:r><w:t>Body.</w:t></w:r></w:p>
+        <w:sectPr><w:headerReference w:type="default" r:id="rId2"/>
+            <w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+    </w:body></w:document>"#;
+    let import = import_with_header_footer(document, &[("rId2", header.as_bytes())], &[]);
+
+    let section = &import.document.definitions().sections[0];
+    let hf = import
+        .document
+        .definitions()
+        .headers
+        .get(&section.headers[0].reference)
+        .expect("header definition resolves");
+    let BlockNode::Paragraph(para) = &hf.blocks[0] else {
+        panic!("expected a header paragraph");
+    };
+    let text_box = find_textbox(&para.inlines).expect("header text box is modeled");
+    let anchor = text_box
+        .anchor
+        .clone()
+        .expect("a positioned header text box is a float carrying its VML anchor");
+    assert_eq!(anchor.horizontal.relative_from, HorizontalAnchor::Page);
+    assert!(
+        text_box.extent.is_some(),
+        "a floating header box carries its absolute extent"
+    );
+    assert_eq!(
+        text_box.body_properties.insets,
+        crate::docs::model::v1::TextBoxInsets {
+            left_emu: 0,
+            top_emu: 0,
+            right_emu: 0,
+            bottom_emu: 0,
+        },
+        "an explicit inset=\"0,0,0,0\" is honored so the content box is not shrunk by \
+         a default inset (which would wrap the date a line early)"
+    );
+    assert_eq!(tb_block_text(&text_box.blocks), "修订日期");
+}
+
+#[test]
+fn body_vml_text_box_stays_inline_not_floated() {
+    use crate::docs::model::v1::{TextBoxAutoFit, TextBoxVerticalAnchor};
+
+    let pict = r##"<w:pict><v:shape style="position:absolute;margin-left:70pt;margin-top:36pt;width:157pt;height:28pt;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:-16121856" type="#_x0000_t202" id="tb" filled="true" fillcolor="#112233" stroked="true" strokecolor="#445566" strokeweight="2pt"><v:textbox inset="1pt,2pt,3pt,4pt" style="v-text-anchor:bottom;mso-fit-shape-to-text:t"><w:txbxContent><w:p><w:r><w:t>Body box</w:t></w:r></w:p></w:txbxContent></v:textbox><w10:wrap type="none"/></v:shape></w:pict>"##;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:v="urn:v" xmlns:o="urn:o" xmlns:w10="urn:w10"><w:body><w:p><w:r>{pict}</w:r></w:p></w:body></w:document>"#
+    );
+    let import = import(document.as_bytes());
+    let text_box =
+        find_textbox(&paragraph(&import, 0).inlines).expect("body text box is modeled inline");
+    assert!(
+        text_box.anchor.is_none(),
+        "a body VML text box stays inline (not floated at its absolute VML box)"
+    );
+    assert!(
+        text_box.extent.is_none(),
+        "the safety fallback does not force a potentially undersized absolute box"
+    );
+    assert_eq!(
+        text_box.fill.as_ref().map(|fill| {
+            let color = fill.flat_color();
+            [color.r, color.g, color.b]
+        }),
+        Some([0x11, 0x22, 0x33])
+    );
+    assert_eq!(
+        text_box.border.map(|stroke| (
+            [stroke.color.r, stroke.color.g, stroke.color.b],
+            stroke.width_emu
+        )),
+        Some(([0x44, 0x55, 0x66], 40 * 635))
+    );
+    assert_eq!(text_box.body_properties.insets.left_emu, 20 * 635);
+    assert_eq!(text_box.body_properties.insets.top_emu, 40 * 635);
+    assert_eq!(text_box.body_properties.insets.right_emu, 60 * 635);
+    assert_eq!(text_box.body_properties.insets.bottom_emu, 80 * 635);
+    assert_eq!(
+        text_box.body_properties.vertical_anchor,
+        TextBoxVerticalAnchor::Bottom
+    );
+    assert_eq!(text_box.body_properties.auto_fit, TextBoxAutoFit::Shape);
+}
+
+#[test]
+fn local_top_and_bottom_vml_text_box_in_a_body_cell_is_positioned() {
+    use crate::docs::model::v1::{HorizontalAnchor, VerticalAnchor, WrapMode};
+
+    let pict = r##"<w:pict><v:shape style="position:absolute;margin-left:5pt;margin-top:2pt;width:100pt;height:30pt;mso-position-horizontal-relative:text;mso-position-vertical-relative:text;mso-wrap-distance-top:1pt;mso-wrap-distance-bottom:2pt" type="#_x0000_t202" filled="false" stroked="false"><v:textbox inset="0,0,0,0"><w:txbxContent><w:p><w:r><w:t>Cell callout</w:t></w:r></w:p></w:txbxContent></v:textbox><w10:wrap type="topAndBottom"/></v:shape></w:pict>"##;
+    let document = format!(
+        r#"<w:document xmlns:w="urn:w" xmlns:v="urn:v" xmlns:w10="urn:w10"><w:body><w:tbl><w:tr><w:tc><w:p><w:r>{pict}</w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#
+    );
+    let import = import(document.as_bytes());
+    let BlockNode::Table(table) = &import.document.body()[0] else {
+        panic!("expected the body table");
+    };
+    let BlockNode::Paragraph(paragraph) = &table.rows[0].cells[0].blocks[0] else {
+        panic!("expected the cell paragraph");
+    };
+    let text_box = find_textbox(&paragraph.inlines).expect("cell VML box is modeled");
+    let anchor = text_box
+        .anchor
+        .clone()
+        .expect("the locally reflowable body box is positioned");
+    assert_eq!(anchor.horizontal.relative_from, HorizontalAnchor::Column);
+    assert_eq!(anchor.vertical.relative_from, VerticalAnchor::Paragraph);
+    assert_eq!(anchor.wrap, WrapMode::TopAndBottom);
+    assert_eq!(anchor.wrap_distances.top_emu, 20 * 635);
+    assert_eq!(anchor.wrap_distances.bottom_emu, 40 * 635);
+    assert_eq!(
+        text_box.extent.expect("float keeps extent").width_emu,
+        2000 * 635
+    );
+    assert_eq!(tb_block_text(&text_box.blocks), "Cell callout");
+}
+
+#[test]
+fn unmatched_vml_text_box_content_drains_inline_without_loss() {
+    let pict = r##"<w:pict><v:textbox inset="0,0,0,0"><w:txbxContent><w:p><w:r><w:t>Recovered</w:t></w:r></w:p></w:txbxContent></v:textbox></w:pict>"##;
+    let document = format!(
+        r#"<w:document xmlns:w="urn:w" xmlns:v="urn:v"><w:body><w:p><w:r>{pict}</w:r></w:p></w:body></w:document>"#
+    );
+    let import = import(document.as_bytes());
+    let text_box =
+        find_textbox(&paragraph(&import, 0).inlines).expect("unmatched content drains inline");
+    assert!(text_box.anchor.is_none());
+    assert_eq!(tb_block_text(&text_box.blocks), "Recovered");
+}
+
+#[test]
+fn footer_vml_text_box_preserves_relative_alignment_and_body_properties() {
+    use crate::docs::model::v1::{
+        HorizontalAlign, HorizontalAnchor, HorizontalPosition, TextBoxAutoFit,
+        TextBoxVerticalAnchor, VerticalAlign, VerticalAnchor, VerticalPosition,
+    };
+
+    let pict = r##"<w:pict><v:shape style="position:absolute;width:100pt;height:20pt;mso-position-horizontal:right;mso-position-horizontal-relative:right-margin;mso-position-vertical:bottom;mso-position-vertical-relative:bottom-margin;z-index:2" type="#_x0000_t202" filled="true" fillcolor="#abcdef" stroked="true" strokecolor="#102030" strokeweight="1pt"><v:textbox inset=".5pt,1pt,1.5pt,2pt" style="v-text-anchor:middle;mso-fit-shape-to-text:t"><w:txbxContent><w:p><w:r><w:t>Footer box</w:t></w:r></w:p></w:txbxContent></v:textbox><w10:wrap type="none"/></v:shape></w:pict>"##;
+    let footer = format!(
+        r#"<w:ftr xmlns:w="urn:w" xmlns:v="urn:v" xmlns:w10="urn:w10"><w:p><w:r>{pict}</w:r></w:p></w:ftr>"#
+    );
+    let document = br#"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+        <w:p><w:r><w:t>Body.</w:t></w:r></w:p>
+        <w:sectPr><w:footerReference w:type="default" r:id="rId3"/>
+            <w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+    </w:body></w:document>"#;
+    let import = import_with_header_footer(document, &[], &[("rId3", footer.as_bytes())]);
+    let section = &import.document.definitions().sections[0];
+    let running = import
+        .document
+        .definitions()
+        .footers
+        .get(&section.footers[0].reference)
+        .expect("footer definition resolves");
+    let BlockNode::Paragraph(paragraph) = &running.blocks[0] else {
+        panic!("expected a footer paragraph");
+    };
+    let text_box = find_textbox(&paragraph.inlines).expect("footer text box is modeled");
+    let anchor = text_box
+        .anchor
+        .clone()
+        .expect("footer text box remains positioned");
+    assert_eq!(
+        anchor.horizontal.relative_from,
+        HorizontalAnchor::RightMargin
+    );
+    assert_eq!(
+        anchor.horizontal.position,
+        HorizontalPosition::Align(HorizontalAlign::Right)
+    );
+    assert_eq!(anchor.vertical.relative_from, VerticalAnchor::BottomMargin);
+    assert_eq!(
+        anchor.vertical.position,
+        VerticalPosition::Align(VerticalAlign::Bottom)
+    );
+    assert_eq!(text_box.body_properties.insets.left_emu, 10 * 635);
+    assert_eq!(text_box.body_properties.insets.top_emu, 20 * 635);
+    assert_eq!(text_box.body_properties.insets.right_emu, 30 * 635);
+    assert_eq!(text_box.body_properties.insets.bottom_emu, 40 * 635);
+    assert_eq!(
+        text_box.body_properties.vertical_anchor,
+        TextBoxVerticalAnchor::Center
+    );
+    assert_eq!(text_box.body_properties.auto_fit, TextBoxAutoFit::Shape);
+    assert_eq!(
+        text_box.fill.as_ref().map(|fill| {
+            let color = fill.flat_color();
+            [color.r, color.g, color.b]
+        }),
+        Some([0xab, 0xcd, 0xef])
+    );
+    assert_eq!(
+        text_box.border.map(|stroke| (
+            [stroke.color.r, stroke.color.g, stroke.color.b],
+            stroke.width_emu
+        )),
+        Some(([0x10, 0x20, 0x30], 20 * 635))
+    );
+    assert_eq!(tb_block_text(&text_box.blocks), "Footer box");
+}
+
+#[test]
+fn drawing_with_a_dangling_embed_is_reported_and_dropped() {
+    let document = r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:a="urn:a"><w:body><w:p><w:r><w:drawing><a:blip r:embed="rId9"/></w:drawing></w:r></w:p></w:body></w:document>"#;
+    let empty_rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>"#;
+    let import = import_bytes(&build_package(document.as_bytes(), empty_rels, &[]));
+
+    assert!(features(&import).contains(&"drawing"));
+    assert!(
+        paragraph(&import, 0)
+            .inlines
+            .iter()
+            .all(|inline| !matches!(inline, InlineNode::Drawing(_)))
+    );
+}
+
+#[test]
+fn chart_drawing_maps_to_an_embedded_object_and_is_not_reported_dropped() {
+    use crate::docs::model::v1::EmbeddedKind;
+
+    let document = r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:c="urn:c"><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="304800"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="rId5"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>"#;
+    let chart_rel = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/></Relationships>"#;
+    let chart = br#"<c:chartSpace xmlns:c="urn:c"/>"#;
+    let import = import_bytes(&build_package(
+        document.as_bytes(),
+        chart_rel,
+        &[("word/charts/chart1.xml", chart)],
+    ));
+
+    let inlines = &paragraph(&import, 0).inlines;
+    let InlineNode::EmbeddedObject(object) = &inlines[0] else {
+        panic!("expected an embedded object, got {:?}", inlines[0]);
+    };
+    assert_eq!(object.kind, EmbeddedKind::Chart);
+    assert_eq!(object.part.relationship_id, "rId5");
+    assert_eq!(object.part.part_name, "word/charts/chart1.xml");
+    assert_eq!(object.extent.width_emu, 914400);
+    assert!(!features(&import).contains(&"drawing"));
+    assert!(
+        import
+            .retained_parts
+            .parts
+            .iter()
+            .any(|part| part.part_name == "word/charts/chart1.xml")
+    );
+    assert!(
+        !import
+            .retained_parts
+            .relationships
+            .iter()
+            .any(|rel| rel.target.contains("charts/chart1.xml"))
+    );
+}
+
+#[test]
+fn a_graphic_data_payload_of_another_vocabulary_is_not_routed_as_a_chart() {
+    let document = r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:f="urn:misty-docs:fixture:not-a-chart"><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="304800"/><a:graphic><a:graphicData uri="urn:misty-docs:fixture:not-a-chart"><f:chart r:id="rId5"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>"#;
+    let chart_rel = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/></Relationships>"#;
+    let chart = br#"<c:chartSpace xmlns:c="urn:c"/>"#;
+    let import = import_bytes(&build_package(
+        document.as_bytes(),
+        chart_rel,
+        &[("word/charts/chart1.xml", chart)],
+    ));
+
+    assert!(
+        !paragraph(&import, 0)
+            .inlines
+            .iter()
+            .any(|inline| matches!(inline, InlineNode::EmbeddedObject(_))),
+        "a foreign graphicData payload was routed as an embedded object: {:?}",
+        paragraph(&import, 0).inlines
+    );
+    assert!(
+        features(&import).contains(&"drawing"),
+        "an unroutable drawing must be reported, features: {:?}",
+        features(&import)
+    );
+    assert!(
+        import
+            .retained_parts
+            .parts
+            .iter()
+            .any(|part| part.part_name == "word/charts/chart1.xml")
+    );
+}
+
+#[test]
+fn a_graphic_data_without_a_uri_still_admits_its_chart_payload() {
+    use crate::docs::model::v1::EmbeddedKind;
+
+    let document = r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:c="urn:c"><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="304800"/><a:graphic><a:graphicData><c:chart r:id="rId5"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>"#;
+    let chart_rel = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/></Relationships>"#;
+    let chart = br#"<c:chartSpace xmlns:c="urn:c"/>"#;
+    let import = import_bytes(&build_package(
+        document.as_bytes(),
+        chart_rel,
+        &[("word/charts/chart1.xml", chart)],
+    ));
+
+    let inlines = &paragraph(&import, 0).inlines;
+    let Some(InlineNode::EmbeddedObject(object)) = inlines.first() else {
+        panic!(
+            "a chart payload beside a missing graphicData@uri must still be \
+             admitted; got {inlines:?}"
+        );
+    };
+    assert_eq!(object.kind, EmbeddedKind::Chart);
+}
+
+const HYPERLINK_REL: &[u8] = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId8" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/docs" TargetMode="External"/></Relationships>"#;
+
+#[test]
+fn external_hyperlink_maps_to_a_hyperlink_node() {
+    let document = r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body><w:p><w:hyperlink r:id="rId8" w:tooltip="see docs"><w:r><w:t>docs</w:t></w:r></w:hyperlink></w:p></w:body></w:document>"#;
+    let import = import_bytes(&build_package(document.as_bytes(), HYPERLINK_REL, &[]));
+
+    let inlines = &paragraph(&import, 0).inlines;
+    assert_eq!(inlines.len(), 1);
+    let InlineNode::Hyperlink(link) = &inlines[0] else {
+        panic!("expected a hyperlink, got {:?}", inlines[0]);
+    };
+    assert_eq!(
+        link.target,
+        HyperlinkTarget::External(crate::docs::model::v1::ExternalTarget {
+            url: "https://example.com/docs".to_owned(),
+            anchor: None,
+        })
+    );
+    assert_eq!(link.tooltip.as_deref(), Some("see docs"));
+    let InlineNode::Run(run) = &link.inlines[0] else {
+        panic!("expected a run child");
+    };
+    assert_eq!(run.text, "docs");
+    assert!(!features(&import).contains(&"hyperlink"));
+}
+
+#[test]
+fn internal_anchor_hyperlink_maps_to_a_hyperlink_node() {
+    let document = r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body><w:p><w:hyperlink w:anchor="top"><w:r><w:t>top</w:t></w:r></w:hyperlink></w:p></w:body></w:document>"#;
+    let empty_rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>"#;
+    let import = import_bytes(&build_package(document.as_bytes(), empty_rels, &[]));
+
+    let InlineNode::Hyperlink(link) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a hyperlink");
+    };
+    assert_eq!(
+        link.target,
+        HyperlinkTarget::Internal(crate::docs::model::v1::InternalTarget {
+            anchor: "top".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn unresolved_hyperlink_is_reported_and_its_text_flattened() {
+    let document = r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body><w:p><w:hyperlink r:id="rId9"><w:r><w:t>orphan</w:t></w:r></w:hyperlink></w:p></w:body></w:document>"#;
+    let empty_rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>"#;
+    let import = import_bytes(&build_package(document.as_bytes(), empty_rels, &[]));
+
+    assert!(features(&import).contains(&"hyperlink"));
+    let inlines = &paragraph(&import, 0).inlines;
+    assert!(
+        inlines
+            .iter()
+            .all(|inline| !matches!(inline, InlineNode::Hyperlink(_)))
+    );
+    let InlineNode::Run(run) = &inlines[0] else {
+        panic!("expected the flattened run");
+    };
+    assert_eq!(run.text, "orphan");
+}
+
+#[test]
+fn image_inside_a_hyperlink_becomes_a_drawing_child() {
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:hyperlink r:id="rId8"><w:r>{DRAWING_INLINE}</w:r></w:hyperlink></w:p></w:body></w:document>"#
+    );
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId8" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com" TargetMode="External"/><Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>"#;
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), rels, &media));
+
+    let InlineNode::Hyperlink(link) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a hyperlink");
+    };
+    assert!(matches!(link.inlines[0], InlineNode::Drawing(_)));
+}
+
+#[test]
+fn nested_tables_nest_and_percent_cell_width_is_typed() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl>
+            <w:tblGrid><w:gridCol w:w="5000"/></w:tblGrid>
+            <w:tr><w:tc>
+                <w:tcPr><w:tcW w:w="2500" w:type="pct"/></w:tcPr>
+                <w:p><w:r><w:t>outer</w:t></w:r></w:p>
+                <w:tbl><w:tr><w:tc><w:p><w:r><w:t>inner</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+            </w:tc></w:tr>
+        </w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+
+    let outer = first_table(&import).expect("outer table modeled");
+    assert_eq!(outer.grid.len(), 1);
+    assert_eq!(outer.grid[0].width_twips, Some(5000));
+    let cell = &outer.rows[0].cells[0];
+    assert_eq!(
+        cell.properties.width,
+        Some(crate::docs::model::v1::TableWidth::pct(2500))
+    );
+    assert!(!features(&import).contains(&"tcW"));
+
+    assert!(matches!(cell.blocks[0], BlockNode::Paragraph(_)));
+    let BlockNode::Table(inner) = &cell.blocks[1] else {
+        panic!("expected a nested table as the cell's second block");
+    };
+    assert_eq!(inner.rows.len(), 1);
+    let texts = nonempty_block_texts(&import);
+    assert_eq!(texts, vec!["outer".to_owned(), "inner".to_owned()]);
+}
+
+#[test]
+fn tables_nested_past_depth_bound_flatten_without_data_loss() {
+    use crate::docs::model::v1::MAX_TABLE_DEPTH;
+
+    let depth = MAX_TABLE_DEPTH + 1;
+    let mut xml = String::from(r#"<w:document xmlns:w="urn:w"><w:body>"#);
+    for i in 0..depth {
+        xml.push_str("<w:tbl><w:tr><w:tc>");
+        xml.push_str(&format!("<w:p><w:r><w:t>L{i}</w:t></w:r></w:p>"));
+    }
+    for _ in 0..depth {
+        xml.push_str("</w:tc></w:tr></w:tbl>");
+    }
+    xml.push_str("</w:body></w:document>");
+
+    let import = import(xml.as_bytes());
+
+    let texts = nonempty_block_texts(&import);
+    for i in 0..depth {
+        assert!(texts.contains(&format!("L{i}")), "lost cell text L{i}");
+    }
+    assert!(features(&import).contains(&"tbl"));
+}
+
+#[test]
+fn malformed_table_inside_a_paragraph_does_not_desync_the_stack() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl><w:tr><w:tc>
+            <w:p><w:tbl/><w:r><w:t>keep</w:t></w:r></w:p>
+        </w:tc></w:tr></w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+
+    let table = first_table(&import).expect("outer table survives");
+    assert_eq!(table.rows.len(), 1);
+    assert_eq!(table.rows[0].cells.len(), 1);
+    assert!(nonempty_block_texts(&import).contains(&"keep".to_owned()));
+    assert!(features(&import).contains(&"tbl"));
+}
+
+fn inline_text(inline: &InlineNode, out: &mut String) {
+    match inline {
+        InlineNode::Run(run) => out.push_str(&run.text),
+        InlineNode::Hyperlink(link) => link.inlines.iter().for_each(|c| inline_text(c, out)),
+        InlineNode::Field(field) => field.inlines.iter().for_each(|c| inline_text(c, out)),
+        InlineNode::Revision(revision) => revision.inlines.iter().for_each(|c| inline_text(c, out)),
+        _ => {}
+    }
+}
+
+#[test]
+fn simple_field_maps_instruction_and_cached_result() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Field(field) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a field");
+    };
+    assert_eq!(field.instruction, " PAGE ");
+    assert_eq!(field.kind, crate::docs::model::v1::FieldKind::Page);
+    let mut text = String::new();
+    field.inlines.iter().for_each(|c| inline_text(c, &mut text));
+    assert_eq!(text, "7");
+}
+
+#[test]
+fn complex_field_maps_instrtext_and_result_runs() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> REF _Ref1 \h </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:r><w:t>Section 2</w:t></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let para = paragraph(&import, 0);
+    assert_eq!(para.inlines.len(), 1);
+    let InlineNode::Field(field) = &para.inlines[0] else {
+        panic!("expected a field");
+    };
+    assert_eq!(field.instruction, " REF _Ref1 \\h ");
+    let mut text = String::new();
+    field.inlines.iter().for_each(|c| inline_text(c, &mut text));
+    assert_eq!(text, "Section 2");
+}
+
+#[test]
+fn a_single_paragraph_field_around_a_hyperlink_degrades_to_its_result() {
+    let complex = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> TOC \o "1-3" \h </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:hyperlink w:anchor="_Toc1">
+                <w:r><w:t>Introduction</w:t></w:r>
+                <w:r><w:tab/></w:r>
+                <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+                <w:r><w:instrText> PAGEREF _Toc1 \h </w:instrText></w:r>
+                <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+                <w:r><w:t>1</w:t></w:r>
+                <w:r><w:fldChar w:fldCharType="end"/></w:r>
+            </w:hyperlink>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        </w:p>
+        <w:p><w:r><w:t>Body</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let simple = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:fldSimple w:instr=" TOC \o &quot;1-3&quot; \h ">
+                <w:hyperlink w:anchor="_Toc1"><w:r><w:t>Introduction</w:t></w:r></w:hyperlink>
+            </w:fldSimple>
+        </w:p>
+    </w:body></w:document>"#;
+    for (xml, element) in [(&complex[..], "fldChar"), (&simple[..], "fldSimple")] {
+        let import = import_main_document_xml(xml, ImportConfig::default())
+            .expect("the document opens instead of failing");
+        let para = paragraph(&import, 0);
+        let link = para
+            .inlines
+            .iter()
+            .find_map(|inline| match inline {
+                InlineNode::Hyperlink(link) => Some(link),
+                _ => None,
+            })
+            .expect("the entry keeps its hyperlink");
+        assert!(matches!(
+            &link.target,
+            HyperlinkTarget::Internal(target) if target.anchor == "_Toc1"
+        ));
+        let mut text = String::new();
+        para.inlines.iter().for_each(|c| inline_text(c, &mut text));
+        assert!(text.starts_with("Introduction"), "{element}: {text:?}");
+        assert!(
+            !para
+                .inlines
+                .iter()
+                .any(|i| matches!(i, InlineNode::Field(_))),
+            "{element}: the TOC field cannot hold its hyperlink"
+        );
+        assert!(
+            features(&import).contains(&element),
+            "{element}: the dropped instruction is reported"
+        );
+    }
+}
+
+#[test]
+fn complex_field_without_separate_has_empty_result() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> TIME </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Field(field) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a field");
+    };
+    assert_eq!(field.instruction, " TIME ");
+    assert!(field.inlines.is_empty());
+}
+
+#[test]
+fn complex_field_missing_end_is_promoted_and_repaired_without_loss() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> PAGE </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:r><w:t>3</w:t></w:r>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(import.document.validate().is_ok(), "the repair validates");
+    let (id, start, end) = sole_field_range(&import);
+    assert_eq!((start, end), (0, 0));
+    assert_eq!(
+        import
+            .document
+            .definitions()
+            .field_ranges
+            .get(&id)
+            .expect("the instruction is registered")
+            .instruction,
+        " PAGE "
+    );
+    let inlines = &paragraph(&import, 0).inlines;
+    assert!(matches!(inlines[0], InlineNode::FieldRangeStart(_)));
+    assert!(matches!(inlines.last(), Some(InlineNode::FieldRangeEnd(_))));
+    let mut text = String::new();
+    inlines.iter().for_each(|c| inline_text(c, &mut text));
+    assert_eq!(text, "3", "the cached text is not dropped");
+    assert!(
+        features(&import).contains(&"fldChar"),
+        "the missing end is reported: {:?}",
+        features(&import)
+    );
+}
+
+const POPULATED_TOC: &[u8] = br#"<w:document xmlns:w="urn:w"><w:body>
+    <w:p><w:pPr><w:pStyle w:val="TOCHeading"/></w:pPr><w:r><w:t>Contents</w:t></w:r></w:p>
+    <w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>
+        <w:r><w:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </w:instrText></w:r>
+        <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+        <w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="TOC1"/>
+        <w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9350"/></w:tabs></w:pPr>
+        <w:hyperlink w:anchor="_Toc100" w:history="1">
+            <w:r><w:t>First chapter</w:t></w:r>
+            <w:r><w:tab/></w:r>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText xml:space="preserve"> PAGEREF _Toc100 \h </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:r><w:t>2</w:t></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        </w:hyperlink></w:p>
+    <w:p><w:pPr><w:pStyle w:val="TOC1"/>
+        <w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9350"/></w:tabs></w:pPr>
+        <w:hyperlink w:anchor="_Toc101" w:history="1">
+            <w:r><w:t>Second chapter</w:t></w:r>
+            <w:r><w:tab/></w:r>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText xml:space="preserve"> PAGEREF _Toc101 \h </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:r><w:t>5</w:t></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        </w:hyperlink></w:p>
+    <w:p><w:pPr><w:pStyle w:val="TOC1"/>
+        <w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9350"/></w:tabs></w:pPr>
+        <w:hyperlink w:anchor="_Toc102" w:history="1">
+            <w:r><w:t>Third chapter</w:t></w:r>
+            <w:r><w:tab/></w:r>
+            <w:fldSimple w:instr=" PAGEREF _Toc102 \h "><w:r><w:t>11</w:t></w:r></w:fldSimple>
+        </w:hyperlink></w:p>
+</w:body></w:document>"#;
+
+fn pageref_fields(
+    inlines: &[InlineNode],
+    inside: Option<&str>,
+    out: &mut Vec<(Option<String>, String)>,
+) {
+    for inline in inlines {
+        match inline {
+            InlineNode::Hyperlink(link) => {
+                let anchor = match &link.target {
+                    HyperlinkTarget::Internal(internal) => internal.anchor.clone(),
+                    HyperlinkTarget::External(external) => external.url.clone(),
+                };
+                pageref_fields(&link.inlines, Some(&anchor), out);
+            }
+            InlineNode::Field(field) => {
+                if let crate::docs::model::v1::FieldKind::PageRef { bookmark } = &field.kind {
+                    out.push((inside.map(str::to_owned), bookmark.clone()));
+                }
+                pageref_fields(&field.inlines, inside, out);
+            }
+            InlineNode::Revision(revision) => pageref_fields(&revision.inlines, inside, out),
+            InlineNode::Sdt(sdt) => pageref_fields(&sdt.inlines, inside, out),
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn every_table_of_contents_row_keeps_its_pageref_field_inside_its_hyperlink() {
+    let import = import(POPULATED_TOC);
+    let mut found = Vec::new();
+    for block in import.document.body() {
+        if let BlockNode::Paragraph(paragraph) = block {
+            pageref_fields(&paragraph.inlines, None, &mut found);
+        }
+    }
+    assert_eq!(
+        found,
+        vec![
+            (Some("_Toc100".to_owned()), "_Toc100".to_owned()),
+            (Some("_Toc101".to_owned()), "_Toc101".to_owned()),
+            (Some("_Toc102".to_owned()), "_Toc102".to_owned()),
+        ],
+        "one PAGEREF field per row, each inside the hyperlink whose anchor it names"
+    );
+    assert!(import.document.validate().is_ok(), "the model accepts it");
+
+    let InlineNode::Hyperlink(link) = &paragraph(&import, 2).inlines[0] else {
+        panic!("expected the first row to be one hyperlink");
+    };
+    assert_eq!(link.inlines.len(), 3, "{:?}", link.inlines);
+    assert!(matches!(&link.inlines[0], InlineNode::Run(run) if run.text == "First chapter"));
+    assert!(matches!(&link.inlines[1], InlineNode::Tab(_)));
+    let InlineNode::Field(field) = &link.inlines[2] else {
+        panic!("expected the PAGEREF field last: {:?}", link.inlines);
+    };
+    assert_eq!(field.instruction, " PAGEREF _Toc100 \\h ");
+    let mut cached = String::new();
+    field
+        .inlines
+        .iter()
+        .for_each(|c| inline_text(c, &mut cached));
+    assert_eq!(cached, "2", "the cached page number is the field's result");
+
+    assert!(matches!(
+        &paragraph(&import, 1).inlines[0],
+        InlineNode::Field(field) if field.kind == crate::docs::model::v1::FieldKind::Toc
+    ));
+
+    let features = features(&import);
+    assert!(
+        !features.contains(&"fldChar") && !features.contains(&"fldSimple"),
+        "a modeled field is not a loss: {features:?}"
+    );
+}
+
+#[test]
+fn a_field_inside_a_field_still_flattens_and_is_reported() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:fldSimple w:instr=" PAGE ">
+            <w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>9</w:t></w:r></w:fldSimple>
+        </w:fldSimple></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Field(field) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected the outer field");
+    };
+    assert_eq!(field.instruction, " PAGE ");
+    assert!(
+        field
+            .inlines
+            .iter()
+            .all(|inline| !matches!(inline, InlineNode::Field(_))),
+        "no field inside a field: {:?}",
+        field.inlines
+    );
+    let mut text = String::new();
+    field.inlines.iter().for_each(|c| inline_text(c, &mut text));
+    assert_eq!(text, "9", "the inner result text is kept, never dropped");
+    assert!(features(&import).contains(&"fldSimple"));
+}
+
+#[test]
+fn a_hyperlink_inside_a_hyperlink_still_flattens_and_is_reported() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:hyperlink w:anchor="outer">
+            <w:hyperlink w:anchor="inner"><w:r><w:t>x</w:t></w:r></w:hyperlink>
+        </w:hyperlink></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Hyperlink(link) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected the outer hyperlink");
+    };
+    assert!(
+        link.inlines
+            .iter()
+            .all(|inline| !matches!(inline, InlineNode::Hyperlink(_))),
+        "no hyperlink inside a hyperlink: {:?}",
+        link.inlines
+    );
+    assert!(features(&import).contains(&"hyperlink"));
+}
+
+#[test]
+fn a_hyperlink_with_a_dangling_field_inside_does_not_panic_or_desync() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body><w:p>
+        <w:hyperlink w:anchor="_Toc100">
+            <w:r><w:t>First chapter</w:t></w:r>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> PAGEREF _Toc100 </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:r><w:t>2</w:t></w:r>
+        </w:hyperlink>
+        <w:r><w:t>after</w:t></w:r>
+    </w:p></w:body></w:document>"#;
+    let import = import(xml);
+    assert!(import.document.validate().is_ok());
+    let inlines = &paragraph(&import, 0).inlines;
+    let InlineNode::Hyperlink(link) = &inlines[0] else {
+        panic!("the hyperlink is still modeled (not desynced away): {inlines:?}");
+    };
+    let mut text = String::new();
+    link.inlines.iter().for_each(|c| inline_text(c, &mut text));
+    assert_eq!(text, "First chapter2", "nothing inside the link is lost");
+    let mut tail = String::new();
+    inlines[1..].iter().for_each(|c| inline_text(c, &mut tail));
+    assert_eq!(tail, "after");
+}
+
+#[test]
+fn complex_field_display_run_before_separate_is_not_lost() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> PAGE </w:instrText></w:r>
+            <w:r><w:t>5</w:t></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Field(field) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a field");
+    };
+    assert_eq!(field.instruction, " PAGE ");
+    let mut text = String::new();
+    field.inlines.iter().for_each(|c| inline_text(c, &mut text));
+    assert_eq!(text, "5", "pre-separate display text must be preserved");
+}
+
+#[test]
+fn nested_begin_keeps_cached_result_text() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText>PAGE</w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:r><w:t>5</w:t></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let mut text = String::new();
+    for inline in &paragraph(&import, 0).inlines {
+        inline_text(inline, &mut text);
+    }
+    assert!(text.contains('5'), "cached result text must not be lost");
+    assert!(features(&import).contains(&"fldChar"));
+}
+
+#[test]
+fn orphan_instr_text_is_reported_not_silently_dropped() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:instrText>MERGEFIELD Name</w:instrText></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(features(&import).contains(&"instrText"));
+}
+
+fn tb_block_text(blocks: &[BlockNode]) -> String {
+    fn walk_blocks(blocks: &[BlockNode], out: &mut String) {
+        for block in blocks {
+            match block {
+                BlockNode::Paragraph(p) => p.inlines.iter().for_each(|i| walk_inline(i, out)),
+                BlockNode::Table(t) => t
+                    .rows
+                    .iter()
+                    .for_each(|r| r.cells.iter().for_each(|c| walk_blocks(&c.blocks, out))),
+                BlockNode::Sdt(sdt) => walk_blocks(&sdt.blocks, out),
+                BlockNode::AltChunk(_) => {}
+            }
+        }
+    }
+    fn walk_inline(inline: &InlineNode, out: &mut String) {
+        match inline {
+            InlineNode::Run(r) => out.push_str(&r.text),
+            InlineNode::Hyperlink(l) => l.inlines.iter().for_each(|c| walk_inline(c, out)),
+            InlineNode::Field(f) => f.inlines.iter().for_each(|c| walk_inline(c, out)),
+            InlineNode::TextBox(b) => walk_blocks(&b.blocks, out),
+            _ => {}
+        }
+    }
+    let mut out = String::new();
+    walk_blocks(blocks, &mut out);
+    out
+}
+
+fn find_textbox(inlines: &[InlineNode]) -> Option<&crate::docs::model::v1::TextBox> {
+    inlines
+        .iter()
+        .find_map(|inline| match inline {
+            InlineNode::TextBox(text_box) => Some(text_box),
+            _ => None,
+        })
+        .map(|v| &**v)
+}
+
+#[test]
+fn drawingml_text_box_is_modeled_and_does_not_corrupt_the_paragraph() {
+    let xml = br#"<w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body>
+        <w:p>
+            <w:r><w:t>Before</w:t></w:r>
+            <w:r><w:drawing><wp:inline><wp:extent cx="1270000" cy="635000"/>
+                <a:graphic><a:graphicData><wps:wsp>
+                    <wps:spPr>
+                        <a:solidFill><a:srgbClr val="112233"/></a:solidFill>
+                        <a:ln w="19050"><a:solidFill><a:srgbClr val="445566"/></a:solidFill></a:ln>
+                    </wps:spPr>
+                    <wps:txbx>
+                        <w:txbxContent><w:p><w:r><w:t>Boxed</w:t></w:r></w:p></w:txbxContent>
+                    </wps:txbx>
+                    <wps:bodyPr lIns="-12700" tIns="25400" rIns="38100" bIns="50800"
+                        anchor="ctr" horzOverflow="clip" vertOverflow="ellipsis">
+                        <a:normAutofit fontScale="75000" lnSpcReduction="20000"/>
+                    </wps:bodyPr>
+                </wps:wsp></a:graphicData></a:graphic>
+            </wp:inline></w:drawing></w:r>
+            <w:r><w:t>After</w:t></w:r>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert_eq!(import.document.body().len(), 1);
+    let para = paragraph(&import, 0);
+    let outer: String = para
+        .inlines
+        .iter()
+        .filter_map(|i| match i {
+            InlineNode::Run(r) => Some(r.text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(outer, "BeforeAfter");
+    let text_box = find_textbox(&para.inlines).expect("text box modeled");
+    assert_eq!(tb_block_text(&text_box.blocks), "Boxed");
+    assert_eq!(
+        text_box.extent,
+        Some(crate::docs::model::v1::Extent {
+            width_emu: 1_270_000,
+            height_emu: 635_000,
+        })
+    );
+    assert_eq!(
+        text_box.fill,
+        Some(crate::docs::model::v1::Fill::Solid(
+            crate::docs::model::v1::Rgba {
+                r: 0x11,
+                g: 0x22,
+                b: 0x33,
+                a: 255,
+            }
+        ))
+    );
+    assert_eq!(
+        text_box.border,
+        Some(crate::docs::model::v1::ShapeStroke {
+            color: crate::docs::model::v1::Rgba {
+                r: 0x44,
+                g: 0x55,
+                b: 0x66,
+                a: 255,
+            },
+            width_emu: 19_050,
+            dash: None,
+            head_end: None,
+            tail_end: None,
+        })
+    );
+    assert_eq!(
+        text_box.body_properties,
+        crate::docs::model::v1::TextBoxBodyProperties {
+            insets: crate::docs::model::v1::TextBoxInsets {
+                left_emu: -12_700,
+                top_emu: 25_400,
+                right_emu: 38_100,
+                bottom_emu: 50_800,
+            },
+            vertical_anchor: crate::docs::model::v1::TextBoxVerticalAnchor::Center,
+            horizontal_overflow: crate::docs::model::v1::TextBoxHorizontalOverflow::Clip,
+            vertical_overflow: crate::docs::model::v1::TextBoxVerticalOverflow::Ellipsis,
+            auto_fit: crate::docs::model::v1::TextBoxAutoFit::Normal {
+                font_scale: 75_000,
+                line_spacing_reduction: 20_000,
+            },
+            ..crate::docs::model::v1::TextBoxBodyProperties::default()
+        }
+    );
+}
+
+#[test]
+fn image_beside_a_text_box_in_the_same_drawing_is_not_dropped() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps" xmlns:pic="urn:pic"><w:body>
+        <w:p><w:r><w:drawing><wp:inline><wp:extent cx="100" cy="100"/><a:graphic><a:graphicData><wps:wsp>
+            <a:blipFill><a:blip r:embed="rId7"/></a:blipFill>
+            <wps:txbx><w:txbxContent><w:p><w:r><w:t>Caption</w:t></w:r></w:p></w:txbxContent></wps:txbx>
+        </wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+    </w:body></w:document>"#;
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>"#;
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document, rels, &media));
+    let para = paragraph(&import, 0);
+    assert!(
+        para.inlines
+            .iter()
+            .any(|i| matches!(i, InlineNode::Drawing(_))),
+        "enclosing drawing image must survive"
+    );
+    let text_box = find_textbox(&para.inlines).expect("text box modeled");
+    assert_eq!(tb_block_text(&text_box.blocks), "Caption");
+}
+
+const WPS_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+const WPI_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingInk";
+
+#[test]
+fn alternate_content_selects_one_branch_and_does_not_duplicate() {
+    let xml = format!(
+        r#"<w:document xmlns:w="urn:w" xmlns:mc="urn:mc" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="{WPS_NS}" xmlns:v="urn:v"><w:body>
+        <w:p><w:r><mc:AlternateContent>
+            <mc:Choice Requires="wps"><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx>
+                <w:txbxContent><w:p><w:r><w:t>Boxed</w:t></w:r></w:p></w:txbxContent>
+            </wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice>
+            <mc:Fallback><w:pict><v:shape><v:textbox>
+                <w:txbxContent><w:p><w:r><w:t>Boxed</w:t></w:r></w:p></w:txbxContent>
+            </v:textbox></v:shape></w:pict></mc:Fallback>
+        </mc:AlternateContent></w:r></w:p>
+    </w:body></w:document>"#
+    );
+    let import = import(xml.as_bytes());
+    let para = paragraph(&import, 0);
+    let boxes = para
+        .inlines
+        .iter()
+        .filter(|i| matches!(i, InlineNode::TextBox(_)))
+        .count();
+    assert_eq!(
+        boxes, 1,
+        "alternate content must not duplicate the text box"
+    );
+    let text_box = find_textbox(&para.inlines).expect("text box modeled");
+    assert_eq!(tb_block_text(&text_box.blocks), "Boxed");
+    assert!(
+        !features(&import).contains(&"Fallback"),
+        "the branch we did not need to read is not a loss: {:?}",
+        features(&import),
+    );
+}
+
+#[test]
+fn alternate_content_takes_the_fallback_when_the_choice_is_unreadable() {
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:mc="urn:mc" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic" xmlns:r="urn:r" xmlns:w14="urn:w14" xmlns:wpi="{WPI_NS}"><w:body>
+        <w:p><w:r><mc:AlternateContent>
+            <mc:Choice Requires="wpi"><w14:contentPart r:id="rId8"/></mc:Choice>
+            <mc:Fallback><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Ink 1" descr="Handwritten note"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Fallback>
+        </mc:AlternateContent></w:r></w:p>
+    </w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+    let para = paragraph(&import, 0);
+    let drawing = para
+        .inlines
+        .iter()
+        .find_map(|inline| match inline {
+            InlineNode::Drawing(drawing) => Some(drawing),
+            _ => None,
+        })
+        .expect("the fallback picture is imported");
+    assert_eq!(drawing.descr.as_deref(), Some("Handwritten note"));
+    assert!(
+        features(&import).contains(&"Choice"),
+        "the skipped choice is reported: {:?}",
+        features(&import)
+    );
+}
+
+#[test]
+fn alternate_content_resolves_requires_prefixes_through_the_declared_namespace() {
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:mc="urn:mc" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic" xmlns:r="urn:r" xmlns:wps="{WPI_NS}"><w:body>
+        <w:p><w:r><mc:AlternateContent>
+            <mc:Choice Requires="wps"><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent><w:p><w:r><w:t>Boxed</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice>
+            <mc:Fallback><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Shape 1" descr="Fallback picture"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Fallback>
+        </mc:AlternateContent></w:r></w:p>
+    </w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+    let para = paragraph(&import, 0);
+    assert!(
+        find_textbox(&para.inlines).is_none(),
+        "the choice was resolved by URI, not by the look of its prefix"
+    );
+    let drawing = para
+        .inlines
+        .iter()
+        .find_map(|inline| match inline {
+            InlineNode::Drawing(drawing) => Some(drawing),
+            _ => None,
+        })
+        .expect("the fallback picture is imported");
+    assert_eq!(drawing.descr.as_deref(), Some("Fallback picture"));
+}
+
+#[test]
+fn alternate_content_with_no_readable_branch_is_reported_as_loss() {
+    let xml = format!(
+        r#"<w:document xmlns:w="urn:w" xmlns:mc="urn:mc" xmlns:r="urn:r" xmlns:w14="urn:w14" xmlns:wpi="{WPI_NS}"><w:body>
+        <w:p><w:r><mc:AlternateContent>
+            <mc:Choice Requires="wpi"><w14:contentPart r:id="rId8"/></mc:Choice>
+        </mc:AlternateContent></w:r></w:p>
+    </w:body></w:document>"#
+    );
+    let import = import(xml.as_bytes());
+    assert!(
+        features(&import).contains(&"alternateContent:noReadableBranch"),
+        "the lost object is dispositioned: {:?}",
+        features(&import)
+    );
+}
+
+#[test]
+fn deep_tables_with_a_text_box_of_tables_import_without_hard_failure() {
+    let mut xml = String::from(
+        r#"<w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body>"#,
+    );
+    let outer = 20;
+    for _ in 0..outer {
+        xml.push_str("<w:tbl><w:tr><w:tc>");
+    }
+    xml.push_str("<w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent>");
+    let inner = 13;
+    for _ in 0..inner {
+        xml.push_str("<w:tbl><w:tr><w:tc>");
+    }
+    xml.push_str("<w:p><w:r><w:t>deep</w:t></w:r></w:p>");
+    for _ in 0..inner {
+        xml.push_str("</w:tc></w:tr></w:tbl>");
+    }
+    xml.push_str("</w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+    for _ in 0..outer {
+        xml.push_str("</w:tc></w:tr></w:tbl>");
+    }
+    xml.push_str("</w:body></w:document>");
+    let import = import(xml.as_bytes());
+    assert!(!import.document.body().is_empty());
+}
+
+#[test]
+fn sect_pr_inside_a_text_box_is_not_a_document_section() {
+    let xml = br#"<w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body>
+        <w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent>
+            <w:sectPr><w:pgSz w:w="100" w:h="100"/></w:sectPr>
+            <w:p><w:r><w:t>x</w:t></w:r></w:p>
+        </w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(
+        import.document.definitions().sections.is_empty(),
+        "sectPr inside a text box must not create a document section"
+    );
+    assert!(features(&import).contains(&"sectPr"));
+}
+
+#[test]
+fn footnote_reference_and_body_are_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>Text</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let footnotes = br#"<w:footnotes xmlns:w="urn:w">
+        <w:footnote w:id="-1" w:type="separator"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>
+        <w:footnote w:id="2"><w:p><w:r><w:t>The footnote body.</w:t></w:r></w:p></w:footnote>
+    </w:footnotes>"#;
+    let import = import_with_notes(document, Some(footnotes), None);
+
+    let note_ref = paragraph(&import, 0).inlines.iter().find_map(|i| match i {
+        InlineNode::NoteReference(n) => Some(n),
+        _ => None,
+    });
+    let note_ref = note_ref.expect("footnote reference modeled");
+    assert_eq!(note_ref.kind, crate::docs::model::v1::NoteKind::Footnote);
+    assert_eq!(import.document.definitions().footnotes.len(), 1);
+    let note = import
+        .document
+        .definitions()
+        .footnotes
+        .get(&note_ref.note)
+        .expect("footnote definition resolves");
+    assert_eq!(tb_block_text(&note.blocks), "The footnote body.");
+}
+
+#[test]
+fn dangling_footnote_reference_is_reported_not_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:footnoteReference w:id="99"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let footnotes = br#"<w:footnotes xmlns:w="urn:w">
+        <w:footnote w:id="2"><w:p><w:r><w:t>body</w:t></w:r></w:p></w:footnote>
+    </w:footnotes>"#;
+    let import = import_with_notes(document, Some(footnotes), None);
+    assert!(
+        !paragraph(&import, 0)
+            .inlines
+            .iter()
+            .any(|i| matches!(i, InlineNode::NoteReference(_)))
+    );
+    assert!(features(&import).contains(&"footnoteReference"));
+}
+
+#[test]
+fn endnote_reference_and_body_are_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:endnoteReference w:id="1"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let endnotes = br#"<w:endnotes xmlns:w="urn:w">
+        <w:endnote w:id="1"><w:p><w:r><w:t>An endnote.</w:t></w:r></w:p></w:endnote>
+    </w:endnotes>"#;
+    let import = import_with_notes(document, None, Some(endnotes));
+    assert_eq!(import.document.definitions().endnotes.len(), 1);
+    let note_ref = paragraph(&import, 0)
+        .inlines
+        .iter()
+        .find_map(|i| match i {
+            InlineNode::NoteReference(n) => Some(n),
+            _ => None,
+        })
+        .expect("endnote reference modeled");
+    assert_eq!(note_ref.kind, crate::docs::model::v1::NoteKind::Endnote);
+    let note = import
+        .document
+        .definitions()
+        .endnotes
+        .get(&note_ref.note)
+        .unwrap();
+    assert_eq!(tb_block_text(&note.blocks), "An endnote.");
+}
+
+#[test]
+fn footnote_containing_a_text_box_preserves_its_content() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:footnoteReference w:id="1"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let footnotes =
+        br#"<w:footnotes xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps">
+        <w:footnote w:id="1"><w:p>
+            <w:r><w:t>note </w:t></w:r>
+            <w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx>
+                <w:txbxContent><w:p><w:r><w:t>boxed</w:t></w:r></w:p></w:txbxContent>
+            </wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>
+        </w:p></w:footnote>
+    </w:footnotes>"#;
+    let import = import_with_notes(document, Some(footnotes), None);
+    let note = import
+        .document
+        .definitions()
+        .footnotes
+        .iter()
+        .next()
+        .map(|(_, n)| n)
+        .expect("footnote");
+    assert_eq!(tb_block_text(&note.blocks), "note boxed");
+}
+
+#[test]
+fn stray_body_inside_a_notes_part_is_reported_not_silently_dropped() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body><w:p/></w:body></w:document>"#;
+    let footnotes = br#"<w:footnotes xmlns:w="urn:w">
+        <w:body><w:p><w:r><w:t>orphan</w:t></w:r></w:p></w:body>
+        <w:footnote w:id="1"><w:p><w:r><w:t>real</w:t></w:r></w:p></w:footnote>
+    </w:footnotes>"#;
+    let import = import_with_notes(document, Some(footnotes), None);
+    assert_eq!(import.document.definitions().footnotes.len(), 1);
+    assert!(features(&import).contains(&"body"));
+}
+
+#[test]
+fn comment_reference_body_and_metadata_are_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:commentRangeStart w:id="1"/>
+            <w:r><w:t>Reviewed</w:t></w:r>
+            <w:commentRangeEnd w:id="1"/>
+            <w:r><w:commentReference w:id="1"/></w:r>
+        </w:p>
+    </w:body></w:document>"#;
+    let comments = br#"<w:comments xmlns:w="urn:w">
+        <w:comment w:id="1" w:author="Ada Lovelace" w:initials="AL" w:date="2026-07-25T10:00:00Z">
+            <w:p><w:r><w:t>Please clarify.</w:t></w:r></w:p>
+        </w:comment>
+    </w:comments>"#;
+    let import = import_with_comments(document, comments);
+
+    let comment_ref = paragraph(&import, 0).inlines.iter().find_map(|i| match i {
+        InlineNode::CommentReference(c) => Some(c),
+        _ => None,
+    });
+    let comment_ref = comment_ref.expect("comment reference modeled");
+    let range_start = paragraph(&import, 0).inlines.iter().find_map(|i| match i {
+        InlineNode::CommentRangeStart(c) => Some(c),
+        _ => None,
+    });
+    let range_end = paragraph(&import, 0).inlines.iter().find_map(|i| match i {
+        InlineNode::CommentRangeEnd(c) => Some(c),
+        _ => None,
+    });
+    let range_start = range_start.expect("comment range start modeled");
+    let range_end = range_end.expect("comment range end modeled");
+    assert_eq!(range_start.comment, comment_ref.comment);
+    assert_eq!(range_end.comment, comment_ref.comment);
+    assert!(!features(&import).contains(&"commentRangeStart"));
+    assert!(!features(&import).contains(&"commentRangeEnd"));
+
+    assert_eq!(import.document.definitions().comments.len(), 1);
+    let comment = import
+        .document
+        .definitions()
+        .comments
+        .get(&comment_ref.comment)
+        .expect("comment definition resolves");
+    assert_eq!(tb_block_text(&comment.blocks), "Please clarify.");
+    assert_eq!(comment.author.as_deref(), Some("Ada Lovelace"));
+    assert_eq!(comment.initials.as_deref(), Some("AL"));
+    assert_eq!(comment.date.as_deref(), Some("2026-07-25T10:00:00Z"));
+}
+
+#[test]
+fn comment_without_metadata_is_modeled_with_none_fields() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:commentReference w:id="7"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let comments = br#"<w:comments xmlns:w="urn:w">
+        <w:comment w:id="7"><w:p><w:r><w:t>No metadata.</w:t></w:r></w:p></w:comment>
+    </w:comments>"#;
+    let import = import_with_comments(document, comments);
+    let comment = import
+        .document
+        .definitions()
+        .comments
+        .iter()
+        .next()
+        .map(|(_, c)| c)
+        .expect("comment");
+    assert_eq!(tb_block_text(&comment.blocks), "No metadata.");
+    assert!(comment.author.is_none());
+    assert!(comment.initials.is_none());
+    assert!(comment.date.is_none());
+}
+
+#[test]
+fn dangling_comment_reference_is_reported_not_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:commentReference w:id="99"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let comments = br#"<w:comments xmlns:w="urn:w">
+        <w:comment w:id="1"><w:p><w:r><w:t>body</w:t></w:r></w:p></w:comment>
+    </w:comments>"#;
+    let import = import_with_comments(document, comments);
+    assert!(
+        !paragraph(&import, 0)
+            .inlines
+            .iter()
+            .any(|i| matches!(i, InlineNode::CommentReference(_)))
+    );
+    assert!(features(&import).contains(&"commentReference"));
+}
+
+fn import_with_comment_companions(
+    document: &[u8],
+    comments: &[u8],
+    extended: &[u8],
+    ids: &[u8],
+    people: &[u8],
+) -> Import {
+    let comments = crate::docs::import::PartSources {
+        xml: comments.to_vec(),
+        comments_extended: Some(extended.to_vec()),
+        comments_ids: Some(ids.to_vec()),
+        people: Some(people.to_vec()),
+        ..Default::default()
+    };
+    import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[],
+        &[],
+        Some(&comments),
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn comment_companion_parts_wire_threading_and_identity() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:commentReference w:id="0"/></w:r><w:r><w:commentReference w:id="1"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let comments = br#"<w:comments xmlns:w="urn:w" xmlns:w14="urn:w14">
+        <w:comment w:id="0" w:author="Ada Lovelace"><w:p w14:paraId="00000001"><w:r><w:t>Clarify?</w:t></w:r></w:p></w:comment>
+        <w:comment w:id="1" w:author="Charles Babbage"><w:p w14:paraId="00000002"><w:r><w:t>Fixed.</w:t></w:r></w:p></w:comment>
+    </w:comments>"#;
+    let extended = br#"<w15:commentsEx xmlns:w15="urn:w15">
+        <w15:commentEx w15:paraId="00000001" w15:done="1"/>
+        <w15:commentEx w15:paraId="00000002" w15:paraIdParent="00000001"/>
+    </w15:commentsEx>"#;
+    let ids = br#"<w16cid:commentsIds xmlns:w16cid="urn:cid">
+        <w16cid:commentId w16cid:paraId="00000001" w16cid:durableId="1A2B3C4D"/>
+        <w16cid:commentId w16cid:paraId="00000002" w16cid:durableId="5E6F7A8B"/>
+    </w16cid:commentsIds>"#;
+    let people = br#"<w15:people xmlns:w15="urn:w15">
+        <w15:person w15:author="Ada Lovelace"><w15:presenceInfo w15:providerId="AD" w15:userId="S::ada::1"/></w15:person>
+    </w15:people>"#;
+    let import = import_with_comment_companions(document, comments, extended, ids, people);
+    let defs = import.document.definitions();
+
+    let root = defs
+        .comments
+        .iter()
+        .map(|(_, c)| c)
+        .find(|c| c.author.as_deref() == Some("Ada Lovelace"))
+        .expect("root comment");
+    let reply = defs
+        .comments
+        .iter()
+        .map(|(_, c)| c)
+        .find(|c| c.author.as_deref() == Some("Charles Babbage"))
+        .expect("reply comment");
+
+    assert_eq!(root.para_id.as_deref(), Some("00000001"));
+    assert!(root.done);
+    assert_eq!(root.durable_id.as_deref(), Some("1A2B3C4D"));
+    assert_eq!(root.person.as_deref(), Some("Ada Lovelace"));
+    assert_eq!(reply.parent_para_id.as_deref(), Some("00000001"));
+    assert!(!reply.done);
+    assert_eq!(reply.person, None);
+
+    assert_eq!(defs.people.len(), 1);
+    let presence = defs.people[0].presence.as_ref().expect("presence");
+    assert_eq!(presence.provider_id, "AD");
+    assert_eq!(presence.user_id, "S::ada::1");
+}
+
+#[test]
+fn comment_containing_a_text_box_preserves_its_content() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:commentReference w:id="1"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let comments =
+        br#"<w:comments xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps">
+        <w:comment w:id="1"><w:p>
+            <w:r><w:t>see </w:t></w:r>
+            <w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx>
+                <w:txbxContent><w:p><w:r><w:t>boxed</w:t></w:r></w:p></w:txbxContent>
+            </wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>
+        </w:p></w:comment>
+    </w:comments>"#;
+    let import = import_with_comments(document, comments);
+    let comment = import
+        .document
+        .definitions()
+        .comments
+        .iter()
+        .next()
+        .map(|(_, c)| c)
+        .expect("comment");
+    assert_eq!(tb_block_text(&comment.blocks), "see boxed");
+}
+
+#[test]
+fn oversized_comment_metadata_is_dropped_not_truncated() {
+    let long_author = "a".repeat(256);
+    let long_date = "2026-".to_owned() + &"0".repeat(64);
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:commentReference w:id="1"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let comments = format!(
+        r#"<w:comments xmlns:w="urn:w">
+        <w:comment w:id="1" w:author="{long_author}" w:date="{long_date}">
+            <w:p><w:r><w:t>c</w:t></w:r></w:p>
+        </w:comment>
+    </w:comments>"#
+    );
+    let import = import_with_comments(document, comments.as_bytes());
+    let comment = import
+        .document
+        .definitions()
+        .comments
+        .iter()
+        .next()
+        .map(|(_, c)| c)
+        .expect("comment");
+    assert!(comment.author.is_none(), "oversized author dropped");
+    assert!(comment.date.is_none(), "oversized date dropped");
+}
+
+#[test]
+fn comment_with_an_eof_truncated_table_preserves_its_content() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:commentReference w:id="0"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let comments = br#"<w:comments xmlns:w="urn:w">
+        <w:comment w:id="0"><w:tbl><w:tr><w:tc><w:p><w:r><w:t>data</w:t></w:r></w:p></w:tc></w:tr>"#;
+    let import = import_with_comments(document, comments);
+    let comment = import
+        .document
+        .definitions()
+        .comments
+        .iter()
+        .next()
+        .map(|(_, c)| c)
+        .expect("comment committed despite truncation");
+    assert_eq!(tb_block_text(&comment.blocks), "data");
+    let has_table = comment
+        .blocks
+        .iter()
+        .any(|b| matches!(b, BlockNode::Table(_)));
+    assert!(has_table, "the open table is committed, not stranded");
+}
+
+#[test]
+fn body_with_an_eof_truncated_table_preserves_its_content() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl><w:tr><w:tc><w:p><w:r><w:t>kept</w:t></w:r></w:p></w:tc></w:tr>"#;
+    let import = import(document);
+    assert!(nonempty_block_texts(&import).contains(&"kept".to_owned()));
+    assert!(
+        import
+            .document
+            .body()
+            .iter()
+            .any(|b| matches!(b, BlockNode::Table(_))),
+        "the open body table is committed at EOF"
+    );
+}
+
+fn first_revision(import: &Import) -> Option<&crate::docs::model::v1::Revision> {
+    paragraph(import, 0)
+        .inlines
+        .iter()
+        .find_map(|i| match i {
+            InlineNode::Revision(r) => Some(r),
+            _ => None,
+        })
+        .map(|v| &**v)
+}
+
+#[test]
+fn inserted_run_is_modeled_as_revision_with_metadata() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:ins w:id="1" w:author="Ada" w:date="2026-07-25T00:00:00Z">
+            <w:r><w:t>added</w:t></w:r>
+        </w:ins></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let revision = first_revision(&import).expect("insertion modeled");
+    assert_eq!(revision.kind, RevisionKind::Insertion);
+    assert_eq!(revision.author.as_deref(), Some("Ada"));
+    assert_eq!(revision.date.as_deref(), Some("2026-07-25T00:00:00Z"));
+    assert_eq!(revision.revision_id.as_deref(), Some("1"));
+    let mut text = String::new();
+    inline_text(&InlineNode::Revision(Box::new(revision.clone())), &mut text);
+    assert_eq!(text, "added");
+}
+
+#[test]
+fn deleted_run_preserves_deltext() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:del w:id="2" w:author="Bob">
+            <w:r><w:delText>gone</w:delText></w:r>
+        </w:del></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let revision = first_revision(&import).expect("deletion modeled");
+    assert_eq!(revision.kind, RevisionKind::Deletion);
+    let InlineNode::Run(run) = &revision.inlines[0] else {
+        panic!("expected a run");
+    };
+    assert_eq!(run.text, "gone");
+}
+
+#[test]
+fn nested_insertion_around_deletion_is_modeled() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:ins w:id="1"><w:del w:id="2">
+            <w:r><w:delText>x</w:delText></w:r>
+        </w:del></w:ins></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let outer = first_revision(&import).expect("outer insertion");
+    assert_eq!(outer.kind, RevisionKind::Insertion);
+    let InlineNode::Revision(inner) = &outer.inlines[0] else {
+        panic!("expected a nested revision");
+    };
+    assert_eq!(inner.kind, RevisionKind::Deletion);
+    let InlineNode::Run(run) = &inner.inlines[0] else {
+        panic!("expected a run");
+    };
+    assert_eq!(run.text, "x");
+}
+
+#[test]
+fn revision_wrapping_a_hyperlink_is_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+        <w:p><w:ins w:id="1"><w:hyperlink r:id="rIdLink">
+            <w:r><w:t>site</w:t></w:r>
+        </w:hyperlink></w:ins></w:p>
+    </w:body></w:document>"#;
+    let mut hyperlinks = std::collections::BTreeMap::new();
+    hyperlinks.insert("rIdLink".to_owned(), "https://example.com/".to_owned());
+    let import = import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[],
+        &[],
+        None,
+        &[],
+        &hyperlinks,
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap();
+    let revision = first_revision(&import).expect("insertion modeled");
+    let InlineNode::Hyperlink(link) = &revision.inlines[0] else {
+        panic!("expected the hyperlink inside the revision");
+    };
+    let mut text = String::new();
+    link.inlines.iter().for_each(|c| inline_text(c, &mut text));
+    assert_eq!(text, "site");
+}
+
+#[test]
+fn revision_inside_a_hyperlink_is_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+        <w:p><w:hyperlink r:id="rIdLink"><w:ins w:id="1">
+            <w:r><w:t>edited</w:t></w:r>
+        </w:ins></w:hyperlink></w:p>
+    </w:body></w:document>"#;
+    let mut hyperlinks = std::collections::BTreeMap::new();
+    hyperlinks.insert("rIdLink".to_owned(), "https://example.com/".to_owned());
+    let import = import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[],
+        &[],
+        None,
+        &[],
+        &hyperlinks,
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap();
+    let InlineNode::Hyperlink(link) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a hyperlink");
+    };
+    let InlineNode::Revision(revision) = &link.inlines[0] else {
+        panic!("expected a revision inside the hyperlink");
+    };
+    assert_eq!(revision.kind, RevisionKind::Insertion);
+    let mut text = String::new();
+    inline_text(&link.inlines[0], &mut text);
+    assert_eq!(text, "edited");
+}
+
+#[test]
+fn paragraph_mark_insertion_and_run_property_change_are_modeled() {
+    use crate::docs::model::v1::{InlineNode, MarkRevisionKind};
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:pPr><w:rPr><w:ins w:id="1"/></w:rPr></w:pPr>
+            <w:r><w:rPr><w:rPrChange w:id="2" w:author="A"><w:rPr/></w:rPrChange></w:rPr><w:t>body</w:t></w:r>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(
+        first_revision(&import).is_none(),
+        "no run-range revision is modeled"
+    );
+    let mut text = String::new();
+    paragraph(&import, 0)
+        .inlines
+        .iter()
+        .for_each(|i| inline_text(i, &mut text));
+    assert_eq!(text, "body");
+    let mark_revision = paragraph(&import, 0)
+        .properties
+        .mark_revision
+        .as_ref()
+        .expect("paragraph-mark insertion is modeled");
+    assert_eq!(mark_revision.kind, MarkRevisionKind::Insertion);
+    assert_eq!(mark_revision.revision_id.as_deref(), Some("1"));
+    let InlineNode::Run(run) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a run");
+    };
+    let change = run
+        .properties
+        .prop_change
+        .as_ref()
+        .expect("rPrChange modeled");
+    assert_eq!(change.author.as_deref(), Some("A"));
+    assert_eq!(
+        *change.prior,
+        crate::docs::model::v1::RunProperties::default()
+    );
+    assert!(
+        !features(&import).contains(&"rPrChange"),
+        "modeled, not reported"
+    );
+}
+
+#[test]
+fn empty_revision_is_dropped_and_reported() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:ins w:id="1"></w:ins><w:r><w:t>keep</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(first_revision(&import).is_none(), "empty range not modeled");
+    assert!(features(&import).contains(&"ins"));
+    let mut text = String::new();
+    paragraph(&import, 0)
+        .inlines
+        .iter()
+        .for_each(|i| inline_text(i, &mut text));
+    assert_eq!(text, "keep");
+}
+
+#[test]
+fn oversized_revision_metadata_is_dropped_not_truncated() {
+    let long_author = "a".repeat(256);
+    let xml = format!(
+        r#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:ins w:id="1" w:author="{long_author}"><w:r><w:t>t</w:t></w:r></w:ins></w:p>
+    </w:body></w:document>"#
+    );
+    let import = import(xml.as_bytes());
+    let revision = first_revision(&import).expect("insertion modeled");
+    assert!(revision.author.is_none(), "oversized author dropped");
+}
+
+#[test]
+fn unclosed_revision_at_eof_flushes_its_runs() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:ins w:id="1"><w:r><w:t>text</w:t></w:r>"#;
+    let import = import(xml);
+    let revision = first_revision(&import).expect("truncated insertion still modeled");
+    let mut text = String::new();
+    inline_text(&InlineNode::Revision(Box::new(revision.clone())), &mut text);
+    assert_eq!(text, "text", "unclosed revision's run text preserved");
+}
+
+#[test]
+fn property_context_revision_marker_does_not_desync_the_enclosing_revision() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:del w:id="1" w:author="A">
+            <w:r><w:rPr><w:ins w:id="2" w:author="A"/></w:rPr><w:delText>hello</w:delText></w:r>
+        </w:del></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let revision = first_revision(&import).expect("deletion still modeled");
+    assert_eq!(revision.kind, RevisionKind::Deletion);
+    let InlineNode::Run(run) = &revision.inlines[0] else {
+        panic!("expected the deleted run inside the revision");
+    };
+    assert_eq!(run.text, "hello", "deleted text kept inside the deletion");
+    assert!(features(&import).contains(&"ins"));
+}
+
+#[test]
+fn over_depth_nested_revision_does_not_desync_the_stack() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:ins w:id="1"><w:ins w:id="2"><w:ins w:id="3"><w:ins w:id="4">
+        <w:ins w:id="5"><w:ins w:id="6"><w:ins w:id="7"><w:ins w:id="8">
+        <w:ins w:id="9"><w:r><w:t>X</w:t></w:r></w:ins>
+        <w:r><w:t>Y</w:t></w:r>
+        </w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let revisions: Vec<_> = paragraph(&import, 0)
+        .inlines
+        .iter()
+        .filter(|i| matches!(i, InlineNode::Revision(_)))
+        .collect();
+    assert_eq!(
+        revisions.len(),
+        1,
+        "one top-level revision, no escaped runs"
+    );
+    let bare_runs = paragraph(&import, 0)
+        .inlines
+        .iter()
+        .filter(|i| matches!(i, InlineNode::Run(_)))
+        .count();
+    assert_eq!(bare_runs, 0, "no tracked run escaped to the paragraph");
+    let mut text = String::new();
+    inline_text(&paragraph(&import, 0).inlines[0], &mut text);
+    assert_eq!(text, "XY", "both inserted runs stay inside the revision");
+}
+
+#[test]
+fn revision_wrapping_a_text_box_preserves_box_content() {
+    let xml = br#"<w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body>
+        <w:p><w:ins w:id="1">
+            <w:r><w:t>see </w:t></w:r>
+            <w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx>
+                <w:txbxContent><w:p><w:r><w:t>boxed</w:t></w:r></w:p></w:txbxContent>
+            </wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>
+        </w:ins></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let revision = first_revision(&import).expect("insertion modeled");
+    let has_box = revision
+        .inlines
+        .iter()
+        .any(|i| matches!(i, InlineNode::TextBox(_)));
+    assert!(has_box, "text box lands inside the revision");
+    let mut text = String::new();
+    inline_text(&InlineNode::Revision(Box::new(revision.clone())), &mut text);
+    assert_eq!(text, "see ");
+}
+
+#[test]
+fn revision_inside_a_text_box_is_modeled_in_box_content() {
+    let xml = br#"<w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body>
+        <w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx>
+            <w:txbxContent><w:p><w:ins w:id="1"><w:r><w:t>added</w:t></w:r></w:ins></w:p></w:txbxContent>
+        </wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(first_revision(&import).is_none());
+    let InlineNode::TextBox(text_box) = paragraph(&import, 0)
+        .inlines
+        .iter()
+        .find(|i| matches!(i, InlineNode::TextBox(_)))
+        .expect("text box")
+    else {
+        unreachable!()
+    };
+    let BlockNode::Paragraph(inner) = &text_box.blocks[0] else {
+        panic!("expected a paragraph in the box");
+    };
+    assert!(
+        inner
+            .inlines
+            .iter()
+            .any(|i| matches!(i, InlineNode::Revision(_))),
+        "the revision is modeled inside the box content"
+    );
+}
+
+fn move_markers(import: &Import) -> Vec<&InlineNode> {
+    paragraph(import, 0)
+        .inlines
+        .iter()
+        .filter(|i| {
+            matches!(
+                i,
+                InlineNode::MoveRangeStart(_) | InlineNode::MoveRangeEnd(_)
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn move_from_and_move_to_wrappers_map_to_move_revision_kinds() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:moveFrom w:id="4" w:author="Ada" w:date="2026-07-25T00:00:00Z">
+            <w:r><w:delText>moved text</w:delText></w:r>
+        </w:moveFrom></w:p>
+        <w:p><w:moveTo w:id="5" w:author="Ada" w:date="2026-07-25T00:00:00Z">
+            <w:r><w:t>moved text</w:t></w:r>
+        </w:moveTo></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Revision(from) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a moveFrom revision");
+    };
+    assert_eq!(from.kind, RevisionKind::MoveFrom);
+    assert_eq!(from.author.as_deref(), Some("Ada"));
+    assert_eq!(from.revision_id.as_deref(), Some("4"));
+    let InlineNode::Run(run) = &from.inlines[0] else {
+        panic!("moveFrom run not preserved (flattened?)");
+    };
+    assert_eq!(run.text, "moved text");
+
+    let InlineNode::Revision(to) = &paragraph(&import, 1).inlines[0] else {
+        panic!("expected a moveTo revision");
+    };
+    assert_eq!(to.kind, RevisionKind::MoveTo);
+    assert_eq!(to.revision_id.as_deref(), Some("5"));
+    let InlineNode::Run(run) = &to.inlines[0] else {
+        panic!("moveTo run not preserved (flattened?)");
+    };
+    assert_eq!(run.text, "moved text");
+}
+
+#[test]
+fn move_range_markers_are_modeled_with_name_and_pairing_id() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:moveFromRangeStart w:id="0" w:name="move1" w:author="Ada" w:date="2026-07-25T00:00:00Z"/>
+            <w:moveFrom w:id="1"><w:r><w:delText>x</w:delText></w:r></w:moveFrom>
+            <w:moveFromRangeEnd w:id="0"/>
+        </w:p>
+        <w:p>
+            <w:moveToRangeStart w:id="2" w:name="move1"/>
+            <w:moveTo w:id="3"><w:r><w:t>x</w:t></w:r></w:moveTo>
+            <w:moveToRangeEnd w:id="2"/>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::MoveRangeStart(from_start) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected moveFromRangeStart");
+    };
+    assert_eq!(from_start.kind, MoveKind::From);
+    assert_eq!(from_start.move_id, "0");
+    assert_eq!(from_start.name, "move1");
+    assert_eq!(from_start.author.as_deref(), Some("Ada"));
+    assert_eq!(from_start.date.as_deref(), Some("2026-07-25T00:00:00Z"));
+    let InlineNode::MoveRangeEnd(from_end) = &paragraph(&import, 0).inlines[2] else {
+        panic!("expected moveFromRangeEnd");
+    };
+    assert_eq!(from_end.kind, MoveKind::From);
+    assert_eq!(from_end.move_id, "0");
+
+    let InlineNode::MoveRangeStart(to_start) = &paragraph(&import, 1).inlines[0] else {
+        panic!("expected moveToRangeStart");
+    };
+    assert_eq!(to_start.kind, MoveKind::To);
+    assert_eq!(to_start.name, "move1");
+    assert_eq!(to_start.author, None);
+}
+
+#[test]
+fn move_range_start_without_name_is_reported_not_modeled() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:moveFromRangeStart w:id="0"/>
+            <w:r><w:t>body</w:t></w:r>
+            <w:moveFromRangeEnd w:id="0"/>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(features(&import).contains(&"moveFromRangeStart"));
+    let markers = move_markers(&import);
+    assert_eq!(markers.len(), 1, "only the end marker is modeled");
+    assert!(matches!(markers[0], InlineNode::MoveRangeEnd(_)));
+}
+
+fn import_with_header_footer(
+    document: &[u8],
+    headers: &[(&str, &[u8])],
+    footers: &[(&str, &[u8])],
+) -> Import {
+    let headers: Vec<(String, crate::docs::import::PartSources)> = headers
+        .iter()
+        .map(|(id, xml)| ((*id).to_owned(), part_sources(xml)))
+        .collect();
+    let footers: Vec<(String, crate::docs::import::PartSources)> = footers
+        .iter()
+        .map(|(id, xml)| ((*id).to_owned(), part_sources(xml)))
+        .collect();
+    import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &headers,
+        &footers,
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn header_reference_and_body_are_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+        <w:p><w:r><w:t>Body.</w:t></w:r></w:p>
+        <w:sectPr><w:headerReference w:type="default" r:id="rId2"/>
+            <w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+    </w:body></w:document>"#;
+    let header = br#"<w:hdr xmlns:w="urn:w"><w:p><w:r><w:t>Page header</w:t></w:r></w:p></w:hdr>"#;
+    let import = import_with_header_footer(document, &[("rId2", header)], &[]);
+
+    assert_eq!(import.document.definitions().headers.len(), 1);
+    let section = &import.document.definitions().sections[0];
+    assert_eq!(section.headers.len(), 1);
+    assert_eq!(
+        section.headers[0].kind,
+        crate::docs::model::v1::HeaderFooterKind::Default
+    );
+    let hf = import
+        .document
+        .definitions()
+        .headers
+        .get(&section.headers[0].reference)
+        .expect("header definition resolves");
+    assert_eq!(tb_block_text(&hf.blocks), "Page header");
+}
+
+#[test]
+fn footer_reference_of_first_kind_is_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+        <w:p><w:r><w:t>Body.</w:t></w:r></w:p>
+        <w:sectPr><w:footerReference w:type="first" r:id="rId3"/></w:sectPr>
+    </w:body></w:document>"#;
+    let footer = br#"<w:ftr xmlns:w="urn:w"><w:p><w:r><w:t>Footer</w:t></w:r></w:p></w:ftr>"#;
+    let import = import_with_header_footer(document, &[], &[("rId3", footer)]);
+    let section = &import.document.definitions().sections[0];
+    assert_eq!(section.footers.len(), 1);
+    assert_eq!(
+        section.footers[0].kind,
+        crate::docs::model::v1::HeaderFooterKind::First
+    );
+    let hf = import
+        .document
+        .definitions()
+        .footers
+        .get(&section.footers[0].reference)
+        .unwrap();
+    assert_eq!(tb_block_text(&hf.blocks), "Footer");
+}
+
+#[test]
+fn header_reference_to_a_missing_part_is_reported() {
+    let document = br#"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+        <w:p><w:r><w:t>Body.</w:t></w:r></w:p>
+        <w:sectPr><w:headerReference w:type="default" r:id="rId9"/></w:sectPr>
+    </w:body></w:document>"#;
+    let import = import_with_header_footer(document, &[], &[]);
+    let section = &import.document.definitions().sections[0];
+    assert!(section.headers.is_empty());
+    assert!(features(&import).contains(&"headerReference"));
+}
+
+#[test]
+fn stray_sect_pr_and_body_inside_a_header_part_are_reported() {
+    let document = br#"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+        <w:p><w:r><w:t>Body.</w:t></w:r></w:p>
+        <w:sectPr><w:headerReference w:type="default" r:id="rId2"/></w:sectPr>
+    </w:body></w:document>"#;
+    let header = br#"<w:hdr xmlns:w="urn:w">
+        <w:p><w:r><w:t>H</w:t></w:r></w:p>
+        <w:sectPr><w:pgSz w:w="100" w:h="100"/></w:sectPr>
+        <w:body><w:p><w:r><w:t>orphan</w:t></w:r></w:p></w:body>
+    </w:hdr>"#;
+    let import = import_with_header_footer(document, &[("rId2", header)], &[]);
+    assert_eq!(import.document.definitions().sections.len(), 1);
+    assert!(features(&import).contains(&"sectPr"));
+    assert!(features(&import).contains(&"body"));
+}
+
+#[test]
+fn vml_pict_image_becomes_a_drawing() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:v="urn:v"><w:body>
+        <w:p><w:r><w:pict><v:shape style="width:10pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>
+    </w:body></w:document>"#;
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>"#;
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document, rels, &media));
+    let drawing = paragraph(&import, 0)
+        .inlines
+        .iter()
+        .find_map(|i| match i {
+            InlineNode::Drawing(d) => Some(d),
+            _ => None,
+        })
+        .expect("VML image modeled as a Drawing");
+    assert!(drawing.extent.is_none());
+}
+
+#[test]
+fn vml_pict_inline_image_with_css_size_captures_extent() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:v="urn:v"><w:body>
+        <w:p><w:r><w:pict><v:shape style="width:72pt;height:36pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>
+    </w:body></w:document>"#;
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>"#;
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document, rels, &media));
+    let drawing = paragraph(&import, 0)
+        .inlines
+        .iter()
+        .find_map(|i| match i {
+            InlineNode::Drawing(d) => Some(d),
+            _ => None,
+        })
+        .expect("VML image modeled as a Drawing");
+    let extent = drawing
+        .extent
+        .expect("authored CSS width/height must produce an extent");
+    assert_eq!(extent.width_emu, 914_400);
+    assert_eq!(extent.height_emu, 457_200);
+}
+
+#[test]
+fn vml_pict_with_unresolved_image_is_reported() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:v="urn:v"><w:body>
+        <w:p><w:r><w:pict><v:shape><v:imagedata r:id="rId9"/></v:shape></w:pict></w:r></w:p>
+    </w:body></w:document>"#;
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>"#;
+    let import = import_bytes(&build_package(document, rels, &[]));
+    assert!(
+        !paragraph(&import, 0)
+            .inlines
+            .iter()
+            .any(|i| matches!(i, InlineNode::Drawing(_)))
+    );
+    assert!(features(&import).contains(&"pict"));
+}
+
+const WATERMARK_HEADER: &[u8] = br##"<w:hdr xmlns:w="urn:w" xmlns:r="urn:r" xmlns:v="urn:v" xmlns:o="urn:o" xmlns:w10="urn:w10">
+    <w:p><w:r><w:pict>
+        <v:shapetype id="_x0000_t136" coordsize="21600,21600" o:spt="136" adj="10800" path="m@7,l@8,m@5,21600l@11,21600e"><v:path textpathok="t"/><v:textpath on="t" fitshape="t"/></v:shapetype>
+        <v:shape id="PowerPlusWaterMarkObject357476642" o:spid="_x0000_s2049" type="#_x0000_t136" style="position:absolute;margin-left:0;margin-top:0;width:527.85pt;height:131.95pt;rotation:315;z-index:-251658752;mso-position-horizontal:center;mso-position-horizontal-relative:margin;mso-position-vertical:center;mso-position-vertical-relative:margin" o:allowincell="f" fillcolor="#c0c0c0" stroked="f">
+            <v:fill opacity=".5"/>
+            <v:textpath style="font-family:&quot;Calibri&quot;;font-size:1pt" string="DRAFT"/>
+        </v:shape>
+    </w:pict></w:r></w:p>
+</w:hdr>"##;
+
+fn document_with_header(relationship_id: &str) -> Vec<u8> {
+    format!(
+        r##"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+            <w:p><w:r><w:t>Body.</w:t></w:r></w:p>
+            <w:sectPr><w:headerReference w:type="default" r:id="{relationship_id}"/>
+                <w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body></w:document>"##
+    )
+    .into_bytes()
+}
+
+fn section_watermark(import: &Import) -> Option<&crate::docs::model::v1::Watermark> {
+    import.document.definitions().sections[0].watermark.as_ref()
+}
+
+fn watermark_text(import: &Import) -> &crate::docs::model::v1::WatermarkText {
+    match &section_watermark(import)
+        .expect("the section carries a watermark")
+        .content
+    {
+        crate::docs::model::v1::WatermarkContent::Text(text) => text,
+        other => panic!("expected a text watermark, got {other:?}"),
+    }
+}
+
+fn header_graphic_count(import: &Import) -> usize {
+    let mut count = 0;
+    for (_, header) in import.document.definitions().headers.iter() {
+        for block in &header.blocks {
+            if let BlockNode::Paragraph(paragraph) = block {
+                count += paragraph
+                    .inlines
+                    .iter()
+                    .filter(|inline| {
+                        matches!(
+                            inline,
+                            InlineNode::Drawing(_)
+                                | InlineNode::AnchoredDrawing(_)
+                                | InlineNode::Group(_)
+                                | InlineNode::TextBox(_)
+                        )
+                    })
+                    .count();
+            }
+        }
+    }
+    count
+}
+
+#[test]
+fn word_text_watermark_is_lifted_onto_the_section_with_its_values() {
+    let import = import_with_header_footer(
+        &document_with_header("rId2"),
+        &[("rId2", WATERMARK_HEADER)],
+        &[],
+    );
+
+    let watermark = section_watermark(&import).expect("the watermark reached the section");
+    assert_eq!(
+        watermark.layout,
+        crate::docs::model::v1::WatermarkLayout::Diagonal
+    );
+    assert!(watermark.semi_transparent);
+
+    let text = watermark_text(&import);
+    assert_eq!(text.text, "DRAFT");
+    assert_eq!(
+        text.font.as_ref().map(|font| font.name.as_str()),
+        Some("Calibri"),
+        "the CSS-quoted font-family resolves to a family name"
+    );
+    assert_eq!(text.size_half_points, None);
+    assert_eq!(
+        text.color,
+        crate::docs::model::v1::Rgba {
+            r: 0xc0,
+            g: 0xc0,
+            b: 0xc0,
+            a: 255
+        }
+    );
+    assert!(!text.bold);
+    assert!(!text.italic);
+    assert_eq!(
+        text.shape_box,
+        Some(crate::docs::model::v1::WatermarkBox {
+            width_twips: 10_557,
+            height_twips: 2_639,
+        })
+    );
+}
+
+#[test]
+fn the_lifted_watermark_does_not_also_remain_on_the_float_layer() {
+    let import = import_with_header_footer(
+        &document_with_header("rId2"),
+        &[("rId2", WATERMARK_HEADER)],
+        &[],
+    );
+    assert!(section_watermark(&import).is_some(), "it was lifted");
+    assert_eq!(
+        header_graphic_count(&import),
+        0,
+        "the shape must leave the header: a float plus a stamp paints twice"
+    );
+    assert!(!features(&import).contains(&"docx.watermark"));
+}
+
+#[test]
+fn a_watermark_without_rotation_is_horizontal() {
+    let header = br##"<w:hdr xmlns:w="urn:w" xmlns:v="urn:v"><w:p><w:r><w:pict>
+        <v:shape id="PowerPlusWaterMarkObject1" type="#_x0000_t136" style="position:absolute;width:400pt;height:100pt" fillcolor="#c0c0c0">
+            <v:textpath style="font-family:&quot;Calibri&quot;;font-size:1pt" string="CONFIDENTIAL"/>
+        </v:shape>
+    </w:pict></w:r></w:p></w:hdr>"##;
+    let import = import_with_header_footer(&document_with_header("rId2"), &[("rId2", header)], &[]);
+    let watermark = section_watermark(&import).expect("lifted");
+    assert_eq!(
+        watermark.layout,
+        crate::docs::model::v1::WatermarkLayout::Horizontal
+    );
+    assert!(!watermark.semi_transparent);
+    assert_eq!(watermark_text(&import).text, "CONFIDENTIAL");
+}
+
+#[test]
+fn a_rotation_equivalent_to_315_is_still_diagonal() {
+    let header = br##"<w:hdr xmlns:w="urn:w" xmlns:v="urn:v"><w:p><w:r><w:pict>
+        <v:shape id="PowerPlusWaterMarkObject1" type="#_x0000_t136" style="position:absolute;rotation:-45" fillcolor="silver">
+            <v:textpath style="font-size:1pt" string="DRAFT"/>
+        </v:shape>
+    </w:pict></w:r></w:p></w:hdr>"##;
+    let import = import_with_header_footer(&document_with_header("rId2"), &[("rId2", header)], &[]);
+    assert_eq!(
+        section_watermark(&import).expect("lifted").layout,
+        crate::docs::model::v1::WatermarkLayout::Diagonal
+    );
+    assert_eq!(
+        watermark_text(&import).color,
+        crate::docs::model::v1::Rgba {
+            r: 0xc0,
+            g: 0xc0,
+            b: 0xc0,
+            a: 255
+        }
+    );
+}
+
+#[test]
+fn an_explicit_watermark_size_weight_and_slant_survive() {
+    let header = br##"<w:hdr xmlns:w="urn:w" xmlns:v="urn:v"><w:p><w:r><w:pict>
+        <v:shape id="PowerPlusWaterMarkObject1" type="#_x0000_t136" style="position:absolute;rotation:315" fillcolor="#ff0000">
+            <v:textpath style="font-family:'Times New Roman';font-size:54pt;font-weight:bold;font-style:italic" string="SAMPLE"/>
+        </v:shape>
+    </w:pict></w:r></w:p></w:hdr>"##;
+    let import = import_with_header_footer(&document_with_header("rId2"), &[("rId2", header)], &[]);
+    let text = watermark_text(&import);
+    assert_eq!(text.size_half_points, Some(108), "54pt == 108 half-points");
+    assert_eq!(
+        text.font.as_ref().map(|font| font.name.as_str()),
+        Some("Times New Roman")
+    );
+    assert!(text.bold);
+    assert!(text.italic);
+    assert_eq!(
+        text.color,
+        crate::docs::model::v1::Rgba {
+            r: 0xff,
+            g: 0,
+            b: 0,
+            a: 255
+        }
+    );
+}
+
+#[test]
+fn a_producer_watermark_without_words_magic_id_is_lifted_from_a_header() {
+    let header = br##"<w:hdr xmlns:w="urn:w" xmlns:v="urn:v"><w:p><w:r><w:pict>
+        <v:shape id="Shape1" type="#_x0000_t136" style="position:absolute;rotation:315" fillcolor="#808080">
+            <v:fill opacity="0.5"/>
+            <v:textpath style="font-family:&quot;Liberation Sans&quot;" string="INTERNAL"/>
+        </v:shape>
+    </w:pict></w:r></w:p></w:hdr>"##;
+    let import = import_with_header_footer(&document_with_header("rId2"), &[("rId2", header)], &[]);
+    let text = watermark_text(&import);
+    assert_eq!(text.text, "INTERNAL");
+    assert_eq!(
+        text.color,
+        crate::docs::model::v1::Rgba {
+            r: 0x80,
+            g: 0x80,
+            b: 0x80,
+            a: 255
+        }
+    );
+    assert_eq!(text.size_half_points, None);
+    assert_eq!(header_graphic_count(&import), 0);
+}
+
+#[test]
+fn plain_text_wordart_in_the_body_is_not_a_watermark() {
+    let document = br##"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:v="urn:v"><w:body>
+        <w:p><w:r><w:pict>
+            <v:shape id="Shape1" type="#_x0000_t136" style="position:absolute;margin-left:10pt;margin-top:10pt;width:200pt;height:40pt;z-index:-1" fillcolor="#ff0000">
+                <v:textpath style="font-size:36pt" string="Newsletter"/>
+            </v:shape>
+        </w:pict></w:r></w:p>
+    </w:body></w:document>"##;
+    let import = import(document);
+    assert!(
+        import
+            .document
+            .definitions()
+            .sections
+            .iter()
+            .all(|section| section.watermark.is_none()),
+        "body WordArt must not become a section watermark"
+    );
+    assert!(
+        paragraph(&import, 0)
+            .inlines
+            .iter()
+            .any(|inline| matches!(inline, InlineNode::Group(_))),
+        "it stays on the float layer"
+    );
+    assert!(!features(&import).contains(&"docx.watermark"));
+}
+
+#[test]
+fn a_watermark_shape_in_the_body_is_reported_and_stays_a_float() {
+    let document = br##"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:v="urn:v"><w:body>
+        <w:p><w:r><w:pict>
+            <v:shape id="PowerPlusWaterMarkObject99" type="#_x0000_t136" style="position:absolute;margin-left:10pt;margin-top:10pt;width:200pt;height:40pt;z-index:-1" fillcolor="#c0c0c0">
+                <v:textpath style="font-size:1pt" string="DRAFT"/>
+            </v:shape>
+        </w:pict></w:r></w:p>
+    </w:body></w:document>"##;
+    let import = import(document);
+    assert!(
+        import
+            .document
+            .definitions()
+            .sections
+            .iter()
+            .all(|section| section.watermark.is_none())
+    );
+    assert!(features(&import).contains(&"docx.watermark"));
+    assert!(
+        paragraph(&import, 0)
+            .inlines
+            .iter()
+            .any(|inline| matches!(inline, InlineNode::Group(_))),
+        "nothing is dropped: the shape still reaches the float layer"
+    );
+}
+
+#[test]
+fn a_watermark_shape_in_a_footer_is_reported_and_stays_a_float() {
+    let document = br##"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+        <w:p><w:r><w:t>Body.</w:t></w:r></w:p>
+        <w:sectPr><w:footerReference w:type="default" r:id="rId3"/></w:sectPr>
+    </w:body></w:document>"##;
+    let footer = br##"<w:ftr xmlns:w="urn:w" xmlns:v="urn:v"><w:p><w:r><w:pict>
+        <v:shape id="PowerPlusWaterMarkObject1" type="#_x0000_t136" style="position:absolute;margin-left:1pt;margin-top:1pt;width:100pt;height:20pt;z-index:-1" fillcolor="#c0c0c0">
+            <v:textpath style="font-size:1pt" string="DRAFT"/>
+        </v:shape>
+    </w:pict></w:r></w:p></w:ftr>"##;
+    let import = import_with_header_footer(document, &[], &[("rId3", footer)]);
+    assert!(
+        import.document.definitions().sections[0]
+            .watermark
+            .is_none()
+    );
+    assert!(features(&import).contains(&"docx.watermark"));
+}
+
+#[test]
+fn a_watermark_with_no_string_to_stamp_is_reported_not_dropped() {
+    let header = br##"<w:hdr xmlns:w="urn:w" xmlns:v="urn:v"><w:p><w:r><w:pict>
+        <v:shape id="PowerPlusWaterMarkObject1" type="#_x0000_t136" style="position:absolute;margin-left:1pt;margin-top:1pt;width:100pt;height:20pt;z-index:-1" fillcolor="#c0c0c0">
+            <v:textpath style="font-size:1pt" string="   "/>
+        </v:shape>
+    </w:pict></w:r></w:p></w:hdr>"##;
+    let import = import_with_header_footer(&document_with_header("rId2"), &[("rId2", header)], &[]);
+    assert!(section_watermark(&import).is_none());
+    assert!(features(&import).contains(&"docx.watermark"));
+    assert_eq!(
+        header_graphic_count(&import),
+        1,
+        "the unmappable shape is kept, not dropped"
+    );
+}
+
+#[test]
+fn a_picture_watermark_is_lifted_with_its_media_and_washout() {
+    let header = br##"<w:hdr xmlns:w="urn:w" xmlns:r="urn:r" xmlns:v="urn:v" xmlns:o="urn:o"><w:p><w:r><w:pict>
+        <v:shape id="WordPictureWatermark11122333" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;width:400pt;height:300pt;z-index:-251658752" o:allowincell="f">
+            <v:imagedata r:id="rId4" o:title="" gain="19661f" blacklevel="22938f"/>
+        </v:shape>
+    </w:pict></w:r></w:p></w:hdr>"##;
+    let header_part = crate::docs::import::PartSources {
+        xml: header.to_vec(),
+        images: vec![image_source("rId4", "word/media/stamp.png")],
+        ..Default::default()
+    };
+    let import = import_with_sources(
+        &document_with_header("rId2"),
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[("rId2".to_owned(), header_part)],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap();
+
+    let watermark = section_watermark(&import).expect("the picture watermark reached the section");
+    assert_eq!(
+        watermark.layout,
+        crate::docs::model::v1::WatermarkLayout::Horizontal
+    );
+    let picture = match &watermark.content {
+        crate::docs::model::v1::WatermarkContent::Picture(picture) => picture,
+        other => panic!("expected a picture watermark, got {other:?}"),
+    };
+    assert!(picture.washout, "gain/blacklevel is Word's Washout");
+    assert_eq!(picture.scale_percent, None);
+    let media = import
+        .document
+        .definitions()
+        .media
+        .get(&picture.media)
+        .expect("the watermark's media resolves");
+    assert_eq!(media.part_name, "word/media/stamp.png");
+    assert_eq!(
+        header_graphic_count(&import),
+        0,
+        "the picture shape leaves the header entirely, inline embed included"
+    );
+}
+
+#[test]
+fn a_picture_watermark_with_an_unresolved_relationship_is_reported() {
+    let header = br##"<w:hdr xmlns:w="urn:w" xmlns:r="urn:r" xmlns:v="urn:v"><w:p><w:r><w:pict>
+        <v:shape id="WordPictureWatermark1" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;width:400pt;height:300pt;z-index:-1">
+            <v:imagedata r:id="rIdMissing" gain="19661f"/>
+        </v:shape>
+    </w:pict></w:r></w:p></w:hdr>"##;
+    let import = import_with_header_footer(&document_with_header("rId2"), &[("rId2", header)], &[]);
+    assert!(section_watermark(&import).is_none());
+    assert!(features(&import).contains(&"docx.watermark"));
+}
+
+#[test]
+fn a_washed_out_picture_that_is_not_a_watermark_stays_a_picture() {
+    let header = br##"<w:hdr xmlns:w="urn:w" xmlns:r="urn:r" xmlns:v="urn:v"><w:p><w:r><w:pict>
+        <v:shape id="Picture 3" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;width:400pt;height:300pt;z-index:-1">
+            <v:imagedata r:id="rId4" gain="19661f" blacklevel="22938f"/>
+        </v:shape>
+    </w:pict></w:r></w:p></w:hdr>"##;
+    let header_part = crate::docs::import::PartSources {
+        xml: header.to_vec(),
+        images: vec![image_source("rId4", "word/media/logo.png")],
+        ..Default::default()
+    };
+    let import = import_with_sources(
+        &document_with_header("rId2"),
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[("rId2".to_owned(), header_part)],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap();
+    assert!(section_watermark(&import).is_none());
+    assert_eq!(
+        header_graphic_count(&import),
+        1,
+        "it is still a positioned picture in the header"
+    );
+    assert!(!features(&import).contains(&"docx.watermark"));
+}
+
+#[test]
+fn only_the_section_whose_header_carries_the_watermark_gets_one() {
+    let document = br##"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+        <w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rIdPlain"/>
+            <w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:pPr>
+            <w:r><w:t>First section.</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Second section.</w:t></w:r></w:p>
+        <w:sectPr><w:headerReference w:type="default" r:id="rIdStamped"/>
+            <w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+    </w:body></w:document>"##;
+    let plain =
+        br##"<w:hdr xmlns:w="urn:w"><w:p><w:r><w:t>Plain header</w:t></w:r></w:p></w:hdr>"##;
+    let import = import_with_header_footer(
+        document,
+        &[("rIdPlain", plain), ("rIdStamped", WATERMARK_HEADER)],
+        &[],
+    );
+    let sections = &import.document.definitions().sections;
+    assert_eq!(sections.len(), 2, "two section boundaries");
+    assert!(
+        sections[0].watermark.is_none(),
+        "the plain-header section must not inherit the stamp"
+    );
+    let stamped = sections[1]
+        .watermark
+        .as_ref()
+        .expect("the stamped section carries it");
+    match &stamped.content {
+        crate::docs::model::v1::WatermarkContent::Text(text) => assert_eq!(text.text, "DRAFT"),
+        other => panic!("expected text, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_document_with_no_watermark_still_has_none() {
+    let header = br##"<w:hdr xmlns:w="urn:w" xmlns:v="urn:v"><w:p><w:r><w:pict>
+        <v:rect style="position:absolute;margin-left:10pt;margin-top:10pt;width:100pt;height:2pt;z-index:-1" fillcolor="#000000"/>
+    </w:pict></w:r></w:p></w:hdr>"##;
+    let import = import_with_header_footer(&document_with_header("rId2"), &[("rId2", header)], &[]);
+    assert!(section_watermark(&import).is_none());
+    assert_eq!(
+        header_graphic_count(&import),
+        1,
+        "the rule is still a float"
+    );
+    assert!(!features(&import).contains(&"docx.watermark"));
+}
+
+#[test]
+fn a_hidden_textpath_is_not_stamped() {
+    let header = br##"<w:hdr xmlns:w="urn:w" xmlns:v="urn:v"><w:p><w:r><w:pict>
+        <v:shape id="PowerPlusWaterMarkObject1" type="#_x0000_t136" style="position:absolute;margin-left:1pt;margin-top:1pt;width:100pt;height:20pt;z-index:-1;rotation:315" fillcolor="#c0c0c0">
+            <v:textpath on="f" style="font-size:1pt" string="DRAFT"/>
+        </v:shape>
+    </w:pict></w:r></w:p></w:hdr>"##;
+    let import = import_with_header_footer(&document_with_header("rId2"), &[("rId2", header)], &[]);
+    assert!(section_watermark(&import).is_none());
+    assert!(features(&import).contains(&"docx.watermark"));
+}
+
+#[test]
+fn a_watermark_string_past_the_model_bound_is_reported_not_imported() {
+    let long = "A".repeat(crate::docs::model::v1::MAX_WATERMARK_TEXT_BYTES + 1);
+    let header = format!(
+        r##"<w:hdr xmlns:w="urn:w" xmlns:v="urn:v"><w:p><w:r><w:pict>
+            <v:shape id="PowerPlusWaterMarkObject1" type="#_x0000_t136" style="position:absolute;margin-left:1pt;margin-top:1pt;width:100pt;height:20pt;z-index:-1" fillcolor="#c0c0c0">
+                <v:textpath style="font-size:1pt" string="{long}"/>
+            </v:shape>
+        </w:pict></w:r></w:p></w:hdr>"##
+    );
+    let import = import_with_header_footer(
+        &document_with_header("rId2"),
+        &[("rId2", header.as_bytes())],
+        &[],
+    );
+    assert!(section_watermark(&import).is_none());
+    assert!(features(&import).contains(&"docx.watermark"));
+}
+
+fn image_source(rid: &str, part: &str) -> crate::docs::import::MediaSource {
+    crate::docs::import::MediaSource {
+        relationship_id: rid.to_owned(),
+        media_type: "image/png".to_owned(),
+        part_name: part.to_owned(),
+    }
+}
+
+#[test]
+fn image_inside_a_footnote_is_modeled_via_the_notes_part_relationships() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:footnoteReference w:id="1"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let footnote_xml = format!(
+        r#"<w:footnotes xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic">
+            <w:footnote w:id="1"><w:p><w:r>{DRAWING_INLINE}</w:r></w:p></w:footnote>
+        </w:footnotes>"#
+    );
+    let footnotes = crate::docs::import::PartSources {
+        xml: footnote_xml.into_bytes(),
+        images: vec![image_source("rId7", "word/media/image1.png")],
+        hyperlinks: std::collections::BTreeMap::new(),
+        ..Default::default()
+    };
+    let import = import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        Some(&footnotes),
+        None,
+        &[],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap();
+
+    let note = import
+        .document
+        .definitions()
+        .footnotes
+        .iter()
+        .next()
+        .map(|(_, n)| n)
+        .unwrap();
+    let has_drawing = note.blocks.iter().any(|b| matches!(
+        b, BlockNode::Paragraph(p) if p.inlines.iter().any(|i| matches!(i, InlineNode::Drawing(_)))
+    ));
+    assert!(has_drawing, "image inside footnote modeled as a Drawing");
+    assert_eq!(
+        import.document.definitions().media.len(),
+        1,
+        "note-part image in the media table"
+    );
+}
+
+#[test]
+fn external_hyperlink_inside_a_header_is_modeled_via_the_header_part_relationships() {
+    let document = br#"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body>
+        <w:p><w:r><w:t>Body.</w:t></w:r></w:p>
+        <w:sectPr><w:headerReference w:type="default" r:id="rId2"/></w:sectPr>
+    </w:body></w:document>"#;
+    let header = br#"<w:hdr xmlns:w="urn:w" xmlns:r="urn:r">
+        <w:p><w:hyperlink r:id="rIdLink"><w:r><w:t>site</w:t></w:r></w:hyperlink></w:p>
+    </w:hdr>"#;
+    let mut hyperlinks = std::collections::BTreeMap::new();
+    hyperlinks.insert("rIdLink".to_owned(), "https://example.com/".to_owned());
+    let header_part = crate::docs::import::PartSources {
+        xml: header.to_vec(),
+        images: Vec::new(),
+        hyperlinks,
+        ..Default::default()
+    };
+    let import = import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[("rId2".to_owned(), header_part)],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap();
+
+    let hf = import
+        .document
+        .definitions()
+        .headers
+        .iter()
+        .next()
+        .map(|(_, h)| h)
+        .unwrap();
+    let has_link = hf.blocks.iter().any(|b| matches!(
+        b, BlockNode::Paragraph(p) if p.inlines.iter().any(|i| matches!(i, InlineNode::Hyperlink(_)))
+    ));
+    assert!(has_link, "external hyperlink inside a header is modeled");
+}
+
+#[test]
+fn two_relationships_to_the_same_image_get_distinct_media_ids() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body>
+        <w:p><w:r><w:pict><v:imagedata r:id="rId5"/></w:pict></w:r>
+             <w:r><w:pict><v:imagedata r:id="rId8"/></w:pict></w:r></w:p>
+    </w:body></w:document>"#;
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/><Relationship Id="rId8" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>"#;
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document, rels, &media));
+    assert_eq!(
+        import.document.definitions().media.len(),
+        2,
+        "one media entry per relationship (no dedup)"
+    );
+}
+
+#[test]
+fn ruby_keeps_base_text_in_order_and_reports_the_annotation() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>A</w:t></w:r>
+             <w:r><w:ruby><w:rubyPr/>
+                 <w:rt><w:r><w:t>anno</w:t></w:r></w:rt>
+                 <w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase>
+             </w:ruby></w:r>
+             <w:r><w:t>B</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let text: String = paragraph(&import, 0)
+        .inlines
+        .iter()
+        .filter_map(|i| match i {
+            InlineNode::Run(r) => Some(r.text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(text, "AbaseB");
+    assert!(
+        !text.contains("anno"),
+        "annotation must not be modeled as base text"
+    );
+    assert!(
+        features(&import).contains(&"rt"),
+        "ruby annotation is reported"
+    );
+}
+
+#[test]
+fn nested_ruby_annotation_does_not_leak_base_text() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:ruby>
+            <w:rt>
+                <w:r><w:ruby>
+                    <w:rt><w:r><w:t>inner</w:t></w:r></w:rt>
+                    <w:rubyBase><w:r><w:t>ib</w:t></w:r></w:rubyBase>
+                </w:ruby></w:r>
+                <w:r><w:t>outer-anno</w:t></w:r>
+            </w:rt>
+            <w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase>
+        </w:ruby></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let text: String = paragraph(&import, 0)
+        .inlines
+        .iter()
+        .filter_map(|i| match i {
+            InlineNode::Run(r) => Some(r.text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(text, "BASE");
+    assert!(!text.contains("anno") && !text.contains("inner") && !text.contains("ib"));
+}
+
+fn bookmark_start(para: &Paragraph) -> Option<&crate::docs::model::v1::BookmarkStart> {
+    para.inlines.iter().find_map(|i| match i {
+        InlineNode::BookmarkStart(b) => Some(b),
+        _ => None,
+    })
+}
+
+fn bookmark_end(para: &Paragraph) -> Option<&crate::docs::model::v1::BookmarkEnd> {
+    para.inlines.iter().find_map(|i| match i {
+        InlineNode::BookmarkEnd(b) => Some(b),
+        _ => None,
+    })
+}
+
+#[test]
+fn inline_bookmark_pair_is_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:bookmarkStart w:id="1" w:name="anchor"/>
+            <w:r><w:t>hello</w:t></w:r>
+            <w:bookmarkEnd w:id="1"/>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(document);
+    let para = paragraph(&import, 0);
+    let start = bookmark_start(para).expect("start modeled");
+    let end = bookmark_end(para).expect("end modeled");
+    assert_eq!(start.bookmark, end.bookmark);
+    assert_eq!(import.document.definitions().bookmarks.len(), 1);
+    let bm = import
+        .document
+        .definitions()
+        .bookmarks
+        .get(&start.bookmark)
+        .expect("definition resolves");
+    assert_eq!(bm.name, "anchor");
+    assert!(!features(&import).contains(&"bookmarkStart"));
+    assert!(!features(&import).contains(&"bookmarkEnd"));
+}
+
+#[test]
+fn bookmark_spanning_two_paragraphs_pairs_by_id() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:bookmarkStart w:id="1" w:name="span"/><w:r><w:t>a</w:t></w:r></w:p>
+        <w:p><w:r><w:t>b</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>
+    </w:body></w:document>"#;
+    let import = import(document);
+    let start = bookmark_start(paragraph(&import, 0)).expect("start in para 0");
+    let end = bookmark_end(paragraph(&import, 1)).expect("end in para 1");
+    assert_eq!(start.bookmark, end.bookmark);
+    assert_eq!(import.document.definitions().bookmarks.len(), 1);
+}
+
+#[test]
+fn internal_hyperlink_anchor_matching_a_bookmark_stays_lax() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:bookmarkStart w:id="1" w:name="target"/>
+            <w:hyperlink w:anchor="target"><w:r><w:t>go</w:t></w:r></w:hyperlink>
+            <w:bookmarkEnd w:id="1"/>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(document);
+    let para = paragraph(&import, 0);
+    let link = para.inlines.iter().find_map(|i| match i {
+        InlineNode::Hyperlink(l) => Some(l),
+        _ => None,
+    });
+    let link = link.expect("hyperlink modeled");
+    assert!(matches!(
+        &link.target,
+        HyperlinkTarget::Internal(t) if t.anchor == "target"
+    ));
+    assert!(bookmark_start(para).is_some());
+    assert!(!features(&import).contains(&"bookmarkStart"));
+    assert!(!features(&import).contains(&"bookmarkEnd"));
+}
+
+#[test]
+fn bookmark_inside_a_hyperlink_is_modeled_in_the_link() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:hyperlink w:anchor="a">
+                <w:bookmarkStart w:id="1" w:name="inlink"/>
+                <w:r><w:t>go</w:t></w:r>
+                <w:bookmarkEnd w:id="1"/>
+            </w:hyperlink>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(document);
+    let para = paragraph(&import, 0);
+    let link = para
+        .inlines
+        .iter()
+        .find_map(|i| match i {
+            InlineNode::Hyperlink(l) => Some(l),
+            _ => None,
+        })
+        .expect("hyperlink modeled");
+    assert!(
+        link.inlines
+            .iter()
+            .any(|i| matches!(i, InlineNode::BookmarkStart(_)))
+    );
+    assert!(
+        link.inlines
+            .iter()
+            .any(|i| matches!(i, InlineNode::BookmarkEnd(_)))
+    );
+    assert_eq!(import.document.definitions().bookmarks.len(), 1);
+}
+
+#[test]
+fn orphan_bookmark_end_is_reported_and_dropped() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>x</w:t></w:r><w:bookmarkEnd w:id="9"/></w:p>
+    </w:body></w:document>"#;
+    let import = import(document);
+    assert!(bookmark_end(paragraph(&import, 0)).is_none());
+    assert!(import.document.definitions().bookmarks.is_empty());
+    assert!(features(&import).contains(&"bookmarkEnd"));
+}
+
+#[test]
+fn bookmark_without_a_name_is_reported_and_dropped() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:bookmarkStart w:id="1"/><w:r><w:t>x</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>
+    </w:body></w:document>"#;
+    let import = import(document);
+    let para = paragraph(&import, 0);
+    assert!(bookmark_start(para).is_none());
+    assert!(bookmark_end(para).is_none());
+    assert!(import.document.definitions().bookmarks.is_empty());
+    assert!(features(&import).contains(&"bookmarkStart"));
+    assert!(features(&import).contains(&"bookmarkEnd"));
+}
+
+#[test]
+fn oversized_bookmark_name_is_reported_and_dropped() {
+    let long = "a".repeat(256);
+    let document = format!(
+        r#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:bookmarkStart w:id="1" w:name="{long}"/><w:bookmarkEnd w:id="1"/></w:p>
+    </w:body></w:document>"#
+    );
+    let import = import(document.as_bytes());
+    assert!(import.document.definitions().bookmarks.is_empty());
+    assert!(features(&import).contains(&"bookmarkStart"));
+}
+
+#[test]
+fn duplicate_bookmark_id_keeps_the_first_and_reports_the_second() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:bookmarkStart w:id="1" w:name="one"/>
+            <w:bookmarkStart w:id="1" w:name="two"/>
+            <w:r><w:t>x</w:t></w:r>
+            <w:bookmarkEnd w:id="1"/>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(document);
+    let para = paragraph(&import, 0);
+    let starts: Vec<_> = para
+        .inlines
+        .iter()
+        .filter(|i| matches!(i, InlineNode::BookmarkStart(_)))
+        .collect();
+    assert_eq!(starts.len(), 1, "only the first start is modeled");
+    assert_eq!(import.document.definitions().bookmarks.len(), 1);
+    let (_, bm) = import
+        .document
+        .definitions()
+        .bookmarks
+        .iter()
+        .next()
+        .unwrap();
+    assert_eq!(bm.name, "one");
+    assert!(features(&import).contains(&"bookmarkStart"));
+    assert!(bookmark_end(para).is_some());
+}
+
+#[test]
+fn reused_bookmark_id_after_close_models_both_ranges_without_a_phantom_end() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body><w:p>
+        <w:bookmarkStart w:id="1" w:name="a"/><w:r><w:t>X</w:t></w:r><w:bookmarkEnd w:id="1"/>
+        <w:bookmarkStart w:id="1" w:name="b"/><w:r><w:t>Y</w:t></w:r><w:bookmarkEnd w:id="1"/>
+    </w:p></w:body></w:document>"#;
+    let import = import(document);
+    let para = paragraph(&import, 0);
+    let starts = para
+        .inlines
+        .iter()
+        .filter(|i| matches!(i, InlineNode::BookmarkStart(_)))
+        .count();
+    let ends = para
+        .inlines
+        .iter()
+        .filter(|i| matches!(i, InlineNode::BookmarkEnd(_)))
+        .count();
+    assert_eq!(starts, 2, "both reused-id ranges modeled");
+    assert_eq!(ends, 2, "exactly one end per start; no phantom end");
+    assert_eq!(import.document.definitions().bookmarks.len(), 2);
+    assert!(import.document.validate().is_ok());
+}
+
+#[test]
+fn a_bookmark_that_ends_between_blocks_ends_at_the_next_paragraph() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:bookmarkStart w:id="1" w:name="whole"/><w:r><w:t>First</w:t></w:r></w:p>
+        <w:bookmarkEnd w:id="1"/>
+        <w:tbl><w:tr><w:tc><w:p><w:bookmarkStart w:id="2" w:name="row"/><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr>
+            <w:bookmarkEnd w:id="2"/>
+            <w:tr><w:tc><w:p><w:r><w:t>Next</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+        <w:p><w:r><w:t>Last</w:t></w:r></w:p>
+        <w:bookmarkStart w:id="3" w:name="dangling"/>
+    </w:body></w:document>"#;
+    let import = import(document);
+    assert!(
+        !features(&import).contains(&"bookmarkEnd"),
+        "no end is lost: {:?}",
+        features(&import)
+    );
+    let mut texts = Vec::new();
+    collect_block_texts(import.document.body(), &mut texts);
+    assert_eq!(texts, ["First", "Cell", "Next", "Last"]);
+
+    fn first_marker_is_an_end(blocks: &[BlockNode], out: &mut Vec<bool>) {
+        for block in blocks {
+            match block {
+                BlockNode::Paragraph(paragraph) => {
+                    out.push(matches!(
+                        paragraph.inlines.first(),
+                        Some(InlineNode::BookmarkEnd(_))
+                    ));
+                }
+                BlockNode::Table(table) => {
+                    for row in &table.rows {
+                        for cell in &row.cells {
+                            first_marker_is_an_end(&cell.blocks, out);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut opens_with_end = Vec::new();
+    first_marker_is_an_end(import.document.body(), &mut opens_with_end);
+    assert_eq!(
+        opens_with_end,
+        [false, true, true, false],
+        "every block-level end lands at the start of the paragraph after it"
+    );
+    assert!(import.document.validate().is_ok(), "every marker pairs");
+}
+
+#[test]
+fn column_bookmark_is_modeled_by_name_and_reported() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:bookmarkStart w:id="1" w:name="col" w:colFirst="0" w:colLast="2"/>
+            <w:r><w:t>x</w:t></w:r>
+            <w:bookmarkEnd w:id="1"/>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(document);
+    let para = paragraph(&import, 0);
+    let start = bookmark_start(para).expect("column bookmark still modeled");
+    let bm = import
+        .document
+        .definitions()
+        .bookmarks
+        .get(&start.bookmark)
+        .expect("definition");
+    assert_eq!(bm.name, "col");
+    assert!(features(&import).contains(&"bookmarkStart"));
+}
+
+#[test]
+fn block_level_bookmark_is_reported_not_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:bookmarkStart w:id="1" w:name="blk"/>
+        <w:p><w:r><w:t>x</w:t></w:r></w:p>
+        <w:bookmarkEnd w:id="1"/>
+    </w:body></w:document>"#;
+    let import = import(document);
+    assert!(import.document.definitions().bookmarks.is_empty());
+    assert!(features(&import).contains(&"bookmarkStart"));
+    assert!(features(&import).contains(&"bookmarkEnd"));
+}
+
+#[test]
+fn bookmark_inside_a_text_box_is_modeled() {
+    let document =
+        br#"<w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body>
+        <w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx>
+            <w:txbxContent><w:p>
+                <w:bookmarkStart w:id="1" w:name="inbox"/>
+                <w:r><w:t>boxed</w:t></w:r>
+                <w:bookmarkEnd w:id="1"/>
+            </w:p></w:txbxContent>
+        </wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(document);
+    assert_eq!(import.document.definitions().bookmarks.len(), 1);
+    let text_box = find_textbox(&paragraph(&import, 0).inlines).expect("text box modeled");
+    let BlockNode::Paragraph(inner) = &text_box.blocks[0] else {
+        panic!("expected a paragraph in the text box");
+    };
+    assert!(bookmark_start(inner).is_some());
+    assert!(bookmark_end(inner).is_some());
+}
+
+#[test]
+fn bookmark_defined_in_a_header_lands_in_document_bookmarks() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>body</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let header = br#"<w:hdr xmlns:w="urn:w"><w:p>
+        <w:bookmarkStart w:id="1" w:name="hdrmark"/>
+        <w:r><w:t>h</w:t></w:r>
+        <w:bookmarkEnd w:id="1"/>
+    </w:p></w:hdr>"#;
+    let import = import_with_header_footer(document, &[("rId2", header)], &[]);
+    assert_eq!(import.document.definitions().bookmarks.len(), 1);
+    let (_, bm) = import
+        .document
+        .definitions()
+        .bookmarks
+        .iter()
+        .next()
+        .unwrap();
+    assert_eq!(bm.name, "hdrmark");
+}
+
+#[test]
+fn inline_sdt_with_a_dangling_field_inside_does_not_panic_or_desync() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body><w:p>
+        <w:sdt><w:sdtPr><w:tag w:val="s"/></w:sdtPr><w:sdtContent>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:t>X</w:t></w:r>
+        </w:sdtContent></w:sdt>
+    </w:p></w:body></w:document>"#;
+    let import = import(xml);
+    assert!(import.document.validate().is_ok());
+    assert!(
+        find_inline_sdt(&paragraph(&import, 0).inlines).is_some(),
+        "the inline control is modeled (not desynced away)"
+    );
+}
+
+#[test]
+fn block_content_controls_in_consecutive_notes_are_each_modeled() {
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:footnoteReference w:id="1"/></w:r></w:p>
+        <w:p><w:r><w:footnoteReference w:id="2"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let footnotes = br#"<w:footnotes xmlns:w="urn:w">
+        <w:footnote w:id="1"><w:sdt><w:sdtContent><w:p><w:r><w:t>a</w:t></w:r></w:p></w:sdtContent></w:sdt></w:footnote>
+        <w:footnote w:id="2"><w:sdt><w:sdtContent><w:p><w:r><w:t>b</w:t></w:r></w:p></w:sdtContent></w:sdt></w:footnote>
+    </w:footnotes>"#;
+    let import = import_with_notes(document, Some(footnotes), None);
+    for (_, note) in import.document.definitions().footnotes.iter() {
+        assert!(
+            note.blocks.iter().any(|b| matches!(b, BlockNode::Sdt(_))),
+            "each note's content control is modeled"
+        );
+    }
+    assert!(import.document.validate().is_ok());
+}
+
+fn find_block_sdt(blocks: &[BlockNode]) -> Option<&crate::docs::model::v1::BlockSdt> {
+    blocks.iter().find_map(|block| match block {
+        BlockNode::Sdt(sdt) => Some(&**sdt),
+        _ => None,
+    })
+}
+
+fn find_inline_sdt(inlines: &[InlineNode]) -> Option<&crate::docs::model::v1::InlineSdt> {
+    inlines
+        .iter()
+        .find_map(|inline| match inline {
+            InlineNode::Sdt(sdt) => Some(sdt),
+            _ => None,
+        })
+        .map(|v| &**v)
+}
+
+fn deep_inline_text(inlines: &[InlineNode]) -> String {
+    fn walk(inlines: &[InlineNode], out: &mut String) {
+        for inline in inlines {
+            match inline {
+                InlineNode::Run(run) => out.push_str(&run.text),
+                InlineNode::Sdt(sdt) => walk(&sdt.inlines, out),
+                InlineNode::Hyperlink(link) => walk(&link.inlines, out),
+                InlineNode::Field(field) => walk(&field.inlines, out),
+                _ => {}
+            }
+        }
+    }
+    let mut out = String::new();
+    walk(inlines, &mut out);
+    out
+}
+
+#[test]
+fn block_content_control_is_modeled_with_properties() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:sdt>
+            <w:sdtPr>
+                <w:alias w:val="Full name"/>
+                <w:tag w:val="fullName"/>
+                <w:id w:val="1553275"/>
+                <w:richText/>
+            </w:sdtPr>
+            <w:sdtContent>
+                <w:p><w:r><w:t>Inside</w:t></w:r></w:p>
+            </w:sdtContent>
+        </w:sdt>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let sdt = find_block_sdt(import.document.body()).expect("block sdt modeled");
+    assert_eq!(sdt.properties.alias.as_deref(), Some("Full name"));
+    assert_eq!(sdt.properties.tag.as_deref(), Some("fullName"));
+    assert_eq!(sdt.properties.control_id.as_deref(), Some("1553275"));
+    assert_eq!(sdt.properties.control_kind, Some(SdtControlKind::RichText));
+    assert_eq!(tb_block_text(&sdt.blocks), "Inside");
+}
+
+#[test]
+fn block_content_control_data_is_modeled() {
+    use crate::docs::model::v1::{SdtControlData, SdtLock};
+    let xml = br#"<w:document xmlns:w="urn:w" xmlns:w14="urn:w14"><w:body>
+        <w:sdt>
+            <w:sdtPr>
+                <w:tag w:val="pick"/>
+                <w:lock w:val="contentLocked"/>
+                <w:showingPlcHdr/>
+                <w:dataBinding w:prefixMappings="xmlns:ns0='urn:x'" w:xpath="/ns0:a[1]" w:storeItemID="{GUID}"/>
+                <w:dropDownList>
+                    <w:listItem w:displayText="One" w:value="1"/>
+                    <w:listItem w:value="2"/>
+                </w:dropDownList>
+            </w:sdtPr>
+            <w:sdtContent>
+                <w:p><w:r><w:t>One</w:t></w:r></w:p>
+            </w:sdtContent>
+        </w:sdt>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let sdt = find_block_sdt(import.document.body()).expect("block sdt modeled");
+    assert_eq!(
+        sdt.properties.control_kind,
+        Some(SdtControlKind::DropDownList)
+    );
+    assert_eq!(sdt.properties.lock, Some(SdtLock::ContentLocked));
+    assert!(sdt.properties.showing_placeholder);
+    let binding = sdt.properties.data_binding.as_ref().expect("data binding");
+    assert_eq!(binding.xpath, "/ns0:a[1]");
+    assert_eq!(binding.store_item_id.as_deref(), Some("{GUID}"));
+    assert_eq!(
+        binding.prefix_mappings.as_deref(),
+        Some("xmlns:ns0='urn:x'")
+    );
+    let Some(SdtControlData::List(items)) = &sdt.properties.data else {
+        panic!("expected list entries");
+    };
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0].display.as_deref(), Some("One"));
+    assert_eq!(items[0].value, "1");
+    assert_eq!(items[1].display, None);
+    assert_eq!(items[1].value, "2");
+}
+
+#[test]
+fn inline_content_control_is_modeled_and_does_not_corrupt_the_paragraph() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:r><w:t>Before</w:t></w:r>
+            <w:sdt>
+                <w:sdtPr><w:tag w:val="pick"/><w:dropDownList/></w:sdtPr>
+                <w:sdtContent><w:r><w:t>Choice</w:t></w:r></w:sdtContent>
+            </w:sdt>
+            <w:r><w:t>After</w:t></w:r>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let para = paragraph(&import, 0);
+    let sdt = find_inline_sdt(&para.inlines).expect("inline sdt modeled");
+    assert_eq!(sdt.properties.tag.as_deref(), Some("pick"));
+    assert_eq!(
+        sdt.properties.control_kind,
+        Some(SdtControlKind::DropDownList)
+    );
+    let InlineNode::Run(run) = &sdt.inlines[0] else {
+        panic!("expected a run");
+    };
+    assert_eq!(run.text, "Choice");
+    let outer: String = para
+        .inlines
+        .iter()
+        .filter_map(|i| match i {
+            InlineNode::Run(r) => Some(r.text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(outer, "BeforeAfter");
+}
+
+#[test]
+fn block_content_control_inside_a_table_cell_lands_in_the_cell() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl><w:tr><w:tc>
+            <w:sdt><w:sdtPr><w:tag w:val="cellCtrl"/></w:sdtPr>
+                <w:sdtContent><w:p><w:r><w:t>Celled</w:t></w:r></w:p></w:sdtContent>
+            </w:sdt>
+        </w:tc></w:tr></w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let table = first_table(&import).expect("a table");
+    let cell = &table.rows[0].cells[0];
+    let sdt = find_block_sdt(&cell.blocks).expect("block sdt in the cell");
+    assert_eq!(sdt.properties.tag.as_deref(), Some("cellCtrl"));
+    assert_eq!(tb_block_text(&sdt.blocks), "Celled");
+}
+
+#[test]
+fn inline_content_control_and_hyperlink_compose_innermost_wins() {
+    let over = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:sdt><w:sdtPr><w:tag w:val="wrap"/></w:sdtPr><w:sdtContent>
+            <w:hyperlink w:anchor="bm"><w:r><w:t>link</w:t></w:r></w:hyperlink>
+        </w:sdtContent></w:sdt></w:p>
+    </w:body></w:document>"#;
+    let over_import = import(over);
+    let para = paragraph(&over_import, 0);
+    let sdt = find_inline_sdt(&para.inlines).expect("inline sdt over a hyperlink");
+    assert!(matches!(sdt.inlines[0], InlineNode::Hyperlink(_)));
+    assert_eq!(deep_inline_text(&para.inlines), "link");
+
+    let under = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:hyperlink w:anchor="bm2">
+            <w:sdt><w:sdtPr><w:tag w:val="inner"/></w:sdtPr>
+                <w:sdtContent><w:r><w:t>x</w:t></w:r></w:sdtContent></w:sdt>
+        </w:hyperlink></w:p>
+    </w:body></w:document>"#;
+    let under_import = import(under);
+    let para = paragraph(&under_import, 0);
+    let InlineNode::Hyperlink(link) = &para.inlines[0] else {
+        panic!("expected a hyperlink");
+    };
+    let sdt = find_inline_sdt(&link.inlines).expect("inline sdt inside the hyperlink");
+    assert_eq!(sdt.properties.tag.as_deref(), Some("inner"));
+    assert_eq!(deep_inline_text(&para.inlines), "x");
+}
+
+#[test]
+fn nested_inline_content_controls_nest() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:sdt><w:sdtPr><w:tag w:val="outer"/></w:sdtPr><w:sdtContent>
+            <w:sdt><w:sdtPr><w:tag w:val="inner"/></w:sdtPr><w:sdtContent>
+                <w:r><w:t>deep</w:t></w:r>
+            </w:sdtContent></w:sdt>
+        </w:sdtContent></w:sdt></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let para = paragraph(&import, 0);
+    let outer = find_inline_sdt(&para.inlines).expect("outer sdt");
+    assert_eq!(outer.properties.tag.as_deref(), Some("outer"));
+    let inner = find_inline_sdt(&outer.inlines).expect("inner sdt");
+    assert_eq!(inner.properties.tag.as_deref(), Some("inner"));
+    assert_eq!(deep_inline_text(&para.inlines), "deep");
+}
+
+#[test]
+fn deep_tables_inside_a_block_content_control_import_without_hard_failure() {
+    let mut xml = String::from(r#"<w:document xmlns:w="urn:w"><w:body>"#);
+    let outer = 20;
+    for _ in 0..outer {
+        xml.push_str("<w:tbl><w:tr><w:tc>");
+    }
+    xml.push_str("<w:sdt><w:sdtPr><w:tag w:val=\"ctrl\"/></w:sdtPr><w:sdtContent>");
+    let inner = 20;
+    for _ in 0..inner {
+        xml.push_str("<w:tbl><w:tr><w:tc>");
+    }
+    xml.push_str("<w:p><w:r><w:t>deep</w:t></w:r></w:p>");
+    for _ in 0..inner {
+        xml.push_str("</w:tc></w:tr></w:tbl>");
+    }
+    xml.push_str("</w:sdtContent></w:sdt>");
+    for _ in 0..outer {
+        xml.push_str("</w:tc></w:tr></w:tbl>");
+    }
+    xml.push_str("</w:body></w:document>");
+    let import = import(xml.as_bytes());
+    assert!(!import.document.body().is_empty());
+    assert!(nonempty_block_texts(&import).iter().any(|t| t == "deep"));
+}
+
+#[test]
+fn sdt_property_long_tail_is_reported_and_rpr_does_not_leak() {
+    use crate::docs::model::v1::SdtLock;
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:sdt>
+            <w:sdtPr>
+                <w:tag w:val="t"/>
+                <w:lock w:val="sdtLocked"/>
+                <w:dataBinding w:storeItemID="{X}"/>
+                <w:placeholder><w:docPart w:val="Default"/></w:placeholder>
+                <w:rPr><w:b/></w:rPr>
+            </w:sdtPr>
+            <w:sdtContent><w:r><w:t>body</w:t></w:r></w:sdtContent>
+        </w:sdt></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let para = paragraph(&import, 0);
+    let sdt = find_inline_sdt(&para.inlines).expect("inline sdt");
+    let InlineNode::Run(run) = &sdt.inlines[0] else {
+        panic!("expected a run");
+    };
+    assert_eq!(run.text, "body");
+    assert_eq!(run.properties.bold, None);
+    assert_eq!(sdt.properties.lock, Some(SdtLock::SdtLocked));
+    assert_eq!(sdt.properties.placeholder.as_deref(), Some("Default"));
+    assert!(sdt.properties.data_binding.is_none());
+    let reported = features(&import);
+    assert!(reported.contains(&"dataBinding"));
+    assert_eq!(
+        sdt.properties
+            .run_properties
+            .as_ref()
+            .and_then(|run| run.bold),
+        Some(true)
+    );
+    assert!(!reported.contains(&"rPr"), "{reported:?}");
+}
+
+#[test]
+fn row_structural_content_control_is_reported_with_inner_rows_intact() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:tbl>
+            <w:sdt><w:sdtPr><w:tag w:val="rowCtrl"/></w:sdtPr><w:sdtContent>
+                <w:tr><w:tc><w:p><w:r><w:t>R1</w:t></w:r></w:p></w:tc></w:tr>
+            </w:sdtContent></w:sdt>
+        </w:tbl>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(features(&import).contains(&"sdt"));
+    let table = first_table(&import).expect("a table");
+    assert_eq!(tb_block_text(&table.rows[0].cells[0].blocks), "R1");
+}
+
+#[test]
+fn empty_content_control_is_dropped_and_reported() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:sdt><w:sdtPr><w:tag w:val="x"/></w:sdtPr><w:sdtContent></w:sdtContent></w:sdt>
+        <w:p><w:r><w:t>after</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(find_block_sdt(import.document.body()).is_none());
+    assert!(features(&import).contains(&"sdtContent"));
+    assert_eq!(nonempty_block_texts(&import), vec!["after".to_string()]);
+}
+
+#[test]
+fn content_control_over_max_depth_is_a_reported_passthrough() {
+    let mut xml = String::from(r#"<w:document xmlns:w="urn:w"><w:body><w:p>"#);
+    let depth = 9;
+    for _ in 0..depth {
+        xml.push_str("<w:sdt><w:sdtContent>");
+    }
+    xml.push_str("<w:r><w:t>deep</w:t></w:r>");
+    for _ in 0..depth {
+        xml.push_str("</w:sdtContent></w:sdt>");
+    }
+    xml.push_str("</w:p></w:body></w:document>");
+    let import = import(xml.as_bytes());
+    let para = paragraph(&import, 0);
+    assert_eq!(deep_inline_text(&para.inlines), "deep");
+    assert!(features(&import).contains(&"sdt"));
+}
+
+#[test]
+fn unclosed_inline_content_control_flushes_its_content_without_desync() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body><w:p><w:sdt><w:sdtPr><w:tag w:val="open"/></w:sdtPr><w:sdtContent><w:r><w:t>kept</w:t></w:r>"#;
+    let import = import(xml);
+    let para = paragraph(&import, 0);
+    let sdt = find_inline_sdt(&para.inlines).expect("drained inline sdt");
+    assert_eq!(sdt.properties.tag.as_deref(), Some("open"));
+    let InlineNode::Run(run) = &sdt.inlines[0] else {
+        panic!("expected a run");
+    };
+    assert_eq!(run.text, "kept");
+}
+
+#[test]
+fn block_content_control_without_sdt_pr_does_not_panic() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:sdt><w:sdtContent><w:p><w:r><w:t>noPr</w:t></w:r></w:p></w:sdtContent></w:sdt>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let sdt = find_block_sdt(import.document.body()).expect("block sdt without sdtPr");
+    assert_eq!(
+        sdt.properties,
+        crate::docs::model::v1::SdtProperties::default()
+    );
+    assert_eq!(tb_block_text(&sdt.blocks), "noPr");
+}
+
+#[test]
+fn building_block_gallery_captures_gallery_and_category_without_reporting() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:sdt><w:sdtPr><w:docPartObj>
+            <w:docPartGallery w:val="Quick Parts"/>
+            <w:docPartCategory w:val="General"/>
+        </w:docPartObj></w:sdtPr>
+            <w:sdtContent><w:r><w:t>gallery</w:t></w:r></w:sdtContent></w:sdt></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let para = paragraph(&import, 0);
+    let sdt = find_inline_sdt(&para.inlines).expect("gallery sdt");
+    assert_eq!(
+        sdt.properties.control_kind,
+        Some(SdtControlKind::BuildingBlockGallery)
+    );
+    assert_eq!(sdt.properties.gallery.as_deref(), Some("Quick Parts"));
+    assert_eq!(sdt.properties.category.as_deref(), Some("General"));
+    assert!(!features(&import).contains(&"docPartObj"));
+}
+
+#[test]
+fn legacy_building_block_list_form_is_reported() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:sdt><w:sdtPr><w:docPartList/></w:sdtPr>
+            <w:sdtContent><w:r><w:t>gallery</w:t></w:r></w:sdtContent></w:sdt></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let para = paragraph(&import, 0);
+    let sdt = find_inline_sdt(&para.inlines).expect("gallery sdt");
+    assert_eq!(
+        sdt.properties.control_kind,
+        Some(SdtControlKind::BuildingBlockGallery)
+    );
+    assert!(features(&import).contains(&"docPartList"));
+}
+
+#[test]
+fn content_control_inside_a_text_box_round_trips() {
+    let xml = br#"<w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body>
+        <w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx>
+            <w:txbxContent>
+                <w:sdt><w:sdtPr><w:tag w:val="inBox"/></w:sdtPr>
+                    <w:sdtContent><w:p><w:r><w:t>Boxed</w:t></w:r></w:p></w:sdtContent>
+                </w:sdt>
+            </w:txbxContent>
+        </wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let para = paragraph(&import, 0);
+    let text_box = find_textbox(&para.inlines).expect("text box modeled");
+    let sdt = find_block_sdt(&text_box.blocks).expect("block sdt inside the text box");
+    assert_eq!(sdt.properties.tag.as_deref(), Some("inBox"));
+    assert_eq!(tb_block_text(&sdt.blocks), "Boxed");
+}
+
+fn zip_package(parts: &[(&str, &[u8])]) -> Vec<u8> {
+    use std::io::{Cursor, Write};
+    use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, ZipWriter};
+
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, bytes) in parts {
+        writer
+            .start_file(
+                *name,
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+            )
+            .unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+fn part_dispositions(import: &Import) -> Vec<(String, Option<String>)> {
+    import
+        .report
+        .entries
+        .iter()
+        .filter_map(|entry| {
+            entry
+                .part
+                .as_ref()
+                .map(|part| (part.part_name.clone(), part.content_type.clone()))
+        })
+        .collect()
+}
+
+const EXTRA_CUSTOM_XML: &[u8] =
+    br#"<root xmlns="urn:custom"><value>kept-only-by-retention</value></root>"#;
+
+fn package_with_extra_part() -> Vec<u8> {
+    let content_types: &[u8] = br#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>"#;
+    let rels: &[u8] = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
+    let document_rels: &[u8] = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#;
+    let styles: &[u8] = br#"<w:styles xmlns:w="urn:w"><w:style w:type="paragraph" w:styleId="Heading1"><w:rPr><w:b/></w:rPr></w:style></w:styles>"#;
+    let document: &[u8] = br#"<w:document xmlns:w="urn:w"><w:body><w:p><w:r><w:t>Body</w:t></w:r></w:p></w:body></w:document>"#;
+
+    zip_package(&[
+        ("[Content_Types].xml", content_types),
+        ("_rels/.rels", rels),
+        ("word/document.xml", document),
+        ("word/_rels/document.xml.rels", document_rels),
+        ("word/styles.xml", styles),
+        ("customXml/item1.xml", EXTRA_CUSTOM_XML),
+    ])
+}
+
+#[test]
+fn semantic_import_reports_each_unconsumed_admitted_part_once() {
+    let bytes = package_with_extra_part();
+    let mut package =
+        DocxPackage::open(&bytes, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    let import = import_package(&mut package, ImportConfig::default()).unwrap();
+
+    assert_eq!(
+        part_dispositions(&import),
+        vec![(
+            "customXml/item1.xml".to_owned(),
+            Some("application/xml".to_owned()),
+        )]
+    );
+
+    let entry = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.part.is_some())
+        .unwrap();
+    assert_eq!(entry.feature, "customXml/item1.xml");
+    assert_eq!(entry.occurrences, 1);
+    assert_eq!(entry.model_outcome(), ModelOutcome::Omitted);
+    assert_eq!(entry.retention_outcome(), RetentionOutcome::Preserved);
+
+    let retained = &import.retained_parts;
+    assert_eq!(retained.parts.len(), 1);
+    let part = &retained.parts[0];
+    assert_eq!(part.part_name, "customXml/item1.xml");
+    assert_eq!(part.content_type.as_deref(), Some("application/xml"));
+    assert_eq!(part.bytes, EXTRA_CUSTOM_XML);
+}
+
+#[test]
+fn a_custom_xml_store_is_reported_as_what_it_is() {
+    let content_types: &[u8] = br#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
+    let rels: &[u8] = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
+    let document: &[u8] = br#"<w:document xmlns:w="urn:w"><w:body><w:p><w:r><w:t>Body</w:t></w:r></w:p></w:body></w:document>"#;
+    let empty_bibliography: &[u8] = br#"<b:Sources xmlns:b="http://schemas.openxmlformats.org/officeDocument/2006/bibliography" xmlns="http://schemas.openxmlformats.org/officeDocument/2006/bibliography" SelectedStyle="\APASixthEditionOfficeOnline.xsl" StyleName="APA" Version="6"></b:Sources>"#;
+    let bibliography: &[u8] = br#"<b:Sources xmlns:b="http://schemas.openxmlformats.org/officeDocument/2006/bibliography"><b:Source><b:Tag>Doe20</b:Tag></b:Source></b:Sources>"#;
+    let identity: &[u8] = br#"<ds:datastoreItem ds:itemID="{00000000-0000-0000-0000-000000000001}" xmlns:ds="http://schemas.openxmlformats.org/officeDocument/2006/customXml"/>"#;
+    let content_type: &[u8] = br#"<ct:contentTypeSchema xmlns:ct="http://schemas.microsoft.com/office/2006/metadata/contentType"/>"#;
+    let forms: &[u8] = br#"<FormTemplates xmlns="http://schemas.microsoft.com/sharepoint/v3/contenttype/forms"><Display>DocumentLibraryForm</Display></FormTemplates>"#;
+    let properties: &[u8] = br#"<p:properties xmlns:p="http://schemas.microsoft.com/office/2006/metadata/properties"><documentManagement/></p:properties>"#;
+    let bytes = zip_package(&[
+        ("[Content_Types].xml", content_types),
+        ("_rels/.rels", rels),
+        ("word/document.xml", document),
+        ("customXml/item1.xml", empty_bibliography),
+        ("customXml/itemProps1.xml", identity),
+        ("customXML/item2.xml", bibliography),
+        ("customXml/item3.xml", content_type),
+        ("customXml/item4.xml", forms),
+        ("customXml/item5.xml", properties),
+        ("customXml/item6.xml", EXTRA_CUSTOM_XML),
+    ]);
+    let mut package =
+        DocxPackage::open(&bytes, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    let import = import_package(&mut package, ImportConfig::default()).unwrap();
+    let mut reported: Vec<(String, String)> = import
+        .report
+        .entries
+        .iter()
+        .filter_map(|entry| {
+            let part = entry.part.as_ref()?;
+            Some((part.part_name.to_ascii_lowercase(), entry.feature.clone()))
+        })
+        .collect();
+    reported.sort();
+    assert_eq!(
+        reported,
+        [
+            ("customxml/item1.xml", "docx.customXml.bibliography.empty"),
+            ("customxml/item2.xml", "docx.customXml.bibliography"),
+            (
+                "customxml/item3.xml",
+                "docx.customXml.sharepoint.contentType"
+            ),
+            ("customxml/item4.xml", "docx.customXml.sharepoint.forms"),
+            (
+                "customxml/item5.xml",
+                "docx.customXml.sharepoint.properties"
+            ),
+            ("customxml/item6.xml", "customXml/item6.xml"),
+            ("customxml/itemprops1.xml", "docx.customXml.storeIdentity"),
+        ]
+        .map(|(part, feature)| (part.to_owned(), feature.to_owned()))
+        .to_vec(),
+        "each store is named by what it holds, and an unknown one by its part"
+    );
+    assert_eq!(import.retained_parts.parts.len(), 7);
+    assert!(
+        import
+            .report
+            .entries
+            .iter()
+            .filter(|entry| entry.part.is_some())
+            .all(|entry| entry.retention_outcome() == RetentionOutcome::Preserved)
+    );
+}
+
+#[test]
+fn a_consumed_part_is_not_reported_as_a_dropped_whole_part() {
+    let bytes = package_with_extra_part();
+    let mut package =
+        DocxPackage::open(&bytes, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    let import = import_package(&mut package, ImportConfig::default()).unwrap();
+
+    let dropped: Vec<String> = part_dispositions(&import)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert!(!dropped.contains(&"word/styles.xml".to_owned()));
+    assert!(!dropped.contains(&"word/document.xml".to_owned()));
+    assert!(!dropped.contains(&"[Content_Types].xml".to_owned()));
+    assert!(!dropped.iter().any(|name| name.contains("_rels")));
+}
+
+#[test]
+fn retention_mode_preserves_unconsumed_parts_and_reports_them_preserved() {
+    let bytes = package_with_extra_part();
+    let mut package =
+        DocxPackage::open(&bytes, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    let config = ImportConfig {
+        mode: ImportMode::Retention,
+        ..ImportConfig::default()
+    };
+    let import = import_package(&mut package, config).unwrap();
+
+    let entry = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.part.is_some())
+        .unwrap();
+    assert_eq!(entry.feature, "customXml/item1.xml");
+    assert_eq!(entry.retention_outcome(), RetentionOutcome::Preserved);
+
+    let retained = import.retained_source.as_ref().unwrap();
+    assert_eq!(
+        retained.parts.get("customXml/item1.xml").map(Vec::as_slice),
+        Some(EXTRA_CUSTOM_XML),
+    );
+}
+
+#[test]
+fn omml_math_is_retained_opaquely_and_never_leaks_into_run_text() {
+    let xml = br#"<w:document xmlns:w="urn:w" xmlns:m="urn:m"><w:body>
+        <w:p>
+            <w:r><w:t>before</w:t></w:r>
+            <m:oMathPara><m:oMath><m:r><m:t>x&amp;y</m:t></m:r></m:oMath></m:oMathPara>
+            <w:r><w:t>after</w:t></w:r>
+        </w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let para = paragraph(&import, 0);
+
+    let run_text: String = para
+        .inlines
+        .iter()
+        .filter_map(|inline| match inline {
+            InlineNode::Run(run) => Some(run.text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(run_text, "beforeafter");
+
+    assert!(matches!(para.inlines[0], InlineNode::Run(_)));
+    assert!(matches!(para.inlines[2], InlineNode::Run(_)));
+    let InlineNode::Math(math) = &para.inlines[1] else {
+        panic!("expected a math node between the two runs");
+    };
+
+    assert_eq!(
+        para.inlines
+            .iter()
+            .filter(|inline| matches!(inline, InlineNode::Math(_)))
+            .count(),
+        1
+    );
+
+    assert_eq!(
+        math.omml,
+        "<m:oMathPara><m:oMath><m:r><m:t>x&amp;y</m:t></m:r></m:oMath></m:oMathPara>"
+    );
+    assert_eq!(math.text, "x&y");
+    assert_eq!(
+        math.expression,
+        Some(MathExpression::Text {
+            value: "x&y".to_owned()
+        })
+    );
+}
+
+#[test]
+fn common_omml_constructs_receive_a_typed_projection() {
+    let xml = br#"<w:document xmlns:w="urn:w" xmlns:m="urn:m"><w:body><w:p>
+        <m:oMath>
+          <m:f><m:num><m:r><m:t>a</m:t></m:r></m:num><m:den><m:r><m:t>b</m:t></m:r></m:den></m:f>
+          <m:sSubSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSubSup>
+          <m:rad><m:deg><m:r><m:t>3</m:t></m:r></m:deg><m:e><m:r><m:t>y</m:t></m:r></m:e></m:rad>
+          <m:d><m:dPr><m:begChr m:val="["/><m:endChr m:val="]"/></m:dPr><m:e><m:r><m:t>z</m:t></m:r></m:e></m:d>
+        </m:oMath>
+    </w:p></w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Math(math) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected typed math");
+    };
+    let Some(MathExpression::Row { children }) = &math.expression else {
+        panic!("expected a common-construct row projection");
+    };
+    assert_eq!(children.len(), 4);
+    assert!(matches!(children[0], MathExpression::Fraction { .. }));
+    assert!(matches!(children[1], MathExpression::Script { .. }));
+    assert!(matches!(children[2], MathExpression::Radical { .. }));
+    assert!(matches!(
+        &children[3],
+        MathExpression::Delimiter { open, close, .. } if open == "[" && close == "]"
+    ));
+}
+
+#[test]
+fn unsupported_omml_keeps_raw_markup_without_a_projection() {
+    let xml = br#"<w:document xmlns:w="urn:w" xmlns:m="urn:m"><w:body><w:p>
+        <m:oMath><m:phant><m:e><m:r><m:t>x</m:t></m:r></m:e></m:phant></m:oMath>
+    </w:p></w:body></w:document>"#;
+    let import = import(xml);
+    let InlineNode::Math(math) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected retained math");
+    };
+    assert!(math.expression.is_none());
+    assert!(math.omml.contains("<m:phant>"));
+    assert_eq!(math.text, "x");
+}
+
+#[test]
+fn symbol_run_is_mapped_to_a_symbol_node() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:t>a</w:t></w:r>
+            <w:r><w:rPr><w:sz w:val="32"/><w:color w:val="1F4E79"/></w:rPr>
+                <w:sym w:font="Wingdings" w:char="F0FC"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let paragraph = paragraph(&import, 0);
+    let Some(InlineNode::Symbol(symbol)) = paragraph
+        .inlines
+        .iter()
+        .find(|inline| matches!(inline, InlineNode::Symbol(_)))
+    else {
+        panic!("expected a symbol node");
+    };
+    let Symbol {
+        font,
+        char,
+        properties,
+        ..
+    } = symbol.as_ref();
+    assert_eq!(font, "Wingdings");
+    assert_eq!(*char, 0xF0FC);
+    assert_eq!(properties.size_half_points, Some(32));
+    assert_eq!(
+        properties.color,
+        Some(Color::Rgb(RgbColor {
+            r: 31,
+            g: 78,
+            b: 121
+        }))
+    );
+    assert!(
+        !features(&import).contains(&"sym"),
+        "a well-formed symbol is mapped, not reported"
+    );
+}
+
+#[test]
+fn symbol_without_a_font_is_reported_not_mapped() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:r><w:sym w:char="F0FC"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let paragraph = paragraph(&import, 0);
+    assert!(
+        !paragraph
+            .inlines
+            .iter()
+            .any(|inline| matches!(inline, InlineNode::Symbol(_))),
+        "a font-less symbol is not modeled"
+    );
+    assert!(
+        features(&import).contains(&"sym"),
+        "the unmodeled symbol is reported"
+    );
+}
+
+#[test]
+fn hyphen_glyphs_and_positional_tab_are_mapped_not_reported() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body><w:p><w:r><w:noBreakHyphen/><w:softHyphen/><w:ptab w:alignment="right" w:relativeTo="margin" w:leader="underscore"/></w:r></w:p></w:body></w:document>"#;
+    let import = import(xml);
+    let inlines = &paragraph(&import, 0).inlines;
+    assert!(matches!(inlines[0], InlineNode::NoBreakHyphen(_)));
+    assert!(matches!(inlines[1], InlineNode::SoftHyphen(_)));
+    let InlineNode::PositionalTab(tab) = &inlines[2] else {
+        panic!("expected a positional tab");
+    };
+    assert_eq!(tab.alignment, PositionalTabAlignment::Right);
+    assert_eq!(tab.relative_to, PositionalTabRelativeTo::Margin);
+    assert_eq!(tab.leader, PositionalTabLeader::Underscore);
+    for name in ["noBreakHyphen", "softHyphen", "ptab"] {
+        assert!(
+            !features(&import).contains(&name),
+            "{name} must not be reported as dropped"
+        );
+    }
+}
+
+const PLAIN_BODY: &[u8] = br#"<w:document xmlns:w="urn:w"><w:body><w:p/></w:body></w:document>"#;
+
+fn import_with_theme(document: &[u8], theme: &[u8]) -> Import {
+    import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        Some(theme),
+        None,
+        None,
+        None,
+        &[],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap()
+}
+
+fn import_with_comment_parts(
+    document: &[u8],
+    comments: &[u8],
+    extended: Option<&[u8]>,
+    ids: Option<&[u8]>,
+    people: Option<&[u8]>,
+) -> Import {
+    let comments = crate::docs::import::PartSources {
+        xml: comments.to_vec(),
+        comments_extended: extended.map(<[u8]>::to_vec),
+        comments_ids: ids.map(<[u8]>::to_vec),
+        people: people.map(<[u8]>::to_vec),
+        ..Default::default()
+    };
+    import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[],
+        &[],
+        Some(&comments),
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap()
+}
+
+fn occurrences(import: &Import, feature: &str) -> u32 {
+    import
+        .report
+        .entries
+        .iter()
+        .filter(|entry| entry.feature == feature)
+        .map(|entry| entry.occurrences)
+        .sum()
+}
+
+#[test]
+fn theme_children_the_writer_regenerates_away_are_each_reported_once() {
+    let theme = br#"<a:theme xmlns:a="urn:a" name="Custom Theme">
+        <a:themeElements>
+            <a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1></a:clrScheme>
+            <a:fontScheme name="Custom Fonts">
+                <a:majorFont><a:latin typeface="Calibri Light"/></a:majorFont>
+                <a:minorFont><a:latin typeface="Calibri"/></a:minorFont>
+            </a:fontScheme>
+            <a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill/></a:fillStyleLst></a:fmtScheme>
+        </a:themeElements>
+        <a:objectDefaults><a:spDef><a:spPr/></a:spDef><a:lnDef><a:lnPr/></a:lnDef></a:objectDefaults>
+        <a:extraClrSchemeLst><a:extraClrScheme><a:clrScheme name="Bogus"/></a:extraClrScheme></a:extraClrSchemeLst>
+        <a:custClrLst><a:custClr name="Brand"><a:srgbClr val="FF0000"/></a:custClr></a:custClrLst>
+        <a:extLst><a:ext uri="{7E4A0A50}"><a:themeFamily name="x"/></a:ext></a:extLst>
+    </a:theme>"#;
+    let import = import_with_theme(PLAIN_BODY, theme);
+
+    for feature in [
+        "objectDefaults",
+        "extraClrSchemeLst",
+        "custClrLst",
+        "extLst",
+        "theme/@name",
+        "fontScheme/@name",
+    ] {
+        assert_eq!(
+            occurrences(&import, feature),
+            1,
+            "{feature} is dropped on save and must be reported exactly once; \
+             report: {:?}",
+            features(&import)
+        );
+    }
+
+    for descendant in [
+        "spDef",
+        "spPr",
+        "lnDef",
+        "lnPr",
+        "extraClrScheme",
+        "custClr",
+        "ext",
+        "themeFamily",
+    ] {
+        assert!(
+            !features(&import).contains(&descendant),
+            "{descendant} sits inside an already-reported subtree"
+        );
+    }
+
+    let definitions = import.document.definitions();
+    assert_eq!(
+        definitions.color_scheme.as_ref().unwrap().name,
+        "Office",
+        "the skipped extra scheme must not leak into the modeled one"
+    );
+    assert_eq!(
+        definitions
+            .font_scheme
+            .as_ref()
+            .unwrap()
+            .major
+            .latin
+            .typeface,
+        "Calibri Light"
+    );
+}
+
+#[test]
+fn a_fully_mapped_theme_reports_nothing() {
+    let theme = br#"<a:theme xmlns:a="urn:a">
+        <a:themeElements>
+            <a:clrScheme name="Office">
+                <a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>
+                <a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+            </a:clrScheme>
+            <a:fontScheme>
+                <a:majorFont>
+                    <a:latin typeface="Calibri Light" panose="020F0302" pitchFamily="34" charset="0"/>
+                    <a:ea typeface=""/><a:cs typeface=""/>
+                    <a:font script="Hang" typeface="Malgun Gothic"/>
+                </a:majorFont>
+                <a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
+            </a:fontScheme>
+            <a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill/></a:fillStyleLst></a:fmtScheme>
+        </a:themeElements>
+    </a:theme>"#;
+    let import = import_with_theme(PLAIN_BODY, theme);
+    assert!(
+        features(&import).is_empty(),
+        "a mapped-or-retained theme must raise no finding, got {:?}",
+        features(&import)
+    );
+    assert!(
+        import
+            .document
+            .definitions()
+            .format_scheme_xml
+            .as_deref()
+            .unwrap()
+            .contains("fillStyleLst"),
+        "the format scheme is retained, which is why it is not reported"
+    );
+}
+
+#[test]
+fn theme_colour_values_the_model_cannot_carry_are_reported() {
+    let theme = br#"<a:theme xmlns:a="urn:a"><a:themeElements>
+        <a:clrScheme name="Office">
+            <a:dk1><a:prstClr val="black"/></a:dk1>
+            <a:lt1><a:srgbClr val="FFFFFF"><a:alpha val="50000"/></a:srgbClr></a:lt1>
+        </a:clrScheme>
+    </a:themeElements></a:theme>"#;
+    let import = import_with_theme(PLAIN_BODY, theme);
+    assert_eq!(occurrences(&import, "prstClr"), 1);
+    assert_eq!(occurrences(&import, "alpha"), 1);
+    assert!(!features(&import).contains(&"srgbClr"));
+    assert!(!features(&import).contains(&"clrScheme"));
+}
+
+#[test]
+fn an_unmodeled_child_of_the_font_scheme_is_reported() {
+    let theme = br#"<a:theme xmlns:a="urn:a"><a:themeElements>
+        <a:fontScheme>
+            <a:majorFont>
+                <a:latin typeface="Calibri Light"/>
+                <a:font script="" typeface="Nowhere"/>
+            </a:majorFont>
+            <a:minorFont><a:latin typeface="Calibri"/></a:minorFont>
+            <a:extLst><a:ext uri="{7E4A0A50}"/></a:extLst>
+        </a:fontScheme>
+    </a:themeElements></a:theme>"#;
+    let import = import_with_theme(PLAIN_BODY, theme);
+    assert_eq!(occurrences(&import, "extLst"), 1);
+    assert!(
+        !features(&import).contains(&"ext"),
+        "the skipped subtree is one finding, not one per descendant"
+    );
+    assert_eq!(
+        occurrences(&import, "font"),
+        1,
+        "the unusable script override is dropped and reported"
+    );
+    let scheme = import.document.definitions().font_scheme.clone().unwrap();
+    assert_eq!(scheme.major.latin.typeface, "Calibri Light");
+    assert!(scheme.major.script_overrides.is_empty());
+    for mapped in ["fontScheme", "majorFont", "minorFont", "latin"] {
+        assert!(!features(&import).contains(&mapped));
+    }
+}
+
+#[test]
+fn comment_companion_entries_that_cannot_be_joined_are_reported() {
+    let comments = br#"<w:comments xmlns:w="urn:w" xmlns:w14="urn:w14">
+        <w:comment w:id="1" w:author="Ada"><w:p w14:paraId="0A0A0A0A"><w:r><w:t>note</w:t></w:r></w:p></w:comment>
+    </w:comments>"#;
+    let extended = br#"<w15:commentsEx xmlns:w15="urn:w15">
+        <w15:commentEx w15:paraId="0A0A0A0A" w15:done="1"/>
+        <w15:commentEx w15:done="1"/>
+        <w15:somethingElse/>
+    </w15:commentsEx>"#;
+    let ids = br#"<w16cid:commentsIds xmlns:w16cid="urn:w16cid">
+        <w16cid:commentId w16cid:paraId="0A0A0A0A" w16cid:durableId="11111111"/>
+        <w16cid:commentId w16cid:paraId="0B0B0B0B"/>
+    </w16cid:commentsIds>"#;
+    let people = br#"<w15:people xmlns:w15="urn:w15">
+        <w15:person w15:author="Ada"><w15:presenceInfo w15:providerId="AD" w15:userId="ada@example.com"/></w15:person>
+        <w15:person/>
+        <w15:person><w15:presenceInfo w15:providerId="AD" w15:userId="nobody@example.com"></w15:presenceInfo></w15:person>
+        <w15:presenceInfo w15:providerId="AD" w15:userId="orphan@example.com"/>
+        <w15:extLst/>
+    </w15:people>"#;
+    let import = import_with_comment_parts(
+        PLAIN_BODY,
+        comments,
+        Some(extended),
+        Some(ids),
+        Some(people),
+    );
+
+    assert_eq!(
+        occurrences(&import, "commentEx"),
+        1,
+        "the paraId-less commentEx is dropped and reported"
+    );
+    assert_eq!(occurrences(&import, "somethingElse"), 1);
+    assert_eq!(
+        occurrences(&import, "commentId"),
+        1,
+        "the durableId-less commentId is dropped and reported"
+    );
+    assert_eq!(
+        occurrences(&import, "person"),
+        2,
+        "both author-less people are dropped and reported (the empty-element \
+         form and the one with a child)"
+    );
+    assert_eq!(
+        occurrences(&import, "presenceInfo"),
+        2,
+        "both orphaned presence records are reported (the one under the dropped \
+         person and the stray one), never silently discarded"
+    );
+    assert_eq!(occurrences(&import, "extLst"), 1);
+
+    let comment = import
+        .document
+        .definitions()
+        .comments
+        .iter()
+        .next()
+        .unwrap()
+        .1;
+    assert!(comment.done);
+    assert_eq!(comment.durable_id.as_deref(), Some("11111111"));
+    assert_eq!(comment.person.as_deref(), Some("Ada"));
+    for mapped in ["commentsEx", "commentsIds", "people"] {
+        assert!(
+            !features(&import).contains(&mapped),
+            "{mapped} is mapped (or a pure part root) and must not be reported"
+        );
+    }
+}
+
+#[test]
+fn an_unmodeled_child_of_the_style_part_is_reported() {
+    let styles = br#"<w:styles xmlns:w="urn:w">
+        <w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+        <w:stylesFromOtherProducer><w:inner w:val="1"/></w:stylesFromOtherProducer>
+    </w:styles>"#;
+    let import = import_with_styles(PLAIN_BODY, styles);
+    assert_eq!(occurrences(&import, "stylesFromOtherProducer"), 1);
+    assert!(
+        !features(&import).contains(&"inner"),
+        "the skipped subtree is one finding, not one per descendant"
+    );
+    assert_eq!(import.document.definitions().styles.len(), 1);
+    for mapped in ["styles", "style", "name"] {
+        assert!(!features(&import).contains(&mapped));
+    }
+}
+
+#[test]
+fn a_picture_bullet_is_reported_rather_than_silently_dropped() {
+    let numbering = br#"<w:numbering xmlns:w="urn:w" xmlns:r="urn:r" xmlns:v="urn:v">
+        <w:numPicBullet w:numPicBulletId="0">
+            <w:pict><v:shape id="_x0000_i1025" style="width:9pt;height:9pt"><v:imagedata r:id="rId1"/></v:shape></w:pict>
+        </w:numPicBullet>
+        <w:abstractNum w:abstractNumId="0">
+            <w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/><w:lvlText w:val="&#9679;"/></w:lvl>
+        </w:abstractNum>
+        <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+    </w:numbering>"#;
+    let import = import_with_numbering(PLAIN_BODY, numbering);
+    assert_eq!(
+        occurrences(&import, "numPicBullet"),
+        1,
+        "the picture bullet is dropped and must be reported once; report: {:?}",
+        features(&import)
+    );
+    for descendant in ["pict", "shape", "imagedata"] {
+        assert!(
+            !features(&import).contains(&descendant),
+            "{descendant} sits inside the already-reported picture bullet"
+        );
+    }
+    assert_eq!(import.document.definitions().numbering.len(), 1);
+    for mapped in ["abstractNum", "lvl", "numFmt", "lvlText", "num"] {
+        assert!(
+            !features(&import).contains(&mapped),
+            "{mapped} is mapped and must not be reported"
+        );
+    }
+}
+
+#[test]
+fn revision_save_ids_are_one_class_entry_not_one_per_attribute() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w">
+        <w:body>
+            <w:p w:rsidR="00A" w:rsidRDefault="00B" w:rsidRPr="00C" w:rsidP="00D" w:rsidDel="00E">
+                <w:r w:rsidR="00F" w:rsidRPr="010" w:rsidDel="011"><w:t>x</w:t></w:r>
+            </w:p>
+            <w:tbl><w:tr w:rsidR="012" w:rsidTr="013" w:rsidRPr="014">
+                <w:tc><w:p w:rsidR="015"><w:r><w:t>y</w:t></w:r></w:p></w:tc>
+            </w:tr></w:tbl>
+            <w:sectPr w:rsidR="016" w:rsidSect="017" w:rsidRPr="018"/>
+        </w:body>
+    </w:document>"#;
+    let settings = br#"<?xml version="1.0"?><w:settings xmlns:w="urn:w">
+        <w:rsids><w:rsidRoot w:val="00A"/><w:rsid w:val="00B"/><w:rsid w:val="00C"/></w:rsids>
+    </w:settings>"#;
+    let import = import_with_settings(document, settings);
+
+    let rsid_entries: Vec<&str> = import
+        .report
+        .entries
+        .iter()
+        .map(|entry| entry.feature.as_str())
+        .filter(|feature| feature.to_lowercase().contains("rsid"))
+        .collect();
+    assert_eq!(
+        rsid_entries,
+        vec![crate::docs::import::RSID_CLASS_FEATURE],
+        "the whole class is one entry; full report: {:?}",
+        features(&import)
+    );
+    let entry = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.feature == crate::docs::import::RSID_CLASS_FEATURE)
+        .expect("the class is reported");
+    assert!(
+        entry.occurrences >= 15,
+        "every member is counted, not just the first: {}",
+        entry.occurrences
+    );
+    assert_eq!(entry.model_outcome(), ModelOutcome::Omitted);
+    assert_eq!(
+        entry.retention_outcome(),
+        RetentionOutcome::NotRetained,
+        "a semantic save really does drop them, and the report says so"
+    );
+}
+
+#[test]
+fn markup_compatibility_ignorable_is_not_dispositioned() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:mc="urn:mc" mc:Ignorable="w14 w15">
+        <w:body><w:p><w:r><w:t>x</w:t></w:r></w:p></w:body>
+    </w:document>"#;
+    let import = import(document);
+    assert!(
+        import.report.is_empty(),
+        "mc:Ignorable is plumbing, not a disposition: {:?}",
+        features(&import)
+    );
+}
+
+#[test]
+fn a_body_paragraph_durable_identity_is_reported_as_a_located_attribute_loss() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:w14="urn:w14">
+        <w:body>
+            <w:p w14:paraId="0A0A0A0A" w14:textId="0B0B0B0B"><w:r><w:t>x</w:t></w:r></w:p>
+            <w:tbl><w:tr w14:paraId="0C0C0C0C">
+                <w:tc><w:p><w:r><w:t>y</w:t></w:r></w:p></w:tc>
+            </w:tr></w:tbl>
+        </w:body>
+    </w:document>"#;
+    let import = import(document);
+    for (feature, element, attribute) in [
+        ("p/@paraId", "p", "paraId"),
+        ("p/@textId", "p", "textId"),
+        ("tr/@paraId", "tr", "paraId"),
+    ] {
+        let entry = import
+            .report
+            .entries
+            .iter()
+            .find(|entry| entry.feature == feature)
+            .unwrap_or_else(|| panic!("{feature} is reported; got {:?}", features(&import)));
+        assert_eq!(entry.location.element.as_deref(), Some(element));
+        assert_eq!(entry.location.attribute.as_deref(), Some(attribute));
+        assert_eq!(
+            entry.model_outcome(),
+            ModelOutcome::Degraded,
+            "{feature}: the element is modeled, the attribute is not"
+        );
+        assert_eq!(entry.retention_outcome(), RetentionOutcome::NotRetained);
+    }
+}
+
+#[test]
+fn a_comment_paragraph_identity_is_not_reported_as_lost() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:commentRangeStart w:id="0"/><w:r><w:t>x</w:t></w:r><w:commentRangeEnd w:id="0"/>
+        <w:r><w:commentReference w:id="0"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let comments = br#"<?xml version="1.0"?><w:comments xmlns:w="urn:w" xmlns:w14="urn:w14">
+        <w:comment w:id="0" w:author="Ada"><w:p w14:paraId="00000001"><w:r><w:t>note</w:t></w:r></w:p></w:comment>
+    </w:comments>"#;
+    let import = import_with_comments(document, comments);
+    let reported = features(&import);
+    assert!(
+        !reported.contains(&"p/@paraId"),
+        "the anchor paragraph's identity is modeled and re-emitted: {reported:?}"
+    );
+}
+
+#[test]
+fn a_retention_mode_equation_the_model_carries_is_not_lost_by_a_regenerating_save() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>
+        <w:p><m:oMath><m:phant><m:e><m:r><m:t>x</m:t></m:r></m:e></m:phant></m:oMath></w:p>
+        <w:tbl><w:tblPr><w:tblStyle w:val="Grid"/></w:tblPr>
+            <w:tr><w:tc><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr>
+        </w:tbl>
+    </w:body></w:document>"#;
+    let import = import_main_document_xml(
+        document,
+        ImportConfig {
+            mode: ImportMode::Retention,
+            ..ImportConfig::default()
+        },
+    )
+    .unwrap();
+    let equation = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.feature == "oMath")
+        .expect("the unprojected equation is reported");
+    let record = import
+        .ledger
+        .get(
+            equation
+                .ledger_id
+                .expect("a preserved finding cites a record"),
+        )
+        .expect("the cited record exists");
+    assert_eq!(
+        record.kind,
+        crate::docs::import::PreservationKind::ModelSubtree,
+        "the model carries the OMML through every save, so that is the record"
+    );
+    let lost: Vec<&str> = import
+        .report
+        .held_only_by_source_snapshot(&import.ledger)
+        .map(|entry| entry.feature.as_str())
+        .collect();
+    assert!(
+        !lost.contains(&"oMath"),
+        "an equation the model carries is not lost by a regenerating save: {lost:?}"
+    );
+    assert!(
+        lost.contains(&"tblStyle"),
+        "a construct only the snapshot holds IS lost by one: {lost:?}"
+    );
+}
+
+#[test]
+fn an_unprojected_equation_is_omitted_but_preserved_against_a_ledger_record() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>
+        <w:p><m:oMath><m:phant><m:e><m:r><m:t>x</m:t></m:r></m:e></m:phant></m:oMath></w:p>
+    </w:body></w:document>"#;
+    let import = import(document);
+    let entry = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.feature == "oMath")
+        .unwrap_or_else(|| {
+            panic!(
+                "the unprojected equation is reported: {:?}",
+                features(&import)
+            )
+        });
+    assert_eq!(entry.model_outcome(), ModelOutcome::Omitted);
+    assert_eq!(
+        entry.retention_outcome(),
+        RetentionOutcome::Preserved,
+        "the raw OMML is kept in the model and written back out"
+    );
+    let record = import
+        .ledger
+        .get(entry.ledger_id.expect("a preserved finding cites a record"))
+        .expect("the cited record exists");
+    assert_eq!(
+        record.kind,
+        crate::docs::import::PreservationKind::ModelSubtree
+    );
+    assert_eq!(record.covers.as_deref(), Some("oMath"));
+    assert!(
+        record.retained_bytes > 0,
+        "a record that retains nothing is not preservation"
+    );
+
+    let projected = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>
+        <w:p><m:oMath><m:f><m:num><m:r><m:t>1</m:t></m:r></m:num><m:den><m:r><m:t>2</m:t></m:r></m:den></m:f></m:oMath></w:p>
+    </w:body></w:document>"#;
+    let projected = import_main_document_xml(projected, ImportConfig::default()).unwrap();
+    assert!(
+        !features(&projected).contains(&"oMath"),
+        "a projected equation is not a finding: {:?}",
+        features(&projected)
+    );
+}
+
+#[test]
+fn an_unusable_comment_companion_entry_is_rejected_not_merely_dropped() {
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:commentRangeStart w:id="1"/><w:r><w:t>x</w:t></w:r><w:commentRangeEnd w:id="1"/>
+        <w:r><w:commentReference w:id="1"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let comments = br#"<?xml version="1.0"?><w:comments xmlns:w="urn:w" xmlns:w14="urn:w14">
+        <w:comment w:id="1" w:author="Ada"><w:p w14:paraId="0A0A0A0A"><w:r><w:t>note</w:t></w:r></w:p></w:comment>
+    </w:comments>"#;
+    let extended = br#"<?xml version="1.0"?><w15:commentsEx xmlns:w15="urn:w15">
+        <w15:commentEx w15:done="1"/>
+        <w15:unknownThing/>
+    </w15:commentsEx>"#;
+    let mut sources = part_sources(comments);
+    sources.comments_extended = Some(extended.to_vec());
+    let import = import_with_sources(
+        document,
+        None,
+        None,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        None,
+        None,
+        None,
+        &[],
+        &[],
+        Some(&sources),
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap();
+
+    let rejected = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.feature == "commentEx")
+        .unwrap_or_else(|| panic!("the keyless entry is reported: {:?}", features(&import)));
+    assert_eq!(
+        rejected.retention_outcome(),
+        RetentionOutcome::Rejected,
+        "structurally unusable, so refused rather than declined"
+    );
+    let dropped = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.feature == "unknownThing")
+        .unwrap_or_else(|| panic!("the unknown element is reported: {:?}", features(&import)));
+    assert_eq!(
+        dropped.retention_outcome(),
+        RetentionOutcome::NotRetained,
+        "merely unmodeled, in the SAME import and the same mode"
+    );
+}
+
+#[test]
+fn retention_mode_preserved_findings_cite_the_source_snapshot_record() {
+    let xml = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body>
+        <w:tbl><w:tblPr><w:tblStyle w:val="Grid"/></w:tblPr>
+            <w:tr><w:tc><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr>
+        </w:tbl>
+    </w:body></w:document>"#;
+    let config = ImportConfig {
+        mode: ImportMode::Retention,
+        ..ImportConfig::default()
+    };
+    let import = import_main_document_xml(xml, config).unwrap();
+    let snapshot = import
+        .ledger
+        .source_snapshot()
+        .expect("Retention mode retains a source snapshot");
+    assert_eq!(
+        import.ledger.get(snapshot).map(|record| record.kind),
+        Some(crate::docs::import::PreservationKind::SourceSnapshot)
+    );
+    assert_eq!(
+        import
+            .ledger
+            .get(snapshot)
+            .map(|record| record.retained_bytes),
+        Some(xml.len()),
+        "the record accounts for the bytes actually retained"
+    );
+    assert!(!import.report.is_empty());
+    for entry in &import.report.entries {
+        assert_eq!(
+            entry.retention_outcome(),
+            RetentionOutcome::Preserved,
+            "{} under a total byte floor",
+            entry.feature
+        );
+        assert_eq!(
+            entry.ledger_id,
+            Some(snapshot),
+            "{} must cite the record that licenses its claim",
+            entry.feature
+        );
+    }
+}
+
+#[test]
+fn the_source_snapshot_record_accounts_for_the_whole_package_exactly_once() {
+    let bytes = package_with_extra_part();
+    let mut package =
+        DocxPackage::open(&bytes, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    let import = import_package(
+        &mut package,
+        ImportConfig {
+            mode: ImportMode::Retention,
+            ..ImportConfig::default()
+        },
+    )
+    .unwrap();
+    let retained = import.retained_source.as_ref().expect("a byte floor");
+    let expected: usize = retained.parts.values().map(Vec::len).sum();
+    let snapshot = import
+        .ledger
+        .source_snapshot()
+        .expect("Retention mode retains a source snapshot");
+    assert_eq!(
+        import
+            .ledger
+            .get(snapshot)
+            .map(|record| record.retained_bytes),
+        Some(expected),
+        "the record must equal the retained parts' total, not that plus the main \
+         document a second time"
+    );
+    assert!(expected > 0);
+}
+
+#[test]
+fn a_semantically_preserved_part_cites_its_own_ledger_record() {
+    let bytes = package_with_extra_part();
+    let mut package =
+        DocxPackage::open(&bytes, crate::docs::ooxml::PackageLimits::default()).unwrap();
+    let import = import_package(&mut package, ImportConfig::default()).unwrap();
+    assert!(
+        import.ledger.source_snapshot().is_none(),
+        "Semantic mode retains no snapshot, so a claim cannot lean on one"
+    );
+    let entry = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.feature == "customXml/item1.xml")
+        .expect("the unconsumed part is dispositioned");
+    let record = import
+        .ledger
+        .get(entry.ledger_id.expect("a preserved part cites a record"))
+        .expect("the cited record exists");
+    assert_eq!(
+        record.kind,
+        crate::docs::import::PreservationKind::OpaquePart
+    );
+    assert_eq!(record.covers.as_deref(), Some("customXml/item1.xml"));
+    assert_eq!(record.retained_bytes, EXTRA_CUSTOM_XML.len());
+}
+
+#[test]
+fn a_full_geometry_definition_imports_whole() {
+    use crate::docs::model::v1::{
+        AdjustHandle, GeometryPoint, GeometryRect, GeometryValue, GroupChild, ShapeAdjustment,
+        ShapePathCommand,
+    };
+
+    let import = import_standalone_drawingml_shape(concat!(
+        r#"<a:custGeom><a:avLst><a:gd name="adj" fmla="val 16667"/></a:avLst>"#,
+        r#"<a:gdLst><a:gd name="a" fmla="pin 0 adj 50000"/><a:gd name="x1" fmla="*/ ss a 100000"/>"#,
+        r#"<a:gd name="x2" fmla="+- r 0 x1"/><a:gd name="y2" fmla="+- b 0 x1"/></a:gdLst>"#,
+        r#"<a:ahLst><a:ahXY gdRefX="adj" minX="0" maxX="50000"><a:pos x="x1" y="t"/></a:ahXY></a:ahLst>"#,
+        r#"<a:cxnLst><a:cxn ang="3cd4"><a:pos x="hc" y="t"/></a:cxn></a:cxnLst>"#,
+        r#"<a:rect l="x1" t="x1" r="x2" b="y2"/>"#,
+        r#"<a:pathLst><a:path><a:moveTo><a:pt x="l" y="x1"/></a:moveTo>"#,
+        r#"<a:arcTo wR="x1" hR="x1" stAng="cd2" swAng="cd4"/><a:lnTo><a:pt x="x2" y="t"/></a:lnTo>"#,
+        r#"<a:close/></a:path></a:pathLst></a:custGeom>"#,
+    ));
+    let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a standalone shape group");
+    };
+    let GroupChild::Shape(shape) = &group.children[0] else {
+        panic!("expected the group child to be a shape");
+    };
+    let guide = |name: &str| GeometryValue::Guide(name.to_owned());
+    assert_eq!(
+        shape.adjustments,
+        vec![ShapeAdjustment {
+            name: "adj".to_owned(),
+            formula: "val 16667".to_owned()
+        }],
+        "the geometry's avLst is the shape's adjustments, one list either way"
+    );
+    let geometry = shape
+        .path
+        .as_ref()
+        .expect("the whole definition is modelled");
+    assert_eq!(geometry.guides.len(), 4);
+    assert_eq!(
+        geometry.handles,
+        vec![AdjustHandle::Xy {
+            guide_x: Some("adj".to_owned()),
+            min_x: Some(GeometryValue::Literal(0)),
+            max_x: Some(GeometryValue::Literal(50_000)),
+            guide_y: None,
+            min_y: None,
+            max_y: None,
+            position: GeometryPoint {
+                x: guide("x1"),
+                y: guide("t"),
+            },
+        }]
+    );
+    assert_eq!(geometry.connections.len(), 1);
+    assert_eq!(geometry.connections[0].angle, guide("3cd4"));
+    assert_eq!(
+        geometry.text_rect,
+        Some(GeometryRect {
+            left: guide("x1"),
+            top: guide("x1"),
+            right: guide("x2"),
+            bottom: guide("y2"),
+        })
+    );
+    assert_eq!(
+        geometry.paths[0].commands[1],
+        ShapePathCommand::ArcTo {
+            width_radius: guide("x1"),
+            height_radius: guide("x1"),
+            start_angle: guide("cd2"),
+            swing_angle: guide("cd4"),
+        }
+    );
+    assert!(
+        !features(&import).contains(&"custGeom"),
+        "a modelled geometry is not a loss"
+    );
+}
+
+#[test]
+fn several_paths_keep_their_own_fill_and_stroke() {
+    use crate::docs::model::v1::{GroupChild, PathFill};
+
+    let import = import_standalone_drawingml_shape(concat!(
+        r#"<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:pathLst>"#,
+        r#"<a:path w="10" h="10" stroke="0" extrusionOk="0"><a:moveTo><a:pt x="0" y="0"/></a:moveTo>"#,
+        r#"<a:lnTo><a:pt x="10" y="0"/></a:lnTo><a:lnTo><a:pt x="10" y="10"/></a:lnTo><a:close/></a:path>"#,
+        r#"<a:path w="10" h="10" fill="darkenLess"><a:moveTo><a:pt x="0" y="0"/></a:moveTo>"#,
+        r#"<a:lnTo><a:pt x="0" y="10"/></a:lnTo><a:lnTo><a:pt x="10" y="10"/></a:lnTo><a:close/></a:path>"#,
+        r#"<a:path fill="none"><a:moveTo><a:pt x="0" y="0"/></a:moveTo>"#,
+        r#"<a:lnTo><a:pt x="r" y="b"/></a:lnTo></a:path>"#,
+        r#"</a:pathLst></a:custGeom>"#,
+    ));
+    let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a standalone shape group");
+    };
+    let GroupChild::Shape(shape) = &group.children[0] else {
+        panic!("expected the group child to be a shape");
+    };
+    let paths = &shape.path.as_ref().expect("three paths").paths;
+    let painted: Vec<_> = paths
+        .iter()
+        .map(|path| (path.fill, path.stroke, path.extrusion_ok))
+        .collect();
+    assert_eq!(
+        painted,
+        vec![
+            (PathFill::Norm, false, false),
+            (PathFill::DarkenLess, true, true),
+            (PathFill::None, true, true),
+        ]
+    );
+}
+
+#[test]
+fn an_undrawable_geometry_is_refused_and_reported() {
+    use crate::docs::model::v1::GroupChild;
+
+    for (what, geometry) in [
+        (
+            "an undefined guide name",
+            r#"<a:pathLst><a:path><a:moveTo><a:pt x="nowhere" y="t"/></a:moveTo><a:lnTo><a:pt x="r" y="b"/></a:lnTo></a:path></a:pathLst>"#,
+        ),
+        (
+            "a formula outside the language",
+            r#"<a:gdLst><a:gd name="g" fmla="frob 1 2"/></a:gdLst><a:pathLst><a:path><a:moveTo><a:pt x="g" y="t"/></a:moveTo><a:lnTo><a:pt x="r" y="b"/></a:lnTo></a:path></a:pathLst>"#,
+        ),
+        (
+            "an arc missing its swing",
+            r#"<a:pathLst><a:path><a:moveTo><a:pt x="l" y="t"/></a:moveTo><a:arcTo wR="wd2" hR="hd2" stAng="0"/></a:path></a:pathLst>"#,
+        ),
+        (
+            "an extension list",
+            r#"<a:pathLst><a:path><a:moveTo><a:pt x="l" y="t"/></a:moveTo><a:lnTo><a:pt x="r" y="b"/></a:lnTo></a:path></a:pathLst><a:extLst/>"#,
+        ),
+        (
+            "a handle with no position",
+            r#"<a:ahLst><a:ahXY gdRefX="adj"/></a:ahLst><a:pathLst><a:path><a:moveTo><a:pt x="l" y="t"/></a:moveTo><a:lnTo><a:pt x="r" y="b"/></a:lnTo></a:path></a:pathLst>"#,
+        ),
+    ] {
+        let import =
+            import_standalone_drawingml_shape(&format!("<a:custGeom>{geometry}</a:custGeom>"));
+        let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+            panic!("expected a standalone shape group");
+        };
+        let GroupChild::Shape(shape) = &group.children[0] else {
+            panic!("expected the group child to be a shape");
+        };
+        assert!(shape.path.is_none(), "{what} must not produce a geometry");
+        assert!(
+            features(&import).contains(&"custGeom"),
+            "{what} is reported rather than silently dropped"
+        );
+    }
+}
+
+#[test]
+fn a_drawing_objects_name_and_title_land_on_its_own_node() {
+    use crate::docs::model::v1::{GroupChild, ObjectName};
+
+    let document = concat!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body><w:p><w:r>"#,
+        r#"<w:drawing><wp:anchor behindDoc="0" relativeHeight="17" simplePos="0"><wp:simplePos x="0" y="0"/>"#,
+        r#"<wp:positionH relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionH>"#,
+        r#"<wp:positionV relativeFrom="page"><wp:posOffset>457200</wp:posOffset></wp:positionV>"#,
+        r#"<wp:extent cx="1828800" cy="914400"/><wp:wrapNone/>"#,
+        r#"<wp:docPr id="1" name="Arrow: to the appendix" title="Go to the appendix"/>"#,
+        r#"<a:graphic><a:graphicData><wps:wsp><wps:cNvPr id="2" name="Shape"/><wps:spPr>"#,
+        r#"<a:xfrm><a:off x="0" y="0"/><a:ext cx="1828800" cy="914400"/></a:xfrm>"#,
+        r#"<a:prstGeom prst="rightArrow"><a:avLst/></a:prstGeom></wps:spPr><wps:bodyPr/></wps:wsp>"#,
+        r#"</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p></w:body></w:document>"#,
+    );
+    let import = import(document.as_bytes());
+    let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a standalone shape group");
+    };
+    let GroupChild::Shape(shape) = &group.children[0] else {
+        panic!("expected the group child to be a shape");
+    };
+    let names = &import.document.definitions().object_names;
+    assert_eq!(
+        names.get(&group.id),
+        Some(&ObjectName {
+            name: Some("Arrow: to the appendix".to_owned()),
+            title: Some("Go to the appendix".to_owned()),
+            inner_name: None,
+            inner_title: None,
+            locks: crate::docs::model::v1::ObjectLocks::default(),
+        })
+    );
+    assert_eq!(
+        names.get(&shape.id),
+        None,
+        "the child's `Shape` is the writer's generic name — nothing to keep"
+    );
+    assert!(
+        !features(&import)
+            .iter()
+            .any(|feature| feature.ends_with("/@name") || feature.ends_with("/@title")),
+        "a modelled name is not a loss: {:?}",
+        features(&import)
+    );
+}
+
+#[test]
+fn a_second_name_that_disagrees_on_the_same_node_is_kept_as_the_inner_name() {
+    let document = concat!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body><w:p><w:r>"#,
+        r#"<w:drawing><wp:inline><wp:extent cx="1828800" cy="914400"/>"#,
+        r#"<wp:docPr id="1" name="Sidebar"/><a:graphic><a:graphicData><wps:wsp>"#,
+        r#"<wps:cNvPr id="2" name="Text Box 7"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1828800" cy="914400"/></a:xfrm>"#,
+        r#"<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr>"#,
+        r#"<wps:txbx><w:txbxContent><w:p><w:r><w:t>Aside</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/>"#,
+        r#"</wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>"#,
+    );
+    let import = import(document.as_bytes());
+    let InlineNode::TextBox(text_box) = &paragraph(&import, 0).inlines[0] else {
+        panic!(
+            "expected a lone text box, got {:?}",
+            paragraph(&import, 0).inlines
+        );
+    };
+    let name = import
+        .document
+        .definitions()
+        .object_names
+        .get(&text_box.id)
+        .expect("the text box is named");
+    assert_eq!(
+        name.name.as_deref(),
+        Some("Sidebar"),
+        "the docPr's name is the object's"
+    );
+    assert_eq!(
+        name.inner_name.as_deref(),
+        Some("Text Box 7"),
+        "the disagreeing second name is the inner element's own"
+    );
+    assert!(
+        !features(&import)
+            .iter()
+            .any(|feature| feature.starts_with("cNvPr/")),
+        "a kept name is not a loss: {:?}",
+        features(&import)
+    );
+}
+
+const NO_OP_NS: &str = concat!(
+    r#" xmlns:w="urn:w" xmlns:r="urn:r" xmlns:mc="urn:mc" xmlns:wp="urn:wp""#,
+    r#" xmlns:a="urn:a" xmlns:pic="urn:pic" xmlns:v="urn:v""#,
+    r#" xmlns:wp14="urn:wp14" xmlns:a14="urn:a14""#,
+    r#" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml""#,
+    r#" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape""#,
+);
+
+fn import_every_part(
+    document: &[u8],
+    styles: Option<&[u8]>,
+    numbering: Option<&[u8]>,
+    settings: Option<&[u8]>,
+    footnotes: Option<&[u8]>,
+    endnotes: Option<&[u8]>,
+) -> Import {
+    let footnotes = footnotes.map(part_sources);
+    let endnotes = endnotes.map(part_sources);
+    import_with_sources(
+        document,
+        styles,
+        numbering,
+        None,
+        &std::collections::BTreeMap::new(),
+        None,
+        settings,
+        footnotes.as_ref(),
+        endnotes.as_ref(),
+        &[],
+        &[],
+        None,
+        &[],
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        &std::collections::BTreeMap::new(),
+        ImportConfig::default(),
+    )
+    .unwrap()
+}
+
+fn stock_separator_notes(container: &str) -> String {
+    format!(
+        r#"<?xml version="1.0"?><w:{container}s xmlns:w="urn:w">
+        <w:{container} w:type="separator" w:id="-1"><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:separator/></w:r></w:p></w:{container}>
+        <w:{container} w:type="continuationSeparator" w:id="0"><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:continuationSeparator/></w:r></w:p></w:{container}>
+        </w:{container}s>"#
+    )
+}
+
+fn no_op_document() -> String {
+    format!(
+        r#"<?xml version="1.0"?><w:document{NO_OP_NS}><w:body>
+        <w:p>
+          <w:proofErr w:type="spellStart"/>
+          <w:r><w:t>Aardvark</w:t></w:r>
+          <w:proofErr w:type="spellEnd"/>
+          <w:r><w:lastRenderedPageBreak/><w:t xml:space="preserve"> crossed the page.</w:t></w:r>
+        </w:p>
+        <w:p><mc:AlternateContent>
+          <mc:Choice Requires="w14"><w:r><w:t xml:space="preserve">Once.</w:t></w:r></mc:Choice>
+          <mc:Fallback><w:r><w:t xml:space="preserve">Once.</w:t></w:r></mc:Fallback>
+        </mc:AlternateContent></w:p>
+        <w:p><w:pPr><w:ind/><w:spacing/></w:pPr><w:r><w:t>Unindented.</w:t></w:r></w:p>
+        <w:tbl><w:tr><w:tc>
+          <w:tcPr><w:tcBorders><w:tl2br w:val="nil"/><w:tr2bl w:val="nil"/></w:tcBorders></w:tcPr>
+          <w:p><w:r><w:t>Cell</w:t></w:r></w:p>
+        </w:tc></w:tr></w:tbl>
+        </w:body></w:document>"#
+    )
+}
+
+#[test]
+fn a_border_theme_color_survives_the_import_or_is_reported() {
+    use crate::docs::model::v1::{BorderEdge, ThemeColorRef};
+
+    fn top_edge(import: &Import) -> Option<&BorderEdge> {
+        if let Some(edge) =
+            first_table(import).and_then(|table| table.properties.borders.top.as_ref())
+        {
+            return Some(edge);
+        }
+        import
+            .document
+            .definitions()
+            .styles
+            .iter()
+            .filter_map(|(_, style)| style.table.as_ref())
+            .find_map(|table| table.borders.top.as_ref())
+    }
+
+    for (what, import) in [
+        (
+            "body",
+            import(
+                br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body>
+                <w:tbl><w:tblPr><w:tblBorders>
+                  <w:top w:val="single" w:sz="4" w:color="ED7D31" w:themeColor="accent2" w:themeTint="BF"/>
+                </w:tblBorders></w:tblPr>
+                <w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+                </w:body></w:document>"#,
+            ),
+        ),
+        (
+            "styles",
+            import_with_styles(
+                br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body>
+                <w:p><w:r><w:t>Body</w:t></w:r></w:p>
+                </w:body></w:document>"#,
+                br#"<?xml version="1.0"?><w:styles xmlns:w="urn:w">
+                <w:style w:type="table" w:styleId="Grid"><w:name w:val="Grid"/><w:tblPr><w:tblBorders>
+                  <w:top w:val="single" w:sz="4" w:color="ED7D31" w:themeColor="accent2" w:themeTint="BF"/>
+                </w:tblBorders></w:tblPr></w:style>
+                </w:styles>"#,
+            ),
+        ),
+    ] {
+        let located: Vec<(&str, &str)> = import
+            .report
+            .entries
+            .iter()
+            .filter_map(|entry| {
+                Some((
+                    entry.location.element.as_deref()?,
+                    entry.location.attribute.as_deref()?,
+                ))
+            })
+            .collect();
+        let theme = top_edge(&import).and_then(|edge| edge.theme_color.as_ref());
+        assert_eq!(
+            top_edge(&import).and_then(|edge| edge.color),
+            Some(RgbColor {
+                r: 0xED,
+                g: 0x7D,
+                b: 0x31
+            }),
+            "the {what} parser lost the concrete @w:color fallback beside the theme reference"
+        );
+        for (attribute, modelled) in [
+            (
+                "themeColor",
+                theme.is_some_and(|theme| theme.slot == ThemeColorRef::Accent2),
+            ),
+            (
+                "themeTint",
+                theme.is_some_and(|theme| theme.theme_tint == Some(0xBF)),
+            ),
+        ] {
+            assert!(
+                modelled || located.contains(&("top", attribute)),
+                "the {what} parser dropped w:top/@w:{attribute} without modelling it \
+                 and without a finding: modelled {theme:?}, located {located:?}"
+            );
+        }
+    }
+
+    let plain = import(
+        br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body>
+        <w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4" w:color="000000"/></w:tblBorders></w:tblPr>
+        <w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+        </w:body></w:document>"#,
+    );
+    assert!(
+        top_edge(&plain)
+            .and_then(|edge| edge.theme_color.as_ref())
+            .is_none(),
+        "an sRGB-only border modelled a theme reference the source never carried"
+    );
+    let plain_attrs: Vec<&str> = plain
+        .report
+        .entries
+        .iter()
+        .filter_map(|entry| entry.location.attribute.as_deref())
+        .collect();
+    assert!(
+        !plain_attrs.contains(&"themeColor") && !plain_attrs.contains(&"themeTint"),
+        "an sRGB-only border reported a theme loss that did not happen: {plain_attrs:?}"
+    );
+}
+
+#[test]
+fn an_empty_indent_or_spacing_specifies_nothing_and_reports_nothing() {
+    let silent = import_with_styles(
+        br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:ind/><w:spacing/></w:pPr><w:r><w:t>Body</w:t></w:r></w:p>
+        </w:body></w:document>"#,
+        br#"<?xml version="1.0"?><w:styles xmlns:w="urn:w">
+        <w:style w:type="paragraph" w:styleId="Plain"><w:name w:val="Plain"/>
+          <w:pPr><w:ind/><w:spacing/></w:pPr>
+        </w:style>
+        <w:style w:type="table" w:styleId="Grid"><w:name w:val="Grid"/>
+          <w:tblStylePr w:type="firstRow"><w:pPr><w:ind/><w:spacing/></w:pPr></w:tblStylePr>
+        </w:style>
+        </w:styles>"#,
+    );
+    let named: Vec<&str> = silent
+        .report
+        .entries
+        .iter()
+        .filter_map(|entry| entry.location.element.as_deref())
+        .collect();
+    assert!(
+        !named.contains(&"ind") && !named.contains(&"spacing"),
+        "an attribute-less w:ind/w:spacing reported a loss that did not happen: {named:?}"
+    );
+
+    let lossy = import(
+        br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:ind w:leftChars="720"/></w:pPr><w:r><w:t>Body</w:t></w:r></w:p>
+        </w:body></w:document>"#,
+    );
+    let lossy_named: Vec<&str> = lossy
+        .report
+        .entries
+        .iter()
+        .filter_map(|entry| entry.location.element.as_deref())
+        .collect();
+    assert!(
+        lossy_named.contains(&"ind"),
+        "character-unit indentation was dropped with no finding: {lossy_named:?}"
+    );
+}
+
+fn no_op_shape_document() -> String {
+    format!(
+        r#"<?xml version="1.0"?><w:document{NO_OP_NS}><w:body>
+        <w:p><w:r><mc:AlternateContent>
+          <mc:Choice Requires="wps"><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp>
+            <wps:cNvSpPr txBox="1"><a:spLocks/></wps:cNvSpPr>
+            <wps:spPr>
+              <a:effectLst/>
+              <a:extLst><a:ext uri="urn:ext"><a14:useLocalDpi val="0"/></a:ext></a:extLst>
+            </wps:spPr>
+            <wps:txbx><w:txbxContent><w:p><w:r><w:t>Boxed</w:t></w:r></w:p></w:txbxContent></wps:txbx>
+            <wps:bodyPr><a:prstTxWarp prst="textNoShape"/></wps:bodyPr>
+          </wps:wsp></a:graphicData></a:graphic>
+          <wp14:sizeRelH relativeFrom="margin"><wp14:pctWidth>0</wp14:pctWidth></wp14:sizeRelH>
+          <wp14:sizeRelV relativeFrom="margin"><wp14:pctHeight>0</wp14:pctHeight></wp14:sizeRelV>
+          </wp:inline></w:drawing></mc:Choice>
+          <mc:Fallback><w:pict><v:shape><v:textbox>
+            <w:txbxContent><w:p><w:r><w:t>Boxed</w:t></w:r></w:p></w:txbxContent>
+          </v:textbox></v:shape></w:pict></mc:Fallback>
+        </mc:AlternateContent></w:r></w:p>
+        </w:body></w:document>"#
+    )
+}
+
+const DRAWING_NO_OP_FEATURES: &[&str] = &[
+    "sizeRelH",
+    "sizeRelV",
+    "pctWidth",
+    "pctHeight",
+    "effectLst",
+    "spLocks",
+    "useLocalDpi",
+    "prstTxWarp",
+    "cNvSpPr",
+    "txbx",
+    "Fallback",
+];
+
+const NO_OP_NUMBERING: &[u8] = br#"<?xml version="1.0"?><w:numbering xmlns:w="urn:w">
+    <w:abstractNum w:abstractNumId="0"><w:nsid w:val="072B1C85"/><w:tmpl w:val="0409000F"/>
+      <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>
+    </w:abstractNum>
+    <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+    </w:numbering>"#;
+
+const NO_OP_SETTINGS: &[u8] = br#"<?xml version="1.0"?><w:settings xmlns:w="urn:w">
+    <w:clrSchemeMapping w:bg1="light1" w:t1="dark1" w:bg2="light2" w:t2="dark2" w:accent1="accent1" w:accent2="accent2" w:accent3="accent3" w:accent4="accent4" w:accent5="accent5" w:accent6="accent6" w:hyperlink="hyperlink" w:followedHyperlink="followedHyperlink"/>
+    <w:characterSpacingControl w:val="doNotCompress"/>
+    <w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>
+    <w:endnotePr><w:endnote w:id="-1"/><w:endnote w:id="0"/></w:endnotePr>
+    </w:settings>"#;
+
+const NO_OP_STYLES: &[u8] = br#"<?xml version="1.0"?><w:styles xmlns:w="urn:w">
+    <w:style w:type="table" w:styleId="Grid"><w:name w:val="Grid"/><w:tblPr><w:tblBorders>
+      <w:top w:val="single" w:sz="4"/><w:tl2br w:val="nil"/><w:tr2bl w:val="nil"/>
+    </w:tblBorders></w:tblPr></w:style>
+    </w:styles>"#;
+
+#[test]
+fn a_document_that_loses_nothing_reports_nothing() {
+    let import = import_every_part(
+        no_op_document().as_bytes(),
+        Some(NO_OP_STYLES),
+        Some(NO_OP_NUMBERING),
+        Some(NO_OP_SETTINGS),
+        Some(stock_separator_notes("footnote").as_bytes()),
+        Some(stock_separator_notes("endnote").as_bytes()),
+    );
+
+    let text = tb_block_text(import.document.body());
+    assert!(
+        text.contains("Aardvark crossed the page.")
+            && text.contains("Once.")
+            && text.contains("Cell"),
+        "the fixture did not import: {text:?}"
+    );
+
+    assert!(
+        import.report.entries.is_empty(),
+        "a document that lost nothing reported: {:?}",
+        features(&import),
+    );
+}
+
+#[test]
+fn a_shape_that_loses_nothing_reports_none_of_this_class() {
+    let import = import_every_part(
+        no_op_shape_document().as_bytes(),
+        None,
+        None,
+        None,
+        None,
+        None,
+    );
+    assert!(
+        tb_block_text(import.document.body()).contains("Boxed"),
+        "the fixture did not import"
+    );
+    for feature in DRAWING_NO_OP_FEATURES {
+        assert!(
+            !features(&import).contains(feature),
+            "{feature} reported a loss that did not happen: {:?}",
+            features(&import),
+        );
+    }
+}
+
+#[test]
+fn the_same_markup_carrying_something_is_still_reported() {
+    for (from, to, feature) in [
+        (
+            "<a:effectLst/>",
+            r#"<a:effectLst><a:glow rad="63500"><a:srgbClr val="FF0000"/></a:glow></a:effectLst>"#,
+            "glow",
+        ),
+        (
+            r#"<a14:useLocalDpi val="0"/>"#,
+            r#"<a14:useLocalDpi val="1"/>"#,
+            "useLocalDpi",
+        ),
+        (
+            r#"<a:prstTxWarp prst="textNoShape"/>"#,
+            r#"<a:prstTxWarp prst="textArchUp"/>"#,
+            "prstTxWarp",
+        ),
+        (
+            "<wp14:pctWidth>0</wp14:pctWidth>",
+            "<wp14:pctWidth>50000</wp14:pctWidth>",
+            "pctWidth",
+        ),
+        (
+            "<wp14:pctHeight>0</wp14:pctHeight>",
+            "<wp14:pctHeight>25000</wp14:pctHeight>",
+            "pctHeight",
+        ),
+    ] {
+        let document = no_op_shape_document().replace(from, to);
+        assert!(
+            document.contains(to),
+            "the fixture no longer carries {from}, so this row proves nothing"
+        );
+        let import = import_every_part(document.as_bytes(), None, None, None, None, None);
+        assert!(
+            features(&import).contains(&feature),
+            "{feature} was dropped in silence after swapping in {to}: {:?}",
+            features(&import),
+        );
+    }
+}
+
+#[test]
+fn a_settings_or_style_value_that_is_not_the_default_is_still_reported() {
+    let settings = String::from_utf8(NO_OP_SETTINGS.to_vec()).unwrap();
+
+    let inverted = settings.replace(r#"w:bg1="light1""#, r#"w:bg1="dark1""#);
+    let import = import_every_part(
+        no_op_document().as_bytes(),
+        None,
+        None,
+        Some(inverted.as_bytes()),
+        None,
+        None,
+    );
+    assert!(
+        features(&import).contains(&"clrSchemeMapping"),
+        "an inverted colour mapping was dropped in silence: {:?}",
+        features(&import),
+    );
+
+    let compressed = settings.replace("doNotCompress", "compressPunctuation");
+    let import = import_every_part(
+        no_op_document().as_bytes(),
+        None,
+        None,
+        Some(compressed.as_bytes()),
+        None,
+        None,
+    );
+    assert!(
+        features(&import).contains(&"characterSpacingControl"),
+        "punctuation compression was dropped in silence: {:?}",
+        features(&import),
+    );
+
+    let diagonal = String::from_utf8(NO_OP_STYLES.to_vec()).unwrap().replace(
+        r#"<w:tl2br w:val="nil"/>"#,
+        r#"<w:tl2br w:val="single" w:sz="8"/>"#,
+    );
+    let import = import_every_part(
+        no_op_document().as_bytes(),
+        Some(diagonal.as_bytes()),
+        None,
+        None,
+        None,
+        None,
+    );
+    assert!(
+        features(&import).contains(&"tblBorders"),
+        "a drawn diagonal border was dropped in silence: {:?}",
+        features(&import),
+    );
+}
+
+#[test]
+fn a_customised_note_separator_is_still_reported() {
+    let customised = br#"<?xml version="1.0"?><w:footnotes xmlns:w="urn:w">
+        <w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:t>notes follow</w:t></w:r></w:p></w:footnote>
+        </w:footnotes>"#;
+    let import = import_every_part(
+        no_op_document().as_bytes(),
+        None,
+        None,
+        None,
+        Some(customised),
+        None,
+    );
+    assert!(
+        features(&import).contains(&"footnote"),
+        "a separator the user wrote themselves was dropped in silence: {:?}",
+        features(&import),
+    );
+}
+
+#[test]
+fn every_st_tabjc_value_maps_including_the_numbering_tab() {
+    use crate::docs::model::v1::TabAlignment;
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:tabs>
+            <w:tab w:val="start" w:pos="100"/>
+            <w:tab w:val="left" w:pos="200"/>
+            <w:tab w:val="center" w:pos="300"/>
+            <w:tab w:val="end" w:pos="400"/>
+            <w:tab w:val="right" w:pos="500"/>
+            <w:tab w:val="decimal" w:pos="600"/>
+            <w:tab w:val="bar" w:pos="700"/>
+            <w:tab w:val="clear" w:pos="800"/>
+            <w:tab w:val="num" w:pos="900"/>
+        </w:tabs></w:pPr><w:r><w:t>x</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    let p = &paragraph(&import, 0).properties;
+    assert_eq!(
+        p.tabs
+            .iter()
+            .map(|t| (t.position_twips, t.alignment))
+            .collect::<Vec<_>>(),
+        vec![
+            (100, TabAlignment::Start),
+            (200, TabAlignment::Start),
+            (300, TabAlignment::Center),
+            (400, TabAlignment::End),
+            (500, TabAlignment::End),
+            (600, TabAlignment::Decimal),
+            (700, TabAlignment::Bar),
+            (800, TabAlignment::Clear),
+            (900, TabAlignment::Start),
+        ],
+        "all nine ST_TabJc tokens map; `num` is the one that used to be dropped"
+    );
+    assert!(
+        !features(&import).contains(&"tab"),
+        "no tab stop is reported as lost: {:?}",
+        features(&import)
+    );
+    let bogus = crate::docs::import::tests::import(
+        br#"<w:document xmlns:w="urn:w"><w:body><w:p><w:pPr><w:tabs>
+            <w:tab w:val="sideways" w:pos="100"/>
+        </w:tabs></w:pPr></w:p></w:body></w:document>"#,
+    );
+    assert!(
+        features(&bogus).contains(&"tab"),
+        "an unknown ST_TabJc token must still be reported"
+    );
+}
+
+#[test]
+fn a_numbering_levels_list_tab_is_imported() {
+    use crate::docs::model::v1::TabAlignment;
+    let numbering = br#"<w:numbering xmlns:w="urn:w">
+        <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0">
+            <w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr><w:tabs><w:tab w:val="num" w:pos="709"/></w:tabs>
+                <w:ind w:left="709" w:hanging="283"/></w:pPr>
+        </w:lvl></w:abstractNum>
+        <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>
+        <w:r><w:t>item</w:t></w:r></w:p></w:body></w:document>"#;
+    let import = import_with_numbering(document, numbering);
+    let (_, abstract_num) = import
+        .document
+        .definitions()
+        .abstract_numbering
+        .iter()
+        .next()
+        .expect("an abstract numbering definition");
+    let level_props = abstract_num.levels[0]
+        .paragraph_properties
+        .as_ref()
+        .expect("the level's w:pPr");
+    assert_eq!(
+        level_props
+            .tabs
+            .iter()
+            .map(|t| (t.position_twips, t.alignment))
+            .collect::<Vec<_>>(),
+        vec![(709, TabAlignment::Start)],
+        "the level's list tab is imported, left-aligned"
+    );
+    assert_eq!(
+        level_props.indentation.and_then(|i| i.start_twips),
+        Some(709)
+    );
+    let lost = features(&import);
+    assert!(
+        !lost.contains(&"tab") && !lost.contains(&"tabs"),
+        "neither the container nor its child is reported as lost: {lost:?}"
+    );
+}
+
+#[test]
+fn a_styles_tab_list_accepts_the_numbering_and_clear_tabs() {
+    use crate::docs::model::v1::TabAlignment;
+    let styles = br#"<w:styles xmlns:w="urn:w">
+        <w:style w:type="paragraph" w:styleId="ListParagraph">
+            <w:name w:val="List Paragraph"/>
+            <w:pPr><w:tabs>
+                <w:tab w:val="num" w:pos="720"/>
+                <w:tab w:val="clear" w:pos="360"/>
+                <w:tab w:val="decimal" w:pos="1440"/>
+            </w:tabs></w:pPr>
+        </w:style></w:styles>"#;
+    let document = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:pPr><w:pStyle w:val="ListParagraph"/></w:pPr>
+        <w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>"#;
+    let import = import_with_styles(document, styles);
+    let (_, style) = import
+        .document
+        .definitions()
+        .styles
+        .iter()
+        .next()
+        .expect("the style");
+    let tabs = &style.paragraph.as_ref().expect("style w:pPr").tabs;
+    assert_eq!(
+        tabs.iter()
+            .map(|t| (t.position_twips, t.alignment))
+            .collect::<Vec<_>>(),
+        vec![
+            (720, TabAlignment::Start),
+            (360, TabAlignment::Clear),
+            (1440, TabAlignment::Decimal),
+        ],
+        "a style's tab list maps the same nine tokens the body parser maps"
+    );
+    assert!(
+        !features(&import).contains(&"tab"),
+        "no style tab stop is reported as lost: {:?}",
+        features(&import)
+    );
+}
+
+const SPANNING_TOC: &[u8] = br#"<w:document xmlns:w="urn:w"><w:body>
+    <w:p>
+        <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+        <w:r><w:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </w:instrText></w:r>
+        <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+    </w:p>
+    <w:p><w:pPr><w:pStyle w:val="TOC1"/></w:pPr>
+        <w:hyperlink w:anchor="_Toc100">
+            <w:r><w:t>First chapter</w:t></w:r>
+            <w:r><w:tab/></w:r>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> PAGEREF _Toc100 \h </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:r><w:t>1</w:t></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        </w:hyperlink>
+    </w:p>
+    <w:p><w:pPr><w:pStyle w:val="TOC1"/></w:pPr>
+        <w:hyperlink w:anchor="_Toc101">
+            <w:r><w:t>Second chapter</w:t></w:r>
+            <w:r><w:tab/></w:r>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> PAGEREF _Toc101 \h </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:r><w:t>4</w:t></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        </w:hyperlink>
+    </w:p>
+    <w:p><w:pPr><w:pStyle w:val="TOC1"/></w:pPr>
+        <w:hyperlink w:anchor="_Toc102">
+            <w:r><w:t>Third chapter</w:t></w:r>
+            <w:r><w:tab/></w:r>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> PAGEREF _Toc102 \h </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:r><w:t>9</w:t></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        </w:hyperlink>
+        <w:r><w:fldChar w:fldCharType="end"/></w:r>
+    </w:p>
+    <w:p><w:r><w:t>Body text after the table of contents.</w:t></w:r></w:p>
+</w:body></w:document>"#;
+
+fn paragraph_texts(import: &Import) -> Vec<String> {
+    import
+        .document
+        .body()
+        .iter()
+        .filter_map(|block| match block {
+            BlockNode::Paragraph(paragraph) => {
+                let mut text = String::new();
+                paragraph
+                    .inlines
+                    .iter()
+                    .for_each(|inline| inline_text(inline, &mut text));
+                Some(text)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn sole_field_range(import: &Import) -> (crate::docs::model::v1::FieldRangeId, usize, usize) {
+    let mut start = None;
+    let mut end = None;
+    let mut id = None;
+    for (index, block) in import.document.body().iter().enumerate() {
+        let BlockNode::Paragraph(paragraph) = block else {
+            continue;
+        };
+        let mut queue: std::collections::VecDeque<&InlineNode> = paragraph.inlines.iter().collect();
+        while let Some(inline) = queue.pop_front() {
+            match inline {
+                InlineNode::FieldRangeStart(marker) => {
+                    assert!(start.is_none(), "more than one start marker");
+                    start = Some(index);
+                    id = Some(marker.field);
+                }
+                InlineNode::FieldRangeEnd(marker) => {
+                    assert!(end.is_none(), "more than one end marker");
+                    end = Some(index);
+                    assert_eq!(id, Some(marker.field), "the pair shares one id");
+                }
+                InlineNode::Hyperlink(link) => {
+                    link.inlines.iter().rev().for_each(|c| queue.push_front(c));
+                }
+                InlineNode::Revision(revision) => {
+                    revision
+                        .inlines
+                        .iter()
+                        .rev()
+                        .for_each(|c| queue.push_front(c));
+                }
+                InlineNode::Sdt(sdt) => {
+                    sdt.inlines.iter().rev().for_each(|c| queue.push_front(c));
+                }
+                _ => {}
+            }
+        }
+    }
+    (
+        id.expect("a field range marker pair is present"),
+        start.expect("a start marker is present"),
+        end.expect("an end marker is present"),
+    )
+}
+
+#[test]
+fn a_toc_field_that_outlives_its_paragraph_becomes_a_range_not_a_truncated_field() {
+    let import = import(SPANNING_TOC);
+    assert!(import.document.validate().is_ok(), "the range validates");
+
+    let (id, start, end) = sole_field_range(&import);
+    assert_eq!(
+        start, 0,
+        "the start marker is in the paragraph that opened it"
+    );
+    assert_eq!(end, 3, "the end marker is in the paragraph that closed it");
+
+    let range = import
+        .document
+        .definitions()
+        .field_ranges
+        .get(&id)
+        .expect("the instruction is registered in Definitions");
+    assert_eq!(range.instruction, r#" TOC \o "1-3" \h \z \u "#);
+    assert!(
+        matches!(range.kind, crate::docs::model::v1::FieldKind::Toc),
+        "the kind projection is derived from the instruction: {:?}",
+        range.kind
+    );
+
+    assert_eq!(import.document.body().len(), 5);
+    for index in 1..=3 {
+        let paragraph = paragraph(&import, index);
+        assert!(
+            matches!(paragraph.inlines.first(), Some(InlineNode::Hyperlink(_))),
+            "entry paragraph {index} keeps its own row structure: {:?}",
+            paragraph.inlines
+        );
+    }
+
+    let mut pagerefs = Vec::new();
+    for index in 1..=3 {
+        for inline in &paragraph(&import, index).inlines {
+            if let InlineNode::Hyperlink(link) = inline {
+                for child in &link.inlines {
+                    if let InlineNode::Field(field) = child {
+                        pagerefs.push(field.instruction.clone());
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(
+        pagerefs,
+        vec![
+            " PAGEREF _Toc100 \\h ".to_owned(),
+            " PAGEREF _Toc101 \\h ".to_owned(),
+            " PAGEREF _Toc102 \\h ".to_owned(),
+        ],
+        "every entry's PAGEREF survives as an inline field"
+    );
+
+    let texts = paragraph_texts(&import);
+    assert_eq!(
+        texts,
+        vec![
+            String::new(),
+            "First chapter1".to_owned(),
+            "Second chapter4".to_owned(),
+            "Third chapter9".to_owned(),
+            "Body text after the table of contents.".to_owned(),
+        ],
+        "every entry's title and page number survive, and the paragraph after the \
+         field is not swallowed"
+    );
+    for index in 1..=3 {
+        let InlineNode::Hyperlink(link) = &paragraph(&import, index).inlines[0] else {
+            unreachable!("asserted above");
+        };
+        assert!(
+            link.inlines
+                .iter()
+                .any(|inline| matches!(inline, InlineNode::Tab(_))),
+            "entry {index} keeps the dot-leader tab that separates title from page \
+             number: {:?}",
+            link.inlines
+        );
+    }
+}
+
+#[test]
+fn a_complex_field_that_fits_in_one_paragraph_stays_an_inline_field() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body><w:p><w:r>
+        <w:fldChar w:fldCharType="begin"/>
+        <w:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </w:instrText>
+        <w:fldChar w:fldCharType="separate"/>
+        <w:t>Update this field in Word to generate the table of contents.</w:t>
+        <w:fldChar w:fldCharType="end"/>
+    </w:r></w:p></w:body></w:document>"#;
+    let import = import(xml);
+    assert!(import.document.validate().is_ok());
+    assert!(
+        import.document.definitions().field_ranges.is_empty(),
+        "no range is created for a field that fits in a paragraph"
+    );
+    let InlineNode::Field(field) = &paragraph(&import, 0).inlines[0] else {
+        panic!(
+            "expected an inline field, got {:?}",
+            paragraph(&import, 0).inlines
+        );
+    };
+    assert_eq!(field.instruction, r#" TOC \o "1-3" \h \z \u "#);
+    let mut text = String::new();
+    field.inlines.iter().for_each(|c| inline_text(c, &mut text));
+    assert_eq!(
+        text,
+        "Update this field in Word to generate the table of contents."
+    );
+}
+
+#[test]
+fn a_field_ranges_end_marker_lands_inside_the_hyperlink_that_holds_it() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> TOC \h </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+        </w:p>
+        <w:p><w:hyperlink w:anchor="_Toc1">
+            <w:r><w:t>Last chapter</w:t></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        </w:hyperlink></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(import.document.validate().is_ok());
+    let InlineNode::Hyperlink(link) = &paragraph(&import, 1).inlines[0] else {
+        panic!(
+            "the hyperlink is still modeled: {:?}",
+            paragraph(&import, 1).inlines
+        );
+    };
+    assert!(
+        matches!(link.inlines.last(), Some(InlineNode::FieldRangeEnd(_))),
+        "the end marker is the link's last child, not a sibling after it: {:?}",
+        link.inlines
+    );
+    let (_, start, end) = sole_field_range(&import);
+    assert_eq!((start, end), (0, 1));
+}
+
+#[test]
+fn an_unterminated_field_range_is_closed_inside_its_container_and_reported() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> TOC \h </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+        </w:p>
+        <w:p><w:r><w:t>orphaned entry</w:t></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(
+        import.document.validate().is_ok(),
+        "the repaired range validates"
+    );
+    let (_, start, end) = sole_field_range(&import);
+    assert_eq!(start, 0);
+    assert_eq!(end, 1, "the synthesized end lands in the last paragraph");
+    assert!(
+        features(&import).contains(&"fldChar"),
+        "the loss is reported, never silent: {:?}",
+        features(&import)
+    );
+    assert!(
+        paragraph_texts(&import)
+            .iter()
+            .any(|t| t == "orphaned entry"),
+        "no content is dropped by the repair: {:?}",
+        paragraph_texts(&import)
+    );
+}
+
+#[test]
+fn a_field_range_open_at_a_cell_boundary_is_closed_inside_the_cell() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body><w:tbl>
+        <w:tr>
+            <w:tc>
+                <w:p>
+                    <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+                    <w:r><w:instrText> TOC \h </w:instrText></w:r>
+                    <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+                </w:p>
+                <w:p><w:r><w:t>in cell one</w:t></w:r></w:p>
+            </w:tc>
+            <w:tc>
+                <w:p><w:r><w:t>in cell two</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>
+            </w:tc>
+        </w:tr>
+    </w:tbl></w:body></w:document>"#;
+    let import = import(xml);
+    assert!(
+        import.document.validate().is_ok(),
+        "a cross-cell range is repaired, not refused: {:?}",
+        import.document.validate()
+    );
+    let BlockNode::Table(table) = &import.document.body()[0] else {
+        panic!("expected a table");
+    };
+    let first = &table.rows[0].cells[0].blocks;
+    let mut markers = 0_usize;
+    for block in first {
+        if let BlockNode::Paragraph(paragraph) = block {
+            for inline in &paragraph.inlines {
+                if matches!(
+                    inline,
+                    InlineNode::FieldRangeStart(_) | InlineNode::FieldRangeEnd(_)
+                ) {
+                    markers += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(
+        markers, 2,
+        "both markers are inside the cell that opened the range"
+    );
+    let mut texts = Vec::new();
+    collect_block_texts(import.document.body(), &mut texts);
+    assert!(
+        texts.iter().any(|t| t == "in cell two"),
+        "the next cell's content survives: {texts:?}"
+    );
+}
+
+#[test]
+fn a_field_range_open_in_a_text_box_does_not_leak_into_the_body() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body><w:p>
+        <w:r><w:pict><v:rect xmlns:v="urn:schemas-microsoft-com:vml"><v:textbox><w:txbxContent>
+            <w:p>
+                <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+                <w:r><w:instrText> TOC \h </w:instrText></w:r>
+                <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            </w:p>
+            <w:p><w:r><w:t>inside the box</w:t></w:r></w:p>
+        </w:txbxContent></v:textbox></v:rect></w:pict></w:r>
+    </w:p>
+    <w:p><w:r><w:t>body</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(
+        import.document.validate().is_ok(),
+        "the box's range is closed inside it: {:?}",
+        import.document.validate()
+    );
+    assert!(
+        features(&import).contains(&"fldChar"),
+        "the stray end is reported: {:?}",
+        features(&import)
+    );
+    let mut texts = Vec::new();
+    collect_block_texts(import.document.body(), &mut texts);
+    assert!(
+        texts.iter().any(|t| t.contains("body")),
+        "body content survives: {texts:?}"
+    );
+}
+
+#[test]
+fn a_fld_simple_open_at_a_paragraph_close_is_not_promoted_to_a_range() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p><w:fldSimple w:instr=" PAGE ">
+            <w:r><w:t>7</w:t></w:r>
+            <w:p><w:r><w:t>nested</w:t></w:r></w:p>
+        </w:fldSimple></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(import.document.validate().is_ok());
+    assert!(
+        import.document.definitions().field_ranges.is_empty(),
+        "a fldSimple never becomes a range, however its paragraph closes"
+    );
+    assert!(
+        paragraph_texts(&import).iter().any(|t| t.contains('7')),
+        "the field's own cached text survives: {:?}",
+        paragraph_texts(&import)
+    );
+}
+
+#[test]
+fn a_paragraph_spanning_field_nested_in_another_is_reported_and_not_nested() {
+    let xml = br#"<w:document xmlns:w="urn:w"><w:body>
+        <w:p>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> TOC \h </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+        </w:p>
+        <w:p>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText> TOC \h \o "2-2" </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:r><w:t>inner cached</w:t></w:r>
+        </w:p>
+        <w:p><w:r><w:t>tail</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>
+    </w:body></w:document>"#;
+    let import = import(xml);
+    assert!(
+        import.document.validate().is_ok(),
+        "no nested range reaches the model: {:?}",
+        import.document.validate()
+    );
+    assert_eq!(
+        import.document.definitions().field_ranges.iter().count(),
+        1,
+        "only the outer field became a range"
+    );
+    assert!(
+        features(&import).contains(&"fldChar"),
+        "the refused nesting is reported: {:?}",
+        features(&import)
+    );
+    assert!(
+        paragraph_texts(&import)
+            .iter()
+            .any(|t| t.contains("inner cached")),
+        "the inner field's cached text is flattened, not dropped: {:?}",
+        paragraph_texts(&import)
+    );
+}
+
+#[test]
+fn a_lone_text_bearing_preset_keeps_its_geometry_when_it_floats_and_is_reported_inline() {
+    use crate::docs::model::v1::{GroupChild, ShapeGeometry};
+
+    let text_box_shape = |preset: &str, inline: bool| {
+        let frame = if inline {
+            "<wp:inline>".to_owned()
+        } else {
+            r#"<wp:anchor behindDoc="0" relativeHeight="17" simplePos="0"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>457200</wp:posOffset></wp:positionV>"#.to_owned()
+        };
+        let wrap = if inline { "" } else { "<wp:wrapNone/>" };
+        let close = if inline {
+            "</wp:inline>"
+        } else {
+            "</wp:anchor>"
+        };
+        let document = format!(
+            r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps"><w:body><w:p><w:r><w:drawing>{frame}<wp:extent cx="1828800" cy="914400"/>{wrap}<wp:docPr id="1" name="Callout 3"/><a:graphic><a:graphicData><wps:wsp><wps:cNvPr id="2" name="Shape"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="{preset}"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>Inside</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic>{close}</w:drawing></w:r></w:p></w:body></w:document>"#
+        );
+        import(document.as_bytes())
+    };
+
+    let callout = text_box_shape("wedgeRectCallout", false);
+    let InlineNode::Group(group) = &paragraph(&callout, 0).inlines[0] else {
+        panic!(
+            "a floating callout with text becomes a group of one, got {:?}",
+            paragraph(&callout, 0).inlines
+        );
+    };
+    let GroupChild::TextBox(text_box) = &group.children[0] else {
+        panic!("whose child is the text box");
+    };
+    assert_eq!(text_box.geometry, ShapeGeometry::Other);
+    assert_eq!(text_box.preset.as_deref(), Some("wedgeRectCallout"));
+    assert!(
+        !features(&callout).contains(&"prstGeom"),
+        "a kept geometry is not a loss: {:?}",
+        features(&callout)
+    );
+    assert_eq!(
+        callout
+            .document
+            .definitions()
+            .object_names
+            .get(&group.id)
+            .and_then(|name| name.name.as_deref()),
+        Some("Callout 3"),
+        "the drawing's name stays on the drawing, which is now the group"
+    );
+
+    let inline = text_box_shape("ellipse", true);
+    assert!(
+        matches!(paragraph(&inline, 0).inlines[0], InlineNode::TextBox(_)),
+        "an inline text box stays a text box"
+    );
+    assert!(
+        features(&inline).contains(&"prstGeom"),
+        "an inline ellipse text box names the geometry it drops: {:?}",
+        features(&inline)
+    );
+
+    let rectangle = text_box_shape("rect", false);
+    assert!(matches!(
+        paragraph(&rectangle, 0).inlines[0],
+        InlineNode::TextBox(_)
+    ));
+    assert!(
+        !features(&rectangle).contains(&"prstGeom"),
+        "a rectangular text box has nothing to report: {:?}",
+        features(&rectangle)
+    );
+}
+
+#[test]
+fn a_grouped_text_bearing_shape_keeps_the_preset_a_text_free_one_keeps() {
+    use crate::docs::model::v1::{GroupChild, ShapeAdjustment, ShapeGeometry};
+
+    let document = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:wps="urn:wps" xmlns:wpg="urn:wpg"><w:body><w:p><w:r><w:drawing><wp:anchor behindDoc="0" relativeHeight="17" simplePos="0"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="1828800" cy="914400"/><wp:wrapNone/><wp:docPr id="1" name="Group"/><a:graphic><a:graphicData uri="urn:wpg"><wpg:wgp><wpg:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1828800" cy="914400"/><a:chOff x="0" y="0"/><a:chExt cx="1828800" cy="914400"/></a:xfrm></wpg:grpSpPr><wps:wsp><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm><a:prstGeom prst="star5"><a:avLst><a:gd name="adj" fmla="val 22000"/></a:avLst></a:prstGeom></wps:spPr><wps:bodyPr/></wps:wsp><wps:wsp><wps:spPr><a:xfrm><a:off x="914400" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm><a:prstGeom prst="star5"><a:avLst><a:gd name="adj" fmla="val 22000"/></a:avLst></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>Starred</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></wpg:wgp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p></w:body></w:document>"#;
+    let import = import(document);
+    let InlineNode::Group(group) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected a group");
+    };
+    let guides = vec![ShapeAdjustment {
+        name: "adj".to_owned(),
+        formula: "val 22000".to_owned(),
+    }];
+    let GroupChild::Shape(shape) = &group.children[0] else {
+        panic!("expected a text-free shape first");
+    };
+    let GroupChild::TextBox(text_box) = &group.children[1] else {
+        panic!("expected a text box second");
+    };
+    assert_eq!(shape.geometry, ShapeGeometry::Star5);
+    assert_eq!(
+        text_box.geometry, shape.geometry,
+        "one token table, one answer"
+    );
+    assert_eq!(text_box.preset, shape.preset);
+    assert_eq!(text_box.adjustments, guides);
+    assert_eq!(shape.adjustments, guides);
+    assert!(
+        !features(&import).contains(&"prstGeom"),
+        "a grouped text box keeps its geometry, so nothing is reported: {:?}",
+        features(&import)
+    );
+}
+
+#[test]
+fn a_hyperlink_inside_an_open_field_is_still_a_hyperlink() {
+    let document = r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \z \o "1-3" \u \h</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:hyperlink w:anchor="_Toc1"><w:r><w:t>Alpha</w:t></w:r></w:hyperlink></w:p></w:body></w:document>"#;
+    let empty_rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>"#;
+    let import = import_bytes(&build_package(document.as_bytes(), empty_rels, &[]));
+
+    let mut anchors = Vec::new();
+    collect_anchors(&paragraph(&import, 0).inlines, &mut anchors);
+    assert_eq!(
+        anchors,
+        vec!["_Toc1".to_owned()],
+        "the first contents row's anchor must survive the enclosing field"
+    );
+}
+
+fn collect_anchors(inlines: &[InlineNode], out: &mut Vec<String>) {
+    for inline in inlines {
+        match inline {
+            InlineNode::Hyperlink(link) => {
+                if let HyperlinkTarget::Internal(target) = &link.target {
+                    out.push(target.anchor.clone());
+                }
+                collect_anchors(&link.inlines, out);
+            }
+            InlineNode::Field(field) => collect_anchors(&field.inlines, out),
+            _ => {}
+        }
+    }
+}
+
+const CHART_REL: &[u8] = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/></Relationships>"#;
+
+const CHART_BODY: &str = r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="5486400" cy="3200400"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="rId5"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>"#;
+
+const TIER_ONE_CHART: &[u8] = br#"<?xml version="1.0"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:ser><c:idx val="0"/><c:order val="0"/><c:val><c:numRef><c:f>Sheet1!$B$2:$B$3</c:f><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>4.30</c:v></c:pt><c:pt idx="1"><c:v>2.5</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser><c:axId val="1"/><c:axId val="2"/></c:barChart></c:plotArea></c:chart></c:chartSpace>"#;
+
+const MIXED_CHART: &[u8] = br#"<?xml version="1.0"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:ser><c:idx val="0"/><c:order val="0"/><c:val><c:numRef><c:f>Sheet1!$B$2:$B$3</c:f><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>4.30</c:v></c:pt><c:pt idx="1"><c:v>2.5</c:v></c:pt></c:numCache></c:numRef></c:val><c:dPt><c:idx val="0"/><c:invertIfNegative val="1"/></c:dPt></c:ser><c:axId val="1"/><c:axId val="2"/></c:barChart></c:plotArea></c:chart></c:chartSpace>"#;
+
+fn import_with_chart(chart: &[u8]) -> Import {
+    import_bytes(&build_package(
+        CHART_BODY.as_bytes(),
+        CHART_REL,
+        &[("word/charts/chart1.xml", chart)],
+    ))
+}
+
+#[test]
+fn a_chart_projection_anchors_to_its_embedded_object_node() {
+    let import = import_with_chart(TIER_ONE_CHART);
+    let object = paragraph(&import, 0)
+        .inlines
+        .iter()
+        .find_map(|inline| match inline {
+            InlineNode::EmbeddedObject(object) => Some(object),
+            _ => None,
+        })
+        .expect("the chart imports as an embedded object");
+    let charts = &import.document.definitions().charts;
+    assert_eq!(charts.len(), 1, "one chart part, one projection");
+    let (_, chart) = charts.iter().next().expect("the projection");
+    assert_eq!(
+        chart.object, object.id,
+        "the projection must name the node it projects"
+    );
+    assert_eq!(
+        chart.plot_area.groups[0].series[0].values.points,
+        vec![
+            (
+                0,
+                crate::docs::model::v1::ChartValue::Number("4.30".to_owned())
+            ),
+            (
+                1,
+                crate::docs::model::v1::ChartValue::Number("2.5".to_owned())
+            ),
+        ],
+        "the cache is the data, carried verbatim"
+    );
+    assert!(
+        import
+            .retained_parts
+            .parts
+            .iter()
+            .any(|part| part.part_name == "word/charts/chart1.xml"),
+        "a projected chart part must still be retained byte-for-byte"
+    );
+}
+
+#[test]
+fn a_fully_projected_chart_part_raises_no_finding() {
+    let import = import_with_chart(TIER_ONE_CHART);
+    assert_eq!(
+        import.document.definitions().charts.len(),
+        1,
+        "the chart must actually have been projected, or this test is vacuous"
+    );
+    let about_the_chart: Vec<&str> = import
+        .report
+        .entries
+        .iter()
+        .filter(|entry| {
+            entry.feature.starts_with("chart.") || entry.feature == "word/charts/chart1.xml"
+        })
+        .map(|entry| entry.feature.as_str())
+        .collect();
+    assert!(
+        about_the_chart.is_empty(),
+        "a fully understood chart is `mapped` + `preserved`, which doc 35 never \
+         enumerates; got {about_the_chart:?}"
+    );
+    assert!(
+        import
+            .ledger
+            .records()
+            .iter()
+            .any(|record| record.covers.as_deref() == Some("word/charts/chart1.xml")),
+        "the part is still preserved and the ledger must still say so"
+    );
+}
+
+#[test]
+fn a_formatted_chart_snapshot_is_a_valid_document() {
+    let chart = br#"<?xml version="1.0"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:p><a:pPr><a:defRPr sz="1400" b="1"/></a:pPr><a:r><a:t>Sales</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:plotArea><c:layout/><c:lineChart><c:grouping val="standard"/><c:ser><c:idx val="0"/><c:order val="0"/><c:spPr><a:ln w="28575"><a:prstDash val="dash"/></a:ln></c:spPr><c:trendline><c:name>Trend</c:name><c:trendlineType val="linear"/><c:dispEq val="1"/></c:trendline><c:trendline><c:trendlineType val="poly"/><c:order val="3"/></c:trendline><c:trendline><c:trendlineType val="poly"/><c:order val="7"/></c:trendline><c:trendline><c:trendlineType val="movingAvg"/><c:period val="2"/></c:trendline><c:errBars><c:errBarType val="both"/><c:errValType val="cust"/><c:plus><c:numLit><c:ptCount val="2"/><c:pt idx="0"><c:v>1</c:v></c:pt><c:pt idx="1"><c:v>2</c:v></c:pt></c:numLit></c:plus><c:minus><c:numLit><c:ptCount val="2"/><c:pt idx="0"><c:v>0.5</c:v></c:pt><c:pt idx="1"><c:v>1</c:v></c:pt></c:numLit></c:minus></c:errBars><c:val><c:numLit><c:ptCount val="2"/><c:pt idx="0"><c:v>3</c:v></c:pt><c:pt idx="1"><c:v>5</c:v></c:pt></c:numLit></c:val></c:ser><c:marker val="1"/><c:axId val="1"/><c:axId val="2"/></c:lineChart><c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:txPr><a:bodyPr/><a:p><a:pPr><a:defRPr sz="5"/></a:pPr></a:p></c:txPr><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>Units</a:t></a:r></a:p></c:rich></c:tx></c:title><c:txPr><a:bodyPr/><a:p><a:pPr><a:defRPr sz="900"><a:latin typeface="Calibri"/></a:defRPr></a:pPr></a:p></c:txPr><c:crossAx val="1"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/><c:txPr><a:bodyPr/><a:p><a:pPr><a:defRPr i="1"/></a:pPr></a:p></c:txPr></c:legend><c:plotVisOnly val="1"/></c:chart><c:txPr><a:bodyPr/><a:p><a:pPr><a:defRPr sz="1000"/></a:pPr></a:p></c:txPr></c:chartSpace>"#;
+    let import = import_with_chart(chart);
+    import
+        .document
+        .validate()
+        .expect("the parsed formatting must be a valid model");
+    let (_, chart) = import
+        .document
+        .definitions()
+        .charts
+        .iter()
+        .next()
+        .expect("a projection");
+    assert_eq!(chart.font.as_ref().and_then(|font| font.size), Some(1000));
+    assert_eq!(
+        chart.plot_area.axes[0].font, None,
+        "a 0.05 pt size is left out of the model"
+    );
+    assert!(
+        chart.plot_area.axes[0]
+            .retained
+            .iter()
+            .any(|fragment| fragment.name == "txPr" && fragment.xml.contains(r#"sz="5""#)),
+        "and its bytes are kept"
+    );
+    assert!(chart.plot_area.axes[1].title.is_some());
+    let series = &chart.plot_area.groups[0].series[0];
+    assert_eq!(
+        series.trendlines.len(),
+        3,
+        "the order-7 one is carried, not modelled"
+    );
+    assert_eq!(series.error_bars.len(), 1);
+    assert!(series.line.as_ref().is_some_and(|line| line.dash.is_some()));
+}
+
+#[test]
+fn a_partly_projected_chart_is_enumerated_by_construct() {
+    let import = import_with_chart(MIXED_CHART);
+    let charts = &import.document.definitions().charts;
+    let (_, chart) = charts.iter().next().expect("a projection");
+    assert_eq!(
+        chart.coverage,
+        crate::docs::model::v1::ChartCoverage::Complete,
+        "a carried construct is not a loss, so the projection is complete"
+    );
+    assert!(
+        chart.plot_area.groups[0].series[0]
+            .retained
+            .iter()
+            .any(|fragment| fragment.name == "dPt" && fragment.xml.contains("invertIfNegative")),
+        "the data point must be carried verbatim on its series"
+    );
+
+    let data_point = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.feature == "chart.dPt")
+        .expect("the data point must be named");
+    assert_eq!(
+        data_point.disposition,
+        crate::docs::import::Disposition::DegradedPreserved
+    );
+    assert_eq!(
+        data_point.location.part_name.as_deref(),
+        Some("word/charts/chart1.xml"),
+        "the finding is charged to the part it was found in"
+    );
+    assert_eq!(data_point.location.element.as_deref(), Some("dPt"));
+    assert!(
+        data_point.ledger_id.is_some(),
+        "a `preserved` claim must cite the record that licenses it"
+    );
+    assert!(
+        !features(&import).contains(&"word/charts/chart1.xml"),
+        "the construct findings replace the whole-part row, not duplicate it: {:?}",
+        features(&import)
+    );
+}
+
+#[test]
+fn an_out_of_scope_chart_family_is_named_beside_its_part_row() {
+    let chart = br#"<?xml version="1.0"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:view3D><c:rotX val="15"/></c:view3D><c:plotArea><c:bar3DChart><c:barDir val="col"/><c:ser><c:idx val="0"/></c:ser></c:bar3DChart></c:plotArea></c:chart></c:chartSpace>"#;
+    let import = import_with_chart(chart);
+    assert!(
+        import.document.definitions().charts.is_empty(),
+        "a 3-D chart declines projection whole"
+    );
+    let family = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.feature == "chart.bar3DChart")
+        .expect("the declined family must be named");
+    assert_eq!(
+        family.disposition,
+        crate::docs::import::Disposition::OmittedPreserved
+    );
+    assert!(
+        features(&import).contains(&"word/charts/chart1.xml"),
+        "an unprojected part keeps its whole-part row: {:?}",
+        features(&import)
+    );
+    assert!(
+        import
+            .retained_parts
+            .parts
+            .iter()
+            .any(|part| part.part_name == "word/charts/chart1.xml"),
+        "declining to project must not cost retention"
+    );
+}
+
+#[test]
+fn a_chart_part_with_no_preservation_record_does_not_fail_the_import() {
+    use std::io::{Cursor, Write};
+    use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, ZipWriter};
+
+    let content_types = br#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/charts/chart1.xml" ContentType="application/vnd.openxmlformats-package.digital-signature-xmlsignature+xml"/></Types>"#;
+    let root_rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
+
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, bytes) in [
+        ("[Content_Types].xml", content_types.as_slice()),
+        ("_rels/.rels", root_rels.as_slice()),
+        ("word/document.xml", CHART_BODY.as_bytes()),
+        ("word/_rels/document.xml.rels", CHART_REL),
+        ("word/charts/chart1.xml", MIXED_CHART),
+    ] {
+        writer
+            .start_file(
+                name,
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+            )
+            .unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    let bytes = writer.finish().unwrap().into_inner();
+
+    let mut package =
+        DocxPackage::open(&bytes, crate::docs::ooxml::PackageLimits::default()).expect("it opens");
+    let import = import_package(&mut package, ImportConfig::default())
+        .expect("a chart part retention refuses must not fail the import");
+
+    assert_eq!(import.document.definitions().charts.len(), 1);
+    let data_point = import
+        .report
+        .entries
+        .iter()
+        .find(|entry| entry.feature == "chart.dPt")
+        .expect("the construct is still named");
+    assert_eq!(
+        data_point.disposition,
+        crate::docs::import::Disposition::DegradedNotRetained,
+        "with no preservation record the claim must be the weaker, true one"
+    );
+    assert!(
+        data_point.ledger_id.is_none(),
+        "and it must not cite a record that does not exist"
+    );
+}
+
+#[test]
+fn a_malformed_chart_part_does_not_fail_the_package_import() {
+    let import = import_with_chart(b"<c:chartSpace></wrong>");
+    assert!(
+        import.document.definitions().charts.is_empty(),
+        "no projection from a part that cannot be read"
+    );
+    assert!(
+        paragraph(&import, 0)
+            .inlines
+            .iter()
+            .any(|inline| matches!(inline, InlineNode::EmbeddedObject(_))),
+        "the chart reference must survive a projection failure"
+    );
+    assert!(
+        import
+            .retained_parts
+            .parts
+            .iter()
+            .any(|part| part.part_name == "word/charts/chart1.xml"),
+        "and so must the bytes"
+    );
+}
+
+#[test]
+fn picture_level_alt_text_is_read_when_the_drawing_level_one_is_absent() {
+    let inline = r#"<w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Pic 1"/><a:graphic><a:graphicData><pic:pic><pic:nvPicPr><pic:cNvPr id="2" name="Pic" descr="A picture-level logo"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"#;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{inline}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let InlineNode::Drawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected an inline drawing");
+    };
+    assert_eq!(
+        drawing.descr.as_deref(),
+        Some("A picture-level logo"),
+        "the only alt text in the drawing is on `pic:cNvPr`, so that is the alt text"
+    );
+}
+
+#[test]
+fn drawing_level_alt_text_outranks_the_picture_level_duplicate() {
+    let inline = r#"<w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Pic 1" descr="The drawing-level answer"/><a:graphic><a:graphicData><pic:pic><pic:nvPicPr><pic:cNvPr id="2" name="Pic" descr="The picture-level duplicate"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"#;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{inline}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let InlineNode::Drawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected an inline drawing");
+    };
+    assert_eq!(
+        drawing.descr.as_deref(),
+        Some("The drawing-level answer"),
+        "`wp:docPr@descr` is what Word's alt-text UI writes, so it outranks the \
+         picture-level duplicate"
+    );
+}
+
+#[test]
+fn an_empty_picture_level_alt_text_reports_nothing() {
+    let inline = r#"<w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Pic 1"/><a:graphic><a:graphicData><pic:pic><pic:nvPicPr><pic:cNvPr id="2" name="Pic" descr=""/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId7"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"#;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document xmlns:w="urn:w" xmlns:r="urn:r" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic"><w:body><w:p><w:r>{inline}</w:r></w:p></w:body></w:document>"#
+    );
+    let media = [("word/media/image1.png", b"PNGDATA".as_slice())];
+    let import = import_bytes(&build_package(document.as_bytes(), IMAGE_REL, &media));
+
+    let InlineNode::Drawing(drawing) = &paragraph(&import, 0).inlines[0] else {
+        panic!("expected an inline drawing");
+    };
+    assert_eq!(drawing.descr, None, "an empty alt text is no alt text");
+    assert!(
+        !features(&import).contains(&"drawing"),
+        "nothing was lost, so nothing should be reported: {:?}",
+        features(&import),
+    );
+}
+
+fn package_with_losses_in_two_parts() -> Vec<u8> {
+    let lost_picture = r#"<w:r><w:drawing><wp:inline><wp:extent cx="9525" cy="9525"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rIdGone"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#;
+    let ns = r#"xmlns:w="urn:w" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="urn:wp" xmlns:a="urn:a" xmlns:pic="urn:pic""#;
+    let document = format!(
+        r#"<?xml version="1.0"?><w:document {ns}><w:body><w:p w:rsidR="00A1">{lost_picture}</w:p><w:p w:rsidR="00A2">{lost_picture}</w:p><w:sectPr><w:headerReference w:type="default" r:id="rIdH"/></w:sectPr></w:body></w:document>"#
+    );
+    let header = format!(
+        r#"<?xml version="1.0"?><w:hdr {ns}><w:p w:rsidR="00A3">{lost_picture}</w:p></w:hdr>"#
+    );
+    let rels = br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>"#;
+    build_package(
+        document.as_bytes(),
+        rels,
+        &[("word/header1.xml", header.as_bytes())],
+    )
+}
+
+#[test]
+fn a_finding_names_the_part_it_came_from_and_its_count_is_true_of_that_part() {
+    let import = import_bytes(&package_with_losses_in_two_parts());
+    let mut drawings: Vec<(Option<&str>, u32)> = import
+        .report
+        .entries
+        .iter()
+        .filter(|entry| entry.feature == "drawing")
+        .map(|entry| (entry.location.part_name.as_deref(), entry.occurrences))
+        .collect();
+    drawings.sort();
+    assert_eq!(
+        drawings,
+        vec![
+            (Some("word/document.xml"), 2),
+            (Some("word/header1.xml"), 1)
+        ],
+        "each part's losses are counted against that part, by its resolved name"
+    );
+    let rsid: Vec<_> = import
+        .report
+        .entries
+        .iter()
+        .filter(|entry| entry.feature == crate::docs::import::RSID_CLASS_FEATURE)
+        .collect();
+    assert_eq!(rsid.len(), 1, "one class entry, not one per part");
+    assert_eq!(rsid[0].location.part_name, None);
+    assert_eq!(rsid[0].occurrences, 3);
+}
+
+#[test]
+fn an_xml_only_import_invents_no_part_name() {
+    let import = import(
+        br#"<w:document xmlns:w="urn:w"><w:body><w:p><w:r><w:unmodelledProbe/></w:r></w:p></w:body></w:document>"#,
+    );
+    assert!(
+        !import.report.entries.is_empty(),
+        "the probe element is reported"
+    );
+    for entry in &import.report.entries {
+        assert_eq!(
+            entry.location.part_name, None,
+            "an XML-only import has no package to name a part from: {entry:?}"
+        );
+    }
+}
+
+#[test]
+fn the_empty_theme_lists_word_writes_everywhere_are_not_losses() {
+    let theme = br#"<a:theme xmlns:a="urn:a">
+        <a:themeElements>
+            <a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1></a:clrScheme>
+            <a:fontScheme><a:majorFont><a:latin typeface="Calibri Light"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme>
+        </a:themeElements>
+        <a:objectDefaults/>
+        <a:extraClrSchemeLst/>
+    </a:theme>"#;
+    let import = import_with_theme(PLAIN_BODY, theme);
+    for feature in ["objectDefaults", "extraClrSchemeLst"] {
+        assert_eq!(
+            occurrences(&import, feature),
+            0,
+            "an empty {feature} states nothing and must not be reported: {:?}",
+            features(&import)
+        );
+    }
+}

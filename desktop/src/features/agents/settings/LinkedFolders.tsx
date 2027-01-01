@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Button, useNotice } from "@misty-ui/desktop";
-import { refreshWatchedCachedResources, useCachedResource } from "@/api/cache/cachedResource";
-import { folderName, messageOf } from "@/features/agents/grants/folderWords";
-import { useAgentAccountId } from "@/features/agents/personal/agentAccount";
-import { DesktopSettingsRow as Row } from "@/features/settings";
-import { invoke } from "@/native/invoke";
+import { refreshWatchedCachedResources, useCachedResource } from "@api/cache/cachedResource";
+import { folderName, messageOf } from "@features/agents/grants/folderWords";
+import { useAgentAccountId } from "@features/agents/personal/agentAccount";
+import { DesktopSettingsRow as Row } from "@features/settings";
+import { invoke } from "@api/native/invoke";
 
 /** The folders the person linked for work. An agent changes one only when it is started there. */
 export function LinkedFolders() {

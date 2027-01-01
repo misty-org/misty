@@ -7,9 +7,9 @@ import {
   useMemberPicture,
   useSpacesStore,
   type SpaceConversation,
-} from "@/features/spaces";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
-import { useAccountPresence } from "@/shared/lib/accountPresence";
+} from "@features/spaces";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
+import { useAccountPresence } from "@shared/lib/accountPresence";
 import { faceSlotClass } from "./styles";
 
 export function SidebarDirectChannel(props: {

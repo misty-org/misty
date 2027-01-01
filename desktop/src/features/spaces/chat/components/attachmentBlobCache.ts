@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { readAPISessionGeneration } from "@/api/client/session";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { readAPISessionGeneration } from "@api/client/session";
+import { spacesAPI } from "@features/spaces/api/api";
 
 interface CachedBlob {
   url: string;

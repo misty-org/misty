@@ -1,11 +1,11 @@
-import { apiSessionInvalidEvent, readAPIAuthToken } from "@/api/client/session";
+import { apiSessionInvalidEvent, readAPIAuthToken } from "@api/client/session";
 import {
   accountScopeFor,
   isLocalAccountScope,
   restoreAccountWorkspace,
-} from "@/features/app-windows";
-import { continueWithTemporaryWorkspace } from "@/features/app-windows";
-import { nativeWorkspaceRecoveryEnabled } from "@/features/app-windows";
+} from "@app/windows";
+import { continueWithTemporaryWorkspace } from "@app/windows";
+import { nativeWorkspaceRecoveryEnabled } from "@app/windows";
 import { useEffect, useRef, type MutableRefObject } from "react";
 import {
   assertAccountIdentity,
@@ -14,14 +14,14 @@ import {
   shouldPersistAuthUser,
   writeStoredUser,
   type AuthUser,
-} from "@/features/account/sessions/authSession";
-import { accountFetchMe } from "@/features/account/sessions/useAccountStore";
+} from "@features/account/sessions/authSession";
+import { accountFetchMe } from "@features/account/sessions/useAccountStore";
 import {
   listSavedAccountSessions,
   readAccountSessionGeneration,
   updateSavedAccountSession,
-} from "@/features/account/sessions/useAuthTokenStore";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
+} from "@features/account/sessions/useAuthTokenStore";
+import { useUserStore } from "@features/account/sessions/useUserStore";
 import type { AccountOperation, AccountStateSetters, SetAccounts } from "./providerTypes";
 
 export function useNativeWorkspaceRecovery(

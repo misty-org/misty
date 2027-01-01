@@ -14,6 +14,11 @@
     "moduleResolution": "Bundler",
     "paths": {
       "@/*": ["./desktop/src/*"],
+      "@api/*": ["./desktop/src/api/*"],
+      "@app/*": ["./desktop/src/app/*"],
+      "@shell/*": ["./desktop/src/app/desktop-shell/DesktopLayout/*"],
+      "@features/*": ["./desktop/src/features/*"],
+      "@shared/*": ["./desktop/src/shared/*"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
       "react-dom": ["./node_modules/@types/react-dom"],
@@ -56,8 +61,8 @@
   },
   "include": [
     "desktop/src",
-    "packages/code/src",
-    "packages/terminal/src"
+    "mobile/web/code/src",
+    "mobile/web/terminal/src"
   ],
   "references": [],
   "compileOnSave": false

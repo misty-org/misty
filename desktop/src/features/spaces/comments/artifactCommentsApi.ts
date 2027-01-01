@@ -1,12 +1,12 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { notify } from "@misty-ui/desktop";
-import { useUserStore } from "@/features/account/core";
-import { recordNotification } from "@/features/notifications";
-import { spaceRequest } from "@/features/spaces/api/api";
-import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
-import { spaceArtifactEvent } from "@/features/spaces/artifacts/artifactEvents";
-import { spaceArtifactsPath } from "@/features/spaces/artifacts/artifactsRoute";
+import { useUserStore } from "@features/account/core";
+import { recordNotification } from "@features/settings/notifications";
+import { spaceRequest } from "@features/spaces/api/api";
+import type { SpaceEvent } from "@features/spaces/api/dto/entities";
+import { spaceArtifactEvent } from "@features/spaces/artifacts/artifactEvents";
+import { spaceArtifactsPath } from "@features/spaces/artifacts/artifactsRoute";
 
 export type ArtifactCommentKind =
   "page" | "doc" | "sheet" | "slide" | "whiteboard" | "html" | "file";

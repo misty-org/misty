@@ -3,9 +3,9 @@ import {
   isDeviceSection,
   openDevicesDialog,
   type DeviceSection,
-} from "@/shared/lib/devicesDialog";
-import { isHubSection, openHubSection, type HubSection } from "@/shared/lib/hubRoute";
-import { openServerDialog } from "@/shared/lib/serverDialog";
+} from "@shared/lib/devicesDialog";
+import { isHubSection, openHubSection, type HubSection } from "@shared/lib/hubRoute";
+import { openServerDialog } from "@shared/lib/serverDialog";
 import type { SettingsSection } from "./settingsTypes";
 
 export const openSettingsEvent = "misty:open-settings";

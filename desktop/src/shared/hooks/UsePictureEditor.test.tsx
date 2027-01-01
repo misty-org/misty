@@ -25,10 +25,10 @@ vi.mock("@misty-ui/desktop", async (original) => ({
 }));
 
 const picks = vi.hoisted(() => ({ pickFile: vi.fn() }));
-vi.mock("@/shared/lib/filePick", () => ({ pickFile: picks.pickFile }));
+vi.mock("@shared/lib/filePick", () => ({ pickFile: picks.pickFile }));
 
-import { usePicturePreview } from "@/shared/lib/picturePreviews";
-import { MAX_PICTURE_BYTES } from "@/shared/lib/squarePng";
+import { usePicturePreview } from "@shared/lib/picturePreviews";
+import { MAX_PICTURE_BYTES } from "@shared/lib/squarePng";
 import { usePictureEditor } from "./UsePictureEditor";
 
 type Props = {

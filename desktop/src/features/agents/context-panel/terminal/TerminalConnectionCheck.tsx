@@ -13,8 +13,8 @@ import {
   PropertyList,
   Text,
 } from "@misty-ui/desktop";
-import { useRemoteDevicesStore } from "@/features/account";
-import { thisComputerDeviceId } from "@/features/agents/personal/useAgentsStore";
+import { useRemoteDevicesStore } from "@features/account";
+import { thisComputerDeviceId } from "@features/agents/personal/useAgentsStore";
 import { pairedInventory, requireMachine, type Machine } from "./pairedTerminal";
 
 type Report = { projects: number; sessions: number };

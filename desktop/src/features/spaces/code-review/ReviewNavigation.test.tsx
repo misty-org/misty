@@ -15,17 +15,17 @@ const api = vi.hoisted(() => ({
   viewedPage: vi.fn(),
   setViewed: vi.fn(),
 }));
-vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/account/core", () => ({
+vi.mock("@features/agents", () => ({ MistyMarkdown: () => null }));
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@features/account/core", () => ({
   useUserStore: (select: (state: unknown) => unknown) => select({ accountId: api.account }),
 }));
-vi.mock("@/api/client/session", () => ({
+vi.mock("@api/client/session", () => ({
   readAPISessionGeneration: () => api.generation,
   isAPISessionTransitioning: () => false,
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   useWorkspaceViewFocused: () => true,
   useWorkspaceViewId: () => api.tab,
   useProfileWindowStore: (select: (state: unknown) => unknown) =>

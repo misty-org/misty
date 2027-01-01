@@ -4,8 +4,8 @@ import {
   isAPISessionTransitioning,
   readAPISessionGeneration,
   readAPIAccountId,
-} from "@/api/client/session";
-import { currentProfile, spaceWindow } from "@/features/app-windows";
+} from "@api/client/session";
+import { currentProfile, spaceWindow } from "@app/windows";
 
 export function reviewThreadOwner() {
   return JSON.stringify([

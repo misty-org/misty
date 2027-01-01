@@ -1,7 +1,7 @@
-import { revealInSystem } from "@/shared/platform/openExternalLink";
-import { openFileTool } from "@/features/agents/toolHost";
-import { useChatId } from "@/features/agents/conversations/state/chatMessages";
-import { useChatFolder } from "@/features/agents/shared-folders/chatFolder";
+import { revealInSystem } from "@shared/platform/openExternalLink";
+import { openFileTool } from "@features/agents/toolHost";
+import { useChatId } from "@features/agents/conversations/state/chatMessages";
+import { useChatFolder } from "@features/agents/shared-folders/chatFolder";
 import { resolveChatFileLink } from "./fileLinkResolution";
 import { notify } from "@misty-ui/desktop";
 

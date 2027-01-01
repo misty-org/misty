@@ -1,4 +1,4 @@
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 export const useEditorWordWrap = createDeviceSetting<boolean>({
   scope: "editor-word-wrap",

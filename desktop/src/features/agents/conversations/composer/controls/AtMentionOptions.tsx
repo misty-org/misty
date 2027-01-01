@@ -12,14 +12,14 @@ import {
   fileReference,
   withFileReference,
   type FileTrigger,
-} from "@misty/work/composer/fileReferences";
-import { pageLabel, type useBrowserTabs } from "@/features/browser";
-import { FileNameIcon } from "@/features/file-access";
-import type { useSessionRegistry } from "@/features/sessions";
+} from "@misty/agent-kit/composer/fileReferences";
+import { pageLabel, type useBrowserTabs } from "@features/browser";
+import { FileNameIcon } from "@features/files/access";
+import type { useSessionRegistry } from "@features/agents/sessions";
 import {
   terminalTabTitle,
   type TerminalTab,
-} from "@/features/agents/context-panel/terminal/terminalStore";
+} from "@features/agents/context-panel/terminal/terminalStore";
 import {
   formatMentionToken,
   matchScore,

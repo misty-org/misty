@@ -22,13 +22,13 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import type { Space, SpaceConversation } from "@/features/spaces/api/dto/entities";
+import type { Space, SpaceConversation } from "@features/spaces/api/dto/entities";
 import type {
   AutoModTriggerKind,
   SpaceAutoModRule,
   SpaceAutoModRuleInput,
-} from "@misty/work/spaces/moderationApi";
-import { spacesAPI } from "@/features/spaces/api/api";
+} from "@misty/live/spaces/moderationApi";
+import { spacesAPI } from "@features/spaces/api/api";
 
 const triggerLabels: Record<AutoModTriggerKind, string> = {
   blocked_words: "Blocked words",

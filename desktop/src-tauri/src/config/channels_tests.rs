@@ -13,7 +13,7 @@ impl Scratch {
         let dir = std::env::temp_dir().join(format!("misty-channels-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let home = support::TestHome::set(&dir);
-        secret_store::clear();
+        support::clear_secrets();
         Self { dir, _home: home }
     }
 }

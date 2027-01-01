@@ -18,7 +18,7 @@ import {
 import { teamIcon } from "./TeamOptions";
 import { type TaskPeople } from "./TaskFace";
 import { TaskProperties } from "./TaskProperties";
-import type { SpaceProject, TeamCycle } from "@misty/work/tasks/projectTypes";
+import type { SpaceProject, TeamCycle } from "@misty/core/tasks/projectTypes";
 import type { KnownTask } from "./taskEditorExtensions";
 import type {
   TeamSetup,
@@ -27,7 +27,7 @@ import type {
   TaskChange,
   TaskLabel,
   TaskRelationKind,
-} from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskTypes";
 import { useTaskDetail, useTaskKeys } from "./useTaskPanel";
 import { TaskWork } from "./TaskWork";
 

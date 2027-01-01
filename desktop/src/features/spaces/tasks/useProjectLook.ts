@@ -4,8 +4,8 @@ import {
   readProjectLook,
   type ProjectLook,
   type ProjectSubject,
-} from "@misty/work/tasks/projectLists";
-import type { SavedView } from "@misty/work/tasks/projectTypes";
+} from "@misty/core/tasks/projectLists";
+import type { SavedView } from "@misty/core/tasks/projectTypes";
 import type { SpaceWork } from "./useSpaceWork";
 
 /** How each list of projects looks on this device, over what it starts with. */

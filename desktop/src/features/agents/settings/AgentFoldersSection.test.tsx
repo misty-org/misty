@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NoticeViewport } from "@misty-ui/desktop";
-import type * as SettingsModule from "@/features/settings";
+import type * as SettingsModule from "@features/settings";
 
 const mocks = vi.hoisted(() => ({
   native: true,
@@ -12,24 +12,24 @@ const mocks = vi.hoisted(() => ({
   action: undefined as undefined | { label: string; onSelect: () => void },
 }));
 
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.native }));
-vi.mock("@/shared/lib/confirmAction", () => ({ confirmAction: mocks.confirm }));
-vi.mock("@/features/agents/personal/useAgentsStore", () => ({
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.native }));
+vi.mock("@shared/lib/confirmAction", () => ({ confirmAction: mocks.confirm }));
+vi.mock("@features/agents/personal/useAgentsStore", () => ({
   agentsDeviceSnapshot: mocks.snapshot,
   shareFolder: mocks.share,
   forgetFolder: mocks.forget,
 }));
-vi.mock("@/features/agents/plans/AgentFolderMenu", () => ({
+vi.mock("@features/agents/plans/AgentFolderMenu", () => ({
   shareFolderWarning: "Agents will read this folder.",
 }));
-vi.mock("@/features/settings", async (importOriginal) => ({
+vi.mock("@features/settings", async (importOriginal) => ({
   ...(await importOriginal<typeof SettingsModule>()),
   useSettingsSectionAction: (action: { label: string; onSelect: () => void } | undefined) => {
     mocks.action = action;
   },
 }));
 
-import { clearCachedResources } from "@/api/cache/cachedResource";
+import { clearCachedResources } from "@api/cache/cachedResource";
 import { AgentFoldersSection } from "./FeatureSections";
 
 const ui = () =>

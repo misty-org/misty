@@ -1,0 +1,208 @@
+use crate::slides::model::effect::{
+    ArtisticEffect, Effect, EffectContainer, EffectProperties, ImageProperties, PictureEffect,
+    PictureEffectKind, RemovalMark,
+};
+
+use crate::slides::export::drawing::{Node, Space, color_node};
+use crate::slides::export::fill::fill_node;
+
+fn container(local: &'static str, c: &EffectContainer) -> Node {
+    Node::a(local)
+        .lex("type", c.container_type.as_ref())
+        .lex("name", c.name.as_ref())
+        .list(c.effects.iter().map(effect_node))
+}
+
+pub(crate) fn effect_node(e: &Effect) -> Node {
+    match e {
+        Effect::Container(c) => container("cont", c),
+        Effect::Reference(r) => Node::a("effect").lex("ref", r.as_ref()),
+        Effect::AlphaBiLevel(v) => Node::a("alphaBiLevel").pct("thresh", *v),
+        Effect::AlphaCeiling => Node::a("alphaCeiling"),
+        Effect::AlphaFloor => Node::a("alphaFloor"),
+        Effect::AlphaInverse(c) => Node::a("alphaInv").color(c.as_ref()),
+        Effect::AlphaModulate(c) => {
+            Node::a("alphaMod").opt(c.as_ref().map(|c| container("cont", c)))
+        }
+        Effect::AlphaModulateFixed(v) => Node::a("alphaModFix").pct("amt", *v),
+        Effect::AlphaOutset(v) => Node::a("alphaOutset").lex("rad", v.as_ref()),
+        Effect::AlphaReplace(v) => Node::a("alphaRepl").pct("a", *v),
+        Effect::BiLevel(v) => Node::a("biLevel").pct("thresh", *v),
+        Effect::Blend {
+            blend,
+            container: c,
+        } => Node::a("blend")
+            .lex("blend", blend.as_ref())
+            .opt(c.as_ref().map(|c| container("cont", c))),
+        Effect::Blur { radius, grow } => Node::a("blur")
+            .pos("rad", radius.as_ref())
+            .lex("grow", grow.as_ref()),
+        Effect::ColorChange {
+            use_alpha,
+            from,
+            to,
+        } => Node::a("clrChange")
+            .lex("useA", use_alpha.as_ref())
+            .opt(from.as_ref().map(|c| Node::a("clrFrom").color(Some(c))))
+            .opt(to.as_ref().map(|c| Node::a("clrTo").color(Some(c)))),
+        Effect::ColorReplace(c) => Node::a("clrRepl").color(c.as_ref()),
+        Effect::Duotone(colors) => Node::a("duotone").list(colors.iter().map(color_node)),
+        Effect::Fill(f) => Node::a("fill").opt(f.as_ref().map(fill_node)),
+        Effect::FillOverlay { blend, fill } => Node::a("fillOverlay")
+            .lex("blend", blend.as_ref())
+            .opt(fill.as_ref().map(fill_node)),
+        Effect::Glow { radius, color } => Node::a("glow")
+            .pos("rad", radius.as_ref())
+            .color(color.as_ref()),
+        Effect::Grayscale => Node::a("grayscl"),
+        Effect::Hsl { hue, sat, lum } => Node::a("hsl")
+            .ang("hue", *hue)
+            .pct("sat", *sat)
+            .pct("lum", *lum),
+        Effect::InnerShadow {
+            blur_radius,
+            distance,
+            direction,
+            color,
+        } => Node::a("innerShdw")
+            .pos("blurRad", blur_radius.as_ref())
+            .pos("dist", distance.as_ref())
+            .ang("dir", *direction)
+            .color(color.as_ref()),
+        Effect::Luminance { bright, contrast } => Node::a("lum")
+            .pct("bright", *bright)
+            .pct("contrast", *contrast),
+        Effect::OuterShadow(s) => Node::a("outerShdw")
+            .pos("blurRad", s.blur_radius.as_ref())
+            .pos("dist", s.distance.as_ref())
+            .ang("dir", s.direction)
+            .pct("sx", s.sx)
+            .pct("sy", s.sy)
+            .ang("kx", s.kx)
+            .ang("ky", s.ky)
+            .lex("algn", s.align.as_ref())
+            .lex("rotWithShape", s.rotate_with_shape.as_ref())
+            .color(s.color.as_ref()),
+        Effect::PresetShadow {
+            preset,
+            distance,
+            direction,
+            color,
+        } => Node::a("prstShdw")
+            .lex("prst", preset.as_ref())
+            .pos("dist", distance.as_ref())
+            .ang("dir", *direction)
+            .color(color.as_ref()),
+        Effect::Reflection(r) => Node::a("reflection")
+            .pos("blurRad", r.blur_radius.as_ref())
+            .pct("stA", r.start_alpha)
+            .pct("stPos", r.start_position)
+            .pct("endA", r.end_alpha)
+            .pct("endPos", r.end_position)
+            .pos("dist", r.distance.as_ref())
+            .ang("dir", r.direction)
+            .ang("fadeDir", r.fade_direction)
+            .pct("sx", r.sx)
+            .pct("sy", r.sy)
+            .ang("kx", r.kx)
+            .ang("ky", r.ky)
+            .lex("algn", r.align.as_ref())
+            .lex("rotWithShape", r.rotate_with_shape.as_ref()),
+        Effect::RelativeOffset { tx, ty } => Node::a("relOff").pct("tx", *tx).pct("ty", *ty),
+        Effect::SoftEdge(v) => Node::a("softEdge").pos("rad", v.as_ref()),
+        Effect::Tint { hue, amount } => Node::a("tint").ang("hue", *hue).pct("amt", *amount),
+        Effect::Transform(t) => Node::a("xfrm")
+            .pct("sx", t.sx)
+            .pct("sy", t.sy)
+            .ang("kx", t.kx)
+            .ang("ky", t.ky)
+            .lex("tx", t.tx.as_ref())
+            .lex("ty", t.ty.as_ref()),
+    }
+}
+
+pub(crate) fn effect_properties_node(p: &EffectProperties) -> Node {
+    match p {
+        EffectProperties::List(list) => Node::a("effectLst").list(list.iter().map(effect_node)),
+        EffectProperties::Dag(c) => container("effectDag", c),
+    }
+}
+
+fn mark(local: &'static str, m: &RemovalMark) -> Node {
+    Node::new(Space::A14, local)
+        .pct("x1", m.x1)
+        .pct("y1", m.y1)
+        .pct("x2", m.x2)
+        .pct("y2", m.y2)
+}
+
+fn artistic_name(effect: ArtisticEffect) -> &'static str {
+    use ArtisticEffect as A;
+    match effect {
+        A::Blur => "artisticBlur",
+        A::Cement => "artisticCement",
+        A::ChalkSketch => "artisticChalkSketch",
+        A::CrisscrossEtching => "artisticCrisscrossEtching",
+        A::Cutout => "artisticCutout",
+        A::FilmGrain => "artisticFilmGrain",
+        A::Glass => "artisticGlass",
+        A::GlowDiffused => "artisticGlowDiffused",
+        A::GlowEdges => "artisticGlowEdges",
+        A::LightScreen => "artisticLightScreen",
+        A::LineDrawing => "artisticLineDrawing",
+        A::Marker => "artisticMarker",
+        A::MosiaicBubbles => "artisticMosiaicBubbles",
+        A::PaintStrokes => "artisticPaintStrokes",
+        A::PaintBrush => "artisticPaintBrush",
+        A::PastelsSmooth => "artisticPastelsSmooth",
+        A::PencilGrayscale => "artisticPencilGrayscale",
+        A::PencilSketch => "artisticPencilSketch",
+        A::Photocopy => "artisticPhotocopy",
+        A::PlasticWrap => "artisticPlasticWrap",
+        A::Texturizer => "artisticTexturizer",
+        A::WatercolorSponge => "artisticWatercolorSponge",
+    }
+}
+
+fn picture_effect(e: &PictureEffect) -> Node {
+    let kind = e.kind.as_ref().map(|kind| match kind {
+        PictureEffectKind::Artistic {
+            effect,
+            transparency,
+            parameter,
+        } => Node::new(Space::A14, artistic_name(*effect))
+            .pct("trans", *transparency)
+            .lex(effect.parameter().0, parameter.as_ref()),
+        PictureEffectKind::BackgroundRemoval(b) => Node::new(Space::A14, "backgroundRemoval")
+            .pct("t", b.t)
+            .pct("b", b.b)
+            .pct("l", b.l)
+            .pct("r", b.r)
+            .list(b.foreground.iter().map(|m| mark("foregroundMark", m)))
+            .list(b.background.iter().map(|m| mark("backgroundMark", m))),
+        PictureEffectKind::BrightnessContrast { bright, contrast } => {
+            Node::new(Space::A14, "brightnessContrast")
+                .pct("bright", *bright)
+                .pct("contrast", *contrast)
+        }
+        PictureEffectKind::ColorTemperature(v) => {
+            Node::new(Space::A14, "colorTemperature").lex("colorTemp", v.as_ref())
+        }
+        PictureEffectKind::Saturation(v) => Node::new(Space::A14, "saturation").pct("sat", *v),
+        PictureEffectKind::SharpenSoften(v) => {
+            Node::new(Space::A14, "sharpenSoften").pct("amount", *v)
+        }
+    });
+    Node::new(Space::A14, "imgEffect")
+        .lex("visible", e.visible.as_ref())
+        .opt(kind)
+}
+
+pub(crate) fn image_properties_node(p: &ImageProperties) -> Node {
+    let layer = p.layer.as_ref().map(|l| {
+        Node::new(Space::A14, "imgLayer")
+            .rel("embed", l.embed.as_ref())
+            .list(l.effects.iter().map(picture_effect))
+    });
+    Node::new(Space::A14, "imgProps").opt(layer)
+}

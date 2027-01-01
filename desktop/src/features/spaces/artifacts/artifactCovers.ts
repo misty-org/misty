@@ -1,4 +1,4 @@
-import { isPdf } from "@misty/work/files/fileKinds";
+import { isPdf } from "@misty/core/files/fileKinds";
 import type { Artifact } from "./artifactTypes";
 import { artifactDisplayTitle, artifactVisualKind, artifactKind } from "./artifactKinds";
 

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const host = vi.hoisted(() => ({ invoke: vi.fn() }));
 
-vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: host.invoke }));
+vi.mock("@shared/platform/nativeInvoke", () => ({ invoke: host.invoke }));
 
 import { acceptList, pickFile, pickFiles, pickPaths } from "./filePick";
 

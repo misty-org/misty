@@ -23,11 +23,11 @@ import {
   commitScrollPosition,
   notify,
 } from "@misty-ui/desktop";
-import { watchAllRunEvents } from "@/features/agents/runs/local-run/localRunEvents";
-import { helperEnded, type TurnHelper } from "@misty/work/turns/turnItems";
-import { helperName } from "@misty/work/turns/turnBody";
-import { TaskParentContext, useOpenHelper } from "@/features/agents/conversations/view/openHelper";
-import { useSidePanel } from "@/features/agents/context-panel/sidePanelStore";
+import { watchAllRunEvents } from "@features/agents/runs/local-run/localRunEvents";
+import { helperEnded, type TurnHelper } from "@misty/agent-kit/turns/turnItems";
+import { helperName } from "@misty/agent-kit/turns/turnBody";
+import { TaskParentContext, useOpenHelper } from "@features/agents/conversations/view/openHelper";
+import { useSidePanel } from "@features/agents/context-panel/sidePanelStore";
 import {
   backgroundWorkList,
   backgroundWorkStop,
@@ -35,11 +35,11 @@ import {
   listenManagedCommandEvents,
   type BackgroundStopKind,
   type BackgroundWorkSnapshot,
-} from "@/native/backgroundWork";
-import { useChatFolder } from "@/features/agents/shared-folders/chatFolder";
-import { threadFoldersPort } from "@/shared/lib/threadFoldersPort";
-import { openHelperSideChat } from "@/features/agents/conversations/view/helperSideChat";
-import { useHasSideChat } from "@/features/agents/conversations/view/sideQuestionStore";
+} from "@api/native/backgroundWork";
+import { useChatFolder } from "@features/agents/shared-folders/chatFolder";
+import { threadFoldersPort } from "@shared/lib/threadFoldersPort";
+import { openHelperSideChat } from "@features/agents/conversations/view/helperSideChat";
+import { useHasSideChat } from "@features/agents/conversations/view/sideQuestionStore";
 import {
   CommandsMonitorsSection,
   ScheduledAndWakesSection,

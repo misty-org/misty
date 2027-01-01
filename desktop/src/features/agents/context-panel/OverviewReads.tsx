@@ -8,8 +8,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { refreshWatchedCachedResources } from "@/api/cache/cachedResource";
-import { isDraftChat, useChatFolders } from "@/features/agents/shared-folders/chatFolder";
+import { refreshWatchedCachedResources } from "@api/cache/cachedResource";
+import { isDraftChat, useChatFolders } from "@features/agents/shared-folders/chatFolder";
 
 type Read = () => Promise<unknown>;
 

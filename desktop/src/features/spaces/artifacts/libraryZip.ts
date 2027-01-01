@@ -1,15 +1,15 @@
 // The same serial, stop-on-stale policy applies to read-only local export. Never publish or
 // mutate rows.
-import { zipEntryName } from "@misty/work/files/zipFile";
+import { zipEntryName } from "@misty/core/files/zipFile";
 import { libraryExportLimit, type LibraryExportItem } from "@misty-ui/desktop";
 import {
   readAPIAccountId,
   readAPISessionGeneration,
   isAPISignedOut,
   isAPISessionTransitioning,
-} from "@/api/client/session";
-import { currentProfile, currentWindowId, spaceWindow } from "@/features/app-windows";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
+} from "@api/client/session";
+import { currentProfile, currentWindowId, spaceWindow } from "@app/windows";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
 import { spaceArtifactsNow } from "./useSpaceArtifacts";
 import type { Artifact } from "./artifactTypes";
 

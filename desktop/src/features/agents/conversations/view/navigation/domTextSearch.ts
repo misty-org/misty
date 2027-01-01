@@ -1,4 +1,4 @@
-import { createMatcher, type TextSearchOptions } from "@misty/work/search/textMatches";
+import { createMatcher, type TextSearchOptions } from "@misty/core/search/textMatches";
 
 interface TextMatch {
   node: Text;

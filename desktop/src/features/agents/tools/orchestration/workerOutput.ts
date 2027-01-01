@@ -1,6 +1,6 @@
 // Only assistant text from the authenticated child is eligible. Never include tool inputs or raw
 // PTY data.
-import { LocalToolRejected } from "@/features/agents/tools/host";
+import { LocalToolRejected } from "@features/agents/tools/host";
 import type { Command } from "./contract";
 import type { Dispatch, Ledger } from "./state";
 import {

@@ -21,10 +21,10 @@ import {
 import {
   repositoryForgeAPI,
   type ForgePullRequest,
-} from "@/features/agents/context-panel/repositoryForgeApi";
-import { useChatFolder } from "@/features/agents/shared-folders/chatFolder";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
-import { threadFoldersPort } from "@/shared/lib/threadFoldersPort";
+} from "@features/agents/context-panel/repositoryForgeApi";
+import { useChatFolder } from "@features/agents/shared-folders/chatFolder";
+import { openExternalLink } from "@shared/platform/openExternalLink";
+import { threadFoldersPort } from "@shared/lib/threadFoldersPort";
 
 type PrStateFilter = "open" | "merged" | "closed" | "all";
 

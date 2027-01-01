@@ -1,3 +1,4 @@
+<!-- READ ONLY — do not edit unless explicitly asked. -->
 <p align="center">
   <img src="desktop/src/shared/assets/branding/misty-icon.png" alt="" width="128" />
 </p>

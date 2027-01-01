@@ -24,7 +24,7 @@ Misty's desktop app in Rust, on Tauri 3 with its own Chromium. Two programs are 
 | `crates/misty-cef` | Chromium: its runtime for Tauri, profiles, extensions and the network guard |
 | `vm/` | `misty-vm`, the small Linux computers of Bots and Build chats. A workspace of its own |
 | `permissions/`, `capabilities/` | Which window may call which command |
-| `packaging/` | Signing, entitlements and installers |
+| `../../packaging/` | Signing, entitlements and installers |
 
 ## Before you change it
 

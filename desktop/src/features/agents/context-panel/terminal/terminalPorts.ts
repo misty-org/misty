@@ -3,7 +3,7 @@ import {
   forgetLocalServerTerminal,
   reportLocalServers,
   type LocalServerEntry,
-} from "@/features/browser";
+} from "@features/browser";
 import { useTerminalLive } from "./terminalLive";
 
 export interface DetectedTerminalPort {

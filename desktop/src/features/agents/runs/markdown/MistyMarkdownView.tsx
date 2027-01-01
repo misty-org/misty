@@ -21,18 +21,18 @@ import {
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import { ReplyTable } from "@/features/agents/conversations/view/ReplyTable";
+import { ReplyTable } from "@features/agents/conversations/view/ReplyTable";
 import { CodeBlock, MarkdownSource } from "./MarkdownCodeBlock";
 import { FileLink } from "./fileLinks/FileLink";
-import { localPathOfFileUrl } from "@/shared/platform/openExternalLink";
+import { localPathOfFileUrl } from "@shared/platform/openExternalLink";
 import { isLinkableFilePath, toFileLink } from "./fileLinks/fileLinks";
-import { readableJson } from "@misty/work/markdown/readableJson";
-import { healMarkdown } from "@misty/work/markdown/healMarkdown";
+import { readableJson } from "@misty/core/markdown/readableJson";
+import { healMarkdown } from "@misty/core/markdown/healMarkdown";
 import { splitMarkdown } from "./streaming/markdownChunks";
 import { createRevealPlan } from "./streaming/revealPlan";
 import { RevealText } from "./streaming/RevealText";
 import { rehypeEmoji } from "./rehypeEmoji";
-import type { StreamReveal } from "@misty/work/markdown/streamReveal";
+import type { StreamReveal } from "@misty/core/markdown/streamReveal";
 import { useLiveReveal } from "./streaming/useLiveReveal";
 import { useMathPlugin } from "./useMathPlugin";
 

@@ -4,8 +4,8 @@ import {
   repositoryForgeAPI,
   type ForgePullRequest,
   type GitPatchDiff,
-} from "@/features/agents/projectRepository";
-import { guideQuestion, sameDiff } from "@misty/work/git/fileReview";
+} from "@features/agents/projectRepository";
+import { guideQuestion, sameDiff } from "@misty/core/git/fileReview";
 import type { pullRequestScope } from "./pullRequestScope";
 import { reviewGuideKey, type useReviewNotebook } from "./useReviewNotebook";
 import type { useFileReview } from "./useFileReview";

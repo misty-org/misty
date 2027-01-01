@@ -4,8 +4,8 @@ import { NoticeViewport, TooltipProvider } from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 
-vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/lib/liveAgentsPort", () => ({
+vi.mock("@shared/platform/nativeInvoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@shared/lib/liveAgentsPort", () => ({
   liveAgentName: (id: string) => (id === "a1" ? "Atlas" : ""),
 }));
 

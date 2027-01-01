@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
 
 /** The messages of the chat on screen, for the panels beside it. */
 export const ChatMessages = createContext<readonly GlobalAiMessage[]>([]);

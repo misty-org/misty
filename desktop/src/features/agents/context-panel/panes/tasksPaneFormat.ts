@@ -1,6 +1,6 @@
-import type { TurnHelper } from "@misty/work/turns/turnItems";
-import type { Item } from "@misty/work/turns/turnItemTypes";
-import type { BackgroundCommandItem } from "@/native/backgroundWork";
+import type { TurnHelper } from "@misty/agent-kit/turns/turnItems";
+import type { Item } from "@misty/agent-kit/turns/turnItemTypes";
+import type { BackgroundCommandItem } from "@api/native/backgroundWork";
 
 export const stepStates = { running: "running", completed: "done", failed: "failed" } as const;
 

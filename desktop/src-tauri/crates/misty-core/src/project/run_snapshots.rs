@@ -183,6 +183,20 @@ pub fn prune(root: &Path, oldest: i64) {
     }
 }
 
+/// Waits for the other program that works in this folder of Misty's own. A disk without file locks has none, and only the
+/// lock inside this program.
+pub fn lock_between_programs(dir: &Path) -> Option<std::fs::File> {
+    disk::create_dir_all(dir).ok()?;
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("misty.lock"))
+        .ok()?;
+    file.lock().ok()?;
+    Some(file)
+}
+
 fn folder_lock(folder: &Path) -> Arc<Mutex<()>> {
     static LOCKS: LazyLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> =
         LazyLock::new(Default::default);
@@ -195,10 +209,11 @@ fn folder_lock(folder: &Path) -> Arc<Mutex<()>> {
         .clone()
 }
 
-/// Saves a folder as it is now. One at a time for each folder.
+/// Saves a folder as it is now. One at a time for each folder, also when the app and `misty-agents` both want to.
 pub fn take(root: &Path, folder: &Path) -> Result<Oid, String> {
     let lock = folder_lock(folder);
     let _held = lock.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = lock_between_programs(&store_dir(root, folder));
     snapshot(root, folder)
 }
 

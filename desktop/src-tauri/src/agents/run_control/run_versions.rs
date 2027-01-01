@@ -39,7 +39,9 @@ pub async fn agent_run_file_versions<R: Runtime>(
 ) -> Result<Option<RunFiles>, String> {
     crate::project::person_window(&webview)?;
     let account = crate::agents::connected_apps::window_account(webview.label());
-    let Some(root) = turn_rewind::root(&app) else {
+    let Some(root) = tauri::Manager::try_state::<crate::app::runtime::MistyRuntime>(&app)
+        .and_then(|runtime| turn_rewind::root(&runtime.environment.store()))
+    else {
         return Ok(None);
     };
     tokio::task::spawn_blocking(move || files_of(&root, &account, &run_id, &paths, ended))

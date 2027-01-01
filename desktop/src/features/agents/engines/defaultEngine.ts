@@ -1,5 +1,5 @@
-import { useSettingsStore } from "@/features/settings";
-import type { EngineInfo } from "@misty/work/engines/engineModels";
+import { useSettingsStore } from "@features/settings";
+import type { EngineInfo } from "@misty/agent-kit/engines/engineModels";
 import { useEnginesList } from "./enginesApi";
 
 export const canBeDefault = (engine: EngineInfo) =>

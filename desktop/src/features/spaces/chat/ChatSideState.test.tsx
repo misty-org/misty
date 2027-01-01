@@ -1,7 +1,7 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import type { Space, SpaceConversation } from "@features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { chatSideColumn } from "./ChatSideColumn";
 import { useChatSidePanel } from "./chatSidePanelStore";
 import { useSpaceChatAccess } from "./hooks/useSpaceChatAccess";
@@ -14,7 +14,7 @@ const windows = vi.hoisted(() => ({
 }));
 const navigate = vi.hoisted(() => vi.fn());
 
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   spaceWindow: () => ({ key: "none", spaceId: null }),
   workspaceSurfaceFromRoute: windows.fromRoute,
   useWorkspaceStore: { getState: () => ({ addSurface: windows.addSurface }) },

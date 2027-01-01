@@ -1,10 +1,10 @@
 import type { LibraryUploadResult } from "./dto/entities";
-import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
-import { assertUploadLimit } from "@misty/work/spaces/uploadLimits";
-import { safeTauriAssetUrl } from "@/shared/platform/tauri";
+import { isAPISessionTransitioning, readAPISessionGeneration } from "@api/client/session";
+import { assertUploadLimit } from "@misty/live/spaces/uploadLimits";
+import { safeTauriAssetUrl } from "@shared/platform/tauri";
 
 import { assertStableSpaceAccount, spaceRequest, SpaceRequestError } from "./api";
-import { attachmentUploadsPath } from "@misty/work/spaces/attachmentPaths";
+import { attachmentUploadsPath } from "@misty/live/spaces/attachmentPaths";
 export async function uploadLibraryPath(
   spaceId: string,
   path: string,

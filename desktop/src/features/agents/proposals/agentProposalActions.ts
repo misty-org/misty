@@ -1,15 +1,15 @@
 import { notify } from "@misty-ui/desktop";
-import { setBotEventTriggers } from "@/features/agents/bots/botEventTriggers";
+import { setBotEventTriggers } from "@features/agents/bots/botEventTriggers";
 import {
   addBotCustomMetric,
   type BotMetricFormula,
-} from "@/features/agents/bots/botResultsStore";
-import { OFFERED_ENGINES } from "@/features/engine-config/channels";
-import { mcpAPI } from "@/features/engine-config/mcp";
-import { runBotSetupScript, saveBotSetupScript } from "@/native/botComputer";
-import { invoke } from "@/native/invoke";
-import { botSchedulePort } from "@/shared/lib/botSchedulePort";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+} from "@features/agents/bots/botResultsStore";
+import { OFFERED_ENGINES } from "@features/agents/engine-config/channels";
+import { mcpAPI } from "@features/agents/engine-config/mcp";
+import { runBotSetupScript, saveBotSetupScript } from "@api/native/botComputer";
+import { invoke } from "@api/native/invoke";
+import { botSchedulePort } from "@shared/lib/botSchedulePort";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { useAgentProposalsStore, type AgentProposalItem } from "./agentProposalsStore";
 
 const SKILL_HISTORY_KEY = "misty.skillStore.history.v1";

@@ -1,3 +1,5 @@
+> **READ ONLY — do not edit unless explicitly asked.**
+
 # Contributing to Misty
 
 Setup, repo layout, checks, and PR rules. For product rules and agent guidance, see [AGENTS.md](AGENTS.md).
@@ -8,14 +10,14 @@ Setup, repo layout, checks, and PR rules. For product rules and agent guidance, 
 | --- | --- |
 | `desktop/src/` | React + TypeScript frontend (`features/`). Shared UI lives in `../misty-ui` (`@misty-ui/desktop`). |
 | `desktop/src-tauri/` | Tauri 3 app, ACLs (`permissions/`), and `crates/misty-agents`. See [README](desktop/src-tauri/README.md). |
-| `packages/runtime/` | `@misty/runtime`: live rooms and Space agent tools. |
+| `packages/runtime/agent/` | `@misty/runtime`: live rooms and Space agent tools. |
 | `packages/work/` | `@misty/work`: shared agent turns, steps, plans, and Bot runs (`desktop/` + `mobile/`). |
 | `packages/{docs,sheets,slides,canvas}/` | Rust/WASM office engines. See [packages/README.md](packages/README.md). |
-| `packages/browser-harness/` | Typed CDP client (unused by agents yet). |
+| `packages/runtime/browser-harness/` | Typed CDP client (unused by agents yet). |
 | `mobile/` | React Native (Expo) phone app with its own lockfile. See [README](mobile/README.md). |
 | `harness/` | Chromium page runtime for agents. |
-| `tasks/` | Dev runner (`npm run tauri`) and Node script tests. |
-| `packaging/` | Homebrew, Scoop, npm, Linux, and WSL installers. |
+| `scripts/` | Dev runner (`npm run tauri`) and Node script tests. |
+| `pkg/` | Homebrew, Scoop, npm, Linux, and WSL installers. |
 
 ## Prerequisites & start
 

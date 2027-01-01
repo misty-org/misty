@@ -6,23 +6,23 @@ import {
   type MenuIcon,
   type SearchablePickerOption,
 } from "@misty-ui/desktop";
-import { cycleDays, cycleName, cyclesInOrder } from "@misty/work/tasks/cycles";
-import { estimateChoices } from "@misty/work/tasks/estimates";
-import { projectChoices, type ProjectSubject } from "@misty/work/tasks/projectLists";
+import { cycleDays, cycleName, cyclesInOrder } from "@misty/core/tasks/cycles";
+import { estimateChoices } from "@misty/core/tasks/estimates";
+import { projectChoices, type ProjectSubject } from "@misty/core/tasks/projectLists";
 import {
   projectIsOpen,
   type ProjectHealth,
   type SpaceProject,
   type TeamCycle,
-} from "@misty/work/tasks/projectTypes";
-import { projectStatusMarks } from "@misty/work/tasks/projectWords";
-import type { ProjectStatus } from "@misty/work/tasks/projectTypes";
+} from "@misty/core/tasks/projectTypes";
+import { projectStatusMarks } from "@misty/core/tasks/projectWords";
+import type { ProjectStatus } from "@misty/core/tasks/projectTypes";
 import type {
   EstimateScale,
   SpaceTeam,
   TaskPriority,
   TeamSetup,
-} from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskTypes";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { ProjectMark, TeamMark } from "./ToneIcon";
 

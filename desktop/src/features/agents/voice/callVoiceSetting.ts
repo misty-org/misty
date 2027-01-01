@@ -1,4 +1,4 @@
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 /** The voice agents speak with in a call. Empty is the computer's own choice. */
 export const useSavedCallVoice = createDeviceSetting<string>({

@@ -1,8 +1,8 @@
-import { createPort } from "@/shared/lib/seams";
-import { setHostTransport, type HostTransport } from "@misty/work/host/hostRequests";
+import { createPort } from "@shared/lib/seams";
+import { setHostTransport, type HostTransport } from "@misty/agent-kit/host/hostRequests";
 import { openHostStream, sendHostRequest } from "./remoteControl";
 
-export * from "@misty/work/host/hostRequests";
+export * from "@misty/agent-kit/host/hostRequests";
 
 export const relayHostTransport: HostTransport = {
   request: (hostId, op, args = {}) => sendHostRequest(hostId, op, args),

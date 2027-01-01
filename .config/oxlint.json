@@ -23,10 +23,10 @@
           {
             "patterns": [
               {
-                "group": ["@/api/*", "@/desktop/*", "@/overlay/*", "@/routing/*", "@/setup/*", "@/features/*", "@/native/*"],
+                "group": ["@api/**", "@/api/**", "@shell/**", "@app/**", "@features/**", "@/app/**", "@/features/**"],
                 "message": "shared/ must not depend on any layer above it."
               },
-              { "regex": "^\\.\\./", "message": "Import from another folder with @/, never a trail of ../." }
+              { "regex": "^\\.\\./", "message": "Import from another folder by its @ name, never a trail of ../." }
             ]
           }
         ]
@@ -40,61 +40,67 @@
           {
             "patterns": [
               {
-                "group": ["@/desktop/*", "@/overlay/*", "@/routing/*", "@/setup/*", "@/features/*"],
+                "group": ["@shell/**", "@app/**", "@features/**", "@/app/**", "@/features/**"],
                 "message": "api/ must not depend on application or features."
               },
-              { "regex": "^\\.\\./", "message": "Import from another folder with @/, never a trail of ../." }
+              { "regex": "^\\.\\./", "message": "Import from another folder by its @ name, never a trail of ../." }
             ]
           }
         ]
       }
     },
     {
-      "files": ["**/desktop/src/native/**/*.{ts,tsx}"],
+      "files": ["**/desktop/src/api/native/**/*.{ts,tsx}"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "group": ["@/api/*", "@/desktop/*", "@/overlay/*", "@/routing/*", "@/setup/*", "@/features/*"],
-                "message": "native/ must not depend on application layers."
+                "group": [
+                  "@api/accountEvent*", "@api/directApps", "@api/cache/**", "@api/client/**", "@api/deployment/**", "@api/realtime/**",
+                  "@shell/**", "@app/**", "@features/**", "@/app/**", "@/features/**"
+                ],
+                "message": "api/native/ must not depend on the rest of api/, or on application layers."
               },
-              { "regex": "^\\.\\./", "message": "Import from another folder with @/, never a trail of ../." }
+              { "regex": "^\\.\\./", "message": "Import from another folder by its @ name, never a trail of ../." }
             ]
           }
         ]
       }
     },
     {
-      "files": ["**/desktop/src/features/**/*.{ts,tsx}"],
+      "files": ["**/desktop/src/app/**/*.{ts,tsx}"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "group": ["@/desktop/*", "@/overlay/*", "@/routing/*", "@/setup/*"],
-                "message": "features/ must not import from desktop, overlay, routing or setup."
-              },
-              { "regex": "^\\.\\./", "message": "Import from another folder with @/, never a trail of ../." }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["**/desktop/src/{desktop,overlay,routing,setup,shell,dev}/**/*.{ts,tsx}"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "group": ["@/features/*/*/*/*"],
+                "group": ["@features/*/*/*/**", "@/features/*/*/*/**"],
                 "message": "Import a feature through its public entrypoint, not its internals."
               },
-              { "regex": "^\\.\\./", "message": "Import from another folder with @/, never a trail of ../." }
+              { "regex": "^\\.\\./", "message": "Import from another folder by its @ name, never a trail of ../." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/desktop/src/features/**/*.{ts,tsx}", "**/desktop/src/app/windows/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@shell/**", "@app/Desktop", "@app/desktop-shell/**", "@app/overlay/**", "@app/routing/**", "@app/setup/**", "@app/styles/**",
+                  "@/app/Desktop", "@/app/desktop-shell/**", "@/app/overlay/**", "@/app/routing/**", "@/app/setup/**", "@/app/styles/**"
+                ],
+                "message": "features/ may use app/shell and app/windows, and nothing else from app/."
+              },
+              { "regex": "^\\.\\./", "message": "Import from another folder by its @ name, never a trail of ../." }
             ]
           }
         ]

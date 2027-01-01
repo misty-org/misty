@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AccountDeviceRow } from "@/features/account/api/accountTypes";
+import type { AccountDeviceRow } from "@features/account/api/accountTypes";
 import { isComputerPlatform, listUnifiedDevices, toUnifiedDevice } from "./deviceCompatibility";
 
 const dev = (

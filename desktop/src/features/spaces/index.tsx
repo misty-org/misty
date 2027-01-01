@@ -1,4 +1,4 @@
-import { provideReactionPicker } from "@/shared/lib/reactionPicker";
+import { provideReactionPicker } from "@shared/lib/reactionPicker";
 import { ChatEmojiPicker } from "./chat/emoji/ChatEmojiPicker";
 export type * from "./list/spacesStoreTypes";
 export type * from "./list/realtimeTypes";
@@ -11,7 +11,7 @@ export { SpaceInvitationRedemption } from "./components/SpaceInvitationRedemptio
 
 export { spaceRequest, spacesAPI } from "./api/api";
 export { loadSpaceMembers } from "./chat/loadSpaceMembers";
-export { spaceNavigationName } from "@misty/work/spaces/spaceLifecycle";
+export { spaceNavigationName } from "@misty/live/spaces/spaceLifecycle";
 export {
   peekSpaceResource,
   refreshSpaceResource,
@@ -22,7 +22,7 @@ export {
   onRealtimeMessage,
   onRealtimeOpen,
   sendRealtimeMessage,
-} from "@/api/realtime/realtimeExtras";
+} from "@api/realtime/realtimeExtras";
 export { useVoicePresence, watchVoicePresence } from "./list/voicePresence";
 export { memberCan, prepareMemberCan, spaceCan, useSpaceCan } from "./roles/useSpaceRoles";
 export {
@@ -53,14 +53,14 @@ export { SpaceSettingsItems } from "./components/space-row/SpaceMenuItems";
 export { canChangeSpacePicture, useSpacePictureEditor } from "./components/UseSpacePictureEditor";
 export { GlobalCreateSpaceDialog } from "./create/GlobalCreateSpaceDialog";
 export { NoSpaces } from "./create/NoSpaces";
-export { inviteToken } from "@misty/work/spaces/inviteToken";
+export { inviteToken } from "@misty/live/spaces/inviteToken";
 export { connectStatusControl } from "./rooms/statusControl";
 export { artifactIdFromRoute } from "./routes/spaceRoute";
 export { roomKinds } from "./rooms/roomKinds";
 export { preloadSpaceSection } from "./overview/SpaceSectionView";
 export { useSpaceConversations } from "./chat/sidebar/useSpaceConversations";
 export { ChannelCategoryList } from "./chat/sidebar/ChannelCategories";
-export { channelLayout } from "@misty/work/spaces/channelLayout";
+export { channelLayout } from "@misty/live/spaces/channelLayout";
 export { ChannelRowMenu } from "./chat/sidebar/SidebarChannelTools";
 export { SidebarTextThreads } from "./chat/sidebar/SidebarTextThreads";
 export { useSpaceThreads } from "./chat/sidebar/useSpaceThreads";
@@ -84,7 +84,7 @@ export {
   type BlockedPerson,
 } from "./members/blocks";
 export { conversationName, directPeer } from "./chat/sidebar/conversationGroups";
-export { channelAudience } from "@misty/work/spaces/channelAudience";
+export { channelAudience } from "@misty/live/spaces/channelAudience";
 export { conversationPath, spaceChatPath } from "./chat/chatRoute";
 export { spaceTasksPath } from "./tasks/tasksRoute";
 export { tasksAPI } from "./tasks/tasksApi";
@@ -93,7 +93,7 @@ export {
   followProjectCheckouts,
   useProjectRepositoryStore,
 } from "./code-review/projectRepositoryStore";
-export type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+export type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 export { WorkDraftDialog } from "./tasks/WorkDraftDialog";
 export { useSpaceGallery } from "./search/useSpaceGallery";
 export { kindIcon } from "./search/galleryIcons";
@@ -125,6 +125,6 @@ export { SpaceInvitations } from "./components/SpaceInvitations";
 
 export { projectRepositoryPort } from "./code-review/projectPorts";
 export { SourceControlSection } from "./code-review/SourceControlSection";
-export { isPrivateAudience } from "@misty/work/spaces/channelAudience";
+export { isPrivateAudience } from "@misty/live/spaces/channelAudience";
 export { issueTemplateSource } from "./code-review/issueTemplates";
 export { promptForDevice } from "./code-review/sourceInstructions";

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock("@/features/spaces/api/api", () => ({ spaceRequest: request }));
+vi.mock("@features/spaces/api/api", () => ({ spaceRequest: request }));
 
 import { blocksAPI } from "./blocks";
 

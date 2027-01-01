@@ -1,4 +1,4 @@
-import "@/setup/featureSeamsDesktop";
+import "@app/setup/featureSeamsDesktop";
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
@@ -104,7 +104,7 @@ vi.mock("./sessions/useAuthTokenStore", () => ({
 vi.mock("./sessions/useUserStore", () => ({
   useUserStore: mocks.useUserStore,
 }));
-vi.mock("@/features/account/native-session", () => {
+vi.mock("@features/account/native-session", () => {
   const state = {
     signOut: mocks.signOut,
     saveAuthenticatedUser: mocks.saveAuthenticatedUser,
@@ -121,7 +121,7 @@ vi.mock("@/features/account/native-session", () => {
     ),
   };
 });
-vi.mock("@/shell", () => {
+vi.mock("@app/shell", () => {
   const state = {
     signOut: mocks.signOut,
     saveAuthenticatedUser: mocks.saveAuthenticatedUser,
@@ -145,12 +145,12 @@ vi.mock("@/shell", () => {
     routes: { build: "/build", welcome: "/welcome", signIn: "/signin" },
   };
 });
-vi.mock("@/features/spaces", async (importOriginal) => ({
+vi.mock("@features/spaces", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   resetSpacesAccountState: mocks.resetSpacesAccountState,
   useSpacesStore: mocks.useSpacesStore,
 }));
-vi.mock("@/features/agents", async (importOriginal) => ({
+vi.mock("@features/agents", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   resetAllAgentAccountState: () => {
     mocks.resetAgentAccountState();

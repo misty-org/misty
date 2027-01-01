@@ -2,9 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, expect, it, vi } from "vitest";
 import { useRef } from "react";
 import type { Terminal } from "@xterm/xterm";
-import { useSettingsStore } from "@/features/settings";
-import { terminalCommands } from "@/shared/shortcuts/terminalCommands";
-import { deferred } from "@/tests/deferred";
+import { useSettingsStore } from "@features/settings";
+import { terminalCommands } from "@shared/shortcuts/terminalCommands";
+import { deferred } from "@/tests/mocks/deferred";
 import { useShellShortcuts } from "./shellShortcuts";
 
 function bindings(assign: Record<string, string> = {}, mac = true) {

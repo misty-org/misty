@@ -7,8 +7,8 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import type { Space } from "@/features/spaces/api/dto/entities";
-import { spacesAPI } from "@/features/spaces/api/api";
+import type { Space } from "@features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
 
 type DMPolicy = "everyone" | "shared_role" | "none";
 

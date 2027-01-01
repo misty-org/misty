@@ -21,23 +21,23 @@ import {
   useConfirmDelete,
   type ChoiceGroupOption,
 } from "@misty-ui/desktop";
-import { rolePatch, withPermission, type RoleDraft } from "@misty/work/spaces/roleDraft";
-import { movedRole, peopleWithRole, roleRights, withRole } from "@misty/work/spaces/spaceRights";
-import { useAuth } from "@/features/account";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { rolePatch, withPermission, type RoleDraft } from "@misty/live/spaces/roleDraft";
+import { movedRole, peopleWithRole, roleRights, withRole } from "@misty/live/spaces/spaceRights";
+import { useAuth } from "@features/account";
+import { spacesAPI } from "@features/spaces/api/api";
 import type {
   RoleInput,
   Space,
   SpaceMember,
   SpacePermission,
   SpaceRoleDef,
-} from "@/features/spaces/api/dto/entities";
-import { useSettingsDraftEntry } from "@/features/spaces/components/SettingsDrafts";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { permissionGroups } from "@misty/work/spaces/rolePermissions";
-import { useSpaceRoles, useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
-import { useRolePreviewStore } from "@/features/spaces/roles/rolePreviewStore";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
+} from "@features/spaces/api/dto/entities";
+import { useSettingsDraftEntry } from "@features/spaces/components/SettingsDrafts";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { permissionGroups } from "@misty/live/spaces/rolePermissions";
+import { useSpaceRoles, useSpaceRolesStore } from "@features/spaces/roles/useSpaceRoles";
+import { useRolePreviewStore } from "@features/spaces/roles/rolePreviewStore";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
 import { PersonFace } from "./PersonFace";
 
 export function useSpaceRolesState(space: Space) {

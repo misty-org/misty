@@ -5,13 +5,13 @@ import {
   hideRequest,
   setBrowserPagePresented,
   visibleRuntimeIds,
-} from "@/features/app-windows";
+} from "@app/windows";
 import {
   cancelDeferredHide,
   completeHandoff,
   deferHideUntilHandoff,
   markBrowserPerf,
-} from "@/features/app-windows";
+} from "@app/windows";
 
 export async function presentReconciledPage(id: string): Promise<void> {
   markBrowserPerf(id, "reconciled");

@@ -1,6 +1,6 @@
-import { isMistyCloud, useServerChoice } from "@/api/deployment/serverChoice";
-import { accountAPI, SecondFactorRequired } from "@/features/account/api/api";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { isMistyCloud, useServerChoice } from "@api/deployment/serverChoice";
+import { accountAPI, SecondFactorRequired } from "@features/account/api/api";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import {
   Button,
   ButtonStack,
@@ -11,14 +11,14 @@ import {
   Text,
   useNotice,
 } from "@misty-ui/desktop";
-import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
+import { openSystemExternalLink } from "@shared/platform/openExternalLink";
 import { useEffect, useRef, useState } from "react";
-import { useAuth } from "@/features/account/AuthContext";
-import { deliverGoogleSignInCode } from "@/features/account/google/googleSignInCode";
+import { useAuth } from "@features/account/AuthContext";
+import { deliverGoogleSignInCode } from "@features/account/google/googleSignInCode";
 import {
   accountGoogleSignIn,
   accountGoogleReauthenticate,
-} from "@/features/account/sessions/useAccountStore";
+} from "@features/account/sessions/useAccountStore";
 
 export default function GoogleSignInButton({
   disabled,

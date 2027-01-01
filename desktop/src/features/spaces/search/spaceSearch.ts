@@ -1,6 +1,6 @@
-import { createSpaceSearch, type SpaceTextHit } from "@misty/work/search/spaceSearch";
-import { spaceRequest } from "@/features/spaces/api/api";
-import { spaceChatConversationPath, spaceChatPath } from "@/features/spaces/chat/chatRoute";
+import { createSpaceSearch, type SpaceTextHit } from "@misty/core/search/spaceSearch";
+import { spaceRequest } from "@features/spaces/api/api";
+import { spaceChatConversationPath, spaceChatPath } from "@features/spaces/chat/chatRoute";
 
 export interface SpaceSearchHit extends Omit<SpaceTextHit, "spaceId"> {
   href: string;

@@ -21,17 +21,17 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { forgeKindFromUrl, relativeTime } from "@misty/work/git/forgeWords";
-import { useUserStore } from "@/features/account/core";
+import { forgeKindFromUrl, relativeTime } from "@misty/core/git/forgeWords";
+import { useUserStore } from "@features/account/core";
 import { useCommitActions } from "./CommitActionsReview";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
-import { useCheckoutHistory } from "@/shared/lib/useCheckoutHistory";
-import { repositoryForgeAPI } from "@/features/agents/projectRepository";
+import { openExternalLink } from "@shared/platform/openExternalLink";
+import { useCheckoutHistory } from "@shared/lib/useCheckoutHistory";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
 import { ForgeUserAvatar } from "./ForgeVisuals";
-import { WorkDraftDialog } from "@/features/spaces/tasks/WorkDraftDialog";
+import { WorkDraftDialog } from "@features/spaces/tasks/WorkDraftDialog";
 import { explainCommitPrompt, openRemoteCommit } from "./commitActions";
 import { commitCompareKey, createCommitCompareReads } from "./gitHistoryCommitCompare";
-import { useDiffDisplay } from "@/features/settings/diffDisplay";
+import { useDiffDisplay } from "@features/settings/diffDisplay";
 import { RepositoryDiffFiles } from "./RepositoryDiffFiles";
 
 export function ProjectCommitsView(props: Omit<Parameters<typeof CheckoutCommits>[0], "account">) {

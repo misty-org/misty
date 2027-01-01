@@ -1,17 +1,17 @@
-import { useCachedResource } from "@/api/cache/cachedResource";
+import { useCachedResource } from "@api/cache/cachedResource";
 import {
   agentsDeviceSnapshot,
   forgetFolder,
   shareFolder,
-} from "@/features/agents/personal/useAgentsStore";
-import { shareFolderWarning } from "@/features/agents/plans/AgentFolderMenu";
-import { confirmAction } from "@/shared/lib/confirmAction";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+} from "@features/agents/personal/useAgentsStore";
+import { shareFolderWarning } from "@features/agents/plans/AgentFolderMenu";
+import { confirmAction } from "@shared/lib/confirmAction";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { Button, PaneLoading, useNotice } from "@misty-ui/desktop";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { AgentSitesSection } from "./AgentSitesSection";
-import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@/features/settings";
+import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@features/settings";
 import { PaymentsAskSection } from "./PaymentsAskSection";
 import { TurnLimitsSection } from "./TurnLimitsSection";
 export function AgentPermissionsSection() {

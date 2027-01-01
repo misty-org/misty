@@ -39,7 +39,7 @@ pub(in crate::browser) fn site_blocked(url: &url::Url) -> Option<String> {
     }
 }
 
-const RUNTIME: &str = misty_page_runtime::RUNTIME;
+const RUNTIME: &str = "";
 
 pub(in crate::browser) async fn call(
     page: &AgentPage,
@@ -54,23 +54,12 @@ fn frame_of(view: &AgentPage, reference: Option<&str>) -> Option<(u64, String)> 
 }
 
 async fn call_at(
-    page: &AgentPage,
-    frame: Option<u64>,
-    operation: &str,
-    args: Value,
+    _page: &AgentPage,
+    _frame: Option<u64>,
+    _operation: &str,
+    _args: Value,
 ) -> Result<Value, String> {
-    let invocation = format!(
-        "const args = {};",
-        serde_json::to_string(&args).map_err(|error| error.to_string())?
-    );
-    let light = misty_page_runtime::light_body(operation, &invocation);
-    let mut raw = page.beside(frame, light).await?;
-    if misty_page_runtime::missing(&raw) {
-        raw = page
-            .beside(frame, misty_page_runtime::full_body(operation, &invocation))
-            .await?;
-    }
-    serde_json::from_str(&raw).map_err(|error| format!("The page returned invalid data: {error}"))
+    Err("Page runtime removed; migrate browser actions to CDP browser-harness.".to_owned())
 }
 
 async fn with_frame_trees(view: &AgentPage, snapshot: &mut Value) {

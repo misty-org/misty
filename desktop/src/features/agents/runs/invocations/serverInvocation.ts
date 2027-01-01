@@ -1,4 +1,4 @@
-import { currentProfile } from "@/features/app-windows";
+import { currentProfile } from "@app/windows";
 import type { AiInvocationRequest } from "./invocationRequest";
 
 export function toServerInvocation(input: AiInvocationRequest) {

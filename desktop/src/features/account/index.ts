@@ -59,7 +59,7 @@ export type {
   HostSubscribeInitial,
   HostTerminalInfo,
   TerminalStreamEvent,
-} from "@misty/work/host/hostTypes";
+} from "@misty/agent-kit/host/hostTypes";
 export {
   isComputerPlatform,
   listUnifiedDevices,

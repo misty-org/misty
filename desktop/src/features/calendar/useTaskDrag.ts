@@ -5,7 +5,7 @@ import {
   type CalendarTone,
   type DayString,
 } from "@misty-ui/desktop";
-import { wallTimeToIso } from "@misty/work/calendar/weekLayout";
+import { wallTimeToIso } from "@misty/core/calendar/weekLayout";
 import { placeUnder, type CalendarPlace } from "./calendarPoint";
 import { shiftDayString } from "./calendarGridAdapter";
 import { clockOf } from "./calendarItemFields";

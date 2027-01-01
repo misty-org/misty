@@ -4,10 +4,10 @@ import {
   apiSessionInvalidEvent,
   isAPISessionTransitioning,
   readAPIAccountId,
-} from "@/api/client/session";
-import { repositoryForgeAPI } from "@/features/agents/projectRepository";
-import { currentProfile, onSpaceWindowSwitch, spaceWindow } from "@/features/app-windows";
-import { reviewThreadOwner } from "@/features/spaces/code-review/inlineReviewThreads";
+} from "@api/client/session";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
+import { currentProfile, onSpaceWindowSwitch, spaceWindow } from "@app/windows";
+import { reviewThreadOwner } from "@features/spaces/code-review/inlineReviewThreads";
 
 function valid(entry: FieldEntry, field: ItemField) {
   return (

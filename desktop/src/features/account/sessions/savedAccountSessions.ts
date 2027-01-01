@@ -1,5 +1,5 @@
-import { readDeploymentStorageItem } from "@/api/deployment/api";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { readDeploymentStorageItem } from "@api/deployment/api";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import {
   activeVaultAccountId,
   isPresent,

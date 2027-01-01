@@ -1,4 +1,4 @@
-import { pickFiles } from "@/shared/lib/filePick";
+import { pickFiles } from "@shared/lib/filePick";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import type { AnyExtension } from "@tiptap/core";
@@ -27,9 +27,9 @@ import {
   taskFileMarkdown,
   taskFileScheme,
   type UploadedTaskFile,
-} from "@misty/work/tasks/taskWriting";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
+} from "@misty/core/tasks/taskWriting";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { spaceAttachmentsAPI } from "@features/spaces/api/attachments";
 import { taskImage } from "./taskImage";
 import { taskSchemaExtensions } from "./taskSchemaExtensions";
 import "./taskTiptapEditor.css";

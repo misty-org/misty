@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Button, Surface, Text } from "@misty-ui/desktop";
-import { usePreviewRoleId, useRolePreviewStore } from "@/features/spaces/roles/rolePreviewStore";
-import { useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
-import { SpaceSetupCards } from "@/features/spaces/components/SpaceSetupCards";
+import { usePreviewRoleId, useRolePreviewStore } from "@features/spaces/roles/rolePreviewStore";
+import { useSpaceRoles } from "@features/spaces/roles/useSpaceRoles";
+import { SpaceSetupCards } from "@features/spaces/components/SpaceSetupCards";
 import { SpaceWelcomeBanner } from "./components/SpaceWelcomeBanner";
 import { ChannelLinksBar } from "./components/ChannelLinksBar";
 

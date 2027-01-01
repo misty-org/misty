@@ -1,8 +1,8 @@
 // This view only polls the visible, idle review.
 import { useEffect, useRef } from "react";
 import type { PullRequestMergeOptions } from "@misty-ui/desktop";
-import type { ForgePullRequest } from "@/features/agents/projectRepository";
-import type { SourceControl } from "@/features/settings/sourceControl";
+import type { ForgePullRequest } from "@features/agents/projectRepository";
+import type { SourceControl } from "@features/settings/sourceControl";
 
 export function withMergePreference(
   options: PullRequestMergeOptions,

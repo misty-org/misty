@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { notify } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceConversation, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import type { MentionableAgent } from "@misty/work/spaces/messageList";
-import type { PersonOpenerTarget } from "@/features/spaces/members/personOpener";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceConversation, SpaceMessage } from "@features/spaces/api/dto/entities";
+import type { MentionableAgent } from "@misty/live/spaces/messageList";
+import type { PersonOpenerTarget } from "@features/spaces/members/personOpener";
 import { useScopedChatPanel } from "./chatSidePanelStore";
 import { startBotMentions } from "./mentionRuns";
 import { reloadSpaceConversations, updateSpaceConversations } from "./spaceConversationsResource";

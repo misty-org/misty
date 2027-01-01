@@ -61,7 +61,7 @@ async fn read_file(store: &str, most: usize) -> (Result<Vec<u8>, String>, usize)
     let ctx = DispatchContext {
         taint: &taint,
         target_bot: None,
-        document: None,
+        permit: None,
         owner_approved: false,
         approved_question_id: Some("ask_1"),
         idempotency_key: None,

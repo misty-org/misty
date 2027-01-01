@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { useCachedResource } from "@/api/cache/cachedResource";
-import { grantsAPI, groupGrants, lastUsedText } from "@/features/agents/grants/api";
-import { confirmAction } from "@/shared/lib/confirmAction";
+import { useCachedResource } from "@api/cache/cachedResource";
+import { grantsAPI, groupGrants, lastUsedText } from "@features/agents/grants/api";
+import { confirmAction } from "@shared/lib/confirmAction";
 import { Button, PaneLoading } from "@misty-ui/desktop";
-import { DesktopSettingsNotice, DesktopSettingsRow as Row } from "@/features/settings";
+import { DesktopSettingsNotice, DesktopSettingsRow as Row } from "@features/settings";
 
 export function AgentGrantsSection() {
   const listing = useCachedResource("agents/grants", () => grantsAPI.list(), { persist: "device" });

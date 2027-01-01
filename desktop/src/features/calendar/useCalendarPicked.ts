@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { CalendarChange, DayString } from "@misty-ui/desktop";
-import type { CalendarEventRecord } from "@misty/work/calendar/calendarTypes";
+import type { CalendarEventRecord } from "@misty/core/calendar/calendarTypes";
 import type { CalendarGridViewData } from "./calendarGridAdapter";
 import {
   createInput,

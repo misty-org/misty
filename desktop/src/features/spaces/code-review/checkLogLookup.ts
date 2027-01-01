@@ -1,6 +1,6 @@
 import type { CheckLogLookup } from "@misty-ui/desktop";
-import { readsCheckLog } from "@misty/work/git/forgeItems";
-import { repositoryForgeAPI } from "@/features/agents/projectRepository";
+import { readsCheckLog } from "@misty/core/git/forgeItems";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
 import { pullRequestScope } from "./pullRequestScope";
 
 const open = new Set(["open", "opened"]);

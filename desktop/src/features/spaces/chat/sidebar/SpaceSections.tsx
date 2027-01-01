@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Eye, Megaphone, MessagesSquare } from "lucide-react";
-import { useAuth } from "@/features/account";
-import { voicePath } from "@/shared/lib/voicePath";
-import { voiceActivity } from "@/features/spaces/callsPort";
-import { noticesMuted, useMessageNotices } from "@/shared/lib/messageNotices";
-import { GENERAL_CHANNEL_KEY } from "@misty/work/spaces/sidebarPrefsTypes";
-import type { Space, SpaceConversation } from "@/features/spaces";
+import { useAuth } from "@features/account";
+import { voicePath } from "@shared/lib/voicePath";
+import { voiceActivity } from "@features/spaces/callsPort";
+import { noticesMuted, useMessageNotices } from "@shared/lib/messageNotices";
+import { GENERAL_CHANNEL_KEY } from "@misty/live/spaces/sidebarPrefsTypes";
+import type { Space, SpaceConversation } from "@features/spaces";
 import {
   ChannelRowMenu,
   conversationName,
@@ -23,7 +23,7 @@ import {
   useSpaceThreads,
   useVoicePresence,
   watchVoicePresence,
-} from "@/features/spaces";
+} from "@features/spaces";
 import {
   CountMark,
   ErrorState,
@@ -39,14 +39,14 @@ import { SidebarVoiceRow } from "./SidebarVoiceRow";
 import { SpaceCustomSections } from "./SpaceCustomSections";
 import { SpaceSidebarDialogs, SpaceSidebarTopRows } from "./SpaceSidebarDialogs";
 import { useSpaceSidebarPrefs } from "./useSidebarPrefs";
-import { useSpaceChatDraftList } from "@/features/spaces/chat/composer/useSpaceChatDraft";
-import { isPrivateAudience } from "@misty/work/spaces/channelAudience";
-import { spaceThreadPath } from "@/features/spaces/chat/chatRoute";
+import { useSpaceChatDraftList } from "@features/spaces/chat/composer/useSpaceChatDraft";
+import { isPrivateAudience } from "@misty/live/spaces/channelAudience";
+import { spaceThreadPath } from "@features/spaces/chat/chatRoute";
 import {
   previewRolePermissions,
   usePreviewRoleId,
-} from "@/features/spaces/roles/rolePreviewStore";
-import { useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
+} from "@features/spaces/roles/rolePreviewStore";
+import { useSpaceRoles } from "@features/spaces/roles/useSpaceRoles";
 import { chatSectionClass, sidebarMarkSlotClass } from "./styles";
 
 const ChannelIcon = spaceIcons.channel;

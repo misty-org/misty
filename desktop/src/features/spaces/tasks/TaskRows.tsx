@@ -5,8 +5,8 @@ import { TeamMark } from "./ToneIcon";
 import { groupSays, type ShownGroup, type TaskPageGroups } from "./useTaskPageGroups";
 import type { Press, TaskPageActions } from "./useTaskPageActions";
 import type { TasksPageState } from "./useTasksPageState";
-import type { TaskShown } from "@misty/work/tasks/taskDisplay";
-import type { SpaceTask } from "@misty/work/tasks/taskTypes";
+import type { TaskShown } from "@misty/core/tasks/taskDisplay";
+import type { SpaceTask } from "@misty/core/tasks/taskTypes";
 
 export interface TaskViewProps {
   s: TasksPageState;

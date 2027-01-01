@@ -1,9 +1,9 @@
 import { beforeEach, it, expect, vi } from "vitest";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
-import { rows, settings } from "@/features/agents/tools/run-state/fakeMistyDb.testSupport";
-import { rememberRun } from "@/features/agents/tools/runContexts";
+import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
+import { rows, settings } from "@features/agents/tools/run-state/fakeMistyDb.testSupport";
+import { rememberRun } from "@features/agents/tools/runContexts";
 import { coordinate } from "./host";
-import { LocalToolRejected } from "@/features/agents/tools/host";
+import { LocalToolRejected } from "@features/agents/tools/host";
 
 const fixture = vi.hoisted(() => ({
   start: vi.fn(),
@@ -14,23 +14,23 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock("@tauri-apps/api/core", async () => {
   const { fakeInvoke } =
-    await import("@/features/agents/tools/run-state/fakeMistyDb.testSupport");
+    await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
   return {
     invoke: (command: string, args: Record<string, string | null>) =>
       command === "agent_run_cancel" ? fixture.cancel(args.runId) : fakeInvoke(command, args),
   };
 });
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
-vi.mock("@/features/agents/runs/invocations/api", () => ({
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: { createInvocation: fixture.start },
 }));
-vi.mock("@/features/agents/runs/invocations/invocationSubscription", () => ({
+vi.mock("@features/agents/runs/invocations/invocationSubscription", () => ({
   readRunFollow: fixture.follow,
 }));
-vi.mock("@/features/agents/runs/local-run/localRunEvents", () => ({
+vi.mock("@features/agents/runs/local-run/localRunEvents", () => ({
   publishLocalRunEvent: vi.fn(),
 }));
-vi.mock("@/features/agents/runs/local-run/delegationTarget", () => ({
+vi.mock("@features/agents/runs/local-run/delegationTarget", () => ({
   resolveDelegationTargets: fixture.resolve,
   assertDelegationScope: fixture.verify,
 }));

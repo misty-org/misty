@@ -1,0 +1,2 @@
+# The app's file gate (../../clippy.toml) is for what runs inside Misty. This command works on Misty's own code and
+# isn't part of the app, so it has no such rule.

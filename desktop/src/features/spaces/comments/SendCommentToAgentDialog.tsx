@@ -13,9 +13,9 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { commentDraftPort, type CommentDraftTarget } from "@/shared/lib/commentDraftPort";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
-import { workDraftPort } from "@/shared/lib/workDraftPort";
+import { commentDraftPort, type CommentDraftTarget } from "@shared/lib/commentDraftPort";
+import { requestOpenRoute } from "@shared/lib/openRoute";
+import { workDraftPort } from "@shared/lib/workDraftPort";
 import { formatCommentThreadForAgent, type AgentCommentPayload } from "./artifactCommentsApi";
 
 function resolveDraftTargets(spaceId: string): CommentDraftTarget[] {

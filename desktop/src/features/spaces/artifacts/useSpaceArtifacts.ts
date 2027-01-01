@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
 import { onArtifactChange } from "./artifactEvents";
 import type { Artifact } from "./artifactTypes";
 

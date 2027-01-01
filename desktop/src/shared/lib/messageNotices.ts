@@ -14,8 +14,8 @@ import {
   type NoticeOverride,
   type QuietHoursConfig,
   type SpaceNotices,
-} from "@misty/work/spaces/messageNotices";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+} from "@misty/live/spaces/messageNotices";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 export interface NotificationPrefsTransport {
   load(): Promise<AccountNotificationPrefsDTO>;

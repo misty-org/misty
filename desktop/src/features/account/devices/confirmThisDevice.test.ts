@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   current: vi.fn(),
   port: { maybe: vi.fn() },
 }));
-vi.mock("@/features/account/api/deviceTrust", () => ({
+vi.mock("@features/account/api/deviceTrust", () => ({
   deviceTrustAPI: {
     requestCurrentConfirmation: mocks.request,
     getCurrentConfirmation: mocks.current,
@@ -16,10 +16,10 @@ vi.mock("@/features/account/api/deviceTrust", () => ({
   },
   isDeviceConfirmationRequiredError: () => false,
 }));
-vi.mock("@/api/client/deviceHeaders", () => ({
+vi.mock("@api/client/deviceHeaders", () => ({
   readDeviceHeaders: async () => ({ "X-Misty-Device-Name": "Ana%27s%20Mac" }),
 }));
-vi.mock("@/shared/lib/agentControlPort", () => ({
+vi.mock("@shared/lib/agentControlPort", () => ({
   agentControlPort: mocks.port,
   readLocalDeviceKeys: async () => ({
     deviceId: "dev_new",

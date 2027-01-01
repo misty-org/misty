@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { isPrivateAudience } from "@misty/work/spaces/channelAudience";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { isPrivateAudience } from "@misty/live/spaces/channelAudience";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
 
 const newestFirst = (a: SpaceConversation, b: SpaceConversation) =>
   b.updated_at.localeCompare(a.updated_at);

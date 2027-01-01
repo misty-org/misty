@@ -1,0 +1,125 @@
+import { beforeEach, expect, it } from "vitest";
+import { useWorkspaceStore } from "./useWorkspaceStore";
+import { workspaceSurfaceFromRoute } from "./routeSurface";
+import {
+  activeLayoutView,
+  allLayoutViews,
+  layoutTabs,
+} from "@app/windows/panes/layoutTabs";
+import { dockLeaves, findDockLeaf } from "@app/windows/panes/dockTree";
+import { partialWorkspaceStore, migrateWorkspaceStore } from "./workspaceStorePersistence";
+import { browserWorkspaceStoreVersion } from "@app/windows/recovery/workspaceRecoveryStorage";
+import { normalizeWorkspaceLayout } from "@app/windows/profiles/windows";
+import { openPage } from "@/tests/mocks/workspacePage";
+
+const store = () => useWorkspaceStore.getState();
+const go = (route: string) => store().openDestination(workspaceSurfaceFromRoute(route)!);
+beforeEach(() => {
+  store().reset();
+});
+
+it("keeps one view for a page and goes back through what it showed", () => {
+  const first = go("/spaces/family/chat");
+  expect(go("/spaces/work/chat").id).toBe(first.id);
+  expect(layoutTabs(store().layout)).toHaveLength(1);
+  expect(store().navigatePane(-1)?.route).toBe("/spaces/family/chat");
+  go("/build");
+  expect(layoutTabs(store().layout)).toHaveLength(2);
+  const before = store();
+  expect(go("/build").route).toBe("/build");
+  expect(allLayoutViews(store().layout)).toEqual(allLayoutViews(before.layout));
+});
+
+it("treats a new chat tab as any other once something is typed or clicked in it", () => {
+  const first = go("/spaces/family/chat");
+  const fresh = store().newTab("/build?agent=misty&new=1");
+  store().commitPlaceholder(fresh.id);
+  expect(go("/spaces/family/chat").id).toBe(first.id);
+  expect(allLayoutViews(store().layout).some((view) => view.id === fresh.id)).toBe(true);
+});
+
+it("fills a fresh split and later restores the whole split without replacing occupied panes", () => {
+  const first = go("/spaces/family/chat");
+  const splitTabId = store().layout.activeTabId;
+  const pane = store().splitPane(store().layout.focusedPaneId, "right")!;
+  const second = go("/spaces/family/chat");
+  expect(second.id).not.toBe(first.id);
+  expect(store().layout.focusedPaneId).toBe(pane);
+  expect(store().layout.activeTabId).toBe(splitTabId);
+  go("/build");
+  expect(dockLeaves(store().layout.root)).toHaveLength(1);
+  expect(go("/spaces/family/chat").id).toBe(second.id);
+  expect(store().layout.activeTabId).toBe(splitTabId);
+  expect(dockLeaves(store().layout.root)).toHaveLength(2);
+  expect(findDockLeaf(store().layout.root, pane)?.views[0].id).toBe(second.id);
+});
+
+it("opens Files as a page of its own, and only once", () => {
+  const work = go("/build");
+  const files = go("/files");
+  expect(files.id).not.toBe(work.id);
+  expect(go("/files").id).toBe(files.id);
+});
+
+it("keeps destination reuse inside the current window", () => {
+  const first = go("/spaces/family/chat");
+  expect(go("/spaces/family/chat").id).toBe(first.id);
+});
+
+it("starts configured fresh tabs and stops replacing them after interaction", () => {
+  const fresh = store().newTab();
+  expect(fresh).toMatchObject({ surfaceId: "work", placeholder: true });
+  store().commitPlaceholder(fresh.id);
+  go("/build");
+  expect(allLayoutViews(store().layout).find((view) => view.id === fresh.id)).toMatchObject({
+    placeholder: false,
+  });
+  expect(go("/build").id).toBe(fresh.id);
+});
+
+it("preserves established and fresh tabs across persistence", () => {
+  const files = go("/build");
+  const fresh = store().newTab();
+  const saved = JSON.parse(JSON.stringify(partialWorkspaceStore(store())));
+  useWorkspaceStore.setState(migrateWorkspaceStore(saved, browserWorkspaceStoreVersion));
+  expect(activeLayoutView(store().layout)).toMatchObject({
+    id: fresh.id,
+    surfaceId: "work",
+    placeholder: true,
+  });
+  expect(allLayoutViews(store().layout).find((view) => view.id === files.id)?.placeholder).not.toBe(
+    true,
+  );
+});
+
+it("recovers views hidden by old cross-app history as visible tabs", () => {
+  const space = go("/spaces/family/chat");
+  const files = go("/build");
+  const current = store().layout;
+  const pane = dockLeaves(current.root)[0];
+  const root = { ...pane, history: { entries: [space, files], index: 1 } };
+  const migrated = normalizeWorkspaceLayout({
+    ...current,
+    root,
+    tabs: [{ id: "legacy", root, focusedPaneId: pane.id }],
+    activeTabId: "legacy",
+  });
+  expect(
+    allLayoutViews(migrated)
+      .map((view) => view.id)
+      .sort(),
+  ).toEqual([space.id, files.id].sort());
+  expect(dockLeaves(migrated.root)[0].history?.entries.map((view) => view.id)).toEqual([files.id]);
+  expect(normalizeWorkspaceLayout(migrated)).toEqual(migrated);
+});
+
+it("preserves an occupied split when an explicit open targets it", () => {
+  const space = go("/spaces/family/chat");
+  const paneId = store().layout.focusedPaneId;
+  const opened = openPage(store(), { paneId, url: "https://new.example" });
+  expect(opened.id).not.toBe(space.id);
+  expect(allLayoutViews(store().layout).map((view) => view.id)).toEqual(
+    expect.arrayContaining([space.id, opened.id]),
+  );
+  expect(store().layout.focusedPaneId).not.toBe(paneId);
+});

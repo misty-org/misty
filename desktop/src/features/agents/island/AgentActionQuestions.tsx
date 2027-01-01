@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
-import type { BotApprovalQuestion } from "@misty/work/bots/botJobTypes";
+import type { BotApprovalQuestion } from "@misty/agent-kit/bots/botJobTypes";
 import { Button } from "@misty-ui/desktop";
-import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
+import { ErrorNotice } from "@features/agents/conversations/ErrorNotice";
 import {
   actionQuestionHasDetails,
   actionQuestionRemembers,
@@ -11,8 +11,8 @@ import {
   useFloatingQuestions,
 } from "./actionQuestions";
 import { OwnerQuestion } from "./OwnerQuestion";
-import { liveAgentName } from "@/shared/lib/liveAgentsPort";
-import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
+import { liveAgentName } from "@shared/lib/liveAgentsPort";
+import { StatusRow, StatusTable } from "@features/agents/progress/StatusTable";
 
 /** Shows what a Bot asks. Its card and its sign-ins are the Bot's, so the app's Bots answer it. */
 export type AskOfBot = (question: BotApprovalQuestion) => ReactNode;

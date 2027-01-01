@@ -1,17 +1,17 @@
-import { clearAPICache } from "@/api/cache/apiCache";
-import { captureAccountCookies, forgetAccountCookies } from "@/api/client/cookieSession";
+import { clearAPICache } from "@api/cache/apiCache";
+import { captureAccountCookies, forgetAccountCookies } from "@api/client/cookieSession";
 import {
   accountAPI,
   AccountAPIError,
   isAccountUnauthorizedError,
-} from "@/features/account/api/api";
+} from "@features/account/api/api";
 import type {
   AccountAuthUser,
   AccountMeResponse,
   LoginResponse,
   SetupKeyResponse,
-} from "@/features/account/api/accountTypes";
-import type { OwnerCodeAccount } from "@misty/work/account/serverInfo";
+} from "@features/account/api/accountTypes";
+import type { OwnerCodeAccount } from "@misty/core/account/serverInfo";
 import { ConfirmEmailSent } from "./confirmEmailSent";
 import { rememberPasswordReset } from "./passwordReset";
 import { passwordProblem } from "./passwordRules";
@@ -20,10 +20,10 @@ import {
   deliveredGoogleSignInCode,
   endGoogleSignInCodeWait,
   waitForGoogleSignInCode,
-} from "@/features/account/google/googleSignInCode";
+} from "@features/account/google/googleSignInCode";
 import { saveAccountAuthToken } from "./useAuthTokenStore";
 
-export { isAccountUnauthorizedError } from "@/features/account/api/api";
+export { isAccountUnauthorizedError } from "@features/account/api/api";
 
 function authenticatedUser(data: LoginResponse, operation: string): AccountAuthUser {
   const id = data.user_id ?? data.id;

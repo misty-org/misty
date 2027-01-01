@@ -1,11 +1,11 @@
 import { useEffect } from "react";
-import { useAuth } from "@/features/account";
+import { useAuth } from "@features/account";
 import { FaceStack, Tooltip } from "@misty-ui/desktop";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
-import type { SpaceMember } from "@misty/work/spaces/memberTypes";
-import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
-import { useMemberPicture } from "@/features/spaces/members/memberPictures";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
+import type { SpaceMember } from "@misty/live/spaces/memberTypes";
+import { ChatAvatar } from "@features/spaces/chat/components/ChatAvatar";
+import { useMemberPicture } from "@features/spaces/members/memberPictures";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { useWindowSpace } from "./useWindowSpace";
 
 function SpacePresenceFace(props: { userId: string; member?: SpaceMember }) {

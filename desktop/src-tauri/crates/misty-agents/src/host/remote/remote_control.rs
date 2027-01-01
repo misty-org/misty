@@ -15,7 +15,7 @@ use crate::host::bots::bot_jobs::{ActiveJobs, LocalJobDb};
 use crate::host::clients::Clients;
 use crate::host::mcp::mcp_proxy::McpProxy;
 use crate::host::mcp::mcp_server::HostMcpServer;
-use crate::host::mcp::permission_docs::PermissionDocCache;
+use crate::host::mcp::permits::Permits;
 use crate::host::projects::project_bridge::ProjectBridge;
 use crate::host::remote::app_calls::AppCalls;
 use crate::host::remote::device_trust::DeviceTrust;
@@ -125,7 +125,7 @@ pub(crate) struct RemoteControl {
     pub(in crate::host) exchanges: Arc<BotExchangeCoordinator>,
     pub(in crate::host) mcp_proxy: Arc<McpProxy>,
     pub(crate) mcp_server: Arc<HostMcpServer>,
-    pub(crate) permission_docs: Arc<PermissionDocCache>,
+    pub(crate) permits: Arc<Permits>,
     pub(crate) app_calls: Arc<AppCalls>,
     pub(crate) agent_runs: AgentRuns,
     pub(crate) realtime: Arc<Realtime>,
@@ -306,7 +306,7 @@ impl RemoteControl {
             exchanges,
             mcp_proxy,
             mcp_server,
-            permission_docs: Arc::new(PermissionDocCache::default()),
+            permits: Arc::new(Permits::default()),
             app_calls: Arc::new(AppCalls::default()),
             agent_runs: AgentRuns::default(),
             realtime,
@@ -439,10 +439,10 @@ impl RemoteControl {
         });
     }
 
-    /// Called on wake/reconnect to mark active jobs for lease re-verification and refresh cached permission documents.
+    /// Called on wake/reconnect to mark active jobs for lease re-verification and have every permit read again.
     pub(crate) fn on_reconnected(&self) {
         self.active_jobs.mark_all_need_lease_reverify();
-        self.permission_docs.invalidate_own(None);
+        self.permits.changed(None);
     }
 
     pub(crate) fn host_dir(&self) -> &Path {
@@ -457,8 +457,8 @@ impl RemoteControl {
         &self.machines
     }
 
-    pub(crate) fn permission_docs(&self) -> &Arc<PermissionDocCache> {
-        &self.permission_docs
+    pub(crate) fn permits(&self) -> &Arc<Permits> {
+        &self.permits
     }
 
     pub(crate) fn app_calls(&self) -> &Arc<AppCalls> {
@@ -535,11 +535,11 @@ impl RemoteControl {
         let device_trust = Arc::clone(&self.device_trust);
         let local_db = Arc::clone(&self.local_db);
         let vault = Arc::clone(&self.vault);
-        let documents = Arc::clone(&self.permission_docs);
+        let permits = Arc::clone(&self.permits);
         self.runtime.spawn(async move {
             reconcile_account_trust(&realtime, &device_trust, &local_db, &vault, device_id).await;
             // The rules of the person's own pages count by who signed them.
-            documents.invalidate_own(None);
+            permits.changed(None);
         });
     }
 
@@ -840,7 +840,7 @@ impl RemoteControl {
                     Some("permissions") => {
                         // One of the owner's own. Without a page it may be any of them.
                         let page = event["entity_id"].as_str().filter(|page| !page.is_empty());
-                        self.permission_docs.invalidate_own(page);
+                        self.permits.changed(page);
                     }
                     // What another device signs counts from the moment one of the owner's devices confirms it, and no
                     // longer than until one removes it. The signed notes say so, never this event.

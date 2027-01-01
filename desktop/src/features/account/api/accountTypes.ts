@@ -1,5 +1,5 @@
-import type { DeviceCapabilitiesRow } from "@misty/work/devices/deviceRows";
-import type { AvatarDecoration } from "@/shared/lib/avatarDecoration";
+import type { DeviceCapabilitiesRow } from "@misty/core/devices/deviceRows";
+import type { AvatarDecoration } from "@shared/lib/avatarDecoration";
 
 export interface AccountAuthUser {
   provider?: "misty" | "google";

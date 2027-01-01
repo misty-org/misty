@@ -6,8 +6,8 @@ import {
   usePointerReorder,
   type MenuIcon,
 } from "@misty-ui/desktop";
-import { cycleName } from "@misty/work/tasks/cycles";
-import type { TaskFavorite } from "@misty/work/tasks/projectTypes";
+import { cycleName } from "@misty/core/tasks/cycles";
+import type { TaskFavorite } from "@misty/core/tasks/projectTypes";
 import { sameScope, type TaskScope } from "./taskScope";
 import { PlaceRow, PlaceSection } from "./TasksSidebarRow";
 import { CycleIcon, ProjectMark, TeamMark, ViewMark } from "./ToneIcon";

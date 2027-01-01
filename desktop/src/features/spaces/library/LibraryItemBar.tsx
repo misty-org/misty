@@ -10,9 +10,9 @@ import {
   PathLine,
   RowActions,
 } from "@misty-ui/desktop";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { docTypeMeta } from "@/features/spaces/artifacts/docTypes";
-import { roomOf } from "@/features/spaces/rooms/roomKinds";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { docTypeMeta } from "@features/spaces/artifacts/docTypes";
+import { roomOf } from "@features/spaces/rooms/roomKinds";
 import { useLibrary, type LibraryChrome } from "./LibraryProvider";
 import { AccessRows, ItemIcon, ItemMenu } from "./LibraryMenus";
 import { isShared, titleOf } from "./libraryShelf";

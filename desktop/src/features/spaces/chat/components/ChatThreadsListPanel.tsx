@@ -27,9 +27,9 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceEvent, SpaceMember, SpaceThread } from "@/features/spaces/api/dto/entities";
-import { spaceReadEvent, spacesResyncEvent } from "@/features/spaces/list/spacesResync";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceEvent, SpaceMember, SpaceThread } from "@features/spaces/api/dto/entities";
+import { spaceReadEvent, spacesResyncEvent } from "@features/spaces/list/spacesResync";
 import { spansToText } from "./messageText";
 import { ChatAvatar } from "./ChatAvatar";
 

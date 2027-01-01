@@ -9,6 +9,8 @@ publish = false
 
 [features]
 default = ["daemon"]
+# Paths and keys the tests of this crate and of the app may replace.
+test-fixtures = []
 daemon = [
     "dep:anyhow",
     "dep:axum",
@@ -19,10 +21,7 @@ daemon = [
     "dep:hmac",
     "dep:interprocess",
     "dep:jiff",
-    "dep:libc",
     "dep:md-5",
-    "dep:misty-canvas-model",
-    "dep:reqwest",
     "dep:rmcp",
     "dep:rquickjs",
     "dep:rustls",
@@ -30,10 +29,7 @@ daemon = [
     "dep:sha1",
     "dep:time",
     "dep:tokio-tungstenite",
-    "dep:toml",
-    "dep:tracing",
     "dep:tracing-subscriber",
-    "dep:url",
     "dep:wezterm-surface",
     "dep:wezterm-term",
 ]
@@ -50,13 +46,18 @@ path = "src/bin/export_actions_catalog.rs"
 [dependencies]
 # Core (always enabled for engine, tools, recall, agent documents)
 base64 = "0.22"
+blake3 = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 csv = "1"
+dirs = "6.0.0"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
+libc = "0.2"
 misty-core = { path = "../misty-core", features = ["full"] }
-misty-docs-wasm = { path = "../../../../packages/docs/crates/misty-docs-wasm", default-features = false }
-misty-office = { path = "../../../../packages/office" }
+# The same features as the app, so both share one build of it.
+misty-office = { path = "../misty-office", features = ["notes"] }
 nucleo-matcher = "0.3"
+parking_lot = "0.12"
 regex = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
@@ -64,7 +65,12 @@ serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+toml = "1"
+toml_edit = "0.25"
+url = "2"
 uuid = { version = "1", features = ["v4"] }
+which = "7"
+zeroize = "1"
 
 # Daemon-only (host, workflows, wezterm-term, misty-agents binary)
 anyhow = { version = "1", optional = true }
@@ -76,10 +82,8 @@ hex = { version = "0.4", optional = true }
 hmac = { version = "0.12", optional = true }
 interprocess = { version = "2.4.2", optional = true }
 jiff = { version = "0.2", optional = true }
-libc = { version = "0.2", optional = true }
 md-5 = { version = "0.10", optional = true }
-misty-canvas-model = { path = "../../../../packages/canvas/crates/misty-canvas-model", optional = true }
-reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls-no-provider", "stream"], optional = true }
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls-no-provider", "stream"] }
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server"], optional = true }
 rquickjs = { version = "0.15", default-features = false, features = ["loader", "std"], optional = true }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
@@ -87,10 +91,8 @@ rustls-platform-verifier = { version = "0.7", optional = true }
 sha1 = { version = "0.10", optional = true }
 time = { version = "0.3", features = ["formatting", "parsing"], optional = true }
 tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "handshake", "__rustls-tls"], optional = true }
-toml = { version = "1", optional = true }
-tracing = { version = "0.1", optional = true }
+tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
-url = { version = "2", optional = true }
 wezterm-surface = { git = "https://github.com/wezterm/wezterm.git", rev = "5bd1a6af071cb65279e1bd0bd2aa2b455adb0050", optional = true }
 wezterm-term = { git = "https://github.com/wezterm/wezterm.git", rev = "5bd1a6af071cb65279e1bd0bd2aa2b455adb0050", optional = true }
 
@@ -106,7 +108,7 @@ notify-rust = "4"
 [target.'cfg(windows)'.dependencies]
 ctrlc = "3"
 widestring = "1.2"
-windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications", "Win32_System_Com"] }
+windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications", "Win32_Foundation", "Win32_Security", "Win32_System_Com", "Win32_System_JobObjects"] }
 windows-sys = { version = "0.61", features = [
     "Wdk_System_Threading",
     "Win32_Foundation",

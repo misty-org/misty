@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useDevicePreferences } from "@/features/settings";
+import { useDevicePreferences } from "@features/settings";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
 import { ProjectDiffsView } from "./ProjectDiffsView";
 import { SourceDraftAction } from "./SourceDraftAction";
-import { workDraftPort } from "@/shared/lib/workDraftPort";
+import { workDraftPort } from "@shared/lib/workDraftPort";
 
 const api = vi.hoisted(() => ({
   account: "alex",
@@ -19,18 +19,18 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   open: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({
+vi.mock("@features/agents/projectRepository", () => ({
   repositoryForgeAPI: { ...api, submodules: async () => [] },
 }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents", () => ({
   MistyMarkdown: () => null,
 }));
-vi.mock("@/native/invoke", () => ({ invoke: api.invoke }));
-vi.mock("@/features/account/core", () => ({
+vi.mock("@api/native/invoke", () => ({ invoke: api.invoke }));
+vi.mock("@features/account/core", () => ({
   useUserStore: (read: (s: unknown) => unknown) => read({ me: { id: api.account } }),
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   useWorkspaceViewFocused: () => true,
   currentProfile: () => ({ id: "p1" }),
   spaceWindow: () => ({ spaceId: "s1" }),

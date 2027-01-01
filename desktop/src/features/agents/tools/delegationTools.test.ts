@@ -4,13 +4,13 @@ vi.mock("@tauri-apps/api/core", async () => {
   const { fakeInvoke } = await import("./run-state/fakeMistyDb.testSupport");
   return { invoke: fakeInvoke };
 });
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
 const run = vi.hoisted(() => ({
   created: [] as Record<string, unknown>[],
   follow: vi.fn(),
   published: [] as { type: string; delegation?: { children: unknown[] } }[],
 }));
-vi.mock("@/features/agents/runs/invocations/api", () => ({
+vi.mock("@features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: {
     createInvocation: async (input: Record<string, unknown>) => {
       run.created.push(input);
@@ -18,10 +18,10 @@ vi.mock("@/features/agents/runs/invocations/api", () => ({
     },
   },
 }));
-vi.mock("@/features/agents/runs/invocations/invocationSubscription", () => ({
+vi.mock("@features/agents/runs/invocations/invocationSubscription", () => ({
   readRunFollow: run.follow,
 }));
-vi.mock("@/features/agents/runs/local-run/localRunEvents", () => ({
+vi.mock("@features/agents/runs/local-run/localRunEvents", () => ({
   followLocalRunEvents: () => () => undefined,
   publishLocalRunEvent: (_run: string, event: (typeof run.published)[number]) =>
     run.published.push(event),
@@ -30,7 +30,7 @@ vi.mock("@/features/agents/runs/local-run/localRunEvents", () => ({
 import { delegatedPrompt, launchDelegation } from "./delegationTools";
 import { LocalToolRejected } from "./host";
 import { rememberRun } from "./runContexts";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
+import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
 
 const start = (input: Record<string, unknown>, callId = "call") =>
   launchDelegation({

@@ -1,10 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
-import { usePresentedPageHost } from "@/features/browser";
-import { useBrowserRuntimeStore } from "@/features/app-windows";
+import { usePresentedPageHost } from "@features/browser";
+import { useBrowserRuntimeStore } from "@app/windows";
 import { PaneLoading, Surface, Text } from "@misty-ui/desktop";
-import { loadRunEntry } from "@/features/agents/tools/runContexts";
-import { setShownAgentTab, wakeAgentTab } from "@/features/agents/tabs/agentTabs";
+import { loadRunEntry } from "@features/agents/tools/runContexts";
+import { setShownAgentTab, wakeAgentTab } from "@features/agents/tabs/agentTabs";
 import { useAgentBrowser } from "./agentBrowserStore";
 import { agentPageKey, useAgentPageGeometry } from "./useAgentPageGeometry";
 

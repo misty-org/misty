@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: Apache-2.0
+
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock};
+
+use resvg::usvg::fontdb::{Database, ID, Stretch, Style, Weight};
+use resvg::usvg::{FallbackSelectionFn, FontResolver};
+use unicode_script::{Script, UnicodeScript};
+
+pub const PRIMARY_FAMILY: &str = "Geist";
+
+pub const FALLBACK_FAMILIES: &[&str] = &[
+    "Noto Sans Symbols 2",
+    "Noto Sans Math",
+    "Noto Sans",
+    "Noto Sans CJK SC",
+    "Noto Sans CJK JP",
+    "Noto Sans CJK KR",
+    "Noto Sans CJK TC",
+    "Noto Sans CJK HK",
+    "Noto Sans SC",
+    "Noto Sans JP",
+    "Noto Sans KR",
+    "Noto Sans TC",
+    "Noto Sans Arabic",
+    "Noto Sans Hebrew",
+    "Noto Sans Devanagari",
+    "Noto Sans Thai",
+    "Noto Sans Symbols",
+    "DejaVu Sans",
+];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FontConfig {
+    pub system: bool,
+    pub dirs: Vec<PathBuf>,
+}
+
+impl Default for FontConfig {
+    fn default() -> Self {
+        Self {
+            system: true,
+            dirs: Vec::new(),
+        }
+    }
+}
+
+impl FontConfig {
+    pub fn from_env() -> Self {
+        let system = !matches!(
+            std::env::var("MISTY_CANVAS_SYSTEM_FONTS").as_deref(),
+            Ok("0" | "false" | "no" | "off")
+        );
+        let dirs = std::env::var("MISTY_CANVAS_FONT_DIRS")
+            .map(|v| {
+                v.split(':')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(PathBuf::from)
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self { system, dirs }
+    }
+}
+
+pub fn build(config: &FontConfig) -> Database {
+    let mut db = Database::new();
+    db.load_font_data(include_bytes!("../../../assets/notes-fonts/Geist-Regular.ttf").to_vec());
+    db.load_font_data(include_bytes!("../../../assets/notes-fonts/Geist-SemiBold.ttf").to_vec());
+    db.load_font_data(
+        include_bytes!("../../../assets/notes-fonts/NotoSansSymbols2-Subset.ttf").to_vec(),
+    );
+    db.load_font_data(
+        include_bytes!("../../../assets/notes-fonts/NotoSansMath-Subset.ttf").to_vec(),
+    );
+    if config.system {
+        db.load_system_fonts();
+    }
+    for dir in &config.dirs {
+        if dir.is_dir() {
+            db.load_fonts_dir(dir);
+        } else {
+            tracing::warn!(dir = %dir.display(), "MISTY_CANVAS_FONT_DIRS entry is not a directory");
+        }
+    }
+    db.set_sans_serif_family(PRIMARY_FAMILY);
+    db.set_serif_family(PRIMARY_FAMILY);
+    db.set_monospace_family(PRIMARY_FAMILY);
+    db.set_cursive_family(PRIMARY_FAMILY);
+    db.set_fantasy_family(PRIMARY_FAMILY);
+    db
+}
+
+static DB: OnceLock<Arc<Database>> = OnceLock::new();
+
+pub fn database() -> Arc<Database> {
+    DB.get_or_init(|| {
+        let config = FontConfig::from_env();
+        let db = build(&config);
+        tracing::info!(
+            faces = db.len(),
+            system = config.system,
+            dirs = config.dirs.len(),
+            "font database loaded"
+        );
+        Arc::new(db)
+    })
+    .clone()
+}
+
+fn has_char(db: &Database, id: ID, c: char) -> bool {
+    db.with_face_data(id, |data, index| {
+        use skrifa_notes::MetadataProvider as _;
+        skrifa_notes::FontRef::from_index(data, index)
+            .ok()
+            .and_then(|f| f.charmap().map(c))
+            .is_some()
+    })
+    .unwrap_or(false)
+}
+
+fn ordered_faces(db: &Database, weight: u16) -> Vec<ID> {
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for family in FALLBACK_FAMILIES {
+        let mut faces: Vec<_> = db
+            .faces()
+            .filter(|f| f.families.iter().any(|(n, _)| n == family))
+            .collect();
+        faces.sort_by_key(|f| {
+            (
+                f.style != Style::Normal,
+                f.stretch != Stretch::Normal,
+                (f.weight.0 as i32 - weight as i32).abs(),
+            )
+        });
+        for f in faces {
+            if seen.insert(f.id) {
+                out.push(f.id);
+            }
+        }
+    }
+    out.extend(db.faces().map(|f| f.id).filter(|id| seen.insert(*id)));
+    out
+}
+
+fn first_with(db: &Database, c: char, weight: u16, exclude: &[ID]) -> Option<ID> {
+    ordered_faces(db, weight)
+        .into_iter()
+        .filter(|id| !exclude.contains(id))
+        .find(|&id| has_char(db, id, c))
+}
+
+fn needs_glyph(c: char) -> bool {
+    !c.is_whitespace()
+        && !c.is_control()
+        && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{FE00}'..='\u{FE0F}')
+}
+
+fn warn_missing(c: char) {
+    static WARNED: OnceLock<Mutex<HashSet<Script>>> = OnceLock::new();
+    let script = c.script();
+    let first = WARNED
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(script);
+    if first {
+        tracing::warn!(
+            script = script.full_name(),
+            codepoint = format!("U+{:04X}", c as u32),
+            "no font for this script; it renders as boxes. Install fonts (e.g. fonts-noto-core, \
+             fonts-noto-cjk) or point MISTY_CANVAS_FONT_DIRS at them"
+        );
+    }
+}
+
+pub fn fallback_selector() -> FallbackSelectionFn<'static> {
+    Box::new(|c, used, db| {
+        let weight = used
+            .first()
+            .and_then(|id| db.face(*id))
+            .map(|f| f.weight.0)
+            .unwrap_or(Weight::NORMAL.0);
+        let found = first_with(db, c, weight, used);
+        if found.is_none() && needs_glyph(c) {
+            warn_missing(c);
+        }
+        found
+    })
+}
+
+pub fn resolver() -> FontResolver<'static> {
+    FontResolver {
+        select_font: FontResolver::default_font_selector(),
+        select_fallback: fallback_selector(),
+    }
+}

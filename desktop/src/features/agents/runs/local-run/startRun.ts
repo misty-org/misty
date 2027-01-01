@@ -1,10 +1,10 @@
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
-import { rememberRun } from "@/features/agents/localRun";
-import { spacesSnapshot } from "@/features/app-windows";
-import { invoke } from "@/native/invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import type { AiInvocationCreated } from "@misty/work/runs/invocationTypes";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
+import { rememberRun } from "@features/agents/localRun";
+import { spacesSnapshot } from "@app/windows";
+import { invoke } from "@api/native/invoke";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import type { AiInvocationCreated } from "@misty/agent-kit/runs/invocationTypes";
+import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
 import { buildRunBody } from "./runBody";
 import { conversationIdFor, followAddress, runIdFor } from "./runIdentity";
 

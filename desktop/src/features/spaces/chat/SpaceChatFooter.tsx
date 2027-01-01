@@ -7,20 +7,20 @@ import {
   Surface,
   Text,
 } from "@misty-ui/desktop";
-import type { MistyPickerSource } from "@/features/file-access";
-import { spacesAPI } from "@/features/spaces/api/api";
+import type { MistyPickerSource } from "@features/files/access";
+import { spacesAPI } from "@features/spaces/api/api";
 import type {
   Space,
   SpaceConversation,
   SpaceMember,
   SpaceMessage,
-} from "@/features/spaces/api/dto/entities";
+} from "@features/spaces/api/dto/entities";
 import {
   buildMessageSpans,
   isBroadcastMentionSpan,
   type MentionableAgent,
-} from "@misty/work/spaces/messageList";
-import { parseSilentMessageText } from "@misty/work/spaces/messageNotices";
+} from "@misty/live/spaces/messageList";
+import { parseSilentMessageText } from "@misty/live/spaces/messageNotices";
 import { reloadSpaceConversations, updateSpaceConversations } from "./spaceConversationsResource";
 import { SpaceChatComposerHost } from "./composer/SpaceChatComposerHost";
 import type { SpaceChatDraft } from "./composer/useSpaceChatDraft";

@@ -2,19 +2,19 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ openFile: vi.fn(), openLink: vi.fn() }));
-vi.mock("@/features/agents/runs/markdown/MistyMarkdown", () => ({
+vi.mock("@features/agents/runs/markdown/MistyMarkdown", () => ({
   MistyMarkdown: (props: { children: string }) => (
     <div dangerouslySetInnerHTML={{ __html: props.children }} />
   ),
 }));
-vi.mock("@/features/agents/context-panel/files/filesApi", () => ({
+vi.mock("@features/agents/context-panel/files/filesApi", () => ({
   imageFileUrl: (path: string) => `misty-file://${path}`,
   imageBlobUrl: async (path: string) => `blob:${path}`,
 }));
-vi.mock("@/features/agents/context-panel/files/filesStore", () => ({
+vi.mock("@features/agents/context-panel/files/filesStore", () => ({
   useFilesStore: { getState: () => ({ openFile: m.openFile }) },
 }));
-vi.mock("@/shared/platform/openExternalLink", () => ({ openExternalLink: m.openLink }));
+vi.mock("@shared/platform/openExternalLink", () => ({ openExternalLink: m.openLink }));
 
 import { MarkdownPreview } from "./MarkdownPreview";
 

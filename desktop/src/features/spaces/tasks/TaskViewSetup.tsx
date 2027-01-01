@@ -1,6 +1,6 @@
 import type { WorkbenchItem } from "@misty-ui/desktop";
-import { workDraftPort } from "@/shared/lib/workDraftPort";
-import type { SpaceTask } from "@misty/work/tasks/taskTypes";
+import { workDraftPort } from "@shared/lib/workDraftPort";
+import type { SpaceTask } from "@misty/core/tasks/taskTypes";
 import { TaskMenuItems } from "./TaskMenus";
 import type { TaskViewProps } from "./TaskPanel";
 import type { TaskPageActions } from "./useTaskPageActions";

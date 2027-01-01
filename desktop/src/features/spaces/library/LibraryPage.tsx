@@ -11,12 +11,12 @@ import {
   SidePanel,
   Text,
 } from "@misty-ui/desktop";
-import { useWorkspaceViewFocused } from "@/features/app-windows";
-import { ArtifactDetails } from "@/features/spaces/artifacts/ArtifactDetails";
-import { getPendingArtifact } from "@/features/spaces/artifacts/artifactHandoff";
-import { libraryTarget, spaceArtifactsPath } from "@/features/spaces/artifacts/artifactsRoute";
-import { useArtifactNames } from "@/features/spaces/artifacts/useArtifactNames";
-import { libraryItemPath } from "@/features/spaces/rooms/roomKinds";
+import { useWorkspaceViewFocused } from "@app/windows";
+import { ArtifactDetails } from "@features/spaces/artifacts/ArtifactDetails";
+import { getPendingArtifact } from "@features/spaces/artifacts/artifactHandoff";
+import { libraryTarget, spaceArtifactsPath } from "@features/spaces/artifacts/artifactsRoute";
+import { useArtifactNames } from "@features/spaces/artifacts/useArtifactNames";
+import { libraryItemPath } from "@features/spaces/rooms/roomKinds";
 import { LibraryHome } from "./LibraryHome";
 import { LibraryHomeBar } from "./LibraryHomeBar";
 import { useHomeView } from "./libraryHomeView";

@@ -2,8 +2,8 @@ import type { ILink, ILinkProvider, Terminal } from "@xterm/xterm";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty-ui/desktop";
-import { ConfirmActionHost } from "@/setup/ConfirmActionHost";
-import { useConfirmRequest } from "@/shared/lib/confirmAction";
+import { ConfirmActionHost } from "@app/setup/ConfirmActionHost";
+import { useConfirmRequest } from "@shared/lib/confirmAction";
 import { localTerminalLinks } from "./localLinks";
 
 const open = vi.hoisted(() => vi.fn());

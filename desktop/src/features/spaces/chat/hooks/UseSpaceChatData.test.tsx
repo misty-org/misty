@@ -4,14 +4,14 @@ import type {
   SpaceConversation,
   SpaceMember,
   SpaceMessage,
-} from "@/features/spaces/api/dto/entities";
+} from "@features/spaces/api/dto/entities";
 const blocks = vi.hoisted(() => ({ ids: new Set<string>() as ReadonlySet<string> }));
-vi.mock("@/features/spaces/members/blocks", async (original) => ({
+vi.mock("@features/spaces/members/blocks", async (original) => ({
   ...(await original<object>()),
   useBlockedIds: () => blocks.ids,
 }));
 
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { useSpaceChatScope, useSpaceChatStore } from "./useSpaceChatData";
 
 const members = [

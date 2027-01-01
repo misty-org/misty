@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { createPort } from "@/shared/lib/seams";
+import { createPort } from "@shared/lib/seams";
 
 export interface NativeEditorProps {
   spaceId: string;

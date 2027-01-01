@@ -1,0 +1,24 @@
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { setTrafficLightsVisible } from "@api/native/runtime";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { barHeight, slideMs } from "@shell/navbar/spaceBarTiming";
+import { dockingMetrics } from "@shell/panes/dockingGeometry";
+
+export function useWindowButtonsOnBar(holdsWindowButtons: boolean, open: boolean) {
+  const lightsSettled = useRef(false);
+  useLayoutEffect(() => {
+    if (!holdsWindowButtons || !hasTauriInternals()) return;
+    const duration = lightsSettled.current ? slideMs : 0;
+    lightsSettled.current = true;
+    void setTrafficLightsVisible(open, 0, duration, barHeight + dockingMetrics.gap).catch(
+      () => undefined,
+    );
+  }, [holdsWindowButtons, open]);
+  useEffect(() => {
+    if (!holdsWindowButtons || !hasTauriInternals()) return;
+    return () => {
+      lightsSettled.current = false;
+      void setTrafficLightsVisible(true).catch(() => undefined);
+    };
+  }, [holdsWindowButtons]);
+}

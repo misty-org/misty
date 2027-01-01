@@ -20,8 +20,8 @@ import { lastMadeIn } from "./taskScope";
 import { tasksAPI } from "./tasksApi";
 import type { TaskPageActions } from "./useTaskPageActions";
 import type { TasksPageState } from "./useTasksPageState";
-import { taskPrompt } from "@misty/work/tasks/taskPrompt";
-import type { SpaceTeam, SpaceTask } from "@misty/work/tasks/taskTypes";
+import { taskPrompt } from "@misty/core/tasks/taskPrompt";
+import type { SpaceTeam, SpaceTask } from "@misty/core/tasks/taskTypes";
 
 const jumps = {
   team: { title: "Open a team", of: teamPlaces },

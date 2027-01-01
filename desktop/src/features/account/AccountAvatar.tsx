@@ -3,9 +3,9 @@ import {
   useAuth,
   useNativeSessionStore,
   useUserStore,
-} from "@/features/account";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
-import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatarPalette";
+} from "@features/account";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
+import { avatarColorClass, avatarInkClass } from "@shared/lib/avatarPalette";
 import { Avatar, AvatarFallback, AvatarImage, cn, type AvatarSize } from "@misty-ui/desktop";
 import { useShallow } from "zustand/react/shallow";
 import { emailName, initialsForProfile } from "./accountMenuText";

@@ -1,5 +1,5 @@
 import { Field, SearchablePicker } from "@misty-ui/desktop";
-import type { SpaceMember } from "@/features/spaces/api/dto/entities";
+import type { SpaceMember } from "@features/spaces/api/dto/entities";
 
 export function DirectPersonField(props: {
   members: SpaceMember[] | undefined;

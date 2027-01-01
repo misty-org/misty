@@ -10,11 +10,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { IconButton, IndicatorDot, type ActionBarItem } from "@misty-ui/desktop";
-import { chatCallItems, chatMoreItem, type ChatBarCalls } from "@/shared/hooks/ChatBarItems";
-import { useMuted } from "@/shared/lib/messageNotices";
-import { spaceChatFindKey, useChatFindStore } from "@/features/chat-find";
-import { useScopedChatPanel } from "@/features/spaces/chat/chatSidePanelStore";
-import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chatSidebarPreferences";
+import { chatCallItems, chatMoreItem, type ChatBarCalls } from "@shared/hooks/ChatBarItems";
+import { useMuted } from "@shared/lib/messageNotices";
+import { spaceChatFindKey, useChatFindStore } from "@features/agents/chat-find";
+import { useScopedChatPanel } from "@features/spaces/chat/chatSidePanelStore";
+import { useChatSidebarPreferences } from "@features/spaces/chat/sidebar/chatSidebarPreferences";
 
 export type ChatBarMute = ReturnType<typeof useMuted>;
 

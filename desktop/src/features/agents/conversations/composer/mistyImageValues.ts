@@ -1,4 +1,4 @@
-import { largestAttachment } from "@misty/work/host/queuedMessages";
+import { largestAttachment } from "@misty/agent-kit/host/queuedMessages";
 
 export const maxMistyDraftAttachments = 4;
 export const maxMistyImageBytes = largestAttachment;

@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
-import { claimShortcuts } from "@/features/shortcuts";
+import { claimShortcuts } from "@features/settings/shortcuts";
 import { findMatchKey, isTerminalFindKey, scrollTerminalKey } from "./modeKeys";
 import { searchTerminal, terminalSearchColors, validTerminalQuery } from "./terminalSearch";
 

@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Badge, Button, Progress, Text, notify } from "@misty-ui/desktop";
-import { itemList } from "@misty/work/turns/turnItems";
-import type { GlobalAiMessage } from "@/features/agents/transcript";
-import { useTurnItems } from "@/features/agents/turns/turnItemsStore";
+import { itemList } from "@misty/agent-kit/turns/turnItems";
+import type { GlobalAiMessage } from "@features/agents/transcript";
+import { useTurnItems } from "@features/agents/turns/turnItemsStore";
 import {
   executeApproveProposal,
   executeDeclineProposal,
   proposalGrantsPermission,
-} from "@/features/agents/proposals/agentProposalActions";
-import { useAgentProposalsStore } from "@/features/agents/proposals/agentProposalsStore";
-import { openSettings } from "@/features/settings";
-import { useSavedInputDevice, useSavedSpeaker } from "@/shared/lib/audioDevices";
-import { downloadModel, useModelDownload } from "@/native/speechModels";
-import { invoke } from "@/native/invoke";
-import { createHooks } from "@/shared/lib/seams";
+} from "@features/agents/proposals/agentProposalActions";
+import { useAgentProposalsStore } from "@features/agents/proposals/agentProposalsStore";
+import { openSettings } from "@features/settings";
+import { useSavedInputDevice, useSavedSpeaker } from "@shared/lib/audioDevices";
+import { downloadModel, useModelDownload } from "@api/native/speechModels";
+import { invoke } from "@api/native/invoke";
+import { createHooks } from "@shared/lib/seams";
 import { callModelId, readCallHearing, understand } from "./callSpeechModel";
 import { openCallEar, type CallEar } from "./callEar";
 import { takeMicrophone } from "./callMicrophone";

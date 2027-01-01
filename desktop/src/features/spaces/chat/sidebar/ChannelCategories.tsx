@@ -30,24 +30,24 @@ import {
   usePointerDropTarget,
   usePointerReorder,
 } from "@misty-ui/desktop";
-import { useAuth } from "@/features/account";
+import { useAuth } from "@features/account";
 import {
   MUTE_DURATIONS,
   categoryNoticeKey,
   isOverrideMuted,
   setTargetMuted,
   useMessageNotices,
-} from "@/shared/lib/messageNotices";
-import { useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
+} from "@shared/lib/messageNotices";
+import { useSpaceRoles } from "@features/spaces/roles/useSpaceRoles";
 import {
   applyRoleAccess,
   readAllowedRoles,
   type RoleAccess,
-} from "@misty/work/spaces/channelRoleAccess";
+} from "@misty/live/spaces/channelRoleAccess";
 import { ChannelAccessRows } from "./ChannelAccessRows";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { conversationPath } from "@/features/spaces/chat/chatRoute";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceChannelCategory, SpaceConversation } from "@features/spaces/api/dto/entities";
+import { conversationPath } from "@features/spaces/chat/chatRoute";
 import {
   canDragChannel,
   canDropChannel,
@@ -57,7 +57,7 @@ import {
   dropChannel,
   neighbour,
 } from "./channelDrag";
-import type { ChannelCategoryGroup, ChannelLayout } from "@misty/work/spaces/channelLayout";
+import type { ChannelCategoryGroup, ChannelLayout } from "@misty/live/spaces/channelLayout";
 import { toggleCategory, useCollapsedCategories } from "./collapsedCategories";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 import { useCanCreateChannels, useCanManageChannels } from "./NewChannelButton";

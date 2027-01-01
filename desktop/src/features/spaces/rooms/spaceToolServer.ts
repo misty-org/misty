@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { LocalToolRejected } from "@/features/agents";
-import type { LocalToolHandler } from "@/features/agents";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { LocalToolRejected } from "@features/agents";
+import type { LocalToolHandler } from "@features/agents";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 interface Asked {
   id: string;

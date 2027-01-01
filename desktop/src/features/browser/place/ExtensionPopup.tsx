@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 import { notify } from "@misty-ui/desktop";
-import { getAppliedAppRenderScale } from "@/shared/hooks/useAppZoom";
+import { getAppliedAppRenderScale } from "@shared/hooks/useAppZoom";
 import { addTab, browserStore, useBrowserTabs } from "./browserTabs";
 import { closeExtension, useExtensions, type PopupAnchor } from "./extensions";
 import { livePage } from "./webPages";

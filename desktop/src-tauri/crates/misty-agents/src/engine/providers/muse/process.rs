@@ -562,16 +562,13 @@ pub async fn send_turn(
     let system = launch::system_part(&open);
     let compacted = shared.state(State::take_compacted);
     let is_new = compacted || lock(&shared.launch).told != system;
-    let input = launch::input(
-        system.as_deref().filter(|_| is_new),
-        text,
-        attachments,
-    )
-    .map_err(|message| CallError::Refused {
-        code: 0,
-        kind: None,
-        message,
-    })?;
+    let input = launch::input(system.as_deref().filter(|_| is_new), text, attachments).map_err(
+        |message| CallError::Refused {
+            code: 0,
+            kind: None,
+            message,
+        },
+    )?;
     let mut params = launch::turn_start(&open, text, input);
     params["commandId"] = json!(native);
     let answer = shared.command("turn/start", params, CALL_TIMEOUT).await?;

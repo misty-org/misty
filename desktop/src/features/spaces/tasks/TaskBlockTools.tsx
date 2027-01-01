@@ -24,8 +24,8 @@ import {
   SquareCode,
 } from "lucide-react";
 import { FormatBar, FormatBarGap, FormatButton, OptionSelect } from "@misty-ui/desktop";
-import { codeLanguageIds } from "@/shared/lib/highlight/codeLanguages";
-import { imageTitle, readImageTitle } from "@misty/work/tasks/taskWriting";
+import { codeLanguageIds } from "@shared/lib/highlight/codeLanguages";
+import { imageTitle, readImageTitle } from "@misty/core/tasks/taskWriting";
 
 export interface Suggestion {
   id: string;

@@ -1,6 +1,6 @@
 import { collaborationAPI } from "./api";
 import { useCollaborationStore } from "./store";
-import type { ConversationCollaboration, PermissionMode } from "@misty/work/plans/planTypes";
+import type { ConversationCollaboration, PermissionMode } from "@misty/agent-kit/plans/planTypes";
 
 export const DEFAULT_PERMISSION_MODE: PermissionMode | "" = "";
 

@@ -13,7 +13,7 @@ const bounds = { x: 400, y: 60, width: 600, height: 500 };
 const calls = (name: string) => native.invoke.mock.calls.filter(([command]) => command === name);
 const load = async () => ({
   ...(await import("./browserRuntime")),
-  ...(await import("@/features/app-windows")),
+  ...(await import("@app/windows")),
 });
 
 it("shows an agent's page through a reconcile, never creating it", async () => {

@@ -1,4 +1,4 @@
-import { worktreePrefix } from "@misty/work/workspaces/worktreeNames";
+import { worktreePrefix } from "@misty/core/workspaces/worktreeNames";
 import { resolveSetting } from "./device-preferences/settingResolution";
 import { useDevicePreferences } from "./device-preferences/store";
 

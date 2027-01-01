@@ -1,9 +1,9 @@
 // No provider CLI or actual issue creation.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { deferred } from "@/tests/deferred";
+import { deferred } from "@/tests/mocks/deferred";
 import { IssueDialog } from "./IssueDialog";
-import type { IssueTemplates } from "@misty/work/git/issueDraft";
+import type { IssueTemplates } from "@misty/core/git/issueDraft";
 import { issueTemplateSource } from "./issueTemplates";
 
 const fixture = vi.hoisted(() => ({
@@ -18,20 +18,20 @@ const fixture = vi.hoisted(() => ({
   onCreated: vi.fn(),
   onClose: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({
+vi.mock("@features/agents/projectRepository", () => ({
   repositoryForgeAPI: { createIssue: fixture.createIssue },
 }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents", () => ({
   MistyMarkdown: ({ children }: { children: string }) => <span>{children}</span>,
 }));
-vi.mock("@/native/invoke", () => ({ invoke: fixture.invoke }));
-vi.mock("@/api/client/session", async (original) => ({
+vi.mock("@api/native/invoke", () => ({ invoke: fixture.invoke }));
+vi.mock("@api/client/session", async (original) => ({
   ...(await original<object>()),
   readAPIAccountId: () => fixture.account,
   readAPISessionGeneration: () => fixture.generation,
   isAPISessionTransitioning: () => false,
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   currentProfile: () => ({ id: fixture.profile }),
   currentWindowId: () => fixture.window,
   spaceWindow: () => ({ spaceId: fixture.space }),

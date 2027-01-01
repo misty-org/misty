@@ -18,7 +18,7 @@ import {
   PopoverContent,
   Text,
 } from "@misty-ui/desktop";
-import { confirmAction } from "@/shared/lib/confirmAction";
+import { confirmAction } from "@shared/lib/confirmAction";
 import type { WebTab } from "./browserTabs";
 import {
   clearSiteData,

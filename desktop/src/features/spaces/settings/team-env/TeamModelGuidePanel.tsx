@@ -14,14 +14,14 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { APIRequestError } from "@/api/client/errors";
+import { APIRequestError } from "@api/client/errors";
 import {
   DEFAULT_MODEL_SELECTION_GUIDE,
   mergeModelSelectionGuidesWithTeam,
   useModelSelectionGuideState,
-} from "@/features/agents/tools";
-import { errorText } from "@/shared/lib/format";
-import { useTeamEnvStore, type SpaceTeamModelGuide } from "@/features/team-environment";
+} from "@features/agents/tools";
+import { errorText } from "@shared/lib/format";
+import { useTeamEnvStore, type SpaceTeamModelGuide } from "@features/spaces/team-environment";
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",

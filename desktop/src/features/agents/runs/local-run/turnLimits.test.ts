@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const document = vi.hoisted(() => ({ agent: {} as Record<string, unknown> }));
-vi.mock("@/features/settings", () => ({
+vi.mock("@features/settings", () => ({
   useSettingsStore: { getState: () => ({ settings: { document } }) },
 }));
 

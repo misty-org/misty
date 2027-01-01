@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectRepositorySection } from "./ProjectRepositorySection";
-import { pickPaths } from "@/shared/lib/filePick";
+import { pickPaths } from "@shared/lib/filePick";
 import { followProjectCheckouts, useProjectRepositoryStore } from "./projectRepositoryStore";
-import { saveProjectRepository } from "@/features/spaces/tasks/useTasks";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import { saveProjectRepository } from "@features/spaces/tasks/useTasks";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 
 const api = vi.hoisted(() => ({
   clone: vi.fn(),
@@ -12,9 +12,9 @@ const api = vi.hoisted(() => ({
   runMistyJsonScript: vi.fn(),
 }));
 vi.mock("./projectPorts", () => ({ projectRepositoryPort: { maybe: () => api } }));
-vi.mock("@/features/spaces/tasks/NewTeamDialog", () => ({ LinkRepositoryDialog: () => null }));
-vi.mock("@/features/spaces/tasks/useTasks", () => ({ saveProjectRepository: vi.fn() }));
-vi.mock("@/shared/lib/filePick", () => ({ pickPaths: vi.fn() }));
+vi.mock("@features/spaces/tasks/NewTeamDialog", () => ({ LinkRepositoryDialog: () => null }));
+vi.mock("@features/spaces/tasks/useTasks", () => ({ saveProjectRepository: vi.fn() }));
+vi.mock("@shared/lib/filePick", () => ({ pickPaths: vi.fn() }));
 
 afterEach(() => {
   cleanup();

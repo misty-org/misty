@@ -1,6 +1,6 @@
-import type { Space } from "@/features/spaces/api/dto/entities";
+import type { Space } from "@features/spaces/api/dto/entities";
 import { describe, expect, it } from "vitest";
-import { canManageSpaceLifecycle, spaceNavigationName } from "@misty/work/spaces/spaceLifecycle";
+import { canManageSpaceLifecycle, spaceNavigationName } from "@misty/live/spaces/spaceLifecycle";
 
 describe("Space lifecycle", () => {
   it("lets the owner rename, invite, delete and transfer, but not leave", () => {

@@ -9,7 +9,7 @@ import {
   TagDot,
   type DayString,
 } from "@misty-ui/desktop";
-import { SidebarMigrationCard } from "@/features/migrations";
+import { SidebarMigrationCard } from "@features/account/migrations";
 import { calendarKindIds, calendarKinds, colorOfKind, type CalendarKindId } from "./calendarKinds";
 import type { CalendarTask } from "./calendarTasks";
 import type { CalendarLook } from "./calendarView";

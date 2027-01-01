@@ -8,7 +8,7 @@ import {
   type ItemFieldSource,
   type ReviewReactionAction,
 } from "@misty-ui/desktop";
-import type { ForgeIssue } from "@/features/agents/projectRepository";
+import type { ForgeIssue } from "@features/agents/projectRepository";
 
 type Row = IssueReactionPage["rows"][number];
 type Comment = NonNullable<ForgeIssue["comments"]>[number];

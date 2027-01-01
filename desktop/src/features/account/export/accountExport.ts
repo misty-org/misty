@@ -1,5 +1,5 @@
-import { apiRequest } from "@/api/client/request";
-import { APIRequestError } from "@/api/client/errors";
+import { apiRequest } from "@api/client/request";
+import { APIRequestError } from "@api/client/errors";
 
 export type AccountExportProof = { password: string } | { reauthenticationToken: string };
 

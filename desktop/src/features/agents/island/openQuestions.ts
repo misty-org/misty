@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { BotApprovalQuestion } from "@misty/work/bots/botJobTypes";
+import type { BotApprovalQuestion } from "@misty/agent-kit/bots/botJobTypes";
 
 /** Questions that still reach whoever asked. One past its time is gone, because nobody hears the answer. */
 export function useOpenQuestions(questions: readonly BotApprovalQuestion[]) {

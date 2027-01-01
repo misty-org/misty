@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ConversationCollaboration } from "@misty/work/plans/planTypes";
+import type { ConversationCollaboration } from "@misty/agent-kit/plans/planTypes";
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),

@@ -63,7 +63,12 @@ fn is_limit(words: &str) -> bool {
 }
 
 /// Why a turn failed. A limit is over only once every full window is, so the latest time counts.
-pub fn failure_of(error: &Value, reason: Option<&str>, limits: &[LimitWindow], now: i64) -> Failure {
+pub fn failure_of(
+    error: &Value,
+    reason: Option<&str>,
+    limits: &[LimitWindow],
+    now: i64,
+) -> Failure {
     let words = error["message"]
         .as_str()
         .or(reason)

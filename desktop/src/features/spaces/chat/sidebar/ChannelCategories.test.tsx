@@ -4,8 +4,8 @@ import type {
   Space,
   SpaceChannelCategory,
   SpaceConversation,
-} from "@/features/spaces/api/dto/entities";
-import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
+} from "@features/spaces/api/dto/entities";
+import { forgetSpaceResources } from "@features/spaces/api/spaceResource";
 
 const api = vi.hoisted(() => ({
   conversations: vi.fn(),
@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
 }));
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
@@ -28,10 +28,10 @@ vi.mock("@misty-ui/desktop", async (original) => ({
 }));
 
 import { Button } from "@misty-ui/desktop";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { useSpaceRolesStore } from "@features/spaces/roles/useSpaceRoles";
 import { ChannelCategoryList, ChannelHeadingTools, ChannelList } from "./ChannelCategories";
-import { channelLayout } from "@misty/work/spaces/channelLayout";
+import { channelLayout } from "@misty/live/spaces/channelLayout";
 import { useCollapsedCategories } from "./collapsedCategories";
 import { useSpaceConversations } from "./useSpaceConversations";
 

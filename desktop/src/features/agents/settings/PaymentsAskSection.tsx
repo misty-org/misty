@@ -1,8 +1,8 @@
 import { useNotice } from "@misty-ui/desktop";
 import { useEffect, useState } from "react";
-import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
-import { DesktopSettingsRow } from "@/features/settings";
-import { SwitchControl } from "@/features/settings/SettingsControls";
+import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
+import { DesktopSettingsRow } from "@features/settings";
+import { SwitchControl } from "@features/settings/SettingsControls";
 
 export function PaymentsAskSection() {
   const [paymentsAsk, setPaymentsAsk] = useState<boolean | null>(null);

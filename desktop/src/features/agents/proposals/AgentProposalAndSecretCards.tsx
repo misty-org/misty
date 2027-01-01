@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Check, KeyRound, Lock, ShieldAlert, X } from "lucide-react";
 import { Badge, Button, CodeBlock, Input, Spinner, Text, notify } from "@misty-ui/desktop";
-import type { GlobalAiMessage } from "@/features/agents/transcript";
-import { upsertSecretMetadata } from "@/features/agents/secrets/secretMetadataStore";
-import { invoke } from "@/native/invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import type { GlobalAiMessage } from "@features/agents/transcript";
+import { upsertSecretMetadata } from "@features/agents/secrets/secretMetadataStore";
+import { invoke } from "@api/native/invoke";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { executeApproveProposal, executeDeclineProposal } from "./agentProposalActions";
 import {
   useAgentProposalsStore,

@@ -1,11 +1,11 @@
-import type { useAppStore } from "@/shell";
+import type { useAppStore } from "@app/shell";
 import type {
   LaunchOnLoginSnapshot,
   ReassignShortcutRequest,
   ResetShortcutRequest,
   ShortcutsSnapshot,
   UpdateShortcutRequest,
-} from "@/native/ipc";
+} from "@api/native/ipc";
 
 export const settingsSections = [
   "account",

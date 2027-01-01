@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/features/account", () => ({
+vi.mock("@features/account", () => ({
   useAuth: () => mocks.auth,
 }));
 

@@ -4,19 +4,19 @@ import {
   readAPIAccountId,
   readAPISessionGeneration,
   isAPISessionTransitioning,
-} from "@/api/client/session";
-import { currentProfile, spaceWindow } from "@/features/app-windows";
+} from "@api/client/session";
+import { currentProfile, spaceWindow } from "@app/windows";
 import {
   repositoryForgeAPI,
   type GitPatchDiff,
   type ForgePullRequest,
-} from "@/features/agents/projectRepository";
-import { verifyViewedFiles } from "@misty/work/git/fileReview";
+} from "@features/agents/projectRepository";
+import { verifyViewedFiles } from "@misty/core/git/fileReview";
 import {
   keepPrivateNote,
   notesStale as stale,
   privateNotesPrompt,
-} from "@misty/work/git/privateNotes";
+} from "@misty/core/git/privateNotes";
 import type { useFileReview } from "./useFileReview";
 
 const empty: readonly PRLineNote[] = [];

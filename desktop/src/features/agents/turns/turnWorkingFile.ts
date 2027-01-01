@@ -3,12 +3,12 @@ import type { TurnReviewFile, TurnWorkingFileResolver } from "@misty-ui/desktop"
 import {
   chatActivityAPI,
   type ChatChanges,
-} from "@/features/agents/context-panel/chatActivityApi";
-import { useEditorReveal } from "@/features/agents/context-panel/editor/editorReveal";
-import { useFilesStore } from "@/features/agents/context-panel/files/filesStore";
-import { openInWorkspace, openTool } from "@/features/agents/toolHost";
-import { useChatFolders } from "@/features/agents/shared-folders/chatFolder";
-import type { Item } from "@misty/work/turns/turnItemTypes";
+} from "@features/agents/context-panel/chatActivityApi";
+import { useEditorReveal } from "@features/agents/context-panel/editor/editorReveal";
+import { useFilesStore } from "@features/agents/context-panel/files/filesStore";
+import { openInWorkspace, openTool } from "@features/agents/toolHost";
+import { useChatFolders } from "@features/agents/shared-folders/chatFolder";
+import type { Item } from "@misty/agent-kit/turns/turnItemTypes";
 
 interface Scope {
   account: string;

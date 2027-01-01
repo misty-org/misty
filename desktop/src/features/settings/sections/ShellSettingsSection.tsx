@@ -13,9 +13,9 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { invoke } from "@/native/invoke";
+import { DesktopSettingsRow as SettingsRow } from "@features/settings/components/DesktopSettingsUI";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { invoke } from "@api/native/invoke";
 
 export interface ShellConfig {
   program?: string | null;

@@ -3,15 +3,15 @@ import {
   notificationSeverities,
   type NoticeKind,
   type NotificationSeverity,
-} from "@misty/work/notices/phoneNotices";
+} from "@misty/live/notices/phoneNotices";
 import {
   DEFAULT_SEVERITY_SOUNDS,
   isSoundChoice,
   playChime,
   type SoundChoice,
-} from "@/shared/lib/chimes";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
-import { shouldAlertDesktop } from "@/shared/lib/notificationPreferences";
+} from "@shared/lib/chimes";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
+import { shouldAlertDesktop } from "@shared/lib/notificationPreferences";
 
 export type SeveritySoundMap = Record<NotificationSeverity, SoundChoice>;
 

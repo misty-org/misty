@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { WorkingTreeConflict } from "./WorkingTreeConflict";
 
 const workingDiff = vi.hoisted(() => vi.fn());
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: { workingDiff } }));
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: { workingDiff } }));
 
 afterEach(() => {
   cleanup();

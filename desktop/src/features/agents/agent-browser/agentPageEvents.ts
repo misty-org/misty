@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import type { AgentBrowserTab } from "./agentBrowserStore";
 
 type PageChange = Partial<Pick<AgentBrowserTab, "url" | "title" | "loading" | "faviconUrl">>;

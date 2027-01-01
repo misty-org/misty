@@ -174,7 +174,13 @@ pub(in crate::browser) fn how_long(arguments: &Value) -> Duration {
 /// Whether the page has loaded, or shows what was named.
 pub(in crate::browser) async fn shows(view: &AgentPage, selector: &str) -> Result<bool, String> {
     if selector.is_empty() {
-        let found = call(view, "waitCheck", json!({})).await.unwrap_or_default();
+        let found = view
+            .evaluate(
+                "({ ready: document.readyState === 'interactive' || document.readyState === 'complete', challenge: Boolean(document.querySelector('#challenge-running, #cf-challenge-running')) })"
+                    .to_owned(),
+            )
+            .await
+            .unwrap_or_default();
         return Ok(found["ready"] == true && found["challenge"] != true);
     }
     Ok(ask(view, json!({ "selector": selector }), SHOWS).await?["shows"] == true)
@@ -325,16 +331,17 @@ fn answer_to(decision: ClickLockDecision) -> Result<(), String> {
 /// Gives the page time to do what the click asked for, which may be opening another page.
 pub(in crate::browser) async fn settled(view: &AgentPage) {
     let started = Instant::now();
-    tokio::time::sleep(Duration::from_millis(400)).await;
-    while started.elapsed() < Duration::from_secs(15) {
-        let found = call(view, "waitCheck", json!({})).await.unwrap_or_default();
+    tokio::time::sleep(Duration::from_millis(350)).await;
+    while started.elapsed() < Duration::from_secs(10) {
+        let found = view
+            .evaluate("({ ready: document.readyState === 'interactive' || document.readyState === 'complete' })".to_owned())
+            .await
+            .unwrap_or_default();
         if found["ready"] == true {
-            let quiet = json!({ "quietMs": 300, "maxMs": 2_000 });
-            if call(view, "settle", quiet).await.is_ok() {
-                return;
-            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            return;
         }
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        tokio::time::sleep(Duration::from_millis(250)).await;
     }
 }
 

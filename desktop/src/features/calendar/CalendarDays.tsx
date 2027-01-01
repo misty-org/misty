@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ContextMenu, ContextMenuTrigger } from "@misty-ui/desktop";
-import type { CalendarEventRecord } from "@misty/work/calendar/calendarTypes";
+import type { CalendarEventRecord } from "@misty/core/calendar/calendarTypes";
 import { CalendarGrid } from "./CalendarGrid";
 import { CalendarMenu, type CalendarTarget } from "./CalendarMenu";
 import { placeUnder, type CalendarPlace } from "./calendarPoint";

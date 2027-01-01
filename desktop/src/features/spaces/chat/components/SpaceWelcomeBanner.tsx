@@ -17,11 +17,11 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import type { SpaceOnboardingState, SpaceWelcome } from "@misty/work/spaces/onboardingApi";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { conversationPath } from "@/features/spaces/chat/chatRoute";
-import { reloadSpaceConversations } from "@/features/spaces/chat/spaceConversationsResource";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import type { SpaceOnboardingState, SpaceWelcome } from "@misty/live/spaces/onboardingApi";
+import { spacesAPI } from "@features/spaces/api/api";
+import { conversationPath } from "@features/spaces/chat/chatRoute";
+import { reloadSpaceConversations } from "@features/spaces/chat/spaceConversationsResource";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 
 export function SpaceWelcomeBanner({ spaceId }: { spaceId: string }) {
   const navigate = useNavigate();

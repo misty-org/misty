@@ -10,7 +10,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::host::clients::Clients;
 use crate::host::runs::journal::RunJournal;
-use crate::host::runs::run_table::Runs;
+use crate::host::runs::run_table::{Runs, TOOLS_ENV};
 
 const READ_CHUNK: usize = 64 * 1024;
 const CATCH_UP_CHUNK: usize = 256 * 1024;
@@ -347,6 +347,13 @@ impl Processes {
                     .iter()
                     .find(|(name, _)| name == "PATH")
                     .and_then(|(_, value)| value.as_deref());
+                let tools = request
+                    .spec
+                    .env
+                    .iter()
+                    .find(|(name, _)| name == TOOLS_ENV)
+                    .and_then(|(_, value)| value.as_deref())
+                    .unwrap_or_default();
                 let is_bot =
                     request.spec.env.iter().any(|(name, value)| {
                         name == "MISTY_BOT_RUN" && value.as_deref() == Some("1")
@@ -359,8 +366,13 @@ impl Processes {
                         path,
                     )
                 } else {
-                    self.runs
-                        .api_env(&request.run_id, &request.account, &request.grants, path)
+                    self.runs.api_env(
+                        &request.run_id,
+                        &request.account,
+                        &request.grants,
+                        path,
+                        tools,
+                    )
                 }
             })
             .unwrap_or_default();
@@ -373,6 +385,7 @@ impl Processes {
                     .spec
                     .env
                     .iter()
+                    .filter(|(name, _)| name != TOOLS_ENV)
                     .filter(|(name, _)| !extra_env.iter().any(|(extra, _)| extra == name))
                     .filter_map(|(name, value)| value.as_ref().map(|value| (name, value))),
             )

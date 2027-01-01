@@ -1,0 +1,112 @@
+import { lazyPart } from "@shared/lib/LazyPart";
+import { resolveStartupRoute, routes, useAppRouteMemoryStore } from "@app/shell";
+import { RegisterPage, SignInPage, useAuth } from "@features/account";
+import { useSetupStore } from "@features/account";
+import { WelcomePage } from "@features/account/onboarding";
+import { loadSetupPage } from "@features/account/onboarding/lazyParts";
+import { SpaceInvitationRedemption } from "@features/spaces";
+import { createBrowserRouter, Navigate } from "react-router-dom";
+import { AppFrameLayout } from "@app/desktop-shell/AppFrameLayout";
+import { AppPagesLayout } from "@app/desktop-shell/AppPagesLayout";
+import { RootLayout } from "@app/desktop-shell/RootLayout";
+import { isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute } from "./navigation";
+
+const SetupPage = lazyPart(() => loadSetupPage().then((module) => module.SetupPage));
+
+const ServerSetupPage = lazyPart(() =>
+  import("@features/account/server-setup/ServerSetupPage").then((module) => module.ServerSetupPage),
+);
+
+const UpdatePage = lazyPart(() =>
+  import("@features/account/updater/UpdatePage").then((module) => module.UpdatePage),
+);
+function StartupRedirect() {
+  const { user } = useAuth();
+  const welcomed = useSetupStore((state) => state.welcomed);
+  const lastAppRoute = useAppRouteMemoryStore((state) => state.lastAppRoute);
+  if (!user) return <Navigate to={welcomed ? routes.signIn : routes.welcome} replace />;
+  return <Navigate to={resolveStartupRoute(lastAppRoute)} replace />;
+}
+export const router = createBrowserRouter([
+  {
+    path: routes.root,
+    element: (
+      <RootLayout
+        isDeepLinkRouteAllowed={isDeepLinkRouteAllowed}
+        resolveAuthDeepLinkRoute={resolveAuthDeepLinkRoute}
+      />
+    ),
+    children: [
+      {
+        element: <AppFrameLayout />,
+        children: [
+          {
+            index: true,
+            element: <StartupRedirect />,
+          },
+          {
+            element: <AppPagesLayout />,
+            children: [
+              {
+                path: "new",
+                element: null,
+              },
+              { path: "build/*", element: null },
+              { path: "tasks/*", element: null },
+              { path: "bots/*", element: null },
+              { path: "calendar/*", element: null },
+              { path: "hub/*", element: null },
+              { path: "automations/*", element: null },
+              { path: "skills/*", element: null },
+              { path: "mobile/*", element: null },
+              { path: "chats/*", element: null },
+              { path: "library/*", element: null },
+              { path: "files/*", element: null },
+              { path: "spaces/*", element: null },
+              {
+                path: "browser/*",
+                element: null,
+              },
+              {
+                path: "welcome",
+                element: <WelcomePage />,
+              },
+              {
+                path: "setup",
+                element: <SetupPage />,
+              },
+              {
+                path: "signin",
+                element: <SignInPage />,
+              },
+              {
+                path: "register",
+                element: <RegisterPage />,
+              },
+              {
+                path: "server-setup",
+                element: <ServerSetupPage />,
+              },
+              {
+                path: "update",
+                element: <UpdatePage />,
+              },
+              {
+                path: "invite/:token",
+                element: <SpaceInvitationRedemption />,
+              },
+            ],
+          },
+          {
+            path: "settings",
+            element: null,
+          },
+          {
+            path: "*",
+            element: <StartupRedirect />,
+          },
+        ],
+      },
+    ],
+  },
+]);

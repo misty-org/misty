@@ -7,7 +7,7 @@ pub(in crate::browser) fn apply_agent_input_lock(page: &AgentPage, locked: bool)
     }
     page.run(format!(
         "({})({locked}, window, 0, true)",
-        misty_page_runtime::browser::AGENT_INPUT_GUARD,
+        "",
     ));
 }
 #[tauri::command]

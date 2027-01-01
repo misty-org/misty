@@ -1,9 +1,9 @@
-import { setSpaceReferenceOnly } from "@/features/spaces/api/connectivity";
+import { setSpaceReferenceOnly } from "@features/spaces/api/connectivity";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const session = vi.hoisted(() => ({ transitioning: false, generation: 0 }));
 
-vi.mock("@/api/deployment/api", () => ({
+vi.mock("@api/deployment/api", () => ({
   resolveAPIBase: vi.fn(async () => "https://misty.example/api"),
   resolveHostedAPIBase: () => "https://misty.example/api",
 }));

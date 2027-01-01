@@ -15,7 +15,7 @@ import {
   Pencil,
   X,
 } from "lucide-react";
-import type { SpaceThread } from "@/features/spaces/api/dto/entities";
+import type { SpaceThread } from "@features/spaces/api/dto/entities";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,8 +30,8 @@ import {
   Pressable,
   Text,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { useScopedChatPanel } from "@/features/spaces/chat/chatSidePanelStore";
+import { spacesAPI } from "@features/spaces/api/api";
+import { useScopedChatPanel } from "@features/spaces/chat/chatSidePanelStore";
 
 const autoCloseChoices = [
   { hours: 24, label: "24 hours" },

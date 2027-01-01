@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { deferred } from "@/tests/deferred";
+import { deferred } from "@/tests/mocks/deferred";
 import { DraftDictation } from "./DraftDictation";
 import { ComposerDictationPreview } from "@misty-ui/desktop";
 
@@ -11,17 +11,17 @@ const api = vi.hoisted(() => ({
   report: vi.fn(),
   handler: vi.fn(),
 }));
-vi.mock("@/api/client/session", () => ({ apiSessionInvalidEvent: "test-invalidate" }));
+vi.mock("@api/client/session", () => ({ apiSessionInvalidEvent: "test-invalidate" }));
 vi.mock("@tauri-apps/api/core", () => ({ Channel: class {} }));
-vi.mock("@/features/app-windows", () => ({ onSpaceWindowSwitch: () => () => {} }));
-vi.mock("@/features/shortcuts", () => ({
+vi.mock("@app/windows", () => ({ onSpaceWindowSwitch: () => () => {} }));
+vi.mock("@features/settings/shortcuts", () => ({
   useShortcutLabel: () => "Cmd+Shift+U",
   useShortcutHandler: (_: string, handler: typeof api.handler) => {
     api.handler = handler;
   },
 }));
-vi.mock("@/features/buddy", () => ({ whisperServerAPI: { status: api.status } }));
-vi.mock("@/native/invoke", () => ({ invoke: api.invoke }));
+vi.mock("@features/agents/buddy", () => ({ whisperServerAPI: { status: api.status } }));
+vi.mock("@api/native/invoke", () => ({ invoke: api.invoke }));
 
 const done = { provider: "local-whisper", transcript: "new words" };
 function Editor({

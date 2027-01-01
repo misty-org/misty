@@ -1,9 +1,9 @@
-import { deploymentStorageKey, readDeploymentStorageItem } from "@/api/deployment/api";
-import { useAppRouteMemoryStore } from "@/shell";
-import { accountResets } from "@/features/account/accountSeams";
-import { resetWorkspaceAccountState } from "@/features/app-windows";
-import type { AccountMeResponse } from "@/features/account/api/accountTypes";
-import { readAvatarDecoration, type AvatarDecoration } from "@/shared/lib/avatarDecoration";
+import { deploymentStorageKey, readDeploymentStorageItem } from "@api/deployment/api";
+import { useAppRouteMemoryStore } from "@app/shell";
+import { accountResets } from "@features/account/accountSeams";
+import { resetWorkspaceAccountState } from "@app/windows";
+import type { AccountMeResponse } from "@features/account/api/accountTypes";
+import { readAvatarDecoration, type AvatarDecoration } from "@shared/lib/avatarDecoration";
 import type { SavedAccountSession } from "./accountVault";
 import { notifyAccountScopeReset, notifyAccountScopeWillReset } from "./accountEvents";
 import { isAccountUnauthorizedError } from "./useAccountStore";

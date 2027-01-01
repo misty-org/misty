@@ -287,6 +287,9 @@ mod tests {
             .filter(|kind| kind.chat_problem().is_some())
             .map(EngineKind::id)
             .collect();
-        assert!(refused.is_empty(), "unexpected refused engines: {refused:?}");
+        assert!(
+            refused.is_empty(),
+            "unexpected refused engines: {refused:?}"
+        );
     }
 }

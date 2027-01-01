@@ -9,11 +9,11 @@ import {
   type CalendarRange,
   type DayString,
 } from "@misty-ui/desktop";
-import { wallTimeOf } from "@misty/work/calendar/weekLayout";
-import { useUnfocusedKeys } from "@/shared/hooks/useUnfocusedKeys";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
-import { useReportPageTravel } from "@/features/app-windows";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { wallTimeOf } from "@misty/core/calendar/weekLayout";
+import { useUnfocusedKeys } from "@shared/hooks/useUnfocusedKeys";
+import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import { useReportPageTravel } from "@app/windows";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 import { CalendarBar } from "./CalendarBar";
 import { CalendarDetails, CalendarOpenPage } from "./CalendarDetails";
 import { CalendarDetailsBar } from "./CalendarDetailsBar";

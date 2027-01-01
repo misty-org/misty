@@ -99,7 +99,7 @@ impl Desk {
         let ctx = DispatchContext {
             taint: &TaintState::default(),
             target_bot: None,
-            document: None,
+            permit: None,
             owner_approved: false,
             approved_question_id: None,
             idempotency_key: None,

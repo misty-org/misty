@@ -8,12 +8,12 @@ import {
   Text,
   VoiceFaces,
 } from "@misty-ui/desktop";
-import { voicePath } from "@/shared/lib/voicePath";
-import { personInitials } from "@/shared/lib/personInitials";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
-import { noticesMuted, type MessageNoticePrefs } from "@/shared/lib/messageNotices";
-import { ChannelRowMenu, spaceChatPath } from "@/features/spaces";
-import type { SpaceConversation, SpaceMember } from "@/features/spaces/api/dto/entities";
+import { voicePath } from "@shared/lib/voicePath";
+import { personInitials } from "@shared/lib/personInitials";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
+import { noticesMuted, type MessageNoticePrefs } from "@shared/lib/messageNotices";
+import { ChannelRowMenu, spaceChatPath } from "@features/spaces";
+import type { SpaceConversation, SpaceMember } from "@features/spaces/api/dto/entities";
 import { sidebarMarkSlotClass } from "./styles";
 
 const VoiceIcon = spaceIcons.voice;

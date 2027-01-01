@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Space } from "@/features/spaces/api/dto/entities";
+import type { Space } from "@features/spaces/api/dto/entities";
 import { chatAccess } from "./useSpaceChatAccess";
 
 const member = { id: "s", role: "member" } as Space;

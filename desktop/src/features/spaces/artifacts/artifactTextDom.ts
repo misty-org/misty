@@ -3,7 +3,7 @@ import {
   FIND_MATCH_HIGHLIGHT,
   commitScrollPosition,
 } from "@misty-ui/desktop";
-import { highlightSupported } from "@/features/chat-find";
+import { highlightSupported } from "@features/agents/chat-find";
 import type { ArtifactTextMatch } from "./artifactTextReplace";
 
 const HIDDEN_ANCESTOR = '[hidden],[inert],[aria-hidden="true"],[data-tab-kept]';

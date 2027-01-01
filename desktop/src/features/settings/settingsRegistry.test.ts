@@ -1,8 +1,8 @@
-import "@/setup/settingsSections";
+import "@app/setup/settingsSections";
 import { describe, expect, it } from "vitest";
-import type { DeviceSection } from "@/shared/lib/devicesDialog";
-import { hubSections, isHubSection, type HubSection } from "@/shared/lib/hubRoute";
-import type { HubPart } from "@/shared/lib/hubRoute";
+import type { DeviceSection } from "@shared/lib/devicesDialog";
+import { hubSections, isHubSection, type HubSection } from "@shared/lib/hubRoute";
+import type { HubPart } from "@shared/lib/hubRoute";
 import { settingDefinitions } from "./device-preferences/registry";
 import {
   settingsAreaEntry,
@@ -136,9 +136,9 @@ describe("settings titles", () => {
     const files = import.meta.glob(
       [
         "./sections/**/*.tsx",
-        "@/features/*/settings/**/*.tsx",
-        "@/features/agents/models/*.tsx",
-        "@/features/updater/UpdatesSection.tsx",
+        "@features/*/settings/**/*.tsx",
+        "@features/agents/models/*.tsx",
+        "@features/account/updater/UpdatesSection.tsx",
       ],
       { query: "?raw", import: "default", eager: true },
     ) as Record<string, string>;

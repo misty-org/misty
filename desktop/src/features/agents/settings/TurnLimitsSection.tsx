@@ -5,15 +5,15 @@ import {
   openSettings,
   useDevicePreferences,
   useSettingsStore,
-} from "@/features/settings";
-import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
+} from "@features/settings";
+import { DropdownControl, SwitchControl } from "@features/settings/SettingsControls";
 import {
   AUTO_WAIT_CAP_OPTIONS,
   setMaxWaitMs,
   useModelRoutingConfig,
-} from "@/features/agents/routing";
+} from "@features/agents/routing";
 
-import { resolveNestedWorkerMaxDepth } from "@/features/agents/runs/local-run/workerLimits";
+import { resolveNestedWorkerMaxDepth } from "@features/agents/runs/local-run/workerLimits";
 
 const depth = { key: "nested_worker_max_depth", label: "Nested worker depth" };
 const depths = ["1", "2", "3", "4"].map((value) => ({ value, label: value }));

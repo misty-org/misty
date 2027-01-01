@@ -1,0 +1,40 @@
+{
+  "name": "@misty/agent-kit",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "sideEffects": [
+    "./src/workflows/runtime/*.ts"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./mcp-apps": {
+      "types": "./src/mcpApps.ts",
+      "default": "./src/mcpApps.ts"
+    },
+    "./canvas": {
+      "types": "./src/canvas/index.ts",
+      "default": "./src/canvas/index.ts"
+    },
+    "./workflows": {
+      "types": "./src/workflows/index.ts",
+      "default": "./src/workflows/index.ts"
+    },
+    "./browser": {
+      "types": "./src/browser-harness/src/index.ts",
+      "default": "./src/browser-harness/src/index.ts"
+    },
+    "./browser/sdk": {
+      "types": "./src/browser-harness/sdk/session.ts",
+      "default": "./src/browser-harness/sdk/session.ts"
+    },
+    "./*": {
+      "types": "./src/*.ts",
+      "default": "./src/*.ts"
+    }
+  }
+}

@@ -1,6 +1,6 @@
-import type { Space } from "@/features/spaces/api/dto/entities";
-import { useSpaceWindowStore } from "@/features/app-windows";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import type { Space } from "@features/spaces/api/dto/entities";
+import { useSpaceWindowStore } from "@app/windows";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 
 export function useWindowSpace(): Space | undefined {
   const spaces = useSpacesStore((state) => state.spaces);

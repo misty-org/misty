@@ -1,9 +1,9 @@
-import { memberOf, stopWords, type SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
+import { memberOf, stopWords, type SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
 import { Button, Notice, Text } from "@misty-ui/mobile";
 import { View } from "react-native";
-import { useDoing } from "@/model/asked";
-import { me } from "@/model/chatStore";
-import { useShared } from "@/model/sharedStore";
+import { useDoing } from "@/state/asked";
+import { me } from "@/state/chatStore";
+import { useShared } from "@/state/sharedStore";
 
 /** Says why the queue stands still. Nothing runs until someone looks and carries on. */
 export function Stopped({ workspace }: { workspace: SharedWorkspace }) {

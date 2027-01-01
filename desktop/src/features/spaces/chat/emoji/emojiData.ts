@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
-import { frequentOf, withFrequent, type EmojiData } from "@misty/work/emoji/emojiCatalog";
-import { loadEmojiData } from "@misty/work/emoji/loadEmoji";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
+import { frequentOf, withFrequent, type EmojiData } from "@misty/core/emoji/emojiCatalog";
+import { loadEmojiData } from "@misty/core/emoji/loadEmoji";
 
-export * from "@misty/work/emoji/emojiCatalog";
+export * from "@misty/core/emoji/emojiCatalog";
 export { loadEmojiData };
 
 let cachedEmojiData: EmojiData | null = null;

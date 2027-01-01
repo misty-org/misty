@@ -173,6 +173,50 @@ pub(super) fn changes_nothing(ask: &Ask) -> bool {
             })
 }
 
+/// Whether a tool only looks something up with requests of its own kind, each of which the server decides as it comes.
+/// Asking it beforehand would be asking twice.
+pub(super) fn is_decided_as_it_comes(action: HostAction, args: &Value) -> bool {
+    matches!(
+        action,
+        HostAction::SpacesMessagesSearch | HostAction::Team(Team::TaskList | Team::TaskSearch)
+    ) || ask(action, args).is_some_and(|ask| ask.method == Method::GET)
+}
+
+/// Whether a tool is one change, sent as one request that the server judges as this same tool. Only then can what the
+/// server says to the request stand for what it would have said beforehand. A move within a team is sent as an update,
+/// so it isn't one of these.
+pub(super) fn is_one_change(action: HostAction) -> bool {
+    matches!(
+        action,
+        HostAction::CalendarChange
+            | HostAction::Team(
+                Team::Create
+                    | Team::Update
+                    | Team::SetupUpdate
+                    | Team::TaskCreate
+                    | Team::TaskUpdate
+                    | Team::TaskDuplicate
+                    | Team::TaskCommentAdd
+                    | Team::CommentEdit
+                    | Team::TaskLinkAdd
+                    | Team::TaskRelationAdd
+                    | Team::LabelManage
+                    | Team::ProjectCreate
+                    | Team::ProjectUpdate
+                    | Team::ProjectUpdateAdd
+            )
+            | HostAction::ExtraServer(
+                Extra::SpacesChannelCreate
+                    | Extra::SpacesChannelUpdate
+                    | Extra::SpacesCategoryCreate
+                    | Extra::SpacesCategoryUpdate
+                    | Extra::LibraryRename
+                    | Extra::LibraryVersionRestore
+                    | Extra::CalendarUndo
+            )
+    )
+}
+
 /// The request behind a tool, or none for one that has its own code.
 pub(super) fn ask(action: HostAction, args: &Value) -> Option<Ask> {
     let id = |field: &str| enc(str_field(args, field));
@@ -549,7 +593,7 @@ fn extract_build_turn_reply(doc: &Value) -> String {
 /// Request builder for `shared_workspace_chats_list`:
 /// - Without `workspaceId`: lists shared workspaces in `spaceId`.
 /// - With `workspaceId`: lists chats inside that shared workspace.
-/// Server enforces Space membership and Space `Work` permission document via the run pass.
+/// Server enforces Space membership and Space `Work` permit via the run pass.
 #[allow(dead_code)]
 pub(super) fn shared_workspace_chats_list_ask(args: &Value) -> Ask {
     let space = enc(str_field(args, "spaceId"));

@@ -1,4 +1,4 @@
-import { deploymentStorageKey, readDeploymentStorageItem } from "@/api/deployment/api";
+import { deploymentStorageKey, readDeploymentStorageItem } from "@api/deployment/api";
 
 const realtimeCursorKey = "misty:spaces:realtime-cursor";
 const seenEventsKept = 1_000;

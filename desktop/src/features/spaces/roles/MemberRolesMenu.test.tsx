@@ -1,21 +1,21 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
+import type { Space, SpaceMember, SpaceRoleDef } from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({ roles: vi.fn(), setMemberRoles: vi.fn() }));
 const notices = vi.hoisted(() => ({ useNotice: vi.fn() }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
+vi.mock("@features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 const blocks = vi.hoisted(() => ({
   blocked: [] as { user_id: string }[],
   blockPerson: vi.fn(async () => undefined),
   unblockPerson: vi.fn(async () => undefined),
 }));
-vi.mock("@/features/spaces/members/blocks", () => ({
+vi.mock("@features/spaces/members/blocks", () => ({
   useBlocked: () => ({ data: blocks.blocked }),
   blockPerson: blocks.blockPerson,
   unblockPerson: blocks.unblockPerson,
@@ -26,7 +26,7 @@ vi.mock("@misty-ui/desktop", async (original) => ({
 }));
 
 import { Button } from "@misty-ui/desktop";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { MemberRolesMenu } from "./MemberRolesMenu";
 import { useSpaceRolesStore } from "./useSpaceRoles";
 

@@ -16,12 +16,12 @@ import {
   SectionHeading,
   notify,
 } from "@misty-ui/desktop";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
-import { linkHost, linkHref } from "@misty/work/tasks/taskLinks";
+import { openExternalLink } from "@shared/platform/openExternalLink";
+import { requestOpenRoute } from "@shared/lib/openRoute";
+import { linkHost, linkHref } from "@misty/core/tasks/taskLinks";
 import { failed } from "./taskErrors";
 import { tasksAPI } from "./tasksApi";
-import { type SpaceTask, type TaskLink } from "@misty/work/tasks/taskTypes";
+import { type SpaceTask, type TaskLink } from "@misty/core/tasks/taskTypes";
 
 export function AddLinkDialog({
   onAdd,

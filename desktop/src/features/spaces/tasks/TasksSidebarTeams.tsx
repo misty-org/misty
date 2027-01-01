@@ -23,9 +23,9 @@ import {
   NavBranch,
   usePointerReorder,
 } from "@misty-ui/desktop";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
-import { projectRepositoryPort } from "@/features/spaces/code-review/projectPorts";
-import { useProjectCheckout } from "@/features/spaces/code-review/projectRepositoryStore";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
+import { projectRepositoryPort } from "@features/spaces/code-review/projectPorts";
+import { useProjectCheckout } from "@features/spaces/code-review/projectRepositoryStore";
 import { failed } from "./taskErrors";
 import { sameScope, type TaskScope, type TeamPlace } from "./taskScope";
 import { sidebarParts } from "./tasksSidebarHelpers";

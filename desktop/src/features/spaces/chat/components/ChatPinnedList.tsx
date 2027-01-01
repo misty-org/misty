@@ -11,9 +11,9 @@ import {
   PinnedMessageList,
   Text,
 } from "@misty-ui/desktop";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useSpaceCan } from "@/features/spaces/roles/useSpaceRoles";
-import { useScopedChatPanel } from "@/features/spaces/chat/chatSidePanelStore";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import { useSpaceCan } from "@features/spaces/roles/useSpaceRoles";
+import { useScopedChatPanel } from "@features/spaces/chat/chatSidePanelStore";
 import { ChatAvatar } from "./ChatAvatar";
 import { memberOutlineFor, useMemberAvatarUrls, useMemberOutlines } from "./ChatDisplay";
 import { FormattedMessageContent } from "./ChatMessageParts";

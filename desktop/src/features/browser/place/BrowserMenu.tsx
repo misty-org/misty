@@ -42,13 +42,13 @@ import {
   Pressable,
   Text,
 } from "@misty-ui/desktop";
-import { useBrowserProfiles } from "@/features/browser/settings/browserProfiles";
-import { appearanceOptions, pageAppearance } from "@/features/browser/settings/browserDisplay";
-import { openSettings } from "@/features/settings";
-import { invokeShortcutCommand, ShortcutText } from "@/features/shortcuts";
-import { pageLabel } from "@/features/browser/webviews/pageLabel";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { useBrowserProfiles } from "@features/browser/settings/browserProfiles";
+import { appearanceOptions, pageAppearance } from "@features/browser/settings/browserDisplay";
+import { openSettings } from "@features/settings";
+import { invokeShortcutCommand, ShortcutText } from "@features/settings/shortcuts";
+import { pageLabel } from "@features/browser/webviews/pageLabel";
+import { openExternalLink } from "@shared/platform/openExternalLink";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { newPrivateTab, newTab, openFavorite, toggleBookmark } from "./browserActions";
 import { addTab, reopenTab, useBrowserLibrary, useBrowserTabs, type WebTab } from "./browserTabs";
 import { ExtensionIcon } from "./ExtensionIcon";

@@ -1,5 +1,5 @@
-import { invoke } from "@/native/invoke";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
+import { invoke } from "@api/native/invoke";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
 
 export const TERMINAL_OUTPUT_EVENT = "misty://terminal-output";
 export const TERMINAL_CLOSED_EVENT = "misty://terminal-closed";

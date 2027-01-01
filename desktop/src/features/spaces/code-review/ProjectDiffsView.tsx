@@ -12,15 +12,15 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
-import { noChangesLine } from "@misty/work/git/workingTree";
-import { FileNameIcon } from "@/features/file-access";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { requestOpenRoute } from "@shared/lib/openRoute";
+import { noChangesLine } from "@misty/core/git/workingTree";
+import { FileNameIcon } from "@features/files/access";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 import {
   hasPendingChatEditsIn,
   repositoryForgeAPI,
   type WorkingDiffScope,
-} from "@/features/agents/projectRepository";
+} from "@features/agents/projectRepository";
 import { ProjectCommitsView } from "./ProjectCommitsView";
 import { useCheckoutGit } from "./useCheckoutGit";
 import { useSubmodules } from "./useSubmodules";
@@ -31,9 +31,9 @@ import { ResolveWorkspaceConflict } from "./ResolveWorkspaceConflict";
 import { CommitBox } from "./CommitBox";
 import { SubmodulePicker } from "./SubmodulePicker";
 import { SourceDraftAction } from "./SourceDraftAction";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import { CheckoutToolbar } from "./CheckoutToolbar";
-import { spaceTasksPath } from "@/features/spaces/tasks/tasksRoute";
+import { spaceTasksPath } from "@features/spaces/tasks/tasksRoute";
 
 export function ProjectDiffsView(props: Parameters<typeof CheckoutChanges>[0]) {
   return (

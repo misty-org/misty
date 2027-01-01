@@ -1,15 +1,15 @@
-import { notifyAccountScopeReset } from "@/features/account";
+import { notifyAccountScopeReset } from "@features/account";
 import {
   historyAfterNewestPage,
   mergeNewestSpaceMessagePage,
   mergeSpaceMessages,
   oldestServerMessage,
-} from "@misty/work/spaces/messageList";
+} from "@misty/live/spaces/messageList";
 import * as referenceMode from "./referenceMode";
-import * as accessErrors from "@/features/spaces/api/accessErrors";
-import { SpaceRequestError, spacesAPI } from "@/features/spaces/api/api";
-import { spaceMessagePageSize } from "@misty/work/spaces/chatApi";
-import { errorText } from "@/shared/lib/format";
+import * as accessErrors from "@features/spaces/api/accessErrors";
+import { SpaceRequestError, spacesAPI } from "@features/spaces/api/api";
+import { spaceMessagePageSize } from "@misty/live/spaces/chatApi";
+import { errorText } from "@shared/lib/format";
 import { create } from "zustand";
 import type { SpacesStore } from "./spacesStoreTypes";
 import { createSpaceContentActions } from "./createSpaceContentActions";
@@ -23,7 +23,7 @@ import {
   createSpacesRealtimeActions,
   resetSpacesRealtimeRuntime,
 } from "./createSpacesRealtimeActions";
-export { buildMessageSpans } from "@misty/work/spaces/messageList";
+export { buildMessageSpans } from "@misty/live/spaces/messageList";
 
 const snapshotAutoMinIntervalMs = 1_500;
 const snapshotRateLimitCooldownMs = 10_000;

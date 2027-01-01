@@ -1,15 +1,15 @@
-import { readAPIAccountId } from "@/api/client/session";
+import { readAPIAccountId } from "@api/client/session";
 import { create } from "zustand";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceChannelCategory, SpaceConversation } from "@features/spaces/api/dto/entities";
 import {
   peekSpaceResource,
   refreshSpaceResource,
   setSpaceResource,
   useSpaceResource,
   useSpaceResources,
-} from "@/features/spaces/api/spaceResource";
-import { coalescedReload, coalescedReloadPending } from "@misty/work/realtime/coalescedReload";
+} from "@features/spaces/api/spaceResource";
+import { coalescedReload, coalescedReloadPending } from "@misty/live/realtime/coalescedReload";
 
 const path = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/conversations`;
 const categoriesPath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/categories`;

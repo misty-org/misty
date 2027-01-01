@@ -1,0 +1,159 @@
+import { openPromptLink } from "./promptDeepLink";
+import { deliverGoogleSignInCode } from "@features/account";
+import { deviceCodeFromLink, openDeviceApproval, openSetupDeepLink } from "@features/account";
+import { isLinkTargetWindow } from "@app/windows";
+import { isSettingsSection, openSettings } from "@features/settings";
+import { isHubSection } from "@shared/lib/hubRoute";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import type { UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
+const mistyDeepLinkScheme = "misty:";
+const ignoredMistyHosts = new Set(["recent", "starred", "trash"]);
+export function installMistyDeepLinkHandler(
+  navigate: (route: string) => void,
+  isRouteAllowed: (route: string) => boolean,
+  resolveAuthRoute: () => string,
+): () => void {
+  let active = true;
+  let unlisten: UnlistenFn | null = null;
+  let lastCurrentSignature: string | null = null;
+  let lastHandledAt = 0;
+  const handleUrls = async (urls: string[] | null, source: "current" | "event") => {
+    if (!active || !urls) return;
+    const mistyUrls = urls.filter((url) => !isWebUrl(url));
+    if (!mistyUrls.length) return;
+    if (!(await isLinkTargetWindow())) return;
+    if (!active) return;
+    const signature = mistyUrls.join("\n");
+    if (source === "current" && signature === lastCurrentSignature) return;
+    if (signature === lastCurrentSignature && Date.now() - lastHandledAt < 1500) return;
+    lastCurrentSignature = signature;
+    lastHandledAt = Date.now();
+    for (const url of mistyUrls) {
+      const route = routeForMistyDeepLink(url, isRouteAllowed, resolveAuthRoute);
+      if (route) {
+        navigate(route);
+        return;
+      }
+    }
+  };
+  const handleCurrentUrls = async () => {
+    try {
+      if (!hasTauriInternals()) return;
+      await handleUrls(await getCurrent(), "current");
+    } catch {}
+  };
+  const handleVisibleCurrentUrls = () => {
+    if (document.visibilityState === "visible") void handleCurrentUrls();
+  };
+  void (async () => {
+    try {
+      if (!hasTauriInternals()) return;
+      await handleCurrentUrls();
+      unlisten = await onOpenUrl((urls) => void handleUrls(urls, "event"));
+    } catch {}
+  })();
+  window.addEventListener("focus", handleCurrentUrls);
+  document.addEventListener("visibilitychange", handleVisibleCurrentUrls);
+  return () => {
+    active = false;
+    window.removeEventListener("focus", handleCurrentUrls);
+    document.removeEventListener("visibilitychange", handleVisibleCurrentUrls);
+    if (unlisten) void unlisten();
+  };
+}
+export function routeForMistyDeepLink(
+  rawUrl: string,
+  isRouteAllowed: (route: string) => boolean,
+  resolveAuthRoute: () => string,
+): string | null {
+  const url = parseMistyDeepLink(rawUrl);
+  if (!url || url.username || url.password || url.port) return null;
+  let parts: string[];
+  try {
+    parts = deepLinkParts(url);
+  } catch {
+    return null;
+  }
+  const [first, ...rest] = parts;
+  if (!first || ignoredMistyHosts.has(first)) return null;
+  if (
+    (first === "new" && !rest.length) ||
+    (first === "open" && rest.length === 1 && rest[0] === "new")
+  ) {
+    // A prompt is a review request. Never forward its query to the general router.
+    if (url.search) openPromptLink(url);
+    return null;
+  }
+  if (first === "pair" || first === "device" || (first === "open" && rest[0] === "pair")) {
+    if (rest.length !== (first === "open" ? 1 : 0)) return null;
+    const code = deviceCodeFromLink(url);
+    if (code !== null) openDeviceApproval(code, { linked: true });
+    return null;
+  }
+  if (first === "open") {
+    return normalizeDeepLinkRoute(rest, url.search, isRouteAllowed);
+  }
+  if (
+    first === "auth" &&
+    (rest[0] === "google" || rest[0] === "github" || rest[0] === "apple") &&
+    rest[1] === "complete"
+  ) {
+    deliverGoogleSignInCode(url.searchParams.get("code") ?? "");
+    return null;
+  }
+  if (first === "auth") {
+    return resolveAuthRoute();
+  }
+  if (first === "setup") {
+    openSetupDeepLink(rawUrl);
+    return null;
+  }
+  // Old links only select the page.
+  if (first === "settings" && rest.length === 1 && rest[0] === "storage") {
+    if (!url.search && !url.hash) openSettings("maintenance", "Workspace storage");
+    return null;
+  }
+  const section = rest[0] ?? "";
+  if (
+    first === "settings" &&
+    rest.length === 1 &&
+    (isSettingsSection(section) || isHubSection(section))
+  ) {
+    if (!url.search && !url.hash) openSettings(section);
+    return null;
+  }
+  return normalizeDeepLinkRoute(parts, url.search, isRouteAllowed);
+}
+function isWebUrl(rawUrl: string): boolean {
+  try {
+    const { protocol } = new URL(rawUrl);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+function parseMistyDeepLink(rawUrl: string): URL | null {
+  try {
+    const url = new URL(rawUrl);
+    return url.protocol === mistyDeepLinkScheme ? url : null;
+  } catch {
+    return null;
+  }
+}
+function deepLinkParts(url: URL): string[] {
+  return [url.hostname, ...url.pathname.split("/")]
+    .map((part) => decodeURIComponent(part).trim().toLowerCase())
+    .filter(Boolean);
+}
+function normalizeDeepLinkRoute(
+  parts: string[],
+  search: string,
+  isRouteAllowed: (route: string) => boolean,
+): string | null {
+  const route = `/${parts.join("/")}`;
+  if (!isRouteAllowed(route)) {
+    return null;
+  }
+  return `${route}${search}`;
+}

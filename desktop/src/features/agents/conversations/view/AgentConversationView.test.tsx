@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { baseTurnItems, useTurnItemsStore } from "@/features/agents/turns/turnItemsStore";
+import { baseTurnItems, useTurnItemsStore } from "@features/agents/turns/turnItemsStore";
 import type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "@misty/work/conversation/conversationTypes";
+} from "@misty/live/conversation/conversationTypes";
 import { AgentConversationView } from "./AgentConversationView";
 
 afterEach(cleanup);

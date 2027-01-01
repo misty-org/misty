@@ -3,7 +3,7 @@ import type { Node as ProseNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { ThemedToken } from "shiki/core";
-import { codeLanguage } from "@/shared/lib/highlight/codeLanguages";
+import { codeLanguage } from "@shared/lib/highlight/codeLanguages";
 
 const highlightKey = new PluginKey<DecorationSet>("taskCodeHighlight");
 const LIMIT = 64;
@@ -55,7 +55,7 @@ function highlightPlugin(name: string) {
     const key = `${language}\u0000${code}`;
     if (pending.has(key)) return;
     pending.add(key);
-    void import("@/shared/lib/highlight/shikiHighlighter")
+    void import("@shared/lib/highlight/shikiHighlighter")
       .then(({ tokenize }) => tokenize(code, language))
       .then(
         (lines) => remember(key, lines),

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { FileArchive } from "lucide-react";
 import { ArtifactSelectionDialog, IconButton } from "@misty-ui/desktop";
-import { formatBytes } from "@/shared/lib/format";
+import { formatBytes } from "@shared/lib/format";
 import type { Artifact } from "./artifactTypes";
 import { artifactTypeLabel } from "./artifactKinds";
 import { downloadLibraryZip, exportScope } from "./libraryZip";

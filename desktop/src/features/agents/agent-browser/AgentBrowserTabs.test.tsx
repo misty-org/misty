@@ -11,12 +11,12 @@ import {
 } from "./agentBrowserStore";
 
 const host = vi.hoisted(() => ({ close: vi.fn(), external: vi.fn() }));
-vi.mock("@/features/agents/tabs/agentTabs", () => ({
+vi.mock("@features/agents/tabs/agentTabs", () => ({
   agentTab: () => ({ busy: 0 }),
   closeAgentTab: host.close,
 }));
-vi.mock("@/features/browser", () => ({ SiteIcon: () => null }));
-vi.mock("@/shared/platform/openExternalLink", () => ({ openSystemExternalLink: host.external }));
+vi.mock("@features/browser", () => ({ SiteIcon: () => null }));
+vi.mock("@shared/platform/openExternalLink", () => ({ openSystemExternalLink: host.external }));
 
 function Header() {
   const pages = useBrowserPages("chat")!;

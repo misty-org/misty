@@ -15,28 +15,28 @@ const state = vi.hoisted(() => ({
   loadSpace: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ transitioning: false }));
-vi.mock("@/features/account", () => ({
+vi.mock("@features/account", () => ({
   useAuth: () => ({ user: { id: "one" }, accounts: [], transitioning: auth.transitioning }),
 }));
-vi.mock("@/features/spaces/list/useSpacesStore", () => ({
+vi.mock("@features/spaces/list/useSpacesStore", () => ({
   useSpacesStore: Object.assign((selector: (value: typeof state) => unknown) => selector(state), {
     getState: () => state,
   }),
 }));
-vi.mock("@/features/spaces/tasks/TasksPage", () => ({
+vi.mock("@features/spaces/tasks/TasksPage", () => ({
   TasksPage: ({ space }: { space: { id: string } }) => <div>Tasks in {space.id}</div>,
 }));
-vi.mock("@/features/spaces/library/LibraryPage", () => ({
+vi.mock("@features/spaces/library/LibraryPage", () => ({
   LibraryPage: ({ spaceId }: { spaceId: string }) => <div>Library in {spaceId}</div>,
 }));
-vi.mock("@/features/spaces/callsPort", () => ({
+vi.mock("@features/spaces/callsPort", () => ({
   voiceChannelPage: {
     get:
       () =>
       ({ channelId }: { channelId: string }) => <div>Voice {channelId} in family</div>,
   },
 }));
-vi.mock("@/features/spaces/chat/SpaceChatEntry", () => ({
+vi.mock("@features/spaces/chat/SpaceChatEntry", () => ({
   SpaceChatEntry: ({ spaceId }: { spaceId: string }) => <div>Chat in {spaceId}</div>,
 }));
 afterEach(() => {

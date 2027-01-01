@@ -92,6 +92,7 @@ pub mod agent_pages;
 pub mod app_windows;
 pub mod bot_browser;
 pub(crate) mod bot_pages;
+pub mod cdp_bridge;
 pub mod cef_bridge;
 pub mod cef_commands;
 pub(crate) mod chat_pages;

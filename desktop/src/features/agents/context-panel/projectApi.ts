@@ -1,5 +1,5 @@
-import { invoke } from "@/native/invoke";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
+import { invoke } from "@api/native/invoke";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
 
 interface ProjectEntry {
   name: string;

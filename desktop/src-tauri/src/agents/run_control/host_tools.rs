@@ -146,8 +146,8 @@ pub(crate) async fn call_window_tool(
 }
 
 /// Runs a tool only the app has (`agent.orchestration`, `files.{reveal,tag,history,restore}` and Buddy's `computer.*`),
-/// or a files tool on a place outside its chat's folders. `approved` when the owner has already said yes to exactly this
-/// call, so nobody is asked a second time. It never opens a folder: `misty_core::files::agent_ask` asks about those itself.
+/// or a files tool on a place outside its chat's folders. The background program has already let it through. `approved`
+/// when the owner said yes to exactly this call, so Buddy doesn't ask before the press either. It never opens a folder: `misty_core::files::agent_ask` asks about those itself.
 pub(crate) async fn call_desktop_tool(
     app: &AppHandle,
     run_id: &str,
@@ -161,6 +161,8 @@ pub(crate) async fn call_desktop_tool(
         let result = crate::buddy::tools::call(app, run_id, tool, arguments, approved).await;
         return reply_of(&result, &nothing);
     }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let _ = approved;
     let call = LocalToolCall {
         run_id: run_id.to_owned(),
         call_id: format!("desk_{}", uuid::Uuid::new_v4().simple()),
@@ -168,10 +170,7 @@ pub(crate) async fn call_desktop_tool(
         name: tool.to_owned(),
         input: arguments,
     };
-    match (AppToolHost { app: app.clone() })
-        .call(call, approved)
-        .await
-    {
+    match (AppToolHost { app: app.clone() }).call(call).await {
         LocalToolOutcome::Result(result) => reply_of(&result, &nothing),
         LocalToolOutcome::Rejected { code, .. }
             if code == "device_unavailable" || code == "app_unavailable" =>

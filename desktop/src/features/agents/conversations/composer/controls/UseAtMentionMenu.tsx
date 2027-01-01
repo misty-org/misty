@@ -10,13 +10,13 @@ import {
   type RefObject,
 } from "react";
 import { Separator, SuggestionItem, SuggestionPopup } from "@misty-ui/desktop";
-import { detectFileTrigger } from "@misty/work/composer/fileReferences";
-import { useBrowserTabs } from "@/features/browser";
-import { useSessionRegistry } from "@/features/sessions";
+import { detectFileTrigger } from "@misty/agent-kit/composer/fileReferences";
+import { useBrowserTabs } from "@features/browser";
+import { useSessionRegistry } from "@features/agents/sessions";
 import {
   useTerminalStore,
   type TerminalTab,
-} from "@/features/agents/context-panel/terminal/terminalStore";
+} from "@features/agents/context-panel/terminal/terminalStore";
 import { matchingOptions, mentionOptions, type MentionOption } from "./AtMentionOptions";
 import {
   appendMentionContext,

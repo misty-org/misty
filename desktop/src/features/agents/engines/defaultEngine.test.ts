@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { EngineInfo } from "@misty/work/engines/engineModels";
+import type { EngineInfo } from "@misty/agent-kit/engines/engineModels";
 
 const state = vi.hoisted(() => ({
   settings: { document: {} as Record<string, Record<string, unknown>> },
 }));
 
-vi.mock("@/features/settings", () => ({
+vi.mock("@features/settings", () => ({
   useSettingsStore: { getState: () => ({ settings: state.settings }) },
 }));
 vi.mock("./enginesApi", () => ({ useEnginesList: () => ({ data: undefined }) }));

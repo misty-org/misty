@@ -1,14 +1,14 @@
-import { withReplyQuote, splitReplyQuote } from "@misty/work/conversation/replyQuote";
-import { engineName } from "@misty/work/engines/engineNames";
-import { isPlainSharedQuestion } from "@misty/work/spaces/sharedQuestions";
+import { withReplyQuote, splitReplyQuote } from "@misty/live/conversation/replyQuote";
+import { engineName } from "@misty/agent-kit/engines/engineNames";
+import { isPlainSharedQuestion } from "@misty/live/spaces/sharedQuestions";
 import {
   memberOf,
   type SharedTurn,
   type SharedTurnReaction,
   type SharedWorkspace,
-} from "@misty/work/spaces/sharedWorkspaces";
-import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/uploadLimits";
-import { questionWaiting } from "@misty/work/turns/turnView";
+} from "@misty/live/spaces/sharedWorkspaces";
+import { MAX_CHAT_ATTACHMENTS } from "@misty/live/spaces/uploadLimits";
+import { questionWaiting } from "@misty/agent-kit/turns/turnView";
 import {
   ActionSheet,
   Button,
@@ -34,27 +34,27 @@ import * as Clipboard from "expo-clipboard";
 import { Copy, CopyPlus, Plus, Reply, SmilePlus } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { EmojiChoice } from "@/chats/EmojiChoice";
-import { Face } from "@/chats/Face";
-import { kindOf, sizeText } from "@/library/kinds";
-import { useAgents } from "@/model/agentStore";
-import { useDoing } from "@/model/asked";
-import { me } from "@/model/chatStore";
-import { useDraftFiles } from "@/model/draftFiles";
-import { useOnScreen } from "@/model/onScreen";
-import { reasonOf } from "@/model/reason";
-import { sharedTypingKey, useShared } from "@/model/sharedStore";
-import { chatOrder, turnOfShared } from "@/model/sharedTurns";
-import { useStore } from "@/model/store";
-import { readTurn } from "@/model/turnReading";
-import { say } from "@/notices/passing";
-import { DraftFiles, useFilePicks, useFilesOf } from "@/shell/DraftFiles";
-import { MessageBox } from "@/shell/MessageBox";
-import type { Pages, PagesNavigation } from "@/shell/pages";
-import { ApprovalAsk, QuestionAsk } from "@/work/Asks";
-import { Closed } from "@/work/Closed";
-import { Turn } from "@/work/Turn";
-import { useFollowing } from "@/work/useFollowing";
+import { EmojiChoice } from "@/features/spaces/chats/EmojiChoice";
+import { Face } from "@/features/spaces/chats/Face";
+import { kindOf, sizeText } from "@/features/library/kinds";
+import { useAgents } from "@/state/agentStore";
+import { useDoing } from "@/state/asked";
+import { me } from "@/state/chatStore";
+import { useDraftFiles } from "@/state/draftFiles";
+import { useOnScreen } from "@/state/onScreen";
+import { reasonOf } from "@/state/reason";
+import { sharedTypingKey, useShared } from "@/state/sharedStore";
+import { chatOrder, turnOfShared } from "@/state/sharedTurns";
+import { useStore } from "@/state/store";
+import { readTurn } from "@/state/turnReading";
+import { say } from "@/features/settings/notices/passing";
+import { DraftFiles, useFilePicks, useFilesOf } from "@/app/shell/DraftFiles";
+import { MessageBox } from "@/app/shell/MessageBox";
+import type { Pages, PagesNavigation } from "@/app/shell/pages";
+import { ApprovalAsk, QuestionAsk } from "@/features/build/Asks";
+import { Closed } from "@/features/build/Closed";
+import { Turn } from "@/features/build/Turn";
+import { useFollowing } from "@/features/build/useFollowing";
 import { CopySharedChatSheet } from "./CopySharedChatSheet";
 import { nameTo, usePersonOf } from "./people";
 import { SharedFaces } from "./SharedFaces";

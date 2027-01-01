@@ -11,7 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { TaskStatusMark, type MenuIcon } from "@misty-ui/desktop";
-import { cycleName } from "@misty/work/tasks/cycles";
+import { cycleName } from "@misty/core/tasks/cycles";
 import { ProjectMark, TeamMark, ViewMark } from "./ToneIcon";
 import { placeNames } from "./TasksSidebar";
 import type { OwnPlace, SpacePlace } from "./taskScope";

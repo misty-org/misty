@@ -1,5 +1,5 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const APP_ZOOM_STORAGE_KEY = "misty.app.zoom";

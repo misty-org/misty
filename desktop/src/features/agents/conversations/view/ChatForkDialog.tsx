@@ -18,9 +18,9 @@ import {
   PaneLoading,
   Text,
 } from "@misty-ui/desktop";
-import { ENGINE_NAMES, OFFERED_ENGINES } from "@misty/work/engines/engineNames";
-import { isSimpleBranch } from "@misty/work/workspaces/worktreeNames";
-import { threadForkCapabilities, type ThreadForkCapabilities } from "@/native/threadFork";
+import { ENGINE_NAMES, OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
+import { isSimpleBranch } from "@misty/core/workspaces/worktreeNames";
+import { threadForkCapabilities, type ThreadForkCapabilities } from "@api/native/threadFork";
 import { defaultForkBranch, defaultForkTitle } from "./forkTurns";
 
 export interface ForkEngineOption {

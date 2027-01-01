@@ -3,15 +3,15 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { resolveSetting, useDevicePreferences } from "@/features/settings";
-import { useDoNotDisturb } from "@/shared/lib/doNotDisturb";
+import { resolveSetting, useDevicePreferences } from "@features/settings";
+import { useDoNotDisturb } from "@shared/lib/doNotDisturb";
 import {
   severityEnabledForHost,
   useNotificationPreferences,
-} from "@/shared/lib/notificationPreferences";
-import { setMasterAgentSoundsEnabled, useSoundPreferences } from "@/shared/lib/soundPreferences";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { useAgentAccountId } from "@/features/agents/personal/agentAccount";
+} from "@shared/lib/notificationPreferences";
+import { setMasterAgentSoundsEnabled, useSoundPreferences } from "@shared/lib/soundPreferences";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { useAgentAccountId } from "@features/agents/personal/agentAccount";
 
 export function hostAlerts() {
   const state = useDevicePreferences.getState().state;

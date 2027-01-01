@@ -1,13 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { create } from "zustand";
-import { apiRequest } from "@/api/client/request";
-import type { BotApprovalQuestion } from "@misty/work/bots/botJobTypes";
-import { botQuestionOf } from "@misty/work/bots/botWire";
-import { listWaiting } from "@misty/work/bots/waiting";
-import { rememberSiteGrant } from "@/features/agents/grants/localSiteGrants";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { startTellingNativeTheAccount } from "@/features/agents/personal/agentAccount";
+import { apiRequest } from "@api/client/request";
+import type { BotApprovalQuestion } from "@misty/agent-kit/bots/botJobTypes";
+import { botQuestionOf } from "@misty/agent-kit/bots/botWire";
+import { listWaiting } from "@misty/agent-kit/bots/waiting";
+import { rememberSiteGrant } from "@features/agents/grants/localSiteGrants";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { startTellingNativeTheAccount } from "@features/agents/personal/agentAccount";
 import { useOpenQuestions } from "./openQuestions";
 
 export interface ActionQuestion {

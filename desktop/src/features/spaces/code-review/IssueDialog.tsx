@@ -21,9 +21,9 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { formatForgeError } from "@misty/work/git/forgeWords";
-import { desktopOs } from "@/shared/platform/desktopOs";
-import { repositoryForgeAPI } from "@/features/agents/projectRepository";
+import { formatForgeError } from "@misty/core/git/forgeWords";
+import { desktopOs } from "@shared/platform/desktopOs";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
 import { IssueTemplatePicker } from "./IssueTemplatePicker";
 import {
   issueMade,
@@ -32,7 +32,7 @@ import {
   startedIssue,
   type IssueTemplate,
   type IssueTemplates,
-} from "@misty/work/git/issueDraft";
+} from "@misty/core/git/issueDraft";
 import { issueTemplateSource } from "./issueTemplates";
 import { reviewThreadOwner } from "./inlineReviewThreads";
 import { ForgeLabelBadge, ForgeMarkdown } from "./ForgeVisuals";

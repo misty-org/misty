@@ -15,11 +15,11 @@ import {
   Switch,
   Text,
 } from "@misty-ui/desktop";
-import type { CalendarSettingsRecord, UsableHourWindow } from "@misty/work/calendar/calendarTypes";
+import type { CalendarSettingsRecord, UsableHourWindow } from "@misty/core/calendar/calendarTypes";
 import type { UpdateCalendarSettingsInput } from "./api/calendarApi";
 import { failed } from "./CalendarSidePanel";
 import { DEFAULT_CALENDAR_SETTINGS } from "./calendarGridAdapter";
-import { errorText } from "@/shared/lib/format";
+import { errorText } from "@shared/lib/format";
 import { clocks, mostZones, weekStarts, type CalendarLook } from "./calendarView";
 import { timeZoneOptions, zoneName } from "./timeZones";
 

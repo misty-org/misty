@@ -38,26 +38,26 @@ import {
   type PageCommentThread,
   type PageVersion,
 } from "@misty-ui/desktop/page";
-import { useAuth } from "@/features/account";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { useArtifactReviewDraft } from "@/features/spaces/artifacts/ArtifactReviewActions";
-import { ArtifactVersionDiffDialog } from "@/features/spaces/artifacts/ArtifactVersionDiffDialog";
-import type { Artifact, ArtifactVersion } from "@/features/spaces/artifacts/artifactTypes";
-import { useReviewDraftController } from "@/features/spaces/code-review/ReviewDraftButtons";
-import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflowSkills";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { useAuth } from "@features/account";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { useArtifactReviewDraft } from "@features/spaces/artifacts/ArtifactReviewActions";
+import { ArtifactVersionDiffDialog } from "@features/spaces/artifacts/ArtifactVersionDiffDialog";
+import type { Artifact, ArtifactVersion } from "@features/spaces/artifacts/artifactTypes";
+import { useReviewDraftController } from "@features/spaces/code-review/ReviewDraftButtons";
+import { WORKFLOW_SKILL_MAP } from "@misty/agent-kit/composer/workflowSkills";
+import { requestOpenRoute } from "@shared/lib/openRoute";
 import {
   SendCommentToAgentDialog,
   artifactCommentsAPI,
   type AgentCommentPayload,
-} from "@/features/spaces/comments";
-import { useLibrary } from "@/features/spaces/library/LibraryProvider";
-import { toggleWidePage, useWidePage } from "@/features/spaces/library/libraryMemory";
-import { titleOf } from "@/features/spaces/library/libraryShelf";
-import { RoomFrame, roomTitle, useRoomPanel, type RoomSide } from "@/features/spaces/rooms/RoomBar";
-import { useRoomPresence } from "@/features/spaces/rooms/roomPresence";
-import { useJsonRoom } from "@/features/spaces/rooms/useJsonRoom";
-import { personColor } from "@/shared/lib/personTone";
+} from "@features/spaces/comments";
+import { useLibrary } from "@features/spaces/library/LibraryProvider";
+import { toggleWidePage, useWidePage } from "@features/spaces/library/libraryMemory";
+import { titleOf } from "@features/spaces/library/libraryShelf";
+import { RoomFrame, roomTitle, useRoomPanel, type RoomSide } from "@features/spaces/rooms/RoomBar";
+import { useRoomPresence } from "@features/spaces/rooms/roomPresence";
+import { useJsonRoom } from "@features/spaces/rooms/useJsonRoom";
+import { personColor } from "@shared/lib/personTone";
 import { pageExportPort } from "./pageApi";
 import { pageCodec, pageMeta } from "./pageCodec";
 import type { PageExportFormat } from "./pageExport";

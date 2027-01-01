@@ -1,5 +1,5 @@
-import { invoke } from "@/native/invoke";
-import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+import { invoke } from "@api/native/invoke";
+import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 
 export interface ProfileCookieImportMeta {
   sourceId: string;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { PaneLoading, PickerSearch, Pressable, Text } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { readAPISessionGeneration } from "@/api/client/session";
+import { spacesAPI } from "@features/spaces/api/api";
+import { readAPISessionGeneration } from "@api/client/session";
 
 export interface GifChoice {
   id: string;

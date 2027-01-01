@@ -1,4 +1,4 @@
-import { browserAvailable } from "@/shared/platform/os";
+import { browserAvailable } from "@shared/platform/os";
 import type {
   ShortcutBindingPair,
   ShortcutCommandDefinition,

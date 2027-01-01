@@ -10,12 +10,12 @@ import {
   RowGroupSection,
   Text,
 } from "@misty-ui/desktop";
-import { cycleDays, cycleName, cyclesInOrder, shareOf } from "@misty/work/tasks/cycles";
-import type { TeamCycle } from "@misty/work/tasks/projectTypes";
-import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
-import { CycleIcon } from "@/features/spaces/tasks/ToneIcon";
-import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
+import { cycleDays, cycleName, cyclesInOrder, shareOf } from "@misty/core/tasks/cycles";
+import type { TeamCycle } from "@misty/core/tasks/projectTypes";
+import { TasksHeader } from "@features/spaces/tasks/TasksHeader";
+import { CycleIcon } from "@features/spaces/tasks/ToneIcon";
+import { tasksAPI } from "@features/spaces/tasks/tasksApi";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
 import { PlaceColumn, PlaceFrame } from "./PlaceFrame";
 
 /** How much of a cycle is done, as a ring and its count. */

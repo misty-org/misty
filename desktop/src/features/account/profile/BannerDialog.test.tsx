@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as BannerPngModule from "@/shared/lib/bannerPng";
+import type * as BannerPngModule from "@shared/lib/bannerPng";
 
 const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
@@ -9,14 +9,14 @@ const mocks = vi.hoisted(() => ({
   close: vi.fn(),
 }));
 
-vi.mock("@/features/account/api/api", () => ({ accountAPI: { uploadBanner: mocks.upload } }));
-vi.mock("@/shared/lib/bannerPng", async (original) => ({
+vi.mock("@features/account/api/api", () => ({ accountAPI: { uploadBanner: mocks.upload } }));
+vi.mock("@shared/lib/bannerPng", async (original) => ({
   ...(await original<typeof BannerPngModule>()),
   toBannerPng: mocks.toPng,
 }));
 
-import { MAX_PICTURE_BYTES } from "@/shared/lib/squarePng";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
+import { MAX_PICTURE_BYTES } from "@shared/lib/squarePng";
+import { useUserStore } from "@features/account/sessions/useUserStore";
 import { BannerDialog } from "./BannerDialog";
 
 const flush = async () => {

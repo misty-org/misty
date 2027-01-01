@@ -5,26 +5,27 @@ use misty_core::files::fs;
 mod account;
 mod agents;
 mod app;
-mod artifacts;
+pub(crate) use files::artifacts;
 mod audio;
-mod background;
+pub(crate) use app::background;
 mod browser;
 #[cfg(any(target_os = "macos", windows))]
-mod buddy;
+pub(crate) use agents::buddy;
 mod config;
-mod devices;
-mod engines;
+pub(crate) use account::devices;
+pub(crate) use agents::engines;
 mod files;
-mod host;
-mod permissions;
-mod settings;
+pub(crate) use agents::host;
+pub(crate) use account::permissions;
+pub(crate) use config::settings;
+#[cfg(test)]
 pub(crate) use config::known_names;
-mod project;
-mod repository;
-mod server_api;
-mod sessions;
-mod sources_app;
-mod voice;
+pub(crate) use files::project;
+pub(crate) use files::repository;
+pub(crate) use account::server_api;
+pub(crate) use agents::sessions;
+pub(crate) use files::sources_app;
+pub(crate) use audio::voice;
 
 pub fn run() {
     app::lifecycle::init_launch_flags();

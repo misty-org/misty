@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { notify } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { MessageAttachment } from "@/features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { MessageAttachment } from "@features/spaces/api/dto/entities";
 
 export function useAttachmentEdits(spaceId: string) {
   const [attachmentOverrides, setAttachmentOverrides] = useState<

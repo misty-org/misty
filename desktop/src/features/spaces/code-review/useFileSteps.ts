@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { isEditableShortcutTarget } from "@misty-ui/desktop";
-import { useWorkspaceViewFocused } from "@/features/app-windows";
+import { useWorkspaceViewFocused } from "@app/windows";
 
 function fileAt(container: HTMLElement, rows: readonly HTMLElement[]): number {
   const view = container.getBoundingClientRect();

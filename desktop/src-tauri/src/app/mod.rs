@@ -33,3 +33,5 @@ fn isolate_tests() {
     misty_core::files::paths::isolate_for_tests();
     engine_config_host::install();
 }
+
+pub(crate) mod background;

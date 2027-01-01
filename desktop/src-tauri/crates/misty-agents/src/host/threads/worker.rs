@@ -26,8 +26,6 @@ use crate::host::runs::agent_runs::TrackedRun;
 
 /// How often a turn that is being written is saved.
 const SAVE_EVERY: Duration = Duration::from_secs(1);
-/// The app looks up memory and starts nothing, so this is long.
-const PREPARE_WAIT: Duration = Duration::from_secs(45);
 /// The queue is looked at again after this, whatever happens.
 const LOOK_AGAIN: Duration = Duration::from_secs(30);
 const TRY_AGAIN_MS: i64 = 3_000;
@@ -266,7 +264,7 @@ impl RemoteControl {
             .setup
             .remember(&prepared, &crate::engine::run_env::usual_run_env());
         store.keep_setup(ticket).map_err(NoStart::failed)?;
-        self.add_own_parts(&mut prepared, &run).await;
+        self.add_own_parts(&mut prepared, &run, ticket).await;
 
         // The agent's own session goes on, and it hears what it missed.
         let kept = store
@@ -352,7 +350,7 @@ impl RemoteControl {
         let hears = self
             .threads
             .runner
-            .open(ticket, &prepared)
+            .open(ticket, &mut prepared)
             .await
             .map_err(not_sent)?;
         self.threads
@@ -366,6 +364,7 @@ impl RemoteControl {
         } else {
             lock(&self.threads.unseen).insert(ticket.id.clone());
         }
+        lock(&self.threads.on_pages).remove(&ticket.id);
         transcript.began();
         self.save(ticket, &transcript, "");
         self.tell_ticket(ticket);
@@ -408,51 +407,42 @@ impl RemoteControl {
         self.turn_is_open(&ticket.thread)
     }
 
-    /// Asks an open app to make the start. Without one it is made here.
+    /// Makes the start. An agent that another one started has no request of its own, and starts with what that one gave it.
     async fn prepare(self: &Arc<Self>, ticket: &Ticket) -> Result<Prepared, NoStart> {
-        if !ticket.setup.request.is_null() && self.clients.apps() > 0 {
-            let (answer, answered) = oneshot::channel();
-            lock(&self.threads.preparing).insert(ticket.id.clone(), answer);
-            self.tell_threads(json!({
-                "type": "prepare",
-                "ticket": ticket.told(),
-                "request": ticket.setup.request,
-            }));
-            let answered = tokio::time::timeout(PREPARE_WAIT, answered).await;
-            lock(&self.threads.preparing).remove(&ticket.id);
-            match answered {
-                Ok(Ok(Ok(prepared))) => return Ok(*prepared),
-                Ok(Ok(Err(_))) if self.was_stopped(ticket) => return Err(NoStart::stopped()),
-                Ok(Ok(Err(why))) => return Err(NoStart::failed(why)),
-                _ if self.clients.apps() > 0 => {
-                    return Err(NoStart::later(
-                        "Misty's window didn't answer. It is asked again.",
-                        TRY_AGAIN_MS,
-                    ));
-                }
-                // The app was closed meanwhile.
-                _ => {}
-            }
-        }
-        if ticket.setup.needs_app {
-            return Err(NoStart::Later {
-                why: "Open Misty on this computer. This agent needs a key that only the app has."
-                    .to_owned(),
-                held: "setup",
-                after_ms: 0,
-            });
-        }
         #[cfg(test)]
         let binary = lock(&self.binary_override).clone();
         #[cfg(not(test))]
         let binary = None;
+        if ticket.setup.request.is_object() && binary.is_none() {
+            let page = lock(&self.threads.on_pages)
+                .get(&ticket.id)
+                .cloned()
+                .unwrap_or_default();
+            let (stop, stopped) = oneshot::channel();
+            lock(&self.threads.preparing).insert(ticket.id.clone(), stop);
+            let made = tokio::select! {
+                made = self.make_start(ticket, &page) => made.map_err(NoStart::failed),
+                Ok(()) = stopped => Err(NoStart::stopped()),
+            };
+            lock(&self.threads.preparing).remove(&ticket.id);
+            if made.is_err() {
+                self.was_stopped(ticket);
+            }
+            return made;
+        }
         native::prepare(ticket, binary).map_err(NoStart::failed)
     }
 
     /// Misty's own label, tools and files, for this session only.
-    async fn add_own_parts(&self, prepared: &mut Prepared, run: &TrackedRun) {
-        native::add_label(&mut prepared.spec);
-        if let Ok(port) = self.mcp_proxy.port(USUAL_PORT).await {
+    async fn add_own_parts(&self, prepared: &mut Prepared, run: &TrackedRun, ticket: &Ticket) {
+        native::add_label(&mut prepared.spec, ticket.is_buddys());
+        let has_command = self.runs.has_command()
+            && native::uses_command(&prepared.spec, ticket)
+            && !self.build.machines.has(&ticket.thread);
+        if has_command {
+            let shell_file = self.runs.shell_file();
+            native::add_command(&mut prepared.spec, &run.mcp_token, shell_file);
+        } else if let Ok(port) = self.mcp_proxy.port(USUAL_PORT).await {
             // The programs on the Agent Client Protocol have no search over tools of their own.
             let tools = if matches!(prepared.spec.engine, crate::engine::EngineKind::Acp(_)) {
                 HostMcpServer::mcp_config_for_bot(port, &run.mcp_token)
@@ -461,7 +451,7 @@ impl RemoteControl {
             };
             native::add_tools(&mut prepared.spec, tools);
         }
-        let mut read = crate::tools::TaintState::default();
+        let mut read = prepared.read.clone();
         crate::host::memory::memory_brief::mark(&prepared.run.memory, &mut read);
         self.mcp_server.carry_sources(
             &run.mcp_token,
@@ -840,6 +830,8 @@ impl RemoteControl {
             tracing::warn!(%why, "what went on in the background couldn't be ended");
         }
         let _ = store.tidy_up();
+        // No agent runs yet, so nobody reads these anymore.
+        let _ = tokio::task::spawn_blocking(crate::starts::reader::sweep_staging_dirs).await;
         match store.left_open() {
             Ok(left) => {
                 for ticket in left {

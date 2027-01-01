@@ -7,10 +7,10 @@ import {
   isOfflineLikeError,
   registerSyncFlusher,
   syncStatusActions,
-} from "@/features/sync";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifactEvents";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+} from "@features/account/sync";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { announceArtifact } from "@features/spaces/artifacts/artifactEvents";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 import { followAgentVersions, mergeSaved } from "./agentVersions";
 import { openJsonRoom, type JsonCodec, type JsonRoom } from "./jsonRoom";
 

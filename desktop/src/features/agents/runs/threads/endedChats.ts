@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { StructuredRunDescriptor } from "@misty/work/bots/structuredTranscript";
+import type { StructuredRunDescriptor } from "@misty/agent-kit/bots/structuredTranscript";
 import { threads } from "./threads";
 
 interface Ended {

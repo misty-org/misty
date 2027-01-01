@@ -2,10 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const pickFiles = vi.hoisted(() => vi.fn());
-vi.mock("@/shared/lib/filePick", () => ({ pickFiles }));
+vi.mock("@shared/lib/filePick", () => ({ pickFiles }));
 
 import { MistyComposer } from "./MistyComposer";
-import type { MistyImageAttachment } from "@misty/work/conversation/conversationTypes";
+import type { MistyImageAttachment } from "@misty/live/conversation/conversationTypes";
 
 afterEach(cleanup);
 

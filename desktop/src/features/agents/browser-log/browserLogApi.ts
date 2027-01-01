@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 export interface BrowserLogRow {
   seq: number;

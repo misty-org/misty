@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
-use crate::tools::{catalog, input_schema, ActionSpec, HostAction};
+use crate::tools::{catalog, input_schema, ActionSpec, HostAction, TeamAction as Team};
 use serde_json::{json, Map, Value};
 
-use super::{ask, changes_nothing};
+use super::{ask, changes_nothing, is_decided_as_it_comes};
 
 /// Any value that a field takes.
 fn some_value(field: &str, schema: &Value) -> Value {
@@ -192,4 +192,25 @@ fn a_change_has_to_say_what_changes() {
     // Taking something away is a change.
     let nobody = json!({ "spaceId": "s", "taskId": "t", "assigneeUserId": "" });
     assert!(!changes_nothing(&update(nobody)));
+}
+
+#[test]
+fn only_a_lookup_of_one_kind_is_decided_as_it_comes() {
+    let space = json!({ "spaceId": "sp_1", "taskId": "t_1", "query": "pay", "title": "Pay" });
+    for action in [
+        HostAction::SpacesList,
+        HostAction::SpacesMessagesSearch,
+        HostAction::Team(Team::TaskGet),
+        HostAction::Team(Team::TaskList),
+    ] {
+        assert!(is_decided_as_it_comes(action, &space), "{action:?}");
+    }
+    for action in [
+        HostAction::Team(Team::TaskCreate),
+        HostAction::Team(Team::SetupGet),
+        HostAction::MemoryRecall,
+        HostAction::FilesRead,
+    ] {
+        assert!(!is_decided_as_it_comes(action, &space), "{action:?}");
+    }
 }

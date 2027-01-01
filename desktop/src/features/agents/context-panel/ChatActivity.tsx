@@ -33,11 +33,11 @@ import {
   Text,
   ToolLines,
 } from "@misty-ui/desktop";
-import type { AgentProfile } from "@/shared/schemas";
-import { FileNameIcon } from "@/features/file-access";
-import { useShortcutLabel } from "@/features/shortcuts";
-import { useChatMessages } from "@/features/agents/conversations/state/chatMessages";
-import type { EngineTodo } from "@misty/work/runs/invocationEventTypes";
+import type { AgentProfile } from "@shared/schemas";
+import { FileNameIcon } from "@features/files/access";
+import { useShortcutLabel } from "@features/settings/shortcuts";
+import { useChatMessages } from "@features/agents/conversations/state/chatMessages";
+import type { EngineTodo } from "@misty/agent-kit/runs/invocationEventTypes";
 import { filesAPI } from "./files/filesApi";
 import {
   chatActivityAPI,
@@ -52,11 +52,11 @@ import { useRefreshOverview } from "./OverviewReads";
 import { useSidePanel } from "./sidePanelStore";
 import { useSavedOutput } from "./useSavedOutput";
 import { useLatestTurn } from "./chatSession";
-import { turnFacts, turnStats } from "@misty/work/conversation/chatUsage";
-import { tookText } from "@misty/work/progress/stepView";
-import { openFileTool, openTool } from "@/features/agents/toolHost";
+import { turnFacts, turnStats } from "@misty/live/conversation/chatUsage";
+import { tookText } from "@misty/agent-kit/progress/stepView";
+import { openFileTool, openTool } from "@features/agents/toolHost";
 import { ContextSection, SessionSection } from "./ActivitySessionSections";
-import { useChatFolder } from "@/features/agents/shared-folders/chatFolder";
+import { useChatFolder } from "@features/agents/shared-folders/chatFolder";
 
 import { ActivityLoad } from "./ActivityLoad";
 import {
@@ -69,7 +69,7 @@ import {
 } from "./activityDetails";
 import { ChatGitRows } from "./ChatGitRows";
 import { GrantMenu, addFolder, useFolderGrants } from "./AgentFolders";
-import { threadFoldersPort } from "@/shared/lib/threadFoldersPort";
+import { threadFoldersPort } from "@shared/lib/threadFoldersPort";
 export { useFolderGrants } from "./AgentFolders";
 
 export const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;

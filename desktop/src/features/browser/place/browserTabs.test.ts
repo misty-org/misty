@@ -19,7 +19,7 @@ import {
 import {
   createBrowserProfile,
   removeBrowserProfile,
-} from "@/features/browser/settings/browserProfiles";
+} from "@features/browser/settings/browserProfiles";
 import { webAddress } from "./webAddress";
 
 const state = useBrowserTabs.getState;

@@ -12,15 +12,15 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { APIRequestError } from "@/api/client/errors";
-import { linesToRules, rulesToLines } from "@/features/permissions/autoPolicyApi";
-import { errorText } from "@/shared/lib/format";
-import { PermissionHistoryDrawer } from "@/features/team-environment";
+import { APIRequestError } from "@api/client/errors";
+import { linesToRules, rulesToLines } from "@features/spaces/permissions/autoPolicyApi";
+import { errorText } from "@shared/lib/format";
+import { PermissionHistoryDrawer } from "@features/spaces/team-environment";
 import {
   useTeamEnvStore,
   type SpaceTeamApprovalPolicy,
   type TeamPlainPolicy,
-} from "@/features/team-environment";
+} from "@features/spaces/team-environment";
 
 interface DraftFields {
   environment: string;

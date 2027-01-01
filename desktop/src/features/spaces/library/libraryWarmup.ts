@@ -1,10 +1,10 @@
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { fetchArtifactBytesCached } from "@/features/spaces/artifacts/artifactHandoff";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { isOfficeDoc } from "@/features/spaces/docs/docsRoute";
-import { preloadSpaceSection } from "@/features/spaces/overview/SpaceSectionView";
-import { blankOfficeFilesPort } from "@/features/spaces/overview/sectionPorts";
-import { roomOf, type RoomKind } from "@/features/spaces/rooms/roomKinds";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { fetchArtifactBytesCached } from "@features/spaces/artifacts/artifactHandoff";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { isOfficeDoc } from "@features/spaces/docs/docsRoute";
+import { preloadSpaceSection } from "@features/spaces/overview/SpaceSectionView";
+import { blankOfficeFilesPort } from "@features/spaces/overview/sectionPorts";
+import { roomOf, type RoomKind } from "@features/spaces/rooms/roomKinds";
 
 const isOfficeSheet = (artifact: Artifact) => /\.xlsx$/i.test(artifact.name);
 const isOfficeSlidesArtifact = (name: string) => /\.pptx$/i.test(name);

@@ -9,15 +9,15 @@ import {
   MemberRow,
   type MemberPresence,
 } from "@misty-ui/desktop";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
-import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
-import { MemberRolesMenu } from "@/features/spaces/roles/MemberRolesMenu";
-import { loadSpaceMembers } from "@/features/spaces/chat/loadSpaceMembers";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { memberColor, memberRoles, useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
-import { useMemberPicture } from "@/features/spaces/members/memberPictures";
-import { usePersonOpener } from "@/features/spaces/members/personOpener";
-import { useAccountPresence } from "@/shared/lib/accountPresence";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
+import type { Space, SpaceMember, SpaceRoleDef } from "@features/spaces/api/dto/entities";
+import { MemberRolesMenu } from "@features/spaces/roles/MemberRolesMenu";
+import { loadSpaceMembers } from "@features/spaces/chat/loadSpaceMembers";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { memberColor, memberRoles, useSpaceRoles } from "@features/spaces/roles/useSpaceRoles";
+import { useMemberPicture } from "@features/spaces/members/memberPictures";
+import { usePersonOpener } from "@features/spaces/members/personOpener";
+import { useAccountPresence } from "@shared/lib/accountPresence";
 import { ChatAvatar } from "./ChatAvatar";
 
 interface Row {

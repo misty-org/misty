@@ -1,8 +1,8 @@
 import { useMemo } from "react";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { spaceCan, useMemberColors, useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
-import { isPrivateChannel } from "@/features/spaces/chat/sidebar/conversationGroups";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
+import { spaceCan, useMemberColors, useSpaceRoles } from "@features/spaces/roles/useSpaceRoles";
+import { isPrivateChannel } from "@features/spaces/chat/sidebar/conversationGroups";
 
 export function useChatMemberRoles(
   spaceId: string,

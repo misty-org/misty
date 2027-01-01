@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   changed: undefined as undefined | (() => void),
 }));
 
-vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@shared/platform/nativeInvoke", () => ({ invoke: mocks.invoke }));
 vi.mock("@tauri-apps/api/window", () => ({
   UserAttentionType: { Critical: 1 },
   getCurrentWindow: () => ({
@@ -20,14 +20,14 @@ vi.mock("@tauri-apps/api/window", () => ({
     requestUserAttention: mocks.attention,
   }),
 }));
-vi.mock("@/shared/platform/tauri", () => ({
+vi.mock("@shared/platform/tauri", () => ({
   hasTauriInternals: () => true,
   safeTauriAssetUrl: (path: string) => path,
 }));
-vi.mock("@/features/account/core", () => ({
+vi.mock("@features/account/core", () => ({
   useUserStore: { subscribe: (listener: () => void) => (mocks.changed = listener) },
 }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({
+vi.mock("@features/agents/personal/agentAccount", () => ({
   agentAccountId: () => mocks.account,
   startTellingNativeTheAccount: () => mocks.tell(mocks.listeners.size),
 }));

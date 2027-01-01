@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import { startPage } from "@misty-ui/desktop/page/engine";
-import type { RoomCodec } from "@/features/spaces/rooms/useJsonRoom";
+import type { RoomCodec } from "@features/spaces/rooms/useJsonRoom";
 
 export const PAGE_FORMAT = "misty-page";
 /** What pages were before; such a file opens as one, and is one from its next save on. */

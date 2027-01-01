@@ -1,6 +1,6 @@
-import type { ReachableDeviceOption } from "@misty/work/devices/devicePicker";
-import { sessionDevices } from "@/features/environment";
-import { useSessionRegistry } from "@/features/sessions";
+import type { ReachableDeviceOption } from "@misty/core/devices/devicePicker";
+import { sessionDevices } from "@features/settings/environment";
+import { useSessionRegistry } from "@features/agents/sessions";
 
 export interface ReachableThreadDeviceResolution {
   selectedDeviceId: string | null;

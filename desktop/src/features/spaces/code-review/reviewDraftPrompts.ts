@@ -3,7 +3,7 @@ import type {
   ForgePrReviewComment,
   ForgePullRequest,
   GitPatchDiff,
-} from "@/features/agents/projectRepository";
+} from "@features/agents/projectRepository";
 
 const TRUNCATION_MARKER = "\n… truncated …";
 const MAX_EXCERPT_CHARS = 8000;

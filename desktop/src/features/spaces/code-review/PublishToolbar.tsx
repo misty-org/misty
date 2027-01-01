@@ -11,20 +11,20 @@ import {
   isAPISignedOut,
   readAPIAccountId,
   readAPISessionGeneration,
-} from "@/api/client/session";
+} from "@api/client/session";
 import {
   currentProfile,
   currentWindowId,
   onSpaceWindowSwitch,
   spaceWindow,
   useProfileWindowStore,
-} from "@/features/app-windows";
-import { useSpacesStore } from "@/features/spaces/core";
-import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkoutUpdates";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+} from "@app/windows";
+import { useSpacesStore } from "@features/spaces/core";
+import { checkoutChanged, useCheckoutUpdates } from "@shared/lib/checkoutUpdates";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 import { useProjectRepositoryStore } from "./projectRepositoryStore";
 import { publicationSource, type PublicationOwner } from "./repositoryPublish";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 
 type Props = Pick<PublicationOwner, "account" | "spaceId" | "folder"> & {
   branch: string;

@@ -3,8 +3,8 @@ import { noteAppVersionResponse, withAppVersion } from "./appVersion";
 import { nativeAccountFetch } from "./nativeAccountFetch";
 import { browserProofFetch, forgetBrowserProofKey, renewBrowserProofKey } from "./browserDpop";
 import { invoke } from "@tauri-apps/api/core";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { resolveAPIBase, resolveHostedAPIBase } from "@/api/deployment/api";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { resolveAPIBase, resolveHostedAPIBase } from "@api/deployment/api";
 import { isAPISignedOut, readAPISessionGeneration } from "./session";
 
 const refreshes = new Map<string, Promise<boolean>>();

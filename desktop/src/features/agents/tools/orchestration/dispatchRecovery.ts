@@ -1,14 +1,14 @@
 // The launch RPC can succeed just before the parent window loses the reply.
 // Recover only an existing native invocation. A prepared run context alone
 // does not prove that a process started, and recovery must never launch one.
-import { runIdFor } from "@/features/agents/runs/local-run/runIdentity";
-import { readRunFollow } from "@/features/agents/runs/invocations/invocationSubscription";
-import { recordedRuns, type RunEntry } from "@/features/agents/tools/runContexts";
+import { runIdFor } from "@features/agents/runs/local-run/runIdentity";
+import { readRunFollow } from "@features/agents/runs/invocations/invocationSubscription";
+import { recordedRuns, type RunEntry } from "@features/agents/tools/runContexts";
 import {
   delegationHash,
   delegationKey,
   saveChildren,
-} from "@/features/agents/tools/delegationTools";
+} from "@features/agents/tools/delegationTools";
 import type { Dispatch } from "./state";
 import {
   workerSelection,

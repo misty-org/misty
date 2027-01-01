@@ -4,11 +4,11 @@ const native = vi.hoisted(() => ({ enabled: false, fetch: vi.fn(), invoke: vi.fn
 vi.mock("./nativeAccountFetch", () => ({ nativeAccountFetch: native.fetch }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: native.invoke }));
 
-vi.mock("@/api/deployment/api", () => ({
+vi.mock("@api/deployment/api", () => ({
   resolveAPIBase: async () => "https://misty.example/v1",
   resolveHostedAPIBase: () => "https://misty.example/v1",
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => native.enabled }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => native.enabled }));
 
 describe("JWT cookie transport", () => {
   beforeEach(() => {

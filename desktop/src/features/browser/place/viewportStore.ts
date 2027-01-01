@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { create } from "zustand";
-import type { BrowserTheme } from "@/features/app-windows";
-import { useSettingsStore } from "@/features/settings";
+import type { BrowserTheme } from "@app/windows";
+import { useSettingsStore } from "@features/settings";
 import {
   clampViewportEdge,
   defaultDisplay,
@@ -10,8 +10,8 @@ import {
   viewportPresetForDimensions,
   viewportScaleOptions,
   type PagePresentation,
-} from "@/features/browser/settings/browserDisplay";
-import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+} from "@features/browser/settings/browserDisplay";
+import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 import { useBrowserTabs, webTab, type WebTab } from "./browserTabs";
 import { useLivePage } from "./webPages";
 

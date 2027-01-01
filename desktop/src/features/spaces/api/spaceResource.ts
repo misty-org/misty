@@ -7,8 +7,8 @@ import {
   useCachedResources,
   type CachedResource,
   type CachedResources,
-} from "@/api/cache/cachedResource";
-import { readAPIAccountId } from "@/api/client/session";
+} from "@api/cache/cachedResource";
+import { readAPIAccountId } from "@api/client/session";
 
 export function spaceResourceKey(path: string): string {
   return `space:${epoch}:${readAPIAccountId()}:${path}`;

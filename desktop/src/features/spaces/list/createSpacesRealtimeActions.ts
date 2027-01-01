@@ -2,22 +2,22 @@ import {
   dispatchRealtimeExtra,
   setRealtimeConnectionId,
   setRealtimeSender,
-} from "@/api/realtime/realtimeExtras";
-import { httpOutageRemainingMs } from "@/api/client/http";
+} from "@api/realtime/realtimeExtras";
+import { httpOutageRemainingMs } from "@api/client/http";
 import { applyRealtimeEventSafely } from "./applyRealtimeEvent";
-import { coalescedReload, resetCoalescedReloads } from "@misty/work/realtime/coalescedReload";
+import { coalescedReload, resetCoalescedReloads } from "@misty/live/realtime/coalescedReload";
 import {
   doubtRealtimeCursor,
   readRealtimeCursor,
   resetRealtimeCursor,
   resetRealtimeCursors,
-} from "@/features/spaces/api/realtimeCursor";
-import { refreshWatchedSpaceResources } from "@/features/spaces/api/spaceResource";
-import { useSpaceRolesStore } from "@/features/spaces/roles/spaceRolesStore";
-import { forgetDeletedSpaceMessages } from "@misty/work/spaces/messageList";
+} from "@features/spaces/api/realtimeCursor";
+import { refreshWatchedSpaceResources } from "@features/spaces/api/spaceResource";
+import { useSpaceRolesStore } from "@features/spaces/roles/spaceRolesStore";
+import { forgetDeletedSpaceMessages } from "@misty/live/spaces/messageList";
 import { clearVoicePresence, resetVoicePresence } from "./voicePresence";
-import { resolveSpacesAPIBase, SpaceRequestError, spacesAPI } from "@/features/spaces/api/api";
-import { errorText } from "@/shared/lib/format";
+import { resolveSpacesAPIBase, SpaceRequestError, spacesAPI } from "@features/spaces/api/api";
+import { errorText } from "@shared/lib/format";
 import type { SpacesStore } from "./spacesStoreTypes";
 import { spaceTypingScopeKey, type PresencePlace, type RealtimeEnvelope } from "./realtimeTypes";
 import { spacesResyncEvent } from "./spacesResync";

@@ -1,8 +1,0 @@
-#!/bin/sh
-# Docker inside this machine. Its own network reaches Misty's door at 10.0.2.2, the room's address seen from in there.
-export HOME=/home/bot USER=bot LOGNAME=bot LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/bot
-export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-export DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns DOCKERD_ROOTLESS_ROOTLESSKIT_DISABLE_HOST_LOOPBACK=false
-door=http://10.0.2.2:3128
-export HTTP_PROXY=$door HTTPS_PROXY=$door NO_PROXY=localhost,127.0.0.1,::1
-exec /usr/share/docker.io/contrib/dockerd-rootless.sh --host=unix:///run/bot/docker.sock

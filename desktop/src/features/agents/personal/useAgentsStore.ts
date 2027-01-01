@@ -1,4 +1,4 @@
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { invoke } from "@tauri-apps/api/core";
 import type { AgentDeviceSnapshot } from "./agentScope";
 

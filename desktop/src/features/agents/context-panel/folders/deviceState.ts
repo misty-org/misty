@@ -1,4 +1,4 @@
-import { invoke } from "@/native/invoke";
+import { invoke } from "@api/native/invoke";
 
 interface Stored<T> {
   revision: number;

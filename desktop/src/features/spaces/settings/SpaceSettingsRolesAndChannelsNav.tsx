@@ -1,4 +1,4 @@
-import { peopleWithRole } from "@misty/work/spaces/spaceRights";
+import { peopleWithRole } from "@misty/live/spaces/spaceRights";
 import { GripVertical, Lock, Plus } from "lucide-react";
 import {
   NavList,
@@ -10,8 +10,8 @@ import {
   Text,
   spaceIcons,
 } from "@misty-ui/desktop";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { isPrivate } from "@misty/work/spaces/channelAccess";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
+import { isPrivate } from "@misty/live/spaces/channelAccess";
 import type { useSpaceRolesState } from "./RolesPage";
 
 export function SpaceSettingsRolesAndChannelsNav(props: {

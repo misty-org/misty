@@ -1,4 +1,4 @@
-import type { SpaceAttentionMark } from "@/shell/shellNavigationPort";
+import type { SpaceAttentionMark } from "@app/shell/shellNavigationPort";
 import { Layers, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
@@ -15,8 +15,8 @@ import {
   useSpacesStore,
   type Space,
   type SpaceDialog,
-} from "@/features/spaces";
-import { useShortcutHandler } from "@/features/shortcuts";
+} from "@features/spaces";
+import { useShortcutHandler } from "@features/settings/shortcuts";
 import {
   Button,
   CountMark,

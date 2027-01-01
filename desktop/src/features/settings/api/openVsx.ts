@@ -1,7 +1,7 @@
 import {
   importVsixFile,
   type NamedThemeDefinition,
-} from "@/features/settings/preferences/themeCatalog";
+} from "@features/settings/preferences/themeCatalog";
 
 /** Fetches and imports themes from Open VSX by `<namespace>.<extension>` or Open VSX URL. */
 export async function importFromOpenVsx(query: string): Promise<NamedThemeDefinition[]> {

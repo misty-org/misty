@@ -1,5 +1,5 @@
-import { messagePlainPreview } from "@misty/work/spaces/messageFormat";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { messagePlainPreview } from "@misty/live/spaces/messageFormat";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 
 export function messageReplyPreviewText(message: SpaceMessage): string {
   return messagePlainPreview(message.content, { hideSpoilers: true });

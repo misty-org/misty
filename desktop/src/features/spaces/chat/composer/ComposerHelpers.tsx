@@ -1,14 +1,14 @@
 import { ComposerAttachmentPreview, notify } from "@misty-ui/desktop";
-import { classifyAttachment } from "@misty/work/spaces/attachmentKinds";
-import type { MessageAttachment, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useAttachmentBlob } from "@/features/spaces/chat/components/attachmentBlobCache";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { classifyAttachment } from "@misty/live/spaces/attachmentKinds";
+import type { MessageAttachment, SpaceMessage } from "@features/spaces/api/dto/entities";
+import { useAttachmentBlob } from "@features/spaces/chat/components/attachmentBlobCache";
+import { spacesAPI } from "@features/spaces/api/api";
 import {
   channelNoticeKey,
   isOverrideMuted,
   setTargetMuted,
   type MessageNoticePrefs,
-} from "@/shared/lib/messageNotices";
+} from "@shared/lib/messageNotices";
 import type { SpaceChatDraft } from "./useSpaceChatDraft";
 
 export const MAX_MESSAGE_LENGTH = 3000;

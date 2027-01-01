@@ -1,5 +1,5 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
-import { invoke } from "@/shared/platform/nativeInvoke";
+import { invoke } from "@shared/platform/nativeInvoke";
 
 export interface DeviceSetting<T> {
   value: T;

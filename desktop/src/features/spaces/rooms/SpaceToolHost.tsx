@@ -1,4 +1,4 @@
-import type { NativeDomainHandler } from "@misty/runtime";
+import type { NativeDomainHandler } from "@misty/agent-kit";
 import { useMistyDomainTools } from "./useMistyDomainTools";
 
 /** Serves Misty's own tools to agents. It loads after the window draws, since it brings the editors' code. */

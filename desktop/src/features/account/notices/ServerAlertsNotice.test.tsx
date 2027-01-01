@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 type Held = { message: string; onDismiss?: () => void };
 const mocks = vi.hoisted(() => ({ alerts: vi.fn(), shown: [] as Held[] }));
 
-vi.mock("@/features/account/api/api", async () => {
-  const { AccountAPIError } = await import("@/features/account/api/responses");
+vi.mock("@features/account/api/api", async () => {
+  const { AccountAPIError } = await import("@features/account/api/responses");
   return { accountAPI: { serverAlerts: mocks.alerts }, AccountAPIError };
 });
 vi.mock("@misty-ui/desktop", () => ({
@@ -14,9 +14,9 @@ vi.mock("@misty-ui/desktop", () => ({
   },
 }));
 
-import { AccountAPIError } from "@/features/account/api/responses";
-import { AuthContext } from "@/features/account/sessions/authState";
-import type { AuthContextValue } from "@/features/account/sessions/authSession";
+import { AccountAPIError } from "@features/account/api/responses";
+import { AuthContext } from "@features/account/sessions/authState";
+import type { AuthContextValue } from "@features/account/sessions/authSession";
 import { ServerAlertsNotice } from "./ServerAlertsNotice";
 
 const alert = {

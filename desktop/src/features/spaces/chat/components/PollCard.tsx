@@ -9,10 +9,10 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import type { SpacePoll } from "@misty/work/spaces/messageTypes";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
+import type { SpacePoll } from "@misty/live/spaces/messageTypes";
+import { spacesAPI } from "@features/spaces/api/api";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
 import { FormattedMessageContent } from "./ChatMessageParts";
 
 const endDateFmt = new Intl.DateTimeFormat(undefined, {

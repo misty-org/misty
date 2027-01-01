@@ -10,7 +10,7 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => undefined;
   }),
 }));
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
 
 import {
   actOnPageMedia,

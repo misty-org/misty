@@ -3,11 +3,11 @@ use std::sync::{Arc, Mutex};
 use futures_util::future::BoxFuture;
 
 use super::*;
+use crate::engine::capabilities::Capabilities;
 use crate::engine::harness::{
     Applied, ForkInput, NativeSession, RequestAnswer, RollbackTarget, RuntimePolicy, Selection,
     Snapshot,
 };
-use crate::engine::capabilities::Capabilities;
 use crate::engine::ids::RequestId;
 use crate::engine::items::{InputIntent, Item};
 use crate::engine::output::TurnRecord;

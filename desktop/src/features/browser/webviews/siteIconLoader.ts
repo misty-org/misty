@@ -1,5 +1,5 @@
-import { invoke } from "@/native/invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { invoke } from "@api/native/invoke";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 type SiteIconTone = "dark" | "light" | "mixed";
 

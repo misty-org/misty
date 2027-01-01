@@ -1,4 +1,4 @@
-import { errorText } from "@/shared/lib/format";
+import { errorText } from "@shared/lib/format";
 
 const sentences: Record<string, (computer: string) => string> = {
   not_found: () => "That agent isn’t running anymore.",

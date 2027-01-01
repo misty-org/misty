@@ -1,4 +1,4 @@
-import { RoomArtifactPage } from "@/features/spaces/rooms/RoomArtifactPage";
+import { RoomArtifactPage } from "@features/spaces/rooms/RoomArtifactPage";
 import { SlidesPage } from "./SlidesPage";
 
 export function SlidesRoute(props: {

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
 import { create } from "zustand";
-import { hostShown } from "@/features/browser/webviews/hostShown";
+import { hostShown } from "@features/browser/webviews/hostShown";
 
 const shownPlaces = new Set<symbol>();
 const useHolder = create<{ holder: symbol | null }>(() => ({ holder: null }));

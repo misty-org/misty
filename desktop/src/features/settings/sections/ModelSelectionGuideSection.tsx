@@ -17,11 +17,11 @@ import {
   notify,
   useConfirmDelete,
 } from "@misty-ui/desktop";
-import { readAPIAccountId } from "@/api/client/session";
+import { readAPIAccountId } from "@api/client/session";
 import {
   DesktopSettingsRow as Row,
   DesktopSettingsSection as Section,
-} from "@/features/settings/components/DesktopSettingsUI";
+} from "@features/settings/components/DesktopSettingsUI";
 import {
   DEFAULT_MODEL_SELECTION_GUIDE,
   listKnownLocalGuideFolders,
@@ -32,9 +32,9 @@ import {
   setGlobalModelSelectionGuide,
   setWorkspaceModelSelectionGuide,
   useModelSelectionGuideState,
-} from "@/native/modelSelectionGuide";
-import { pickPaths } from "@/shared/lib/filePick";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+} from "@api/native/modelSelectionGuide";
+import { pickPaths } from "@shared/lib/filePick";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 type EditorMode = "edit" | "preview";
 

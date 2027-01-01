@@ -2,7 +2,7 @@ import {
   browserSearchEngine,
   browserSearchUrl,
   type BrowserSearchEngine,
-} from "@/features/browser/browserSearch";
+} from "@features/browser/browserSearch";
 
 export function looksLikeAddress(typed: string): boolean {
   return (

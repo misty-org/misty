@@ -1,6 +1,6 @@
 import { syncServerClock } from "@misty-ui/desktop";
 import type { AccountRequestInit } from "./nativeAccountFetch";
-import { errorText } from "@/shared/lib/format";
+import { errorText } from "@shared/lib/format";
 import { abortAny } from "./abortAny";
 import { cookieSessionFetch } from "./cookieSession";
 import { rateLimitResponse, recordRateLimit } from "./rateLimit";

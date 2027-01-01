@@ -6,9 +6,9 @@ import {
   notify,
   type TabStripWorker,
 } from "@misty-ui/desktop";
-import { errorText } from "@/shared/lib/format";
-import { ENGINE_IDS, ENGINE_NAMES } from "@/features/engine-config/channels";
-import { useSidePanel } from "@/features/agents/context-panel/sidePanelStore";
+import { errorText } from "@shared/lib/format";
+import { ENGINE_IDS, ENGINE_NAMES } from "@features/agents/engine-config/channels";
+import { useSidePanel } from "@features/agents/context-panel/sidePanelStore";
 import { terminalAPI, type KeptTerminal, type TerminalState } from "./terminalApi";
 import { terminalsInTabs, useTerminalStore } from "./terminalStore";
 

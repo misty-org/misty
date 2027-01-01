@@ -23,8 +23,8 @@ import {
   columnNameLimit,
   fewestColumns,
   type ColumnDraft,
-} from "@misty/work/tasks/teamColumns";
-import { type ColumnKind } from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/teamColumns";
+import { type ColumnKind } from "@misty/core/tasks/taskTypes";
 
 function RenameColumn({ name, onRename }: { name: string; onRename(name: string): void }) {
   const [open, setOpen] = useState(false);

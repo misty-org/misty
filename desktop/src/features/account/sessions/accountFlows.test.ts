@@ -5,20 +5,20 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn<(command: string, args?: unknown) => Promise<unknown>>(async () => undefined),
   nativeFetch: vi.fn<typeof fetch>(),
 }));
-vi.mock("@/api/client/nativeAccountFetch", () => ({ nativeAccountFetch: mocks.nativeFetch }));
+vi.mock("@api/client/nativeAccountFetch", () => ({ nativeAccountFetch: mocks.nativeFetch }));
 vi.mock("./useAuthTokenStore", () => ({ saveAccountAuthToken: mocks.saveAccountAuthToken }));
-vi.mock("@/api/client/session", () => ({
+vi.mock("@api/client/session", () => ({
   readAPIAuthToken: async () => null,
   readAPISessionGeneration: () => 0,
   notifyAPISessionInvalid: vi.fn(),
   isAPISignedOut: () => false,
 }));
-vi.mock("@/api/deployment/api", () => ({
+vi.mock("@api/deployment/api", () => ({
   resolveAPIBase: async () => "https://misty.example/v1",
   resolveHostedAPIBase: () => "https://misty.example/v1",
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -99,7 +99,7 @@ describe("making an account", () => {
     [{}, true],
   ])("offers Google only where the server has it: %j", async (capabilities, enabled) => {
     serve({ "GET /server/capabilities": () => json(capabilities) });
-    const { accountAPI } = await import("@/features/account/api/api");
+    const { accountAPI } = await import("@features/account/api/api");
     await expect(accountAPI.googleAvailable()).resolves.toEqual({ enabled });
   });
 
@@ -194,7 +194,7 @@ describe("signing in with Google", () => {
 
   it("asks for the code shown in the browser when Google wants it confirmed", async () => {
     const { deliverGoogleSignInCode } =
-      await import("@/features/account/google/googleSignInCode");
+      await import("@features/account/google/googleSignInCode");
     let polls = 0;
     serve({
       "POST /auth/google": () => json({ url: "https://g", flow_token: "f2", expires_in: 60 }),

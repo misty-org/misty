@@ -1,6 +1,6 @@
 import type * as Y from "yjs";
-import { whiteboardText } from "@misty/work/files/whiteboardFile";
-import type { RoomCodec } from "@/features/spaces/rooms/useJsonRoom";
+import { whiteboardText } from "@misty/core/files/whiteboardFile";
+import type { RoomCodec } from "@features/spaces/rooms/useJsonRoom";
 
 export const ELEMENTS_MAP = "elements";
 export const FILES_MAP = "files";

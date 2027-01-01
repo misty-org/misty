@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Play, Square } from "lucide-react";
 import { IconButton, SettingsRow, Switch, notify } from "@misty-ui/desktop";
-import { useMessageNotices } from "@/shared/lib/messageNotices";
-import { useSoundPreferences } from "@/shared/lib/soundPreferences";
-import { DesktopSettingsSection } from "@/features/settings/components/DesktopSettingsUI";
-import { resolveSetting } from "@/features/settings/device-preferences/settingResolution";
-import { useDevicePreferences } from "@/features/settings/device-preferences/store";
+import { useMessageNotices } from "@shared/lib/messageNotices";
+import { useSoundPreferences } from "@shared/lib/soundPreferences";
+import { DesktopSettingsSection } from "@features/settings/components/DesktopSettingsUI";
+import { resolveSetting } from "@features/settings/device-preferences/settingResolution";
+import { useDevicePreferences } from "@features/settings/device-preferences/store";
 import {
   soundPreviewPort,
   soundPreviews,
   type PreviewSound,
-} from "@/features/settings/soundPreviews";
+} from "@features/settings/soundPreviews";
 
 export function SoundPreviews() {
   const messageSound = useMessageNotices((state) => state.value.sound);

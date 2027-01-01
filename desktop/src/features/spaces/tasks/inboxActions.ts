@@ -1,7 +1,7 @@
 import { notify } from "@misty-ui/desktop";
-import { inboxListed } from "@misty/work/tasks/inboxLook";
-import { inboxShown } from "@misty/work/tasks/inboxWords";
-import type { InboxItem } from "@misty/work/tasks/projectTypes";
+import { inboxListed } from "@misty/core/tasks/inboxLook";
+import { inboxShown } from "@misty/core/tasks/inboxWords";
+import type { InboxItem } from "@misty/core/tasks/projectTypes";
 import { tasksAPI } from "./tasksApi";
 import type { TaskPageActions } from "./useTaskPageActions";
 import type { TasksPageState } from "./useTasksPageState";

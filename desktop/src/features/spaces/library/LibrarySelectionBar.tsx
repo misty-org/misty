@@ -10,7 +10,7 @@ import {
   Surface,
   Text,
 } from "@misty-ui/desktop";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 import { ItemIcon } from "./LibraryMenus";
 import { useLibrary } from "./LibraryProvider";
 import { titleOf } from "./libraryShelf";

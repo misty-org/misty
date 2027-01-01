@@ -16,17 +16,17 @@ import {
   taskPriorityName,
   type ButtonIcon,
 } from "@misty-ui/desktop";
-import type { ProjectChange, ProjectStatus, SpaceProject } from "@misty/work/tasks/projectTypes";
-import { projectStatusMarks, projectStatusNames } from "@misty/work/tasks/projectWords";
-import { plainDay } from "@misty/work/tasks/taskDates";
-import { shortRepoName, typedRepository } from "@misty/work/tasks/teamSource";
-import type { SpaceTeam, TaskPriority, TeamSetup } from "@misty/work/tasks/taskTypes";
-import { ManyPicker } from "@/features/spaces/tasks/ManyPicker";
-import { TaskPersonFace, type TaskPeople } from "@/features/spaces/tasks/TaskFace";
-import { TaskDatePicker } from "@/features/spaces/tasks/TaskPickers";
-import { TeamMark } from "@/features/spaces/tasks/ToneIcon";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
-import { projectSubjectOptions } from "@/features/spaces/tasks/WorkOptions";
+import type { ProjectChange, ProjectStatus, SpaceProject } from "@misty/core/tasks/projectTypes";
+import { projectStatusMarks, projectStatusNames } from "@misty/core/tasks/projectWords";
+import { plainDay } from "@misty/core/tasks/taskDates";
+import { shortRepoName, typedRepository } from "@misty/core/tasks/teamSource";
+import type { SpaceTeam, TaskPriority, TeamSetup } from "@misty/core/tasks/taskTypes";
+import { ManyPicker } from "@features/spaces/tasks/ManyPicker";
+import { TaskPersonFace, type TaskPeople } from "@features/spaces/tasks/TaskFace";
+import { TaskDatePicker } from "@features/spaces/tasks/TaskPickers";
+import { TeamMark } from "@features/spaces/tasks/ToneIcon";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
+import { projectSubjectOptions } from "@features/spaces/tasks/WorkOptions";
 
 export type ProjectField =
   "status" | "priority" | "lead" | "members" | "teams" | "repository" | "start" | "target";

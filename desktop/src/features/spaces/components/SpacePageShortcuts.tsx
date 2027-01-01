@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import type { Space } from "@/features/spaces/api/dto/entities";
-import { useShortcutHandler } from "@/features/shortcuts";
-import { useWorkspaceViewFocused } from "@/features/app-windows";
-import { preloadSpaceSection } from "@/features/spaces/overview/SpaceSectionView";
+import type { Space } from "@features/spaces/api/dto/entities";
+import { useShortcutHandler } from "@features/settings/shortcuts";
+import { useWorkspaceViewFocused } from "@app/windows";
+import { preloadSpaceSection } from "@features/spaces/overview/SpaceSectionView";
 
 const shortcutPages = ["chat", "tasks"] as const;
 

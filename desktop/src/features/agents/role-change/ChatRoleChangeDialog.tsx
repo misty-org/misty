@@ -20,7 +20,7 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { requestOpenRoute } from "@shared/lib/openRoute";
 import {
   changeChatRole,
   getChatRole,

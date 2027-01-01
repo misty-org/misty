@@ -1,5 +1,5 @@
 import { useLayoutEffect } from "react";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import {
   openBrowserFor,
   browserSettingsReady,

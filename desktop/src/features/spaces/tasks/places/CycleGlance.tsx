@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { CycleChart, Input, ListRow, RowGroup, TaskChip, Text } from "@misty-ui/desktop";
 import { CalendarDays, Gauge } from "lucide-react";
-import { cycleCapacity, cycleLength, cycleTime } from "@misty/work/tasks/cycles";
-import type { TeamCycle, TeamCycleChange, TeamCycleDay } from "@misty/work/tasks/projectTypes";
-import { plainDay } from "@misty/work/tasks/taskDates";
-import { TaskDatePicker } from "@/features/spaces/tasks/TaskPickers";
-import { failed } from "@/features/spaces/tasks/taskErrors";
-import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
+import { cycleCapacity, cycleLength, cycleTime } from "@misty/core/tasks/cycles";
+import type { TeamCycle, TeamCycleChange, TeamCycleDay } from "@misty/core/tasks/projectTypes";
+import { plainDay } from "@misty/core/tasks/taskDates";
+import { TaskDatePicker } from "@features/spaces/tasks/TaskPickers";
+import { failed } from "@features/spaces/tasks/taskErrors";
+import { tasksAPI } from "@features/spaces/tasks/tasksApi";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
 
 /** How a cycle goes day by day, what it is for, when it ends and how much fits in one. */
 export function CycleGlance({ s, cycle }: { s: TasksPageState; cycle: TeamCycle }) {

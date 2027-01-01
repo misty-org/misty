@@ -1,11 +1,11 @@
-import { createDeviceTrustApi, type RemoveDeviceInput } from "@misty/work/devices/deviceTrustApi";
+import { createDeviceTrustApi, type RemoveDeviceInput } from "@misty/core/devices/deviceTrustApi";
 import type {
   DeviceConfirmationRequest,
   DevicePlatform,
-} from "@misty/work/devices/deviceTrustTypes";
-import { readDeviceHeaders } from "@/api/client/deviceHeaders";
-import { APIRequestError } from "@/api/client/errors";
-import { apiRequest } from "@/api/client/request";
+} from "@misty/core/devices/deviceTrustTypes";
+import { readDeviceHeaders } from "@api/client/deviceHeaders";
+import { APIRequestError } from "@api/client/errors";
+import { apiRequest } from "@api/client/request";
 import { signingInRequest } from "./api";
 import { AccountAPIError } from "./responses";
 

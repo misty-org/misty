@@ -4,7 +4,7 @@ import {
   dispatchRealtimeExtra,
   setRealtimeConnectionId,
   setRealtimeSender,
-} from "@/api/realtime/realtimeExtras";
+} from "@api/realtime/realtimeExtras";
 import { openHostStream, sendHostRequest, useRemoteDevicesStore } from "./remoteControl";
 
 const invokeMock = vi.fn();
@@ -13,7 +13,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => invokeMock(...args),
 }));
 
-vi.mock("@/api/deployment/api", () => ({
+vi.mock("@api/deployment/api", () => ({
   resolveAPIBase: async () => "https://api.misty.test/v1",
 }));
 

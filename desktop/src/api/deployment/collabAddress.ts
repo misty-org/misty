@@ -1,6 +1,6 @@
-import { roomAddressIn } from "@misty/work/realtime/roomWire";
-import { nativeAccountFetch } from "@/api/client/nativeAccountFetch";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { roomAddressIn } from "@misty/live/realtime/roomWire";
+import { nativeAccountFetch } from "@api/client/nativeAccountFetch";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 const ADDRESS_BOUND_MS = 10_000;
 

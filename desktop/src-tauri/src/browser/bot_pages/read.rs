@@ -87,9 +87,12 @@ pub(super) async fn text(app: &AppHandle, step: &Step) -> Result<Value, String> 
 /// What a page says, or one part of it with the links in it.
 pub(in crate::browser) async fn text_of(view: &AgentPage, selector: &str) -> Result<Value, String> {
     if selector.is_empty() {
-        let found = call(view, "markdown", json!({ "maxChars": MOST_TEXT })).await?;
+        let script = format!(
+            "(() => {{ const t = (document.body?.innerText || document.documentElement?.innerText || '').trim(); return {{ text: t.slice(0, {MOST_TEXT}), truncated: t.length > {MOST_TEXT} }}; }})()"
+        );
+        let found = view.evaluate(script).await?;
         return Ok(json!({
-            "text": found["markdown"].as_str().unwrap_or(""),
+            "text": found["text"].as_str().unwrap_or(""),
             "truncated": found["truncated"] == true,
         }));
     }
@@ -121,12 +124,34 @@ pub(super) async fn snapshot(app: &AppHandle, step: &Step) -> Result<Value, Stri
 
 /// What is on a page, with a ref for everything that can be used.
 pub(in crate::browser) async fn tree_of(view: &AgentPage) -> Result<Value, String> {
-    let found = call(
-        view,
-        "snapshot",
-        json!({ "candidateId": uuid::Uuid::new_v4().to_string(), "maxChars": MOST_TREE, "maxRefs": 800 }),
-    )
-    .await?;
+    let script = format!(
+        r#"(() => {{
+  const refs = new Map();
+  let n = 0;
+  const lines = [];
+  const visible = (el) => {{
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }};
+  const els = document.querySelectorAll('a[href],button,input,select,textarea,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=radio],h1,h2,h3,piece,square');
+  for (const el of els) {{
+    if (!visible(el)) continue;
+    if (n >= 800) break;
+    const tag = el.tagName.toLowerCase();
+    const role = el.getAttribute('role') || '';
+    const label = (el.getAttribute('aria-label') || el.innerText || el.textContent || el.getAttribute('title') || el.getAttribute('placeholder') || el.getAttribute('value') || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    const id = 'e' + (++n);
+    refs.set(id, {{ el }});
+    const extra = tag === 'a' && el.getAttribute('href') ? ` href="${{el.getAttribute('href').slice(0, 120)}}"` : '';
+    const rolePart = role ? ` role=${{role}}` : '';
+    lines.push(`[${{id}}] ${{tag}}${{rolePart}}${{extra}}${{label ? ' "' + label + '"' : ''}}`);
+  }}
+  globalThis.__mistyAgentPageV1 = {{ state: {{ refs }} }};
+  const full = lines.join('\n');
+  return {{ ok: true, tree: full.slice(0, {MOST_TREE}), truncated: full.length > {MOST_TREE} }};
+}})()"#
+    );
+    let found = view.evaluate(script).await?;
     if found["ok"] != true {
         return Err("The page couldn't be read. Try again.".to_owned());
     }
@@ -153,12 +178,28 @@ pub(super) async fn find(app: &AppHandle, step: &Step) -> Result<Value, String> 
 
 /// What on a page fits a description.
 pub(in crate::browser) async fn matches_of(view: &AgentPage, query: &str) -> Result<Value, String> {
-    let found = call(
-        view,
-        "find",
-        json!({ "candidateId": uuid::Uuid::new_v4().to_string(), "query": query, "limit": 12 }),
-    )
-    .await?;
+    let q = serde_json::to_string(query).unwrap_or_else(|_| "\"\"".to_owned());
+    let script = format!(
+        r#"(() => {{
+  const needle = String({q}).trim().toLowerCase();
+  const refs = globalThis.__mistyAgentPageV1?.state?.refs || new Map();
+  let next = refs.size + 1;
+  const matches = [];
+  for (const el of document.querySelectorAll('a[href],button,input,select,textarea,[role=button],[role=link],[role=tab],[role=menuitem],h1,h2,h3')) {{
+    const r = el.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) continue;
+    const text = (el.getAttribute('aria-label') || el.innerText || el.textContent || el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+    if (!text || !text.toLowerCase().includes(needle)) continue;
+    const ref = 'e' + (next++);
+    refs.set(ref, {{ el }});
+    matches.push({{ ref, tag: el.tagName.toLowerCase(), text: text.slice(0, 120) }});
+    if (matches.length >= 12) break;
+  }}
+  globalThis.__mistyAgentPageV1 = {{ state: {{ refs }} }};
+  return {{ ok: true, matches, weak: matches.length === 0 }};
+}})()"#
+    );
+    let found = view.evaluate(script).await?;
     if found["ok"] != true {
         return Err("The page couldn't be searched. Try again.".to_owned());
     }

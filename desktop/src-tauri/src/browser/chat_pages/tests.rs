@@ -21,6 +21,7 @@ fn put(step: &Step, tab: &str, view: &str, url: &str) {
             url: url.to_owned(),
             title: String::new(),
             searches: false,
+            arriving: false,
             used: tick(),
             clicked: None,
         },

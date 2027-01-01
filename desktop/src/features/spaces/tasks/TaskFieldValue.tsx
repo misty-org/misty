@@ -18,8 +18,8 @@ import {
   SearchablePicker,
 } from "@misty-ui/desktop";
 import { TaskDatePicker } from "./TaskPickers";
-import { offeredOptions, picks, toggledPick, typedValue } from "@misty/work/tasks/taskFields";
-import type { FieldKind, TeamField } from "@misty/work/tasks/taskTypes";
+import { offeredOptions, picks, toggledPick, typedValue } from "@misty/core/tasks/taskFields";
+import type { FieldKind, TeamField } from "@misty/core/tasks/taskTypes";
 
 export const fieldIcons: Record<FieldKind, typeof Type> = {
   text: Type,

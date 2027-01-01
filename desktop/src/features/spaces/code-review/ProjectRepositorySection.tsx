@@ -8,11 +8,11 @@ import {
   notify,
 } from "@misty-ui/desktop";
 import { useCheckoutPicker, useRepositoryKey } from "./useCheckoutPicker";
-import type { MistyJsonConfig } from "@/features/agents/projectRepository";
+import type { MistyJsonConfig } from "@features/agents/projectRepository";
 import { projectRepositoryPort } from "./projectPorts";
-import { LinkRepositoryDialog } from "@/features/spaces/tasks/NewTeamDialog";
-import { saveProjectRepository } from "@/features/spaces/tasks/useTasks";
-import { type SpaceTeam } from "@misty/work/tasks/taskTypes";
+import { LinkRepositoryDialog } from "@features/spaces/tasks/NewTeamDialog";
+import { saveProjectRepository } from "@features/spaces/tasks/useTasks";
+import { type SpaceTeam } from "@misty/core/tasks/taskTypes";
 import { useProjectCheckout, useProjectRepositoryStore } from "./projectRepositoryStore";
 
 export function ProjectRepositorySection(

@@ -5,9 +5,9 @@ import {
   isAPISessionTransitioning,
   readAPIAccountId,
   readAPISessionGeneration,
-} from "@/api/client/session";
-import { agentAccountId, isSignedIn } from "@/features/agents/personal/agentAccount";
-import { currentProfile, currentWindowId, spaceWindow } from "@/features/app-windows";
+} from "@api/client/session";
+import { agentAccountId, isSignedIn } from "@features/agents/personal/agentAccount";
+import { currentProfile, currentWindowId, spaceWindow } from "@app/windows";
 import { modeTerminalKey, terminalPanes, useTerminalStore } from "./terminalStore";
 import { useTerminalLive } from "./terminalLive";
 import { terminalAPI } from "./terminalApi";

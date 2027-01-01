@@ -146,7 +146,9 @@ pub(crate) fn configured_mcp_server_names(account: &str) -> Vec<String> {
         let name = raw.trim();
         if !name.is_empty()
             && name.len() <= 64
-            && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | ':' | '.'))
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | ':' | '.'))
             && !names.iter().any(|seen| seen == name)
         {
             names.push(name.to_owned());
@@ -163,7 +165,10 @@ pub(crate) fn configured_mcp_server_names(account: &str) -> Vec<String> {
     }
     for (id, binding) in &snapshot.bindings {
         if id.starts_with("mcp:") || id.starts_with("remote:") || !binding.engines.is_empty() {
-            if let Some(rest) = id.strip_prefix("mcp:").or_else(|| id.strip_prefix("remote:")) {
+            if let Some(rest) = id
+                .strip_prefix("mcp:")
+                .or_else(|| id.strip_prefix("remote:"))
+            {
                 push(rest);
             }
         }

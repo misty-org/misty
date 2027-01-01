@@ -17,7 +17,7 @@ import {
   notify,
   type ArtifactHtmlVersionOption,
 } from "@misty-ui/desktop";
-import { useSpaceCan } from "@/features/spaces/roles/useSpaceRoles";
+import { useSpaceCan } from "@features/spaces/roles/useSpaceRoles";
 import { ArtifactOutlineRail, extractTextHeadings } from "./ArtifactOutlineRail";
 import type { ArtifactKind } from "./artifactKinds";
 import {

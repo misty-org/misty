@@ -21,13 +21,13 @@ import {
   DOMAIN_DEVICE_REVOKE,
   botCardSignPayload,
   deviceRevokeSignPayload,
-} from "@misty/work/devices/signedRecords";
+} from "@misty/core/devices/signedRecords";
 import {
   recordLocalDeviceRevocation,
   signDeviceRecordWithBiometrics,
-} from "@/shared/lib/agentControlPort";
-import { deviceTrustAPI, type OwnerBotTrustSummary } from "@/features/account/api/deviceTrust";
-import { errorText } from "@/shared/lib/format";
+} from "@shared/lib/agentControlPort";
+import { deviceTrustAPI, type OwnerBotTrustSummary } from "@features/account/api/deviceTrust";
+import { errorText } from "@shared/lib/format";
 
 export interface RemovableDeviceTarget {
   id: string;

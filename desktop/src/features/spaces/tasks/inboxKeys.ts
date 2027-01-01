@@ -1,4 +1,4 @@
-import type { KeyPress } from "@/shared/hooks/useUnfocusedKeys";
+import type { KeyPress } from "@shared/hooks/useUnfocusedKeys";
 import { inboxActions } from "./inboxActions";
 import type { TaskPageActions } from "./useTaskPageActions";
 import type { TasksPageState } from "./useTasksPageState";

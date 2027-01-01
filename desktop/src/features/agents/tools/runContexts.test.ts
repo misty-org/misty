@@ -1,11 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
+import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
 import { loadRunEntry, rememberRun } from "./runContexts";
 
 const store = vi.hoisted(() => ({ revision: 0, state: null as unknown, conflicts: 0 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ label: "tools-host" }) }));
-vi.mock("@/shared/platform/nativeInvoke", () => ({
+vi.mock("@shared/platform/nativeInvoke", () => ({
   invoke: async (command: string, args: { revision: number; document: unknown }) => {
     if (command === "settings_session_state")
       return { revision: store.revision, state: store.state };

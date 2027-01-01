@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { APIRequestError } from "@/api/client/errors";
+import { APIRequestError } from "@api/client/errors";
 
 const mocks = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 
-vi.mock("@/api/client/request", () => ({ apiRequest: mocks.apiRequest }));
+vi.mock("@api/client/request", () => ({ apiRequest: mocks.apiRequest }));
 
 import { accountExportError, requestAccountExport } from "./accountExport";
 

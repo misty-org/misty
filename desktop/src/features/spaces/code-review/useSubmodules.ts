@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { repositoryForgeAPI, type GitSubmoduleInfo } from "@/features/agents/projectRepository";
+import { repositoryForgeAPI, type GitSubmoduleInfo } from "@features/agents/projectRepository";
 import { rootRepository } from "./SubmodulePicker";
 
 /** The checkout's submodules, and which of them the changes are read from. */

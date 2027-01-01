@@ -5,7 +5,7 @@ import type {
   SpaceConversation,
   SpaceMember,
   SpaceRoleDef,
-} from "@/features/spaces/api/dto/entities";
+} from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   roles: vi.fn(),
@@ -24,12 +24,12 @@ const channels = vi.hoisted(() => ({
 }));
 const notices = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
-vi.mock("@/features/spaces/chat/sidebar/useSpaceConversations", () => ({
+vi.mock("@features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
+vi.mock("@features/spaces/chat/sidebar/useSpaceConversations", () => ({
   useSpaceConversations: () => ({
     conversations: channels.list,
     categories: [],
@@ -43,8 +43,8 @@ vi.mock("@misty-ui/desktop", async (original) => ({
 }));
 
 import { TooltipProvider } from "@misty-ui/desktop";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { useSpaceRolesStore } from "@features/spaces/roles/useSpaceRoles";
 import { SpaceSettings } from "./SpaceSettings";
 import { useRolesView, type RolesPick } from "./rolesViewStore";
 

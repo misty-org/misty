@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { cachedBlob, keepBlob } from "@/shared/lib/blobCache";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { cachedBlob, keepBlob } from "@shared/lib/blobCache";
 import type { Artifact } from "./artifactTypes";
 import { coverKind, coverTheme, drawCover } from "./artifactCovers";
 

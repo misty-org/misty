@@ -1,12 +1,12 @@
-//! Runs of threads and of the agents they start. All get the same pass, tools, permission documents and Stop as a Bot's
+//! Runs of threads and of the agents they start. All get the same pass, tools, permits and Stop as a Bot's
 //! run.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::tools::{BotCardScope, CallerKind, PermissionMode};
-use misty_core::protocol::agent_runs::{self, AgentAnswer, AgentCall, AgentNotice, AgentRun};
-use misty_core::protocol::{HostError, HostEvent, Reply};
+use misty_core::protocol::agent_runs::{self, AgentNotice, AgentRun};
+use misty_core::protocol::HostEvent;
 
 use crate::host::mcp::mcp_server::HostMcpRun;
 use crate::host::remote::remote_control::RemoteControl;
@@ -241,6 +241,7 @@ impl RemoteControl {
         let mut remembered = crate::tools::TaintState::default();
         crate::host::memory::memory_brief::mark(&run.memory, &mut remembered);
         sources.merge(&WakeSources::from_taint(&remembered));
+        self.mcp_server.carry_permit(&mcp_token, granted.permit);
         self.mcp_server.carry_sources(&mcp_token, &sources);
         self.mcp_server.configure_chat_run(
             &mcp_token,
@@ -302,35 +303,6 @@ impl RemoteControl {
         Ok(tracked)
     }
 
-    fn resolve_run_token(&self, run_id: &str) -> Result<String, HostError> {
-        self.agent_runs
-            .get(run_id)
-            .map(|run| run.mcp_token)
-            .filter(|token| {
-                self.mcp_server
-                    .run_config(token)
-                    .is_some_and(|config| config.job_id == run_id)
-            })
-            .ok_or_else(|| HostError::NotFound(format!("Agent run '{run_id}' is not registered.")))
-    }
-
-    /// Whether a run may do something the app does itself. It may ask the owner.
-    pub(crate) async fn handle_agent_run_check(&self, raw: &str) -> Result<Reply, HostError> {
-        let call: AgentCall = agent_runs::read(raw).map_err(HostError::Failed)?;
-        let token = self.resolve_run_token(&call.run_id)?;
-        self.mcp_server.absorb_outside(&token, &call.read_outside);
-        let out = self
-            .mcp_server
-            .check_local_action(&token, &call.action, &call.arguments, Some(&call.call_id))
-            .await;
-        Ok(Reply::Json(agent_runs::write(&AgentAnswer {
-            allowed: out.allowed,
-            approved: out.approved,
-            result: out.result,
-            reads: out.reads,
-        })))
-    }
-
     /// Ends a chat's run. Stop on a chat stops everything it started; Stop on one agent stops only that branch.
     pub(crate) async fn finish_agent_run(
         self: &Arc<Self>,
@@ -364,7 +336,9 @@ impl RemoteControl {
             }
             self.stop_run_on_server(run_id, branch_only).await;
         } else {
-            self.end_run_on_server(run_id, state, used).await;
+            // The person sees the end at once. The server hears of it meanwhile.
+            let (control, run, state) = (Arc::clone(self), run_id.to_owned(), state.to_owned());
+            tokio::spawn(async move { control.end_run_on_server(&run, &state, used).await });
         }
         if let Some(run) = tracked {
             self.tell_chat_agents(&run.parent_session);

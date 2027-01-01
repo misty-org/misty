@@ -1,10 +1,10 @@
 import { useEffect, type FormEvent, type RefObject } from "react";
-import type { MentionableAgent } from "@misty/work/spaces/messageList";
-import type { MistyPickerSource } from "@/features/file-access";
-import type { SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useChatSuggestions } from "@/features/spaces/chat/hooks/useChatSuggestions";
-import { useComposerInput } from "@/features/spaces/chat/hooks/useComposerInput";
-import type { useSpaceChatTyping } from "@/features/spaces/chat/hooks/useSpaceChatTyping";
+import type { MentionableAgent } from "@misty/live/spaces/messageList";
+import type { MistyPickerSource } from "@features/files/access";
+import type { SpaceMember, SpaceMessage } from "@features/spaces/api/dto/entities";
+import { useChatSuggestions } from "@features/spaces/chat/hooks/useChatSuggestions";
+import { useComposerInput } from "@features/spaces/chat/hooks/useComposerInput";
+import type { useSpaceChatTyping } from "@features/spaces/chat/hooks/useSpaceChatTyping";
 import { SpaceChatComposer } from "./SpaceChatComposer";
 import { useSpaceChatDraft, type SpaceChatDraft } from "./useSpaceChatDraft";
 

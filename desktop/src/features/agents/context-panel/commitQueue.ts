@@ -1,5 +1,5 @@
-import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
-import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+import { checkoutChanged } from "@shared/lib/checkoutUpdates";
+import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 import { repositoryForgeAPI } from "./repositoryForgeApi";
 
 export interface QueuedCommitItem {

@@ -15,6 +15,7 @@ use serde::Serialize;
 
 use crate::host::api::Api;
 use crate::host::clients::{Client, Clients};
+use crate::host::command::Commands;
 use crate::host::notify::Notices;
 use crate::host::projects::project_bridge::ProjectBridge;
 use crate::host::projects::project_folders::{ProjectFolders, Refusal};
@@ -266,13 +267,13 @@ pub(crate) fn start_with(
         paths.dir.join("terminals"),
         notices,
     );
-    Api::with_terminals(
+    let api = Api::with_terminals(
         runs.clone(),
         worktrees.clone(),
         terminals.clone(),
         runtime.handle().clone(),
-    )
-    .bind(&paths.api_socket)?;
+    );
+    api.bind(&paths.api_socket)?;
     #[cfg(not(test))]
     let vault = crate::host::remote::realtime::open_vault(&paths).unwrap_or_else(|error| {
         tracing::warn!(%error, "couldn't configure the host's credential vault directory");
@@ -325,6 +326,7 @@ pub(crate) fn start_with(
         vault,
         runtime.handle().clone(),
     );
+    api.attach_commands(Commands::new(&remote.mcp_server, runtime.handle().clone()));
     {
         let remote = remote.clone();
         realtime.on_connected(Arc::new(move |device_id| {

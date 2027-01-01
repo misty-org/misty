@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "@/features/spaces/api/dto/entities";
+import type { Space } from "@features/spaces/api/dto/entities";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
@@ -13,7 +13,7 @@ vi.mock("./spaceSecurity", async (original) => ({
   ...(await original<object>()),
   spaceJoinRequestsAPI: { list: mocks.list, decide: mocks.decide },
 }));
-vi.mock("@/features/spaces/list/useSpacesStore", () => ({
+vi.mock("@features/spaces/list/useSpacesStore", () => ({
   useSpacesStore: { getState: () => ({ loadMembers: mocks.loadMembers }) },
 }));
 vi.mock("./PersonFace", () => ({ PersonFace: () => null }));

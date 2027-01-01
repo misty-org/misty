@@ -1,13 +1,13 @@
-import { shellSwitchSpace } from "@/shell/shellNavigationPort";
-import { reportSystemError } from "@/shared/platform/systemErrors";
-import { useAppStore } from "@/shell";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { shellSwitchSpace } from "@app/shell/shellNavigationPort";
+import { reportSystemError } from "@shared/platform/systemErrors";
+import { useAppStore } from "@app/shell";
+import { spacesAPI } from "@features/spaces/api/api";
 import type {
   CreateSpaceRequest,
   CreateSpaceResult,
   SpacePerson,
   SpaceTemplateId,
-} from "@/features/spaces/api/dto/entities";
+} from "@features/spaces/api/dto/entities";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { restoreDocumentInteractivityAfterModalClose } from "./spacesShellStorage";

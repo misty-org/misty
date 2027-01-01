@@ -1,8 +1,8 @@
 // Keep the CLI's answer shape. Use only the reviewed text, without granting the provider access to a
 // path or putting a file in the channel's draft.
-import { containsReviewCredential } from "@/features/agents/conversations/composer/reviewCredentials";
-import { maxMistyImageBytes } from "@/features/agents/conversations/composer/mistyImageValues";
-import { pickFile } from "@/shared/lib/filePick";
+import { containsReviewCredential } from "@features/agents/conversations/composer/reviewCredentials";
+import { maxMistyImageBytes } from "@features/agents/conversations/composer/mistyImageValues";
+import { pickFile } from "@shared/lib/filePick";
 
 export type QuestionFile = { name: string; text: string };
 const extensions = [".txt", ".md", ".csv", ".json", ".docx", ".pdf"];
@@ -36,7 +36,7 @@ export async function pickQuestionFile(
     text = await questionPdfText(bytes, maxAnswerBytes, verify);
   } else if (isWord) {
     const { extractMistyDocumentText } =
-      await import("@/features/agents/conversations/composer/mistyDocumentText");
+      await import("@features/agents/conversations/composer/mistyDocumentText");
     text = await extractMistyDocumentText(bytes);
   } else {
     try {

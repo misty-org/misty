@@ -1,7 +1,7 @@
-import { invoke } from "@/native/invoke";
+import { invoke } from "@api/native/invoke";
 import { create } from "zustand";
-import { normalizeAPIBaseUrl, withDefaultAPIPath } from "@/api/client/baseUrl";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { normalizeAPIBaseUrl, withDefaultAPIPath } from "@api/client/baseUrl";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 export type ServerChoice = { mode: "server"; url: string } | { mode: "none" };
 

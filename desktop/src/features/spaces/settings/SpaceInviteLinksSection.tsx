@@ -18,10 +18,10 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import type { Space } from "@/features/spaces/api/dto/entities";
-import type { SpaceInviteLink } from "@misty/work/spaces/onboardingApi";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { spaceCan, useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
+import type { Space } from "@features/spaces/api/dto/entities";
+import type { SpaceInviteLink } from "@misty/live/spaces/onboardingApi";
+import { spacesAPI } from "@features/spaces/api/api";
+import { spaceCan, useSpaceRoles } from "@features/spaces/roles/useSpaceRoles";
 
 export function SpaceInviteLinksSection({ space }: { space: Space }) {
   const roles = useSpaceRoles(space.id) ?? [];

@@ -1,5 +1,5 @@
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
-import { localDocuments } from "@/features/agents/conversations/state/localChats";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
+import { localDocuments } from "@features/agents/conversations/state/localChats";
 
 export class RunStateError extends Error {
   constructor(

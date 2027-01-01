@@ -1,9 +1,9 @@
 import { Box, Diamond, Triangle } from "lucide-react";
 import { SearchablePicker, type ButtonIcon } from "@misty-ui/desktop";
-import { cycleName } from "@misty/work/tasks/cycles";
-import { estimateName } from "@misty/work/tasks/estimates";
-import type { SpaceProject, TeamCycle } from "@misty/work/tasks/projectTypes";
-import type { SpaceTask, TaskChange, TeamSetup } from "@misty/work/tasks/taskTypes";
+import { cycleName } from "@misty/core/tasks/cycles";
+import { estimateName } from "@misty/core/tasks/estimates";
+import type { SpaceProject, TeamCycle } from "@misty/core/tasks/projectTypes";
+import type { SpaceTask, TaskChange, TeamSetup } from "@misty/core/tasks/taskTypes";
 import { CycleIcon, ProjectMark } from "./ToneIcon";
 import { cycleOptions, estimateOptions, milestoneOptions, projectOptions } from "./WorkOptions";
 

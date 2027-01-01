@@ -7,7 +7,9 @@ use reqwest::{header, Method, StatusCode};
 use serde_json::{json, Value};
 
 use super::{DispatchContext, HostMcpRun, HostMcpServer};
-use crate::host::mcp::mcp_call::{change_key, change_sent, note_unreachable};
+use crate::host::mcp::mcp_call::{
+    change_key, change_sent, note_held, note_space_name, note_unreachable,
+};
 use crate::host::remote::realtime::{pause, retry_after, MOST_WAIT};
 
 /// How often something is sent again when no answer came.
@@ -150,6 +152,14 @@ fn file_address(asked: &str, place: &str) -> Option<url::Url> {
     let address = asked.join(place).ok()?;
     let plain = asked.scheme() == "http" && address.scheme() == "http";
     (address.scheme() == "https" || plain).then_some(address)
+}
+
+/// The name of the Space a request was about, which the server sends along for what the owner is told later.
+fn space_name(headers: &header::HeaderMap) -> Option<String> {
+    let sent = headers.get("misty-space-name")?.to_str().ok()?;
+    let pair = format!("name={sent}");
+    let (_, name) = url::form_urlencoded::parse(pair.as_bytes()).next()?;
+    (!name.trim().is_empty()).then(|| name.into_owned())
 }
 
 /// Reads an answer without ever holding more than `most`.
@@ -351,6 +361,10 @@ impl HostMcpServer {
         if let Some(key) = &request.key {
             sending = sending.header("Idempotency-Key", key);
         }
+        let reads = self.reads_to_tell(config);
+        if let Some((said, _)) = &reads {
+            sending = sending.header("Misty-Run-Reads", said);
+        }
         for (name, value) in request.headers {
             if !name.trim().is_empty() && !value.trim().is_empty() {
                 sending = sending.header(name.as_str(), value.as_str());
@@ -367,7 +381,13 @@ impl HostMcpServer {
             .await
             .map_err(|why| why.without_url().to_string())?;
         let status = answer.status();
+        if let Some((_, knows)) = reads.filter(|_| status.is_success() || status.is_redirection()) {
+            self.reads_told(config, knows);
+        }
         let wait = retry_after(answer.headers());
+        if let Some(name) = space_name(answer.headers()) {
+            note_space_name(name);
+        }
         let kept_at = request
             .file
             .filter(|_| status.is_redirection())
@@ -482,6 +502,12 @@ impl HostMcpServer {
             }
             if status.is_server_error() {
                 note_unreachable();
+            }
+            if matches!(
+                failure.code.as_str(),
+                "approval_required" | "document_refused" | "read_document_first"
+            ) {
+                note_held(serde_json::from_slice(&answer.body).unwrap_or_default());
             }
             match failure.code.as_str() {
                 // The server can't say either, now or ever.

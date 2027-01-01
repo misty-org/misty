@@ -2,18 +2,18 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/shared/platform/nativeInvoke", () => ({
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@shared/platform/nativeInvoke", () => ({
   invoke: async () => ({ state: null, revision: 0 }),
 }));
-vi.mock("@/features/settings", () => ({ useSettingsStore: { getState: () => ({}) } }));
-vi.mock("@/features/app-windows", () => ({ setBrowserRuntimeKeepLive: vi.fn() }));
-vi.mock("@/features/account/core", () => ({}));
-vi.mock("@/features/browser/webviews/pagePrewarm", () => ({ shownPageBox: () => null }));
+vi.mock("@features/settings", () => ({ useSettingsStore: { getState: () => ({}) } }));
+vi.mock("@app/windows", () => ({ setBrowserRuntimeKeepLive: vi.fn() }));
+vi.mock("@features/account/core", () => ({}));
+vi.mock("@features/browser/webviews/pagePrewarm", () => ({ shownPageBox: () => null }));
 const namedProfiles = vi.hoisted(() => ({
   list: [] as { id: string; dataStoreIdentifier: string }[],
 }));
-vi.mock("@/features/browser/settings/browserProfiles", () => ({
+vi.mock("@features/browser/settings/browserProfiles", () => ({
   browserProfilesReady: () => Promise.resolve(),
   generateDataStoreIdentifier: () => "a".repeat(64),
   getBrowserProfiles: () => namedProfiles.list,

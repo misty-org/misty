@@ -25,11 +25,11 @@ import type {
   GitPatchDiff,
   GitRepoStatus,
   WorkingDiffScope,
-} from "@misty/work/git/repositoryTypes";
-import { reviewForge, type PullRequestTarget } from "@misty/work/git/reviewForge";
-import { invoke } from "@/native/invoke";
+} from "@misty/core/git/repositoryTypes";
+import { reviewForge, type PullRequestTarget } from "@misty/core/git/reviewForge";
+import { invoke } from "@api/native/invoke";
 
-export type * from "@misty/work/git/repositoryTypes";
+export type * from "@misty/core/git/repositoryTypes";
 
 interface CheckTarget extends PullRequestTarget {
   name: string;

@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from "react";
-import type { SpacePermission, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { memberCan as hasPermission, memberColor, spaceCan } from "@misty/work/spaces/spaceRights";
+import type { SpacePermission, SpaceRoleDef } from "@features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { memberCan as hasPermission, memberColor, spaceCan } from "@misty/live/spaces/spaceRights";
 import { useSpaceRolesStore } from "./spaceRolesStore";
 
-export { memberColor, memberRoles, spaceCan } from "@misty/work/spaces/spaceRights";
+export { memberColor, memberRoles, spaceCan } from "@misty/live/spaces/spaceRights";
 
 export { useSpaceRolesStore };
 

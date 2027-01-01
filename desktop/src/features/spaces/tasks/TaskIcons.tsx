@@ -22,12 +22,12 @@ import {
   TaskStatusMark,
   type MenuIcon,
 } from "@misty-ui/desktop";
-import { subjectField } from "@misty/work/tasks/taskView";
-import type { BaseSubject, FilterSubject } from "@misty/work/tasks/taskView";
-import type { FilterOption } from "@misty/work/tasks/taskFilters";
-import type { TaskGroup } from "@misty/work/tasks/taskGroups";
-import type { TeamField, TeamSetup } from "@misty/work/tasks/taskTypes";
-import type { SpaceProject } from "@misty/work/tasks/projectTypes";
+import { subjectField } from "@misty/core/tasks/taskView";
+import type { BaseSubject, FilterSubject } from "@misty/core/tasks/taskView";
+import type { FilterOption } from "@misty/core/tasks/taskFilters";
+import type { TaskGroup } from "@misty/core/tasks/taskGroups";
+import type { TeamField, TeamSetup } from "@misty/core/tasks/taskTypes";
+import type { SpaceProject } from "@misty/core/tasks/projectTypes";
 import { ProjectMark, TeamMark } from "./ToneIcon";
 import { fieldIcons } from "./TaskFieldValue";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";

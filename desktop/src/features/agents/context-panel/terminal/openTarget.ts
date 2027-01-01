@@ -1,9 +1,9 @@
-import { openExternalLink } from "@/shared/platform/openExternalLink";
-import { browserAvailable } from "@/shared/platform/os";
-import { openLocalUrlInBrowser } from "@/features/browser";
-import { openFileTool } from "@/features/agents/toolHost";
-import { filesAPI } from "@/features/agents/context-panel/files/filesApi";
-import { useSidePanel } from "@/features/agents/context-panel/sidePanelStore";
+import { openExternalLink } from "@shared/platform/openExternalLink";
+import { browserAvailable } from "@shared/platform/os";
+import { openLocalUrlInBrowser } from "@features/browser";
+import { openFileTool } from "@features/agents/toolHost";
+import { filesAPI } from "@features/agents/context-panel/files/filesApi";
+import { useSidePanel } from "@features/agents/context-panel/sidePanelStore";
 import { notify } from "@misty-ui/desktop";
 import { isLocalServerUrl } from "./terminalPorts";
 

@@ -12,10 +12,10 @@ import {
   Input,
   notify,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import { ForwardMessageDialog } from "./ChatMessageExtras";
-import { ReportDialog } from "@/features/spaces/moderation/ReportDialog";
+import { ReportDialog } from "@features/spaces/moderation/ReportDialog";
 import { HandToBotDialog, MakeTaskFromMessageDialog } from "./MessageAppDialogs";
 
 export function ChatMessageRowDialogs(props: {

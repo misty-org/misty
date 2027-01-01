@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { createDeviceTrustApi } from "@misty/work/devices/deviceTrustApi";
-import type { AccountBotControls } from "@misty/work/devices/deviceTrustTypes";
+import { createDeviceTrustApi } from "@misty/core/devices/deviceTrustApi";
+import type { AccountBotControls } from "@misty/core/devices/deviceTrustTypes";
 import { Button, FieldError, PaneLoading, Stepper, Switch, Text, notify } from "@misty-ui/desktop";
-import { readDeviceHeaders } from "@/api/client/deviceHeaders";
-import { apiRequest } from "@/api/client/request";
-import { readAPIAccountId } from "@/api/client/session";
-import { DesktopSettingsRow as Row } from "@/features/settings/components/DesktopSettingsUI";
-import { stopAllBotsLocal } from "@/shared/lib/agentControlPort";
-import { errorText } from "@/shared/lib/format";
+import { readDeviceHeaders } from "@api/client/deviceHeaders";
+import { apiRequest } from "@api/client/request";
+import { readAPIAccountId } from "@api/client/session";
+import { DesktopSettingsRow as Row } from "@features/settings/components/DesktopSettingsUI";
+import { stopAllBotsLocal } from "@shared/lib/agentControlPort";
+import { errorText } from "@shared/lib/format";
 
 async function settingsDeviceRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);

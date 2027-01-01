@@ -31,7 +31,7 @@
       },
       "nsis": {
         "installMode": "currentUser",
-        "installerHooks": "packaging/windows/installer-hooks.nsh"
+        "installerHooks": "../../packaging/desktop/windows/installer-hooks.nsh"
       },
       "wix": {
         "language": "en-US",

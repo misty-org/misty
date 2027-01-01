@@ -1,6 +1,6 @@
-import { trustedDevice } from "@misty/work/devices/deviceRows";
-import type { DeviceCapabilities } from "@misty/work/devices/deviceTrustTypes";
-import type { AccountDeviceRow } from "@/features/account/api/accountTypes";
+import { trustedDevice } from "@misty/core/devices/deviceRows";
+import type { DeviceCapabilities } from "@misty/core/devices/deviceTrustTypes";
+import type { AccountDeviceRow } from "@features/account/api/accountTypes";
 
 export interface UnifiedDevice {
   id: string;

@@ -19,9 +19,9 @@ import {
   reorderIds,
   usePointerReorder,
 } from "@misty-ui/desktop";
-import type { EngineModel } from "@misty/work/engines/engineModels";
-import { engineName } from "@misty/work/engines/engineNames";
-import { DesktopSettingsRow as Row, DesktopSettingsSection as Section } from "@/features/settings";
+import type { EngineModel } from "@misty/agent-kit/engines/engineModels";
+import { engineName } from "@misty/agent-kit/engines/engineNames";
+import { DesktopSettingsRow as Row, DesktopSettingsSection as Section } from "@features/settings";
 import { matchingModelsForEntry } from "./modelRoutingEngine";
 import { moveRoutingTier, reorderTierEntries, type RoutingTier } from "./modelRoutingStore";
 

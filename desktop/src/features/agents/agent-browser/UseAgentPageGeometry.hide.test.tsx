@@ -8,12 +8,12 @@ const browser = vi.hoisted(() => ({
   showAdoptedBrowserPage: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock("@/features/browser", () => ({
+vi.mock("@features/browser", () => ({
   ...browser,
   visibleBrowserBounds: () => ({ x: 0, y: 0, width: 400, height: 300 }),
   requestBrowserWebviewLayoutByRuntimeId: vi.fn(),
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   browserRuntimeResumeEvent: "misty:test-resume",
   isBrowserLayoutMoving: () => false,
   onBrowserSettled: () => () => undefined,

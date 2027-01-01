@@ -1,10 +1,10 @@
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { useEffect, useState } from "react";
-import { useAgentAccountId } from "@/features/agents/personal/agentAccount";
-import { startLocalToolHost } from "@/features/agents/tools/host";
-import { startLocalRunWork } from "@/features/agents/tools";
-import { followChatPages } from "@/features/agents/tabs/chatPages";
-import { isHostWindow, onHostWindow } from "@/features/app-windows";
+import { useAgentAccountId } from "@features/agents/personal/agentAccount";
+import { startLocalToolHost } from "@features/agents/tools/host";
+import { startLocalRunWork } from "@features/agents/tools";
+import { followChatPages } from "@features/agents/tabs/chatPages";
+import { isHostWindow, onHostWindow } from "@app/windows";
 
 function useHostWindow() {
   const [host, setHost] = useState(false);

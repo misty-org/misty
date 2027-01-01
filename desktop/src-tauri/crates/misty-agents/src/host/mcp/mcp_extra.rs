@@ -337,28 +337,27 @@ impl HostMcpServer {
             {
                 Ok(doc) => {
                     let version = doc["version"].as_str().unwrap_or("");
-                    self.record_read_document(&config.run_token, space_id, parsed_page, version);
+                    self.record_read_permit(&config.run_token, space_id, parsed_page, version);
                     return Ok(doc);
                 }
                 Err(why) if parsed_page.is_space() => return Err(why),
                 Err(_) => {
-                    // Personal pages keep working offline from the sealed local owner document.
+                    // Personal pages keep working offline from the sealed local owner permit.
                 }
             }
         } else if parsed_page.is_space() {
             return Err(
-                "Misty can't reach the server to read this Space's permissions document right now."
-                    .into(),
+                "Misty can't reach the server to read this Space's permit right now.".into(),
             );
         }
 
-        // Offline / local-only personal page fallback: serve the sealed local owner document
+        // Offline / local-only personal page fallback: serve the sealed local owner permit
         // so personal pages never stall in an unbreakable `read_first` loop.
         let (version, rules) =
             if let (Some(control), Some(trust)) = (self.control_opt(), self.trust.as_ref()) {
                 let own = control
-                    .permission_docs()
-                    .own_doc(&control.realtime, trust, parsed_page)
+                    .permits()
+                    .own(&control.realtime, trust, parsed_page)
                     .await;
                 (own.version, own.rules)
             } else {
@@ -384,7 +383,7 @@ impl HostMcpServer {
             "changes_per_hour": rules.changes_per_hour,
             "notes": rules.notes,
         });
-        self.record_read_document(&config.run_token, "", parsed_page, &version);
+        self.record_read_permit(&config.run_token, "", parsed_page, &version);
         Ok(json!({
             "page": parsed_page.as_str(),
             "title": parsed_page.title(),
@@ -519,10 +518,10 @@ impl HostMcpServer {
                 );
             }
             crate::tools::PermissionMode::ApprovedAhead => {
-                ask_reasons.push("This run is in Approved-ahead mode: actions outside pre-approved areas or page documents ask the owner first.".to_owned());
+                ask_reasons.push("This run is in Approved-ahead mode: actions outside pre-approved areas or page permits ask the owner first.".to_owned());
             }
             crate::tools::PermissionMode::Bypass => {
-                ask_reasons.push("Page documents marked 'ask', cross-Space transfers, and fixed human-approval limits still ask the owner first.".to_owned());
+                ask_reasons.push("Page permits marked 'ask', cross-Space transfers, and fixed human-approval limits still ask the owner first.".to_owned());
             }
         }
         if ctx.taint.from_outside {
@@ -1959,12 +1958,7 @@ impl HostMcpServer {
             let structured = control
                 .app_calls()
                 .ask_structured(&control.clients, &ask, APP_CALL_TIMEOUT)
-                .await
-                .map_err(|why| {
-                    format!(
-                        "Misty's Bot browser is unavailable right now ({why}). Open Misty on this computer so the sandboxed CEF browser can run."
-                    )
-                })?;
+                .await?;
             let images = structured
                 .images
                 .into_iter()
@@ -1978,7 +1972,7 @@ impl HostMcpServer {
 
         let mut output = parsed_output.ok_or_else(|| {
             note_unreachable();
-            "Misty's Bot browser is not connected yet. Open Misty on this computer so the sandboxed CEF browser can run."
+            "Misty isn't open on this computer, so there is no browser to use. Its owner has to open Misty first."
                 .to_owned()
         })?;
         let value = &mut output.data;

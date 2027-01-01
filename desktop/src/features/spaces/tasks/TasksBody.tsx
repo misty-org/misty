@@ -3,7 +3,7 @@ import { TaskBoardView } from "./TaskBoardView";
 import { TaskList } from "./TaskList";
 import type { TaskViewProps } from "./TaskRows";
 import type { TasksPageState } from "./useTasksPageState";
-import { noFilter } from "@misty/work/tasks/taskView";
+import { noFilter } from "@misty/core/tasks/taskView";
 
 const nothingIn: Record<string, string> = {
   mine: "Nothing on your plate",

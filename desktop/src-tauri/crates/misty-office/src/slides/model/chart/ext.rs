@@ -1,0 +1,52 @@
+// Generated once from the extension schemas by a tool that is not in this repository. Edit by hand, with care.
+//! What a chart's `ext` can hold.
+
+use super::{Retained, c, c14, c15, c16, c16r3};
+use crate::slides::model::drawing::ShapeProperties;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExtItem {
+    C14PivotOptions(Box<c14::PivotOptions>),
+    C14InvertSolidFillFmt(Box<c14::InvertSolidFillFmt>),
+    C14Style(Box<c14::Style>),
+    C15PivotSource(Box<c::PivotSource>),
+    C15NumFmt(Box<c::NumFmt>),
+    C15SpPr(Box<ShapeProperties>),
+    C15Layout(Box<c::Layout>),
+    C15FullRef(Box<c15::FullRef>),
+    C15LevelRef(Box<c15::LevelRef>),
+    C15FormulaRef(Box<c15::FormulaRef>),
+    C15FilteredSeriesTitle(Box<c15::FilteredSeriesTitle>),
+    C15FilteredCategoryTitle(Box<c15::FilteredCategoryTitle>),
+    C15FilteredAreaSeries(Box<c15::FilteredAreaSer>),
+    C15FilteredBarSeries(Box<c15::FilteredBarSer>),
+    C15FilteredBubbleSeries(Box<c15::FilteredBubbleSer>),
+    C15FilteredLineSeries(Box<c15::FilteredLineSer>),
+    C15FilteredPieSeries(Box<c15::FilteredPieSer>),
+    C15FilteredRadarSeries(Box<c15::FilteredRadarSer>),
+    C15FilteredScatterSeries(Box<c15::FilteredScatterSer>),
+    C15FilteredSurfaceSeries(Box<c15::FilteredSurfaceSer>),
+    C15DatalabelsRange(Box<c15::SeriesDataLabelsRange>),
+    C15CategoryFilterExceptions(Box<c15::CategoryFilterExceptions>),
+    C15DlblFieldTable(Box<c15::DataLabelFieldTable>),
+    C15XForSave(Box<c::Boolean>),
+    C15ShowDataLabelsRange(Box<c::Boolean>),
+    C15Tx(Box<c::Tx>),
+    C15ShowLeaderLines(Box<c::Boolean>),
+    C15LeaderLines(Box<c::ChartLines>),
+    C15AutoCat(Box<c::Boolean>),
+    C16Datapointuniqueidmap(Box<c16::ChartDataPointUniqueIDMap>),
+    C16SpPr(Box<ShapeProperties>),
+    C16Explosion(Box<c::UnsignedInt>),
+    C16InvertIfNegative(Box<c::Boolean>),
+    C16Bubble3D(Box<c::Boolean>),
+    C16Marker(Box<c::Marker>),
+    C16DLbl(Box<c::DLbl>),
+    C16CategoryFilterExceptions(Box<c16::CategoryFilterExceptions>),
+    C16PivotOptions16(Box<c16::PivotOptions16>),
+    C16acMultiLvlStrLit(Box<c::MultiLvlStrData>),
+    C16r2Formatcode2(String),
+    C16r3DataDisplayOptions16(Box<c16r3::DataDisplayOptions16>),
+    C16UniqueId(Box<c16::ChartUniqueID>),
+    Other(Retained),
+}

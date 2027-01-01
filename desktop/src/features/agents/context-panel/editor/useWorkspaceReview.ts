@@ -1,8 +1,8 @@
 import type { EditorView } from "@codemirror/view";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { notify, type WorkspaceReviewNoteProps } from "@misty-ui/desktop";
-import { claimShortcuts } from "@/features/shortcuts";
-import { sanitizeLinkedPrompt } from "@/shared/lib/promptLinks";
+import { claimShortcuts } from "@features/settings/shortcuts";
+import { sanitizeLinkedPrompt } from "@shared/lib/promptLinks";
 import { captureReviewTarget, formatReviewNote, type ReviewTarget } from "./workspaceReviewNote";
 import type { WorkspaceEditorBinding } from "./workspaceEditorNavigation";
 

@@ -4,10 +4,10 @@ import {
   disconnected,
   openShell,
   shellInventory,
-} from "@misty/work/terminal/deviceShell";
-import { useRemoteDevicesStore } from "@/features/account";
-import { spaceWindow, useProfileWindowStore } from "@/features/app-windows";
-import { agentAccountId, isSignedIn } from "@/features/agents/personal/agentAccount";
+} from "@misty/core/terminal/deviceShell";
+import { useRemoteDevicesStore } from "@features/account";
+import { spaceWindow, useProfileWindowStore } from "@app/windows";
+import { agentAccountId, isSignedIn } from "@features/agents/personal/agentAccount";
 
 export type Machine = { id: string; name: string };
 export type PairedShell = { machine: Machine; scope: string; id: string; folder: string };

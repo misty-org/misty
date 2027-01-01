@@ -271,6 +271,7 @@ impl RemoteControl {
             depth: granted.depth,
             inside_ask_turn: true,
         });
+        self.mcp_server.carry_permit(&turn.token, granted.permit);
         // The question was written by an agent that had read all this.
         self.mcp_server
             .carry_sources(&turn.token, &self.sources_of(config));

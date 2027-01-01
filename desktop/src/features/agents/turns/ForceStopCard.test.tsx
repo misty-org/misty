@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.hoisted(() => vi.fn());
-vi.mock("@/native/invoke", () => ({ invoke }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => false }));
+vi.mock("@api/native/invoke", () => ({ invoke }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => false }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => undefined) }));
 
 import { ForceStopCard } from "./ForceStopCard";

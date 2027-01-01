@@ -21,6 +21,7 @@ members = [
     "crates/misty-cef",
     "crates/misty-agents",
 ]
+exclude = ["crates/misty-office", "crates/misty-cli"]
 
 [lib]
 name = "misty_lib"
@@ -60,12 +61,9 @@ arboard = "3.6.1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "6.0.0"
 hex = "0.4"
-# The in-page agent runtime, from the browser harness in harness/.
-misty-page-runtime = { path = "../../harness/crates/page-runtime" }
 misty-cef = { path = "crates/misty-cef", features = ["devtools", "unstable"] }
-misty-canvas-model = { path = "../../packages/canvas/crates/misty-canvas-model" }
 yrs = { version = "0.28", features = ["sync"] }
-misty-office = { path = "../../packages/office" }
+misty-office = { path = "crates/misty-office", features = ["notes"] }
 libc = "0.2"
 rand = "0.10"
 sha2 = "0.10"
@@ -256,69 +254,11 @@ opt-level = 3
 [profile.dev.package.quick-xml]
 opt-level = 3
 
-# Opt-in high-opt dev profile when profiling Docs/Sheets locally without paying
-# -O3 compile times on all ~30 internal office crates during normal desktop dev.
+# Opt-in high-opt dev profile for profiling Docs and Sheets locally, without paying
+# -O3 compile times for misty-office during normal desktop dev.
 [profile.dev-fast]
 inherits = "dev"
-[profile.dev-fast.package.misty-docs-model]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-layout]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-render]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-edit]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-wasm]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-selection]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-transaction]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-review]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-command]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-io]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-import]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-export]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-ooxml]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-package]
-opt-level = 3
-[profile.dev-fast.package.misty-docs-diff]
-opt-level = 3
-[profile.dev-fast.package.misty-docs]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-model]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-formula]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-package]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-ooxml]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-import]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-export]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-ods]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-io]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-transaction]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-eval]
-opt-level = 3
-[profile.dev-fast.package.misty-fonts]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-layout]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-render]
-opt-level = 3
-[profile.dev-fast.package.misty-sheets-sdk]
+[profile.dev-fast.package.misty-office]
 opt-level = 3
 
 # Clean CI verification builds: disables incremental overhead and debug info.
@@ -395,6 +335,7 @@ ctor = "0.8"
 # The engine layer's tests drive commands on Tauri's mock runtime and pause tokio's clock.
 tauri = { version = "3.0.0-alpha.7", features = ["test"] }
 tokio = { version = "1", features = ["test-util"] }
+misty-agents = { path = "crates/misty-agents", default-features = false, features = ["test-fixtures"] }
 misty-core = { path = "crates/misty-core", features = ["full", "sources", "tauri", "test-fixtures"] }
 # Build fixtures/reference decoders without shipping these codecs in the macOS host.
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }

@@ -11,6 +11,9 @@ use crate::engine::harness::{RuntimePolicy, Selection};
 use crate::engine::hosted::HostedSpec;
 use crate::engine::modes::MistyMode;
 use crate::engine::{EngineKind, ThreadId};
+use crate::host::command;
+use crate::host::runs::run_table::{THEIR_SHELL_FILE_ENV, TOOLS_ENV};
+use crate::starts::run_prompt::{system_text, BROWSER_NOTE};
 
 /// How a program's sessions say that Misty started them, so the program lists them like its own.
 fn label(engine: EngineKind) -> Option<(&'static str, &'static str)> {
@@ -21,10 +24,14 @@ fn label(engine: EngineKind) -> Option<(&'static str, &'static str)> {
     }
 }
 
-pub(crate) fn add_label(spec: &mut HostedSpec) {
+/// Buddy's chats stay in Misty. Without the label Claude Code names the session after the way it was started
+/// (`sdk-cli`), and Claude's own app leaves those out of its list.
+pub(crate) fn add_label(spec: &mut HostedSpec, buddy: bool) {
     if let Some((name, value)) = label(spec.engine) {
         spec.env.retain(|(known, _)| known != name);
-        spec.env.push((name.to_owned(), value.to_owned()));
+        if !buddy {
+            spec.env.push((name.to_owned(), value.to_owned()));
+        }
     }
 }
 
@@ -43,7 +50,7 @@ fn filled(text: &str) -> Option<String> {
     Some(text.trim().to_owned()).filter(|text| !text.is_empty())
 }
 
-/// Starts a ticket without an open app: with the agent, model, folder, rights and settings the thread had last.
+/// Starts a ticket that no window asked for, such as an agent that another one started.
 pub(crate) fn prepare(ticket: &Ticket, binary: Option<PathBuf>) -> Result<Prepared, String> {
     let engine = EngineKind::from_id(&ticket.engine)
         .ok_or_else(|| format!("Misty can't run {} yet.", ticket.engine))?;
@@ -130,19 +137,48 @@ pub(crate) fn prepare(ticket: &Ticket, binary: Option<PathBuf>) -> Result<Prepar
         skills: Vec::new(),
         grants: vec![(folder, true)],
         run: run.clone(),
+        read: crate::tools::TaintState::default(),
         first,
         history: String::new(),
         fresh: false,
         resume: None,
         rollback_before_turn: None,
         after_limit: ticket.setup.after_limit.clone(),
+        staged: super::ticket::Staged::default(),
     })
 }
 
 /// The agent's own notes for a project, for the programs that don't keep any themselves.
-fn notes_of(engine: &str, folder: &Path) -> Option<PathBuf> {
+pub(super) fn notes_of(engine: &str, folder: &Path) -> Option<PathBuf> {
     crate::recall::workspace::kept_by_misty(engine, folder)
         .filter(|notes| crate::engine::memory_folder::make(notes).is_ok())
+}
+
+/// Whether this agent uses Misty through the `misty` command in its shell. Only with Full access, where commands run
+/// without a question, and only programs whose shell can reach Misty. The others get the same tools as a server.
+pub(crate) fn uses_command(spec: &HostedSpec, ticket: &Ticket) -> bool {
+    matches!(spec.engine, EngineKind::Claude | EngineKind::PI)
+        && spec.policy.mode() == MistyMode::FullAccess
+        && !ticket.setup.locked
+        && !ticket.is_buddys()
+}
+
+/// Gives the agent the `misty` command and its guide, for this session only.
+pub(crate) fn add_command(spec: &mut HostedSpec, tools: &str, shell_file: Option<PathBuf>) {
+    spec.env.push((TOOLS_ENV.to_owned(), tools.to_owned()));
+    if let Some(file) = shell_file.filter(|_| spec.engine == EngineKind::Claude) {
+        const ENV_FILE: &str = "CLAUDE_ENV_FILE";
+        let theirs = spec.env.iter().position(|(name, _)| name == ENV_FILE);
+        if let Some(at) = theirs {
+            let (_, theirs) = spec.env.remove(at);
+            spec.env.push((THEIR_SHELL_FILE_ENV.to_owned(), theirs));
+        }
+        let file = file.to_string_lossy().into_owned();
+        spec.env.push((ENV_FILE.to_owned(), file));
+    }
+    let told = spec.system.take().unwrap_or_default();
+    let told = command::in_our_words(&told.replace(BROWSER_NOTE, ""));
+    spec.system = system_text([Some(told), Some(command::GUIDE.to_owned())]);
 }
 
 /// Adds Misty's own tools to the person's servers, for this session only.

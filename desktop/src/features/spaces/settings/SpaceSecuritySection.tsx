@@ -7,12 +7,12 @@ import {
   Switch,
   notify,
 } from "@misty-ui/desktop";
-import { useUserStore } from "@/features/account";
-import { openSettings } from "@/features/settings";
-import type { Space } from "@/features/spaces/api/dto/entities";
-import { useSettingsDraftEntry } from "@/features/spaces/components/SettingsDrafts";
-import { errorText } from "@/shared/lib/format";
-import { canManageSecurity } from "@misty/work/spaces/spaceSettingsPages";
+import { useUserStore } from "@features/account";
+import { openSettings } from "@features/settings";
+import type { Space } from "@features/spaces/api/dto/entities";
+import { useSettingsDraftEntry } from "@features/spaces/components/SettingsDrafts";
+import { errorText } from "@shared/lib/format";
+import { canManageSecurity } from "@misty/live/spaces/spaceSettingsPages";
 import {
   isSecondFactorNeeded,
   spaceSecurityAPI,

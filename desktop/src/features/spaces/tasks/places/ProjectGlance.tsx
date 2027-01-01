@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Button, FramedBar, FramedPage, Text } from "@misty-ui/desktop";
-import type { SpaceProject } from "@misty/work/tasks/projectTypes";
-import { ProjectMark } from "@/features/spaces/tasks/ToneIcon";
-import type { TaskPageActions } from "@/features/spaces/tasks/useTaskPageActions";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
+import type { SpaceProject } from "@misty/core/tasks/projectTypes";
+import { ProjectMark } from "@features/spaces/tasks/ToneIcon";
+import type { TaskPageActions } from "@features/spaces/tasks/useTaskPageActions";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
 import { PlaceColumn } from "./PlaceFrame";
 import { ProjectDetails } from "./ProjectPage";
 import { UpdateMessage } from "./ProjectUpdates";

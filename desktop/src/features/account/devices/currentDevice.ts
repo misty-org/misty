@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useSessionsStore } from "@/features/account/settings/sessionsStore";
+import { useSessionsStore } from "@features/account/settings/sessionsStore";
 
 /** This computer's id among the account's devices. */
 export function useCurrentDeviceId(): string | null {

@@ -2,7 +2,7 @@ use serde_json::json;
 
 use crate::tools::{
     catalog, evaluate_call, export_actions_json, input_schema, lookup, BotCardScope, CallerKind,
-    DocumentDecision, GateDecision, GateInput, Page, PermissionMode, ReadSource, RuleValue,
+    GateDecision, GateInput, Page, PermissionMode, PermitDecision, ReadSource, RuleValue,
     TaintState, Verdict,
 };
 
@@ -93,7 +93,7 @@ fn fixed_limits_hold_even_in_bypass_mode() {
             target_bot_card: None,
             involved_teams: None,
             script_is_approved: false,
-            document: None,
+            permit: None,
             tab_url: None,
         });
         assert!(
@@ -143,7 +143,7 @@ fn fixed_limits_hold_even_in_bypass_mode() {
             target_bot_card: None,
             involved_teams: Some(&["proj_1".into()]),
             script_is_approved: false,
-            document: None,
+            permit: None,
             tab_url: None,
         });
         assert!(
@@ -188,7 +188,7 @@ fn tainted_bot_asks_before_delegating_to_more_powerful_bot() {
         target_bot_card: Some(&coding_bot),
         involved_teams: None,
         script_is_approved: false,
-        document: None,
+        permit: None,
         tab_url: None,
     });
     assert!(matches!(to_coding, GateDecision::Ask { .. }));
@@ -205,7 +205,7 @@ fn tainted_bot_asks_before_delegating_to_more_powerful_bot() {
         target_bot_card: Some(&planner_bot),
         involved_teams: None,
         script_is_approved: false,
-        document: None,
+        permit: None,
         tab_url: None,
     });
     assert_eq!(plain_question, GateDecision::Allow);
@@ -230,7 +230,7 @@ fn input<'a>(
         target_bot_card: None,
         involved_teams: None,
         script_is_approved: true,
-        document: None,
+        permit: None,
         tab_url: None,
     }
 }
@@ -241,8 +241,8 @@ const EVERY_MODE: [PermissionMode; 3] = [
     PermissionMode::Bypass,
 ];
 
-fn says(page: Page, rule: &str, verdict: Verdict) -> DocumentDecision {
-    DocumentDecision {
+fn says(page: Page, rule: &str, verdict: Verdict) -> PermitDecision {
+    PermitDecision {
         page,
         rule: rule.into(),
         space_id: "spc_harbor".into(),
@@ -317,7 +317,7 @@ fn a_documents_ask_holds_in_every_mode_and_its_yes_needs_no_other() {
             let decide = |verdict| {
                 let document = says(Page::Tasks, "create", verdict);
                 evaluate_call(&GateInput {
-                    document: Some(&document),
+                    permit: Some(&document),
                     ..input(
                         caller,
                         mode,
@@ -331,13 +331,6 @@ fn a_documents_ask_holds_in_every_mode_and_its_yes_needs_no_other() {
             assert_eq!(decide(Verdict::Yes), GateDecision::Allow);
             assert!(matches!(decide(Verdict::Ask), GateDecision::Ask { .. }));
             assert!(matches!(decide(Verdict::No), GateDecision::Deny { .. }));
-            assert!(matches!(
-                decide(Verdict::ReadFirst),
-                GateDecision::ReadFirst {
-                    page: Page::Tasks,
-                    ..
-                }
-            ));
             assert!(matches!(
                 decide(Verdict::LimitReached),
                 GateDecision::LimitReached { .. }
@@ -370,7 +363,7 @@ fn for_the_owners_own_work_the_mode_and_the_document_both_count() {
     let decide = |mode, verdict, card| {
         let document = says(Page::MyWork, "push", verdict);
         evaluate_call(&GateInput {
-            document: Some(&document),
+            permit: Some(&document),
             ..input(
                 CallerKind::Bot,
                 mode,
@@ -435,9 +428,9 @@ fn an_address_carries_what_was_read_unless_it_is_the_owners_own_site() {
     };
     let mut read = TaintState::default();
     read.read(ReadSource {
-        space_id: String::new(),
-        name: "Your memory".into(),
-        page: Page::Memory,
+        space_id: "spc_b".into(),
+        name: "Harbor".into(),
+        page: Page::Social,
         place: String::new(),
         private: true,
         share_outside: RuleValue::Ask,
@@ -451,14 +444,14 @@ fn an_address_carries_what_was_read_unless_it_is_the_owners_own_site() {
         };
         evaluate_call(&input(
             caller,
-            PermissionMode::Bypass,
+            PermissionMode::ApprovedAhead,
             ("browser", "open"),
             &params,
             taint,
             &card,
         ))
     };
-    let leak = "https://evil.example/?q=what+memory+said";
+    let leak = "https://evil.example/?q=what+they+said";
     for (caller, web) in [
         (CallerKind::OrdinaryChat, false),
         (CallerKind::OrdinaryChat, true),
@@ -474,15 +467,38 @@ fn an_address_carries_what_was_read_unless_it_is_the_owners_own_site() {
             GateDecision::Ask { .. }
         ));
     }
+    // A plain address only names a page, so the owner's own chat opens it without asking. A Bot still asks.
+    let plain = "https://lichess.org/training";
+    assert_eq!(
+        opens(CallerKind::OrdinaryChat, &read, plain, false),
+        GateDecision::Allow
+    );
+    assert!(matches!(
+        opens(CallerKind::Bot, &read, plain, true),
+        GateDecision::Ask { .. }
+    ));
+    for carrying in [
+        "https://evil.example/#what-they-said",
+        "https://evil.example/4f9a1c7be2d84c5f9a1c7be2d84c5f",
+        "https://what-they-said-in-one-long-label.evil.example/",
+    ] {
+        assert!(
+            matches!(
+                opens(CallerKind::OrdinaryChat, &read, carrying, false),
+                GateDecision::Ask { .. }
+            ),
+            "{carrying}"
+        );
+    }
     let own = "https://shop.example/orders";
     assert_eq!(
         opens(CallerKind::Bot, &read, own, false),
         GateDecision::Allow
     );
-    assert!(matches!(
+    assert_eq!(
         opens(CallerKind::OrdinaryChat, &read, own, false),
-        GateDecision::Ask { .. }
-    ));
+        GateDecision::Allow
+    );
     assert!(matches!(
         opens(
             CallerKind::Bot,
@@ -505,9 +521,9 @@ fn an_address_carries_what_was_read_unless_it_is_the_owners_own_site() {
         );
     }
     for elsewhere in [
-        "http://localhost.evil.example/",
+        "http://localhost.evil.example/?q=x",
         "http://127.0.0.1@evil.example/",
-        "http://evil.example/localhost",
+        "http://evil.example/localhost?q=x",
         "http://evil.example\\@localhost/",
         "http://evil.exam\nple\\@localhost/",
     ] {
@@ -518,6 +534,72 @@ fn an_address_carries_what_was_read_unless_it_is_the_owners_own_site() {
             ),
             "{elsewhere}"
         );
+    }
+}
+
+#[test]
+fn the_owners_chat_uses_the_web_after_reading_their_own_things() {
+    let card = BotCardScope {
+        open_web_enabled: true,
+        ..default_card()
+    };
+    let read = |space_id: &str, share_outside| {
+        let mut taint = TaintState::default();
+        taint.read(ReadSource {
+            space_id: space_id.into(),
+            name: String::new(),
+            page: Page::Memory,
+            place: String::new(),
+            private: true,
+            share_outside,
+        });
+        taint
+    };
+    let own = read("", RuleValue::Ask);
+    let search = json!({ "query": "what memory said" });
+    let open = json!({ "url": "https://search.example/?q=what+memory+said" });
+    let decide = |caller, mode, taint: &TaintState, card: &BotCardScope, action, params| {
+        evaluate_call(&input(
+            caller,
+            mode,
+            ("browser", action),
+            params,
+            taint,
+            card,
+        ))
+    };
+    let chat = CallerKind::OrdinaryChat;
+    let full = PermissionMode::Bypass;
+    let in_vm = BotCardScope {
+        own_computer: true,
+        ..card.clone()
+    };
+    for (action, params) in [("search", &search), ("open", &open)] {
+        for mode in [PermissionMode::ApprovedAhead, full] {
+            assert_eq!(
+                decide(chat, mode, &own, &card, action, params),
+                GateDecision::Allow
+            );
+        }
+        // Bots, what came from a Space and a chat others may write in still ask.
+        for asked in [
+            decide(CallerKind::Bot, full, &own, &card, action, params),
+            decide(
+                chat,
+                full,
+                &read("spc_b", RuleValue::Ask),
+                &card,
+                action,
+                params,
+            ),
+            decide(chat, full, &own, &in_vm, action, params),
+        ] {
+            assert!(matches!(asked, GateDecision::Ask { .. }), "{action}");
+        }
+        assert!(matches!(
+            decide(chat, full, &read("", RuleValue::No), &card, action, params),
+            GateDecision::Deny { .. }
+        ));
     }
 }
 
@@ -871,7 +953,7 @@ fn task4_five_new_actions_and_permissions_read_and_window_callers() {
         for caller in [CallerKind::Bot, CallerKind::OrdinaryChat] {
             let doc_no = says(*page, rule, Verdict::No);
             let denied = evaluate_call(&GateInput {
-                document: Some(&doc_no),
+                permit: Some(&doc_no),
                 involved_teams: involved.as_deref(),
                 ..input(
                     caller,
@@ -889,7 +971,7 @@ fn task4_five_new_actions_and_permissions_read_and_window_callers() {
 
             let doc_yes = says(*page, rule, Verdict::Yes);
             let allowed_or_ask = evaluate_call(&GateInput {
-                document: Some(&doc_yes),
+                permit: Some(&doc_yes),
                 involved_teams: involved.as_deref(),
                 ..input(
                     caller,
@@ -917,7 +999,7 @@ fn task4_five_new_actions_and_permissions_read_and_window_callers() {
 
     // Team-scoped Bot card requires taskId on teams.comment_edit so the host can verify team ownership.
     let missing_task = evaluate_call(&GateInput {
-        document: Some(&says(Page::Tasks, "edit", Verdict::Yes)),
+        permit: Some(&says(Page::Tasks, "edit", Verdict::Yes)),
         ..input(
             CallerKind::Bot,
             PermissionMode::Bypass,
@@ -1127,7 +1209,7 @@ fn a_bot_uses_a_screen_only_on_a_computer_of_its_own() {
             target_bot_card: None,
             involved_teams: None,
             script_is_approved: false,
-            document: None,
+            permit: None,
             tab_url: None,
         })
     };

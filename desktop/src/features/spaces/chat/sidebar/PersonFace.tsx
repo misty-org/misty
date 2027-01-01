@@ -1,6 +1,6 @@
-import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
-import { useMemberPicture } from "@/features/spaces/members/memberPictures";
-import { useAccountPresence } from "@/shared/lib/accountPresence";
+import { ChatAvatar } from "@features/spaces/chat/components/ChatAvatar";
+import { useMemberPicture } from "@features/spaces/members/memberPictures";
+import { useAccountPresence } from "@shared/lib/accountPresence";
 import { PresenceFace } from "@misty-ui/desktop";
 
 export interface ChatPerson {

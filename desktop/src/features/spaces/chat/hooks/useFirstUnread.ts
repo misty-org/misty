@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { SpaceConversation, SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { SpaceConversation, SpaceMessage } from "@features/spaces/api/dto/entities";
 
 export function useFirstUnreadId({
   spaceId,

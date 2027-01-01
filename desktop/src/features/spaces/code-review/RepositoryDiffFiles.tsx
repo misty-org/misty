@@ -10,13 +10,13 @@ import {
   type DiffDisplay,
   type PRLineDraft,
 } from "@misty-ui/desktop";
-import { formatForgeError } from "@misty/work/git/forgeWords";
-import { FileNameIcon } from "@/features/file-access";
+import { formatForgeError } from "@misty/core/git/forgeWords";
+import { FileNameIcon } from "@features/files/access";
 import {
   repositoryForgeAPI,
   type ForgePullRequest,
   type GitPatchDiff,
-} from "@/features/agents/projectRepository";
+} from "@features/agents/projectRepository";
 import type { createCommitCompareReads } from "./gitHistoryCommitCompare";
 import { usePrivateNotes, type useReviewNotebook } from "./useReviewNotebook";
 import { PrivateDiffNotes } from "./PrivateDiffNotes";
@@ -25,7 +25,7 @@ import type { ThreadDrafts } from "./inlineReviewThreads";
 import { PullRequestDiscussions } from "./PullRequestDiscussions";
 import { pullRequestScope } from "./pullRequestScope";
 import { useDiffTour } from "./useDiffTour";
-import { WorkDraftDialog } from "@/features/spaces/tasks/WorkDraftDialog";
+import { WorkDraftDialog } from "@features/spaces/tasks/WorkDraftDialog";
 import { useFileReview } from "./useFileReview";
 import { useFileSteps } from "./useFileSteps";
 import { formatMultilineCommentBody } from "./gitlabInlineReview";

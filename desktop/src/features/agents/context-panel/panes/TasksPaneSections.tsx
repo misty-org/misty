@@ -15,17 +15,17 @@ import {
   ToolList,
   ToolRow,
 } from "@misty-ui/desktop";
-import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import { helperEnded, stepCount, type TurnHelper } from "@misty/work/turns/turnItems";
-import { helperName } from "@misty/work/turns/turnBody";
-import { useOpenHelper } from "@/features/agents/conversations/view/openHelper";
+import { MistyMarkdown } from "@features/agents/runs/markdown/MistyMarkdown";
+import { helperEnded, stepCount, type TurnHelper } from "@misty/agent-kit/turns/turnItems";
+import { helperName } from "@misty/agent-kit/turns/turnBody";
+import { useOpenHelper } from "@features/agents/conversations/view/openHelper";
 import type {
   BackgroundCommandItem,
   BackgroundScheduledJobItem,
   BackgroundStopKind,
   BackgroundWakeItem,
   BackgroundWorkflowItem,
-} from "@/native/backgroundWork";
+} from "@api/native/backgroundWork";
 import {
   commandStatusBadge,
   formatScheduledTime,

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { pageFromState, pageJSON } from "@misty-ui/desktop/page/engine";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { roomOf } from "@/features/spaces/rooms/roomKinds";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { roomOf } from "@features/spaces/rooms/roomKinds";
 import { readPageFile } from "./pageCodec";
 
 /** What a page says around each of its links, by the page the link goes to. */

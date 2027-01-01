@@ -1,4 +1,4 @@
-import "@/setup/settingsSections";
+import "@app/setup/settingsSections";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readSideThreadOpenTarget, sideThreadOpenTarget } from "./chatOptions";

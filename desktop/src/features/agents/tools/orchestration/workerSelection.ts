@@ -2,7 +2,7 @@ import {
   getCachedTeamModelGuide,
   resolveActiveTeamEnvSpaceId,
   useTeamEnvStore,
-} from "@/features/team-environment";
+} from "@features/spaces/team-environment";
 import {
   appendModelSelectionGuideToContext,
   DEFAULT_MODEL_SELECTION_GUIDE,

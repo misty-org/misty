@@ -1,8 +1,8 @@
-import type { repositoryForgeAPI, skillsAndProjectAPI } from "@/features/agents/projectRepository";
+import type { repositoryForgeAPI, skillsAndProjectAPI } from "@features/agents/projectRepository";
 import type { ProjectRepositoryViews } from "./ProjectRepositoryViews";
-import type { WorkbenchTrackerInbox } from "@/features/spaces/tasks/trackers/TrackerInbox";
+import type { WorkbenchTrackerInbox } from "@features/spaces/tasks/trackers/TrackerInbox";
 import type { ComponentType, ComponentProps } from "react";
-import { createPort } from "@/shared/lib/seams";
+import { createPort } from "@shared/lib/seams";
 
 // The phone can manage the Space's repository URL. Local Git, scripts and
 // reviewing a checkout require the desktop provider.

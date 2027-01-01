@@ -1,14 +1,14 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import type { BrowserBounds } from "@/features/app-windows";
-import { visibleBrowserBounds } from "@/features/browser";
-import { browserRuntimeResumeEvent, isBrowserLayoutMoving } from "@/features/app-windows";
+import type { BrowserBounds } from "@app/windows";
+import { visibleBrowserBounds } from "@features/browser";
+import { browserRuntimeResumeEvent, isBrowserLayoutMoving } from "@app/windows";
 import {
   hideAdoptedBrowserPage,
   requestBrowserWebviewLayoutByRuntimeId,
   showAdoptedBrowserPage,
-} from "@/features/browser";
-import { onBrowserSettled } from "@/features/app-windows";
-import { appZoomChangedEvent } from "@/shared/hooks/useAppZoom";
+} from "@features/browser";
+import { onBrowserSettled } from "@app/windows";
+import { appZoomChangedEvent } from "@shared/hooks/useAppZoom";
 
 export const agentPageKey = (viewId: string) =>
   viewId.startsWith("preview-") ? `preview-page:${viewId}` : `agent-page:${viewId}`;

@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { notify } from "@misty-ui/desktop";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { addTab, browserStore, useBrowserTabs } from "./browserTabs";
 
 export interface Extension {

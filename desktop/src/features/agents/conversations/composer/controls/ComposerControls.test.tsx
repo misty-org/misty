@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as EnginesApiModule from "@/features/agents/engines/enginesApi";
+import type * as EnginesApiModule from "@features/agents/engines/enginesApi";
 
 const m = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -10,22 +10,22 @@ const m = vi.hoisted(() => ({
   engineModels: vi.fn(),
 }));
 
-vi.mock("@/native/invoke", () => ({ invoke: m.invoke }));
-vi.mock("@/features/agents/plans/permissionMode", () => ({ chooseMode: m.chooseMode }));
+vi.mock("@api/native/invoke", () => ({ invoke: m.invoke }));
+vi.mock("@features/agents/plans/permissionMode", () => ({ chooseMode: m.chooseMode }));
 vi.mock("./composerChoices", () => ({
   useComposerChoices: { getState: () => ({ choose: m.choose }) },
   useEngineLastModels: { getState: () => ({ remember: vi.fn() }) },
   useModelEfforts: { getState: () => ({ remember: m.remember }) },
   rememberedEffort: () => undefined,
 }));
-vi.mock("@/features/agents/engines/enginesApi", async (actual) => ({
+vi.mock("@features/agents/engines/enginesApi", async (actual) => ({
   ...(await actual<typeof EnginesApiModule>()),
   engineModels: m.engineModels,
 }));
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@misty-ui/desktop";
 import type { ReactNode } from "react";
-import type { EngineModel } from "@misty/work/engines/engineModels";
+import type { EngineModel } from "@misty/agent-kit/engines/engineModels";
 import { engineModeItem, modelEffortItem, useEngineModels } from "./ComposerControls";
 
 const Menu = (props: { children: ReactNode }) => (
@@ -158,12 +158,12 @@ describe("modelEffortItem", () => {
 });
 
 const owner = vi.hoisted(() => ({ account: "acct", generation: 1, platform: "macos" }));
-vi.mock("@/api/client/session", async (original) => ({
+vi.mock("@api/client/session", async (original) => ({
   ...(await original<object>()),
   readAPIAccountId: () => owner.account,
   readAPISessionGeneration: () => owner.generation,
 }));
-vi.mock("@/shared/shortcuts/bindings", async (original) => ({
+vi.mock("@shared/shortcuts/bindings", async (original) => ({
   ...(await original<object>()),
   detectShortcutPlatform: () => owner.platform,
 }));

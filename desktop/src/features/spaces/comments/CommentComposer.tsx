@@ -10,7 +10,7 @@ import {
   Text,
   Textarea,
 } from "@misty-ui/desktop";
-import { TaskPersonFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
+import { TaskPersonFace, useTaskPeople } from "@features/spaces/tasks/TaskFace";
 import {
   describeAnchor,
   extractMentionQuery,

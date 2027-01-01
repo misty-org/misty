@@ -7,12 +7,12 @@ const host = vi.hoisted(() => ({
   writeFile: vi.fn(),
   space: "one",
 }));
-vi.mock("@/features/agents/context-panel/files/filesApi", () => ({ filesAPI: host }));
-vi.mock("@/features/agents/shared-folders/chatFolder", () => ({
+vi.mock("@features/agents/context-panel/files/filesApi", () => ({ filesAPI: host }));
+vi.mock("@features/agents/shared-folders/chatFolder", () => ({
   useChatFolders: { getState: () => host },
 }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({ agentAccountId: () => "me" }));
-vi.mock("@/features/agents/engines/enginesApi", () => ({ currentSpaceKey: () => host.space }));
+vi.mock("@features/agents/personal/agentAccount", () => ({ agentAccountId: () => "me" }));
+vi.mock("@features/agents/engines/enginesApi", () => ({ currentSpaceKey: () => host.space }));
 beforeEach(() => {
   vi.clearAllMocks();
   host.space = "one";

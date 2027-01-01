@@ -22,7 +22,7 @@ import {
   TerminalPaneBar,
   type SplitPanesHandle,
 } from "@misty-ui/desktop";
-import { claimShortcuts } from "@/features/shortcuts";
+import { claimShortcuts } from "@features/settings/shortcuts";
 import {
   terminalPanes,
   terminalsInTabs,

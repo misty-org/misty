@@ -17,16 +17,16 @@ import {
   SettingsRow,
   Tooltip,
 } from "@misty-ui/desktop";
-import { defaultProjectLook } from "@misty/work/tasks/projectLists";
-import type { SavedView } from "@misty/work/tasks/projectTypes";
-import { defaultDisplay } from "@misty/work/tasks/taskDisplay";
-import { noFilter } from "@misty/work/tasks/taskView";
-import { TaskPersonFace } from "@/features/spaces/tasks/TaskFace";
-import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
-import { ViewMark } from "@/features/spaces/tasks/ToneIcon";
-import { ViewMenuItems } from "@/features/spaces/tasks/ViewMenu";
-import { lookConfig } from "@/features/spaces/tasks/taskDisplay";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
+import { defaultProjectLook } from "@misty/core/tasks/projectLists";
+import type { SavedView } from "@misty/core/tasks/projectTypes";
+import { defaultDisplay } from "@misty/core/tasks/taskDisplay";
+import { noFilter } from "@misty/core/tasks/taskView";
+import { TaskPersonFace } from "@features/spaces/tasks/TaskFace";
+import { TasksHeader } from "@features/spaces/tasks/TasksHeader";
+import { ViewMark } from "@features/spaces/tasks/ToneIcon";
+import { ViewMenuItems } from "@features/spaces/tasks/ViewMenu";
+import { lookConfig } from "@features/spaces/tasks/taskDisplay";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
 import { PlaceBar, PlaceColumn, PlaceFrame } from "./PlaceFrame";
 
 type ViewKind = SavedView["kind"];

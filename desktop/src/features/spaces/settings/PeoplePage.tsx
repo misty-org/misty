@@ -22,27 +22,27 @@ import {
   notify,
   useConfirmDelete,
 } from "@misty-ui/desktop";
-import { memberLine, roleRights, withRole } from "@misty/work/spaces/spaceRights";
-import { useAuth } from "@/features/account";
-import { useNow } from "@/shared/hooks/useNow";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { memberLine, roleRights, withRole } from "@misty/live/spaces/spaceRights";
+import { useAuth } from "@features/account";
+import { useNow } from "@shared/hooks/useNow";
+import { spacesAPI } from "@features/spaces/api/api";
 import type {
   Space,
   SpaceInvitation,
   SpaceMember,
   SpaceRoleDef,
-} from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { canManageSpaceLifecycle } from "@misty/work/spaces/spaceLifecycle";
-import { spaceCan, useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
+} from "@features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { canManageSpaceLifecycle } from "@misty/live/spaces/spaceLifecycle";
+import { spaceCan, useSpaceRoles } from "@features/spaces/roles/useSpaceRoles";
 import { InviteDialog } from "./InviteDialog";
 import { JoinRequestsSection, useJoinRequests } from "./JoinRequestsSection";
 import { SpaceInviteLinksSection } from "./SpaceOnboardingPages";
 import {
   BanMemberDialog,
   TimeoutMemberDialog,
-} from "@/features/spaces/moderation/ModerationDialogs";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
+} from "@features/spaces/moderation/ModerationDialogs";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
 import { PersonFace } from "./PersonFace";
 import {
   expiresLine,

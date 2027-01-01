@@ -1,15 +1,15 @@
 import { useEffect, useMemo } from "react";
 import { createUiMemory } from "@misty-ui/desktop";
-import type { SavedView, SpaceProject, TeamCycle } from "@misty/work/tasks/projectTypes";
+import type { SavedView, SpaceProject, TeamCycle } from "@misty/core/tasks/projectTypes";
 import {
   defaultDisplay,
   viewFilter,
   viewHolds,
   viewSeed,
   type TaskLayout,
-} from "@misty/work/tasks/taskDisplay";
-import type { SpaceTask, SpaceTeam, TaskChange, TaskWithin } from "@misty/work/tasks/taskTypes";
-import { noFilter } from "@misty/work/tasks/taskView";
+} from "@misty/core/tasks/taskDisplay";
+import type { SpaceTask, SpaceTeam, TaskChange, TaskWithin } from "@misty/core/tasks/taskTypes";
+import { noFilter } from "@misty/core/tasks/taskView";
 import { lookConfig, looks, openTabs, readLook, useTaskLook, type TaskLook } from "./taskDisplay";
 import { inTeam, type TaskScope } from "./taskScope";
 import type { SpaceWork } from "./useSpaceWork";

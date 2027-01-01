@@ -1,4 +1,4 @@
-import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
+import type { SpaceChannelCategory, SpaceConversation } from "@features/spaces/api/dto/entities";
 import { useEffect } from "react";
 import {
   reloadSpaceConversations,
@@ -6,7 +6,7 @@ import {
   updateSpaceConversations,
   useSpaceChannelCategoryList,
   useSpaceConversationList,
-} from "@/features/spaces/chat/spaceConversationsResource";
+} from "@features/spaces/chat/spaceConversationsResource";
 
 const noConversations: SpaceConversation[] = [];
 const noCategories: SpaceChannelCategory[] = [];

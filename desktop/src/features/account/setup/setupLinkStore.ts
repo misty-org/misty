@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { openSignInSheet } from "@/features/account/sign-in-sheet/signInSheetStore";
+import { openSignInSheet } from "@features/account/sign-in-sheet/signInSheetStore";
 import type { SetupLink } from "./serverAddress";
 
 interface SetupLinkState {

@@ -1,0 +1,24 @@
+{
+  "name": "@misty/live",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/room/index.ts",
+      "default": "./src/room/index.ts"
+    },
+    "./*": {
+      "types": "./src/*.ts",
+      "default": "./src/*.ts"
+    }
+  },
+  "peerDependencies": {
+    "lib0": "^0.2.99",
+    "livekit-client": "^2.15.7",
+    "y-protocols": "^1.0.6",
+    "yjs": "^13.6.20"
+  }
+}

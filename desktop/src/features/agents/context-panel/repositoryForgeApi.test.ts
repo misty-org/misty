@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { repositoryForgeAPI } from "./repositoryForgeApi";
 
 const invoke = vi.hoisted(() => vi.fn());
-vi.mock("@/native/invoke", () => ({ invoke }));
+vi.mock("@api/native/invoke", () => ({ invoke }));
 
 it("uses the same pinned list command and carries only the selected continuation", async () => {
   const remote = "https://gitlab.com/org/group/repo";

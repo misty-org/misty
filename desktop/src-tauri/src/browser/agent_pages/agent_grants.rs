@@ -29,7 +29,7 @@ pub(in crate::browser) fn sync_agent_ring(app: &AppHandle, id: &str, active: boo
     };
     page.run(format!(
         "({})({active}, \"{}\")",
-        misty_page_runtime::browser::AGENT_RING,
+        "",
         super::agent_tone::agent_css(ring_agent(app, id).as_deref())
     ));
 }

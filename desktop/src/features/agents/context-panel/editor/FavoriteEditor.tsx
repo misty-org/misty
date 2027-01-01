@@ -7,12 +7,12 @@ import {
   isAPISignedOut,
   readAPIAccountId,
   readAPISessionGeneration,
-} from "@/api/client/session";
-import { currentProfile, currentWindowId, spaceWindow } from "@/features/app-windows";
-import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { invoke } from "@/native/invoke";
+} from "@api/client/session";
+import { currentProfile, currentWindowId, spaceWindow } from "@app/windows";
+import { useShortcutHandler, useShortcutLabel } from "@features/settings/shortcuts";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { invoke } from "@api/native/invoke";
 
 // Keep the fixed host preset identifiers. No custom programs, user paths,
 // terminal commands, URL launchers or remote editor connections.

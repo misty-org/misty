@@ -174,8 +174,14 @@ pub(in crate::browser) async fn found_on(
 ) -> Result<Value, String> {
     let mut more = json!({ "query": query });
     if results.is_empty() {
-        let text = call(view, "markdown", json!({ "maxChars": 4_000 })).await?;
-        more["text"] = text["markdown"].clone();
+        let text = super::read::text_of(view, "").await.unwrap_or_default();
+        let trimmed: String = text["text"]
+            .as_str()
+            .unwrap_or("")
+            .chars()
+            .take(4_000)
+            .collect();
+        more["text"] = json!(trimmed);
         more["message"] = json!("No results were found on the page. Its text is given instead.");
     }
     more["results"] = json!(results);
@@ -497,7 +503,13 @@ async fn go(step: &Step, view: &AgentPage, url: &Url) -> Result<Landed, String> 
 pub(in crate::browser) async fn sent_to(view: &AgentPage, url: &Url) -> Result<Landed, String> {
     let before = view.url().map_err(|_| CLOSED.to_owned())?;
     let mark = uuid::Uuid::new_v4().to_string();
-    let marked = call(view, "mark", json!({ "token": mark })).await.is_ok();
+    let marked = view
+        .evaluate(format!(
+            "globalThis.__mistyNavMark = {}; true",
+            serde_json::to_string(&mark).unwrap_or_else(|_| "\"\"".to_owned())
+        ))
+        .await
+        .is_ok();
     view.navigate(url);
     let within_page = url.fragment().is_some()
         && links::without_fragment(url) == links::without_fragment(&before);
@@ -523,7 +535,13 @@ pub(in crate::browser) async fn landed(
         let tab = CefBrowserManager::global()
             .and_then(|chromium| chromium.tabs.get(view.id()))
             .ok_or(CLOSED)?;
-        let found = call(view, "waitCheck", json!({})).await.unwrap_or_default();
+        let found = view
+            .evaluate(
+                "({ url: location.href || '', ready: document.readyState === 'interactive' || document.readyState === 'complete', mark: globalThis.__mistyNavMark || null, challenge: Boolean(document.querySelector('#challenge-running, #cf-challenge-running')) })"
+                    .to_owned(),
+            )
+            .await
+            .unwrap_or_default();
         let at = found["url"].as_str().unwrap_or("");
         if at.starts_with("chrome-error:") {
             return Err(NOT_OPENED.to_owned());

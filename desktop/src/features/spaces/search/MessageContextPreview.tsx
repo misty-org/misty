@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChannelMessage, ChannelMessageText, ErrorState, PaneLoading } from "@misty-ui/desktop";
-import { spaceRequest } from "@/features/spaces/api/api";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
-import { Span } from "@/features/spaces/chat/components/ChatMessageParts";
-import { useMemberAvatarUrls } from "@/features/spaces/chat/components/ChatDisplay";
+import { spaceRequest } from "@features/spaces/api/api";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import { ChatAvatar } from "@features/spaces/chat/components/ChatAvatar";
+import { Span } from "@features/spaces/chat/components/ChatMessageParts";
+import { useMemberAvatarUrls } from "@features/spaces/chat/components/ChatDisplay";
 
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const fullDateTime = new Intl.DateTimeFormat(undefined, {

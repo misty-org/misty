@@ -1,7 +1,7 @@
 import {
   buildProposedPlanMarkdownFilename,
   normalizePlanMarkdownForExport,
-} from "@misty/work/plans/proposedPlan";
+} from "@misty/agent-kit/plans/proposedPlan";
 
 function downloadPlanAsTextFile(filename: string, contents: string): void {
   const blob = new Blob([contents], { type: "text/markdown;charset=utf-8" });

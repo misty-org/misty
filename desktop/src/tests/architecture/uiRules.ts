@@ -34,7 +34,7 @@ function uiRuleScope(path: string): UiRuleScope | null {
     return null;
   }
   if (path.endsWith(".css")) {
-    if (!path.startsWith("src/") || path.startsWith("src/styles/")) return null;
+    if (!path.startsWith("src/") || path.startsWith("src/app/styles/")) return null;
     return "css";
   }
   if (!/^src\/.*\.tsx?$/.test(path)) return null;

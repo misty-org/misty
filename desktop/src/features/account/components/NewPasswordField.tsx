@@ -1,5 +1,5 @@
 import { RuleChecklist } from "@misty-ui/desktop";
-import { passwordRules, passwordTooLong } from "@/features/account/sessions/passwordRules";
+import { passwordRules, passwordTooLong } from "@features/account/sessions/passwordRules";
 import AuthField from "./AuthField";
 
 export default function NewPasswordField(props: {

@@ -6,8 +6,8 @@ import {
   SettingsSection,
   Switch,
 } from "@misty-ui/desktop";
-import { estimateScales } from "@misty/work/tasks/estimates";
-import type { EstimateScale, TeamSetup } from "@misty/work/tasks/taskTypes";
+import { estimateScales } from "@misty/core/tasks/estimates";
+import type { EstimateScale, TeamSetup } from "@misty/core/tasks/taskTypes";
 import type { tasksAPI } from "./tasksApi";
 
 const off = "off";

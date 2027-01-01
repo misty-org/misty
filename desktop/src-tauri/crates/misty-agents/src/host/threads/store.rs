@@ -511,17 +511,6 @@ impl TicketStore {
         })
     }
 
-    /// Lets go of what waited for an open app.
-    pub(crate) fn setups_can_be_made(&self) -> Result<(), String> {
-        self.write(|db| {
-            db.execute(
-                "UPDATE tickets SET held = '', why = '' WHERE state = 'waiting' AND held = 'setup'",
-                [],
-            )
-            .map(|_| ())
-        })
-    }
-
     pub(crate) fn document(&self, ticket: &Ticket) -> Result<Option<String>, String> {
         self.connect()?
             .query_row(
@@ -717,6 +706,11 @@ impl TicketStore {
                 "DELETE FROM tickets WHERE ended_at < ?1
                    AND state IN ('done', 'failed', 'stopped', 'unknown')",
                 [now_ms() - KEEP_OVER_MS],
+            )?;
+            // An earlier Misty let these wait for an open window.
+            db.execute(
+                "UPDATE tickets SET held = '', why = '' WHERE state = 'waiting' AND held = 'setup'",
+                [],
             )
             .map(|_| ())
         })

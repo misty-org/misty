@@ -1,8 +1,8 @@
-import { personPortraits } from "@/shared/lib/personPortrait";
-import { usePictureEditor } from "@/shared/hooks/UsePictureEditor";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
-import { accountAPI } from "@/features/account/api/api";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
+import { personPortraits } from "@shared/lib/personPortrait";
+import { usePictureEditor } from "@shared/hooks/UsePictureEditor";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
+import { accountAPI } from "@features/account/api/api";
+import { useUserStore } from "@features/account/sessions/useUserStore";
 import { seedAccountAvatar, useAccountAvatarUrl } from "./useAccountAvatarUrl";
 
 const portraits = personPortraits.map((src, index) => ({ src, label: "Portrait " + (index + 1) }));

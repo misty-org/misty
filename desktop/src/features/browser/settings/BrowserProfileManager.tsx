@@ -11,9 +11,9 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { readAPIAccountId } from "@/api/client/session";
-import { accountScopeFor, currentProfile } from "@/features/app-windows";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { readAPIAccountId } from "@api/client/session";
+import { accountScopeFor, currentProfile } from "@app/windows";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import {
   browserProfileScope,
   cloneBrowserProfile,

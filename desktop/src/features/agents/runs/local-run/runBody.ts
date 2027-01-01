@@ -1,37 +1,37 @@
-import { browserAvailable } from "@/shared/platform/os";
+import { browserAvailable } from "@shared/platform/os";
 import {
   selectedWorkerRef,
   validWorkerSelection,
-} from "@/features/agents/tools/orchestration/workerSelection";
-import { mistyEngine, modelNamed, usablePick } from "@misty/work/engines/engineModels";
-import { engineModels } from "@/features/agents/engines/enginesApi";
-import { chatEffort } from "@/features/agents/conversations/composer/controls/engineOptions";
-import { defaultEngineId } from "@/features/agents/engines/engineRun";
-import { resolveEngineMode } from "@misty/work/engines/engineModes";
-import { engineModesFor } from "@/features/agents/engines/engineModes";
-import { DEFAULT_PERMISSION_MODE } from "@/features/agents/plans/permissionMode";
-import { agentAccountId, isSignedIn } from "@/features/agents/personal/agentAccount";
+} from "@features/agents/tools/orchestration/workerSelection";
+import { mistyEngine, modelNamed, usablePick } from "@misty/agent-kit/engines/engineModels";
+import { engineModels } from "@features/agents/engines/enginesApi";
+import { chatEffort } from "@features/agents/conversations/composer/controls/engineOptions";
+import { defaultEngineId } from "@features/agents/engines/engineRun";
+import { resolveEngineMode } from "@misty/agent-kit/engines/engineModes";
+import { engineModesFor } from "@features/agents/engines/engineModes";
+import { DEFAULT_PERMISSION_MODE } from "@features/agents/plans/permissionMode";
+import { agentAccountId, isSignedIn } from "@features/agents/personal/agentAccount";
 import {
   blankConversationState,
   collaborationOf,
   readConversationState,
-} from "@/features/agents/localRun";
-import { invoke } from "@/native/invoke";
-import { localAttachmentsForRun } from "@/features/agents/conversations/composer/localAttachments";
+} from "@features/agents/localRun";
+import { invoke } from "@api/native/invoke";
+import { localAttachmentsForRun } from "@features/agents/conversations/composer/localAttachments";
 import {
   choicesForTurn,
   profileIdForEngine,
-} from "@/features/agents/conversations/composer/controls/composerChoices";
-import { toServerInvocation } from "@/features/agents/runs/invocations/serverInvocation";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
+} from "@features/agents/conversations/composer/controls/composerChoices";
+import { toServerInvocation } from "@features/agents/runs/invocations/serverInvocation";
+import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
 import { goNow } from "./runIdentity";
 import { turnLimits, workerLimit } from "./turnLimits";
 import {
   resolveEnabledConnectionIds,
   resolveEnabledExtensionIds,
   type DirectConnectionRef,
-} from "@/features/extensions/resolve";
-import type { ExtensionHubState } from "@/features/extensions/githubRepos";
+} from "@features/settings/extensions/resolve";
+import type { ExtensionHubState } from "@features/settings/extensions/githubRepos";
 
 export async function buildRunBody(
   input: AiInvocationRequest,
@@ -88,13 +88,16 @@ export async function buildRunBody(
       : engineId
         ? usablePick(engineId, listedModels, choices.model || "")
         : "";
+  const offered = target ? [] : await engineModesFor(onEngine ? engineId : mistyEngine);
   const mode =
     target?.mode ??
-    resolveEngineMode(
-      await engineModesFor(onEngine ? engineId : mistyEngine),
-      saved,
-      chosenCollaboration === "plan",
-    );
+    // Buddy never asks about everything, so an agent without Full access gets the next freest mode.
+    ((input.buddyChat && offered.find(({ kind }) => kind === "no_asking")) ||
+      resolveEngineMode(
+        offered,
+        input.buddyChat ? "accept-edits" : saved,
+        !input.buddyChat && chosenCollaboration === "plan",
+      ));
   if (gemini) {
     if (
       chosenCollaboration === "plan" ||

@@ -1,10 +1,10 @@
-import { browserAvailable } from "@/shared/platform/os";
-import { clearAPICache } from "@/api/cache/apiCache";
-import { useAuth } from "@/features/account";
-import { DesktopSettingsRow as Row } from "@/features/settings";
-import { clearBrowsingData } from "@/features/browser/place/browsingData";
-import { confirmAction } from "@/shared/lib/confirmAction";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { browserAvailable } from "@shared/platform/os";
+import { clearAPICache } from "@api/cache/apiCache";
+import { useAuth } from "@features/account";
+import { DesktopSettingsRow as Row } from "@features/settings";
+import { clearBrowsingData } from "@features/browser/place/browsingData";
+import { confirmAction } from "@shared/lib/confirmAction";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { Button, notify } from "@misty-ui/desktop";
 import { useState } from "react";
 

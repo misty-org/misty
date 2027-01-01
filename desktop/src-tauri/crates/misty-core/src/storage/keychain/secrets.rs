@@ -113,6 +113,40 @@ pub fn load(service: &str, account: &str) -> io::Result<Option<String>> {
     )
 }
 
+/// Reads a secret that another Misty program on this computer keeps in `folder`, and changes nothing there. `misty-agents`
+/// has a store of its own, and gets what the person saved in the app for an agent this way.
+pub fn load_at(
+    folder: &std::path::Path,
+    service: &str,
+    account: &str,
+) -> io::Result<Option<String>> {
+    let connection = Connection::open_with_flags(
+        folder.join("misty.db"),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(other)?;
+    connection
+        .busy_timeout(std::time::Duration::from_secs(5))
+        .map_err(other)?;
+    let has_any: bool = connection
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'secrets')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(other)?;
+    if !has_any {
+        return Ok(None);
+    }
+    load_in(
+        &connection,
+        &*super::master_key::kept_in(folder)?,
+        &super::profile(),
+        service,
+        account,
+    )
+}
+
 pub fn store(service: &str, account: &str, value: &str) -> io::Result<()> {
     let connection = open_database()?;
     store_in(

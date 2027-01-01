@@ -2,8 +2,8 @@ import type { IDisposable, Terminal } from "@xterm/xterm";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn, EmptyState, PaneLoading } from "@misty-ui/desktop";
 import { SquareTerminal } from "lucide-react";
-import { errorText } from "@/features/agents/context-panel/projectApi";
-import { readTypographyPrefs, typographyChangedEvent } from "@/features/app-windows/core";
+import { errorText } from "@features/agents/context-panel/projectApi";
+import { readTypographyPrefs, typographyChangedEvent } from "@app/windows/core";
 import { useTerminalFind } from "./TerminalFind";
 import {
   shellWindowOptions,
@@ -15,11 +15,11 @@ import {
   terminalResizeReporter,
   terminalTypography,
 } from "./terminalRendering";
-import { terminalTheme } from "@/shared/lib/terminal/appearance";
+import { terminalTheme } from "@shared/lib/terminal/appearance";
 import { canFocusPane, hiddenPanel, waitForLayout } from "./terminalDom";
 import type { connectPairedShell } from "./pairedTerminal";
 import { attachInputBridge } from "./inputBridge";
-import { createInputQueue } from "@misty/work/terminal/inputQueue";
+import { createInputQueue } from "@misty/core/terminal/inputQueue";
 import { isMacPlatform } from "./links";
 import { localTerminalLinks } from "./localLinks";
 import { scanTerminalOutputForPorts } from "./terminalPorts";
@@ -40,7 +40,7 @@ import { useQuickPrompt } from "./QuickPrompt";
 import { useShellShortcuts } from "./shellShortcuts";
 import { TERMINAL_GONE, terminalAPI } from "./terminalApi";
 import "./terminal.css";
-import { loadXterm, type XtermModules } from "@/shared/lib/terminal/xtermLoader";
+import { loadXterm, type XtermModules } from "@shared/lib/terminal/xtermLoader";
 
 /** How long typing waits for a new shell's prompt. */
 const PROMPT_WAIT_MS = 2000;

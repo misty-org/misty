@@ -1,10 +1,10 @@
-import { engineName } from "@misty/work/engines/engineNames";
+import { engineName } from "@misty/agent-kit/engines/engineNames";
 import {
   joiningSteps,
   memberOf,
   writeStep,
   type SharedWorkspace,
-} from "@misty/work/spaces/sharedWorkspaces";
+} from "@misty/live/spaces/sharedWorkspaces";
 import {
   ActionSheet,
   GroupRow,
@@ -17,10 +17,10 @@ import {
 import { Check, Circle, Monitor } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
-import { useDoing } from "@/model/asked";
-import { me } from "@/model/chatStore";
-import { useShared } from "@/model/sharedStore";
-import { useStore } from "@/model/store";
+import { useDoing } from "@/state/asked";
+import { me } from "@/state/chatStore";
+import { useShared } from "@/state/sharedStore";
+import { useStore } from "@/state/store";
 
 /** What is left before this person can send a message here. A phone runs nothing, so past picking a computer it is done there. */
 export function Joining({ workspace }: { workspace: SharedWorkspace }) {

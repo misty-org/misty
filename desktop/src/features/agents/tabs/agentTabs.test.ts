@@ -19,7 +19,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 import {
   resetAgentBrowser,
   useAgentBrowser,
-} from "@/features/agents/agent-browser/agentBrowserStore";
+} from "@features/agents/agent-browser/agentBrowserStore";
 import {
   agentTab,
   noteAgentPage,

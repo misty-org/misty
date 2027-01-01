@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, PersonRow, RowGroupSection, notify } from "@misty-ui/desktop";
-import { requestLine } from "@misty/work/spaces/invitations";
-import type { Space, SpaceEvent } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
-import { onWindowFocus } from "@/shared/platform/windowFocus";
+import { requestLine } from "@misty/live/spaces/invitations";
+import type { Space, SpaceEvent } from "@features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
+import { onWindowFocus } from "@shared/platform/windowFocus";
 import { PersonFace } from "./PersonFace";
 import { spaceJoinRequestsAPI, type SpaceJoinRequest } from "./spaceSecurity";
 

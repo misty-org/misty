@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { deviceCheckCode } from "@misty/work/devices/checkCode";
+import { deviceCheckCode } from "@misty/core/devices/checkCode";
 import {
   Button,
   Dialog,
@@ -14,9 +14,9 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import type { AccountDeviceRow } from "@/features/account/api/accountTypes";
-import { trustDevice } from "@/features/account/devices/hostRemoteControl";
-import { errorText } from "@/shared/lib/format";
+import type { AccountDeviceRow } from "@features/account/api/accountTypes";
+import { trustDevice } from "@features/account/devices/hostRemoteControl";
+import { errorText } from "@shared/lib/format";
 
 /**
  * Only a person who sees both screens can tell that the server names the device's real keys, so

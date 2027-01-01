@@ -1,4 +1,4 @@
-import { followBuild } from "@/native/build";
+import { followBuild } from "@api/native/build";
 import {
   codexGoalClear,
   codexGoalGet,
@@ -8,7 +8,7 @@ import {
   onCodexGoalUpdated,
   type CodexGoalRecord,
   type CodexGoalStatus,
-} from "@/native/codexGoals";
+} from "@api/native/codexGoals";
 import {
   clearGoal,
   goalState,
@@ -17,7 +17,7 @@ import {
   setGoal,
   type ChatGoal,
   type ChatGoalState,
-} from "@misty/work/build/chats";
+} from "@misty/agent-kit/build/chats";
 
 export type GoalStatus =
   "active" | "waiting" | "paused" | "blocked" | "usage" | "budget" | "complete" | "unknown";

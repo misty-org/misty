@@ -1,8 +1,8 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
-import { agentAccountId, loadRunEntry, LocalToolRejected } from "@/features/agents";
-import { useProfileWindowStore } from "@/features/app-windows";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { isAPISessionTransitioning, readAPISessionGeneration } from "@api/client/session";
+import { agentAccountId, loadRunEntry, LocalToolRejected } from "@features/agents";
+import { useProfileWindowStore } from "@app/windows";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 // Window tools (`app.*`, `theme.*`, `preview.*`, `build.*`) belong to the signed-in owner's
 // personal window rather than a single Space. Switching the bottom Space switcher must never

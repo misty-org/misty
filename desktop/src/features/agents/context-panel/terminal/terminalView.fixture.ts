@@ -10,8 +10,8 @@ const apiMocks = vi.hoisted(() => ({
   resize: vi.fn(async () => {}),
   close: vi.fn(async () => {}),
 }));
-vi.mock("@/features/shortcuts", async () => {
-  const { terminalCommands } = await import("@/shared/shortcuts/terminalCommands");
+vi.mock("@features/settings/shortcuts", async () => {
+  const { terminalCommands } = await import("@shared/shortcuts/terminalCommands");
   const { shortcutMatchesEvent } = await import("@misty-ui/desktop");
   return {
     claimShortcuts: apiMocks.claim,
@@ -155,7 +155,7 @@ const xtermMocks = vi.hoisted(() => {
   return { instances, fits, FakeTerminal, FakeFitAddon, FakeWebglAddon, FakeImageAddon };
 });
 
-vi.mock("@/shared/lib/terminal/xtermLoader", () => ({
+vi.mock("@shared/lib/terminal/xtermLoader", () => ({
   loadXterm: async () => ({
     Terminal: xtermMocks.FakeTerminal,
     FitAddon: xtermMocks.FakeFitAddon,

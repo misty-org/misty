@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { Question } from "@misty/work/turns/turnItemTypes";
+import type { Question } from "@misty/agent-kit/turns/turnItemTypes";
 
 export function useQuestionProgress(
   questions: readonly Question[],

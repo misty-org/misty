@@ -8,7 +8,7 @@ import {
   MenuTrigger,
   formatShortDuration,
 } from "@misty-ui/desktop";
-import { REMIND_AS_SET } from "@misty/work/calendar/calendarTypes";
+import { REMIND_AS_SET } from "@misty/core/calendar/calendarTypes";
 
 const choices = [5, 10, 15, 30, 60, 120, 24 * 60, 2 * 24 * 60, 7 * 24 * 60];
 

@@ -1,7 +1,7 @@
-import type * as SpacesAPIModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@features/spaces/api/api";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import { useChatReadReceipts } from "./useChatReadReceipts";
 import { isChatOnScreen, isWindowViewing, showChat, useWindowViewing } from "./windowViewing";
 
@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   conversations: vi.fn(),
 }));
 
-vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
+vi.mock("@features/spaces/api/api", async (importOriginal) => ({
   ...(await importOriginal<typeof SpacesAPIModule>()),
   spacesAPI: api,
 }));

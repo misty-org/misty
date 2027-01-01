@@ -16,15 +16,15 @@ import {
   notify,
   useNow,
 } from "@misty-ui/desktop";
-import { DesktopSettingsRow as Row } from "@/features/settings";
-import { openDeviceApproval } from "@/features/account/devices/deviceApprovalStore";
-import type { AccountSessionRow } from "@/features/account/api/accountTypes";
-import { onWindowFocus } from "@/shared/platform/windowFocus";
-import { errorText } from "@/shared/lib/format";
+import { DesktopSettingsRow as Row } from "@features/settings";
+import { openDeviceApproval } from "@features/account/devices/deviceApprovalStore";
+import type { AccountSessionRow } from "@features/account/api/accountTypes";
+import { onWindowFocus } from "@shared/platform/windowFocus";
+import { errorText } from "@shared/lib/format";
 import { platformNames, sessionName } from "./sessionNames";
 import { useSessionsStore } from "./sessionsStore";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
-import { readAPISessionGeneration } from "@/api/client/session";
+import { useUserStore } from "@features/account/sessions/useUserStore";
+import { readAPISessionGeneration } from "@api/client/session";
 
 function activeWords(at: string, now: number) {
   const then = Date.parse(at);

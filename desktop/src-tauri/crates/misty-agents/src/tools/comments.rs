@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::tools::catalog::ResultAudience;
-use crate::tools::documents::{
-    decide, DocumentDecision, DocumentInput, Need, Page, ReadSource, Rules, Verdict, READ,
+use crate::tools::permits::{
+    decide, Need, Page, PermitDecision, PermitInput, ReadSource, Rules, Verdict, READ,
 };
 
 const MAX_COMMENT_BODY_CHARS: usize = 10_000;
@@ -71,7 +71,7 @@ impl CommentToolKind {
     }
 }
 
-/// Permissions document snapshot needed to evaluate a Space Library comment call.
+/// Permit snapshot needed to evaluate a Space Library comment call.
 #[derive(Debug, Clone)]
 pub struct CommentPermissionContext<'a> {
     pub space_id: &'a str,
@@ -79,32 +79,30 @@ pub struct CommentPermissionContext<'a> {
     pub artifact_id: Option<&'a str>,
     pub space_rules: &'a Rules,
     pub own_rules: &'a Rules,
-    pub document_version: &'a str,
-    pub read_version: Option<&'a str>,
+    pub permit_version: &'a str,
     pub sources: &'a [ReadSource],
     pub changes_this_hour: u32,
     pub kept_private: bool,
 }
 
-/// Enforces the Space and owner Library permissions documents for comment read/write tools.
+/// Enforces the Space and owner Library permits for comment read/write tools.
 pub fn check_comment_permission(
     tool: CommentToolKind,
     ctx: &CommentPermissionContext<'_>,
-) -> DocumentDecision {
+) -> PermitDecision {
     let place = ctx
         .artifact_id
         .map(str::trim)
         .filter(|id| !id.is_empty())
         .map(|id| format!("page:{id}"));
-    decide(&DocumentInput {
+    decide(&PermitInput {
         need: tool.permission_need(),
         space_id: ctx.space_id,
         space_name: ctx.space_name,
         place: place.as_deref(),
         space: Some(ctx.space_rules),
         own: ctx.own_rules,
-        version: ctx.document_version,
-        read_version: ctx.read_version,
+        version: ctx.permit_version,
         always_ask: tool.speaks_to_others(),
         audience: tool.audience(),
         kept: ctx.kept_private,
@@ -113,17 +111,15 @@ pub fn check_comment_permission(
     })
 }
 
-/// Converts a `DocumentDecision` into `Ok(())` when allowed or a plain refusal message otherwise.
+/// Converts a `PermitDecision` into `Ok(())` when allowed or a plain refusal message otherwise.
 pub fn require_comment_permission(
     tool: CommentToolKind,
     ctx: &CommentPermissionContext<'_>,
-) -> Result<DocumentDecision, String> {
+) -> Result<PermitDecision, String> {
     let decision = check_comment_permission(tool, ctx);
     match decision.verdict {
         Verdict::Yes => Ok(decision),
-        Verdict::ReadFirst | Verdict::Ask | Verdict::No | Verdict::LimitReached => {
-            Err(decision.reason)
-        }
+        Verdict::Ask | Verdict::No | Verdict::LimitReached => Err(decision.reason),
     }
 }
 

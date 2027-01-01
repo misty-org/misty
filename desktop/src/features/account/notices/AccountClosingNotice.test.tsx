@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useAccountClosing } from "@/api/client/accountLimits";
+import { useAccountClosing } from "@api/client/accountLimits";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "u1", email: "me@example.com", username: "me" } as {
@@ -12,13 +12,13 @@ const mocks = vi.hoisted(() => ({
   dialog: vi.fn(),
 }));
 
-vi.mock("@/features/account/sessions/authState", () => ({
+vi.mock("@features/account/sessions/authState", () => ({
   useAuth: () => ({ user: mocks.user }),
 }));
-vi.mock("@/features/account/api/api", () => ({
+vi.mock("@features/account/api/api", () => ({
   accountAPI: { me: async () => ({ provider: "google" }) },
 }));
-vi.mock("@/features/account/export/AccountExportDialog", () => ({
+vi.mock("@features/account/export/AccountExportDialog", () => ({
   AccountExportDialog: (props: { open: boolean; google: boolean }) => {
     mocks.dialog(props);
     return props.open ? <div data-testid="export-dialog" /> : null;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Bot, Copy, ListTodo, Pencil, RefreshCw, SmilePlus, Trash2 } from "lucide-react";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { LinkPreviews } from "@/features/file-access";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import { LinkPreviews } from "@features/files/access";
 import {
   AddReactionButton,
   Button,
@@ -25,12 +25,12 @@ import { ReactionChipWithWho } from "./ChatMessageExtras";
 import { PollCard } from "./PollCard";
 import { EventCard } from "./EventCard";
 import { HandToBotDialog, MakeTaskFromMessageDialog } from "./MessageAppDialogs";
-import { useMentionableAgents } from "@/features/spaces/chat/ownAgents";
+import { useMentionableAgents } from "@features/spaces/chat/ownAgents";
 import { MessageAttachments } from "./MessageAttachments";
 import { usePinTool } from "./pinTool";
 import { spansToText } from "./messageText";
-import { usePersonOpener } from "@/features/spaces/members/personOpener";
-import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
+import { usePersonOpener } from "@features/spaces/members/personOpener";
+import { ChatEmojiPicker } from "@features/spaces/chat/emoji/ChatEmojiPicker";
 
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const fullDateTime = new Intl.DateTimeFormat(undefined, {

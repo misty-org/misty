@@ -14,7 +14,7 @@ import {
   CanvasCommentOverlay,
   type ArtifactCommentAnchor,
   type ArtifactCommentThread,
-} from "@/features/spaces/comments";
+} from "@features/spaces/comments";
 import { artifactKind, artifactKindIcons, htmlArtifact, type ArtifactKind } from "./artifactKinds";
 import type { Artifact } from "./artifactTypes";
 import { readOwnArtifactText } from "./artifactTextFindStore";

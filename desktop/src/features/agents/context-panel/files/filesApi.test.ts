@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.hoisted(() => vi.fn());
-vi.mock("@/native/invoke", () => ({ invoke }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({ agentAccountId: () => "acct" }));
-vi.mock("@/shared/platform/tauri", () => ({
+vi.mock("@api/native/invoke", () => ({ invoke }));
+vi.mock("@features/agents/personal/agentAccount", () => ({ agentAccountId: () => "acct" }));
+vi.mock("@shared/platform/tauri", () => ({
   safeTauriAssetUrl: (path: string, scheme: string) => `${scheme}://${path}`,
 }));
 

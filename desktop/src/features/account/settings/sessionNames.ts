@@ -1,4 +1,4 @@
-import type { AccountSessionRow } from "@/features/account/api/accountTypes";
+import type { AccountSessionRow } from "@features/account/api/accountTypes";
 
 export const platformNames: Record<string, string> = {
   macos: "macOS",

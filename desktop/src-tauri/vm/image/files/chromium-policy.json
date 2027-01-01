@@ -1,9 +1,0 @@
-{
-  "AutofillAddressEnabled": false,
-  "AutofillCreditCardEnabled": false,
-  "BrowserSignin": 0,
-  "DefaultNotificationsSetting": 2,
-  "MetricsReportingEnabled": false,
-  "PasswordManagerEnabled": false,
-  "SyncDisabled": true
-}

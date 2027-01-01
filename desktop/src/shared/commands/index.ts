@@ -1,0 +1,1 @@
+export { commandRegistry } from "./commandRegistry";

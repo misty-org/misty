@@ -1,15 +1,15 @@
 import { Fragment, useState } from "react";
 import { FolderPlus } from "lucide-react";
 import { Button, ErrorState, PaneLoading, useNotice } from "@misty-ui/desktop";
-import { refreshWatchedCachedResources, useCachedResource } from "@/api/cache/cachedResource";
-import { GiveFolderDialog } from "@/features/agents/grants/GiveFolderDialog";
-import { folderName, messageOf } from "@/features/agents/grants/folderWords";
-import { disk, type FolderAccess, type FolderAllowed } from "@/features/file-access";
-import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@/features/settings";
-import { DropdownControl } from "@/features/settings/SettingsControls";
-import { pickPaths } from "@/shared/lib/filePick";
-import { liveAgentName } from "@/shared/lib/liveAgentsPort";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { refreshWatchedCachedResources, useCachedResource } from "@api/cache/cachedResource";
+import { GiveFolderDialog } from "@features/agents/grants/GiveFolderDialog";
+import { folderName, messageOf } from "@features/agents/grants/folderWords";
+import { disk, type FolderAccess, type FolderAllowed } from "@features/files/access";
+import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@features/settings";
+import { DropdownControl } from "@features/settings/SettingsControls";
+import { pickPaths } from "@shared/lib/filePick";
+import { liveAgentName } from "@shared/lib/liveAgentsPort";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { LinkedFolders } from "./LinkedFolders";
 
 const allowedLabels: Record<FolderAllowed, string> = {

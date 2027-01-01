@@ -12,8 +12,8 @@ import {
   notify,
   SearchablePicker,
 } from "@misty-ui/desktop";
-import { liveAgents } from "@/shared/lib/liveAgentsPort";
-import { disk } from "@/features/file-access";
+import { liveAgents } from "@shared/lib/liveAgentsPort";
+import { disk } from "@features/files/access";
 import { folderName, messageOf } from "./folderWords";
 
 export function GiveFolderDialog({

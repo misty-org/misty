@@ -1,9 +1,9 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { deferred } from "@/tests/deferred";
-import { apiSessionInvalidEvent } from "@/api/client/session";
+import { deferred } from "@/tests/mocks/deferred";
+import { apiSessionInvalidEvent } from "@api/client/session";
 import { ProjectDiffsView } from "./ProjectDiffsView";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 
 const api = vi.hoisted(() => ({
   account: "local",
@@ -21,13 +21,13 @@ const api = vi.hoisted(() => ({
   host: vi.fn(),
   publish: vi.fn(),
 }));
-vi.mock("@/native/invoke", () => ({ invoke: api.invoke }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/shared/platform/openExternalLink", () => ({ openExternalLink: api.open }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
+vi.mock("@api/native/invoke", () => ({ invoke: api.invoke }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@shared/platform/openExternalLink", () => ({ openExternalLink: api.open }));
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents", () => ({ MistyMarkdown: () => null }));
 vi.mock("./SourceDraftAction", () => ({ SourceDraftAction: () => null }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   useWorkspaceViewFocused: () => true,
   currentProfile: () => ({ id: api.profile }),
   currentWindowId: () => api.windowId,
@@ -36,7 +36,7 @@ vi.mock("@/features/app-windows", () => ({
   spaceWindow: () => ({ spaceId: api.space }),
   onSpaceWindowSwitch: () => () => {},
 }));
-vi.mock("@/features/spaces/core", () => {
+vi.mock("@features/spaces/core", () => {
   const getState = () => ({
     snapshotReady: api.ready,
     referenceOnly: api.referenceOnly,
@@ -62,7 +62,7 @@ vi.mock("./projectRepositoryStore", async (load) => {
     ),
   };
 });
-vi.mock("@/api/client/session", async (load) => ({
+vi.mock("@api/client/session", async (load) => ({
   ...(await load<object>()),
   readAPIAccountId: () => api.account,
   readAPISessionGeneration: () => api.generation,

@@ -1,12 +1,12 @@
 import { notify } from "@misty-ui/desktop";
-import { askBotAboutMention } from "@misty/work/bots/botMentions";
-import type { MentionableAgent } from "@misty/work/spaces/messageList";
-import { apiRequest } from "@/api/client/request";
-import { signHostRequest } from "@/features/account/remoteDevices";
-import { useBotsStore } from "@/features/sessions";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { errorText } from "@/shared/lib/format";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { askBotAboutMention } from "@misty/agent-kit/bots/botMentions";
+import type { MentionableAgent } from "@misty/live/spaces/messageList";
+import { apiRequest } from "@api/client/request";
+import { signHostRequest } from "@features/account/remoteDevices";
+import { useBotsStore } from "@features/agents/sessions";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import { errorText } from "@shared/lib/format";
+import { requestOpenRoute } from "@shared/lib/openRoute";
 import { mentionedAgents } from "./mentionedAgents";
 
 const wordsOf = (message: SpaceMessage) =>

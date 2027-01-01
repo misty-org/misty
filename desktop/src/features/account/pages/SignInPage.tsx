@@ -1,4 +1,4 @@
-import { routes } from "@/shell";
+import { routes } from "@app/shell";
 import {
   Avatar,
   AvatarFallback,
@@ -16,12 +16,12 @@ import {
 import { Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "@/features/account/AuthContext";
-import ServerLine from "@/features/account/components/ServerLine";
-import { SavedAccountSessionUnavailableError } from "@/features/account/sessions/sessionErrors";
-import SignInForm from "@/features/account/components/SignInForm";
-import { useFinishSignIn } from "@/features/account/sign-in-sheet/useFinishSignIn";
-import type { SavedAccountSession } from "@/features/account/sessions/accountVault";
+import { useAuth } from "@features/account/AuthContext";
+import ServerLine from "@features/account/components/ServerLine";
+import { SavedAccountSessionUnavailableError } from "@features/account/sessions/sessionErrors";
+import SignInForm from "@features/account/components/SignInForm";
+import { useFinishSignIn } from "@features/account/sign-in-sheet/useFinishSignIn";
+import type { SavedAccountSession } from "@features/account/sessions/accountVault";
 
 export default function SignIn() {
   const location = useLocation();

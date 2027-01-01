@@ -15,7 +15,7 @@ const host = vi.hoisted(() => ({
   listCalls: 0,
 }));
 
-vi.mock("@/features/agents/runs/invocations/api", () => ({
+vi.mock("@features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: {
     createInvocation: vi.fn(async (request: Record<string, unknown>) => {
       host.created.push(request);
@@ -32,7 +32,7 @@ vi.mock("@/features/agents/runs/invocations/api", () => ({
     };
   }),
 }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({ agentAccountId: () => "acct" }));
+vi.mock("@features/agents/personal/agentAccount", () => ({ agentAccountId: () => "acct" }));
 vi.mock("./enginesApi", () => ({
   listEngines: vi.fn(async () => {
     host.listCalls++;

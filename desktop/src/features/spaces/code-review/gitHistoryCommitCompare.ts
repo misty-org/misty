@@ -1,4 +1,4 @@
-import type { GitCommitItem, GitPatchDiff } from "@/features/agents/projectRepository";
+import type { GitCommitItem, GitPatchDiff } from "@features/agents/projectRepository";
 
 type PendingCommitCompare = { read: Promise<GitPatchDiff>; startedAt: number };
 const COMMIT_COMPARE_JOIN_WINDOW_MS = 15_000;

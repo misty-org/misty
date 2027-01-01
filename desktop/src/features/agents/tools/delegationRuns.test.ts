@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { deferred } from "@/tests/deferred";
+import { deferred } from "@/tests/mocks/deferred";
 
 const run = vi.hoisted(() => ({
   created: [] as Record<string, unknown>[],
@@ -24,8 +24,8 @@ vi.mock("@tauri-apps/api/core", async () => {
     },
   };
 });
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
-vi.mock("@/features/agents/runs/invocations/api", () => ({
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: {
     createInvocation: async (input: Record<string, unknown>) => {
       await run.begin(input);
@@ -34,26 +34,26 @@ vi.mock("@/features/agents/runs/invocations/api", () => ({
     },
   },
 }));
-vi.mock("@/features/agents/runs/invocations/invocationSubscription", () => ({
+vi.mock("@features/agents/runs/invocations/invocationSubscription", () => ({
   readRunFollow: run.follow,
 }));
-vi.mock("@/features/agents/runs/local-run/localRunEvents", () => ({
+vi.mock("@features/agents/runs/local-run/localRunEvents", () => ({
   followLocalRunEvents: (runId: string, listener: (event: { type: string }) => void) => {
     run.followers.set(runId, listener);
     return () => run.followers.delete(runId);
   },
   publishLocalRunEvent: run.publish,
 }));
-vi.mock("@/features/agents/runs/local-run/delegationTarget", () => ({
+vi.mock("@features/agents/runs/local-run/delegationTarget", () => ({
   resolveDelegationTargets: run.resolve,
   assertDelegationScope: run.verify,
 }));
 
 import { cancelSubAgentsOf, delegatedWorker, launchDelegation } from "./delegationRuns";
-import { localDocuments } from "@/features/agents/conversations/state/localChats";
+import { localDocuments } from "@features/agents/conversations/state/localChats";
 import { childrenOf, delegationHash, saveChildren } from "./delegationTools";
 import { rememberRun } from "./runContexts";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
+import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
 
 const start = (
   input: Record<string, unknown>,

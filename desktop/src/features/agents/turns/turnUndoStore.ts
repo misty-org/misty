@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import { turnUndoStatus, type TurnUndoResult, type TurnUndoStatusItem } from "@/native/turnUndo";
-import { checkoutChanged, checkoutFilesChanged } from "@/shared/lib/checkoutUpdates";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { turnUndoStatus, type TurnUndoResult, type TurnUndoStatusItem } from "@api/native/turnUndo";
+import { checkoutChanged, checkoutFilesChanged } from "@shared/lib/checkoutUpdates";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 interface TurnUndoStoreState {
   byConversation: Record<string, Record<string, TurnUndoStatusItem>>;

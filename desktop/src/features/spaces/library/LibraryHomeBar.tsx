@@ -28,12 +28,12 @@ import {
   Separator,
   ToolbarDivider,
 } from "@misty-ui/desktop";
-import { openMigrationModal } from "@/features/migrations";
+import { openMigrationModal } from "@features/account/migrations";
 import {
   ARTIFACT_VISUAL_LABELS,
   type ArtifactVisualKind,
-} from "@/features/spaces/artifacts/artifactKinds";
-import { useLibraryZipExport } from "@/features/spaces/artifacts/LibraryZipButton";
+} from "@features/spaces/artifacts/artifactKinds";
+import { useLibraryZipExport } from "@features/spaces/artifacts/LibraryZipButton";
 import { openDocumentSearchDialog } from "./DocumentSearchDialog";
 import { NewAnything } from "./LibraryMenus";
 import { useLibrary } from "./LibraryProvider";

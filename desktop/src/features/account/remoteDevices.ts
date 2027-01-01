@@ -9,7 +9,7 @@ export type {
   HostStreamEvent,
   HostStreamHandle,
   HostSubscribeInitial,
-} from "@misty/work/host/hostTypes";
+} from "@misty/agent-kit/host/hostTypes";
 export {
   hostEnvironmentGet,
   hostProvidersProbe,
@@ -17,7 +17,7 @@ export {
   hostStopTurn,
   hostSubscribe,
 } from "./devices/hostTransport";
-export type { ApprovalDecisionValue, RequestAnswer } from "@misty/work/host/hostTypes";
+export type { ApprovalDecisionValue, RequestAnswer } from "@misty/agent-kit/host/hostTypes";
 export { listUnifiedDevices, toUnifiedDevice } from "./devices/deviceCompatibility";
 export { LiveHostPanel, useLiveHost } from "./devices/LiveHost";
 export { answerQuestion } from "./devices/answerQuestion";

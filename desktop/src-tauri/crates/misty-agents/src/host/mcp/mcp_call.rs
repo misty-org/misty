@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use serde_json::Value;
+
 use crate::tools::Page;
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -23,6 +25,8 @@ pub(crate) struct CallTrail {
     unreachable: AtomicBool,
     changes: AtomicU32,
     facts: Mutex<Vec<String>>,
+    held: Mutex<Option<Value>>,
+    space_name: Mutex<String>,
 }
 
 /// How far a call that failed or was cancelled got.
@@ -55,6 +59,16 @@ impl CallTrail {
     /// The facts that were written down while it ran.
     pub(crate) fn facts(&self) -> Vec<String> {
         lock(&self.facts).clone()
+    }
+
+    /// What the server said when the permissions held one of its requests back.
+    pub(crate) fn held(&self) -> Option<Value> {
+        lock(&self.held).clone()
+    }
+
+    /// The name of the Space it was about, as the server gave it.
+    pub(crate) fn space_name(&self) -> String {
+        lock(&self.space_name).clone()
     }
 
     pub(crate) async fn follow<F: std::future::Future>(self: &Arc<Self>, call: F) -> F::Output {
@@ -100,6 +114,14 @@ impl Drop for ChangeSent {
 
 pub(crate) fn note_unreachable() {
     let _ = TRAIL.try_with(|trail| trail.unreachable.store(true, Ordering::SeqCst));
+}
+
+pub(crate) fn note_held(said: Value) {
+    let _ = TRAIL.try_with(|trail| *lock(&trail.held) = Some(said));
+}
+
+pub(crate) fn note_space_name(name: String) {
+    let _ = TRAIL.try_with(|trail| *lock(&trail.space_name) = name);
 }
 
 pub(crate) fn note_fact(id: String) {

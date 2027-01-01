@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
-import { useWorkspaceViewShown } from "@/features/app-windows";
-import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import { useWorkspaceViewShown } from "@app/windows";
+import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 
 /** The last message of a chat the person saw. */
 interface ReadPosition {

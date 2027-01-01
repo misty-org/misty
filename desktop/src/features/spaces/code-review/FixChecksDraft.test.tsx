@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { checkFixTarget, buildFixBrokenChecksPrompt } from "@misty/work/git/checkFixPrompt";
-import { workDraftPort } from "@/shared/lib/workDraftPort";
+import { checkFixTarget, buildFixBrokenChecksPrompt } from "@misty/core/git/checkFixPrompt";
+import { workDraftPort } from "@shared/lib/workDraftPort";
 
 const api = vi.hoisted(() => ({
   account: "alex",
@@ -17,17 +17,17 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   open: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents", () => ({
   MistyMarkdown: () => null,
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   currentProfile: () => ({ id: api.profile }),
   onSpaceWindowSwitch: () => () => {},
   spaceWindow: () => ({ spaceId: api.space }),
 }));
-vi.mock("@/api/client/session", async (importOriginal) => ({
+vi.mock("@api/client/session", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readAPIAccountId: () => api.account,
   readAPISessionGeneration: () => api.generation,

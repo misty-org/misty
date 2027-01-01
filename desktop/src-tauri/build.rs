@@ -67,9 +67,7 @@ fn sandbox_attributes() -> tauri_build::Attributes {
 fn embed_common_controls_manifest() {
     let compatibility =
         PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("Cargo manifest directory"))
-            .join("packaging")
-            .join("windows")
-            .join("compatibility.manifest");
+            .join("../../packaging/desktop/windows/compatibility.manifest");
     println!("cargo:rerun-if-changed={}", compatibility.display());
     println!("cargo:rustc-link-arg=/MANIFEST:EMBED");
     println!(
@@ -135,7 +133,7 @@ fn reserve_desktop_programs(manifest_dir: &Path) {
     }
 }
 
-/// Keeps the checksums of the programs for Linux servers, which `tasks/linux_agents.sh program` made.
+/// Keeps the checksums of the programs for Linux servers, which `scripts/linux_agents.sh program` made.
 fn know_linux_programs(manifest_dir: &Path) {
     let folder = manifest_dir.join("target/linux-agents");
     // Watched as a folder, since a missing file would run this again for every build.
@@ -154,7 +152,7 @@ fn know_linux_programs(manifest_dir: &Path) {
                 arch.to_uppercase()
             ),
             None if env::var("PROFILE").as_deref() == Ok("release") => println!(
-                "cargo:warning=No {file}: this build can't set up those servers. See packaging/README.md."
+                "cargo:warning=No {file}: this build can't set up those servers. See packaging/desktop/README.md."
             ),
             None => {}
         }

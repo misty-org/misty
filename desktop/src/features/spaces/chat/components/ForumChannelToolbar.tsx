@@ -10,7 +10,7 @@ import {
   Text,
   composerDockClass,
 } from "@misty-ui/desktop";
-import type { ForumLayout, SpaceConversation } from "@/features/spaces/api/dto/entities";
+import type { ForumLayout, SpaceConversation } from "@features/spaces/api/dto/entities";
 import { ForumSettingsPopover } from "./ForumSettingsPopover";
 
 export function ForumGuidelinesBanner(props: { guidelines: string; onHide: () => void }) {

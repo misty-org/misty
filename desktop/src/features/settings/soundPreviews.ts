@@ -1,4 +1,4 @@
-import { createPort } from "@/shared/lib/seams";
+import { createPort } from "@shared/lib/seams";
 
 export const soundPreviews = [
   { id: "message", label: "New message" },

@@ -1,14 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import JSZip from "jszip";
-import type { ItemOf } from "@misty/work/turns/turnItemTypes";
+import type { ItemOf } from "@misty/agent-kit/turns/turnItemTypes";
 import { EngineQuestionCard } from "./EngineQuestionCard";
 import { forgetQuestionDrafts } from "./questionDrafts";
 
 const pick = vi.hoisted(() => vi.fn());
 const answer = vi.hoisted(() => vi.fn());
-vi.mock("@/shared/lib/filePick", () => ({ pickFile: pick }));
-vi.mock("@/native/invoke", () => ({ invoke: answer }));
+vi.mock("@shared/lib/filePick", () => ({ pickFile: pick }));
+vi.mock("@api/native/invoke", () => ({ invoke: answer }));
 
 const check = vi.fn();
 const item: ItemOf<"input_request"> = {

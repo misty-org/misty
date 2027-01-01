@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 type Kind =
   | "conversation"

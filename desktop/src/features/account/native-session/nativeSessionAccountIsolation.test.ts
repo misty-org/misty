@@ -8,17 +8,17 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
-vi.mock("@/features/account", () => ({
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@features/account", () => ({
   accountFetchMe: mocks.accountFetchMe,
 }));
-vi.mock("@/features/account/sessions/useAuthTokenStore", () => ({
+vi.mock("@features/account/sessions/useAuthTokenStore", () => ({
   isAccountSessionTransitioning: () => mocks.transitioning,
   readAccountSessionGeneration: () => mocks.generation,
 }));
 
-import type { NativeSession } from "@/features/account/native-session";
-import { useNativeSessionStore } from "@/features/account/native-session";
+import type { NativeSession } from "@features/account/native-session";
+import { useNativeSessionStore } from "@features/account/native-session";
 
 describe("native session account isolation", () => {
   beforeEach(() => {

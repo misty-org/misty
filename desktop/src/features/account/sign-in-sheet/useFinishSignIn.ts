@@ -1,5 +1,5 @@
-import { routes } from "@/shell/routes";
-import { useSetupStore } from "@/features/account/setup/useSetupStore";
+import { routes } from "@app/shell/routes";
+import { useSetupStore } from "@features/account/setup/useSetupStore";
 import { useRef } from "react";
 import { useNavigate } from "react-router-dom";
 

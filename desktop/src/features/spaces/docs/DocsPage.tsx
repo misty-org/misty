@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { EmptyState, PaneLoading } from "@misty-ui/desktop";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { onArtifactChange } from "@/features/spaces/artifacts/artifactEvents";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { getPendingArtifact, peekArtifact } from "@/features/spaces/artifacts/artifactHandoff";
+import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { onArtifactChange } from "@features/spaces/artifacts/artifactEvents";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { getPendingArtifact, peekArtifact } from "@features/spaces/artifacts/artifactHandoff";
 import { DocsEditorView } from "./DocsEditorView";
 import { opensInDocs } from "./docsRoute";
 

@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { createUiMemory } from "@misty-ui/desktop";
-import { defaultDisplay, displayReset, type TaskDisplay } from "@misty/work/tasks/taskDisplay";
-import { noFilter, type SubjectFilter, type TaskFilter } from "@misty/work/tasks/taskView";
+import { defaultDisplay, displayReset, type TaskDisplay } from "@misty/core/tasks/taskDisplay";
+import { noFilter, type SubjectFilter, type TaskFilter } from "@misty/core/tasks/taskView";
 
 /** How a list looks and what narrows it, as a saved view holds them. */
 export interface TaskLook {

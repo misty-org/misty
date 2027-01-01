@@ -2,17 +2,17 @@ import { useRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TooltipProvider } from "@misty-ui/desktop";
-import { dispatchShortcutEvent, registerShortcutHandler } from "@/features/shortcuts";
+import { dispatchShortcutEvent, registerShortcutHandler } from "@features/settings/shortcuts";
 import { useChatToolShortcuts } from "./ChatTools";
 import { ChatSidePanelHeader } from "./ChatSidePanel";
 import { sidePanelShown, useSidePanel } from "./sidePanelStore";
 
 const host = vi.hoisted(() => ({ list: vi.fn(), closePage: vi.fn(), pinned: true }));
-vi.mock("@/shared/shortcuts/bindings", async (original) => ({
+vi.mock("@shared/shortcuts/bindings", async (original) => ({
   ...(await original<object>()),
   detectShortcutPlatform: () => "macos",
 }));
-vi.mock("@/features/agents/agent-browser/AgentBrowserTabs", () => ({
+vi.mock("@features/agents/agent-browser/AgentBrowserTabs", () => ({
   browserPageScope: (id: string) => (id.startsWith("page-") ? id.slice(5) : undefined),
   useBrowserPages: () => ({
     tabs: [{ id: "page-one", label: "Docs", closeLabel: host.pinned ? undefined : "Close Docs" }],
@@ -25,7 +25,7 @@ vi.mock("./chatActivityApi", () => ({
   useChatChanges: () => ({ data: [] }),
   useChangeTotals: () => ({ files: 0 }),
 }));
-vi.mock("@/features/app-windows", async (original) => ({
+vi.mock("@app/windows", async (original) => ({
   ...(await original<object>()),
   useWorkspaceViewId: () => "work",
 }));

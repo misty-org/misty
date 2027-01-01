@@ -1,7 +1,7 @@
 import { Search, Server } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { BrowserSearchPanel } from "@misty-ui/desktop";
-import { browserSearchName } from "@/features/browser/browserSearch";
+import { browserSearchName } from "@features/browser/browserSearch";
 import {
   closeSearch,
   openAddress,

@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
-import { useAgentAccountId } from "@/features/agents";
-import { useBotsStore } from "@/features/sessions/botsStore";
-import type { MentionableAgent } from "@misty/work/spaces/messageList";
+import { useAgentAccountId } from "@features/agents";
+import { useBotsStore } from "@features/agents/sessions/botsStore";
+import type { MentionableAgent } from "@misty/live/spaces/messageList";
 
 /**
  * In Space chats (DMs, Group DMs, Channels), users can @mention ONLY their own

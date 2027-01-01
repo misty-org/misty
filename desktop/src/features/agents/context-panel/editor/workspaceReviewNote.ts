@@ -1,5 +1,5 @@
 import type { EditorState } from "@codemirror/state";
-import { sanitizeLinkedPrompt } from "@/shared/lib/promptLinks";
+import { sanitizeLinkedPrompt } from "@shared/lib/promptLinks";
 import { getContextualCopyLineRange } from "./workspaceSelectionCopy";
 
 export interface ReviewTarget {

@@ -1,5 +1,5 @@
-import type { SettingsSection } from "@/features/settings/settingsTypes";
-import { trayIconLabel } from "@/shared/lib/trayHidden";
+import type { SettingsSection } from "@features/settings/settingsTypes";
+import { trayIconLabel } from "@shared/lib/trayHidden";
 
 interface SettingsCatalogEntry {
   key: string;

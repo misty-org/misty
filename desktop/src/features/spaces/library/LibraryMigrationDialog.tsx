@@ -22,13 +22,13 @@ import {
   recordMigrationBatch,
   registerMigrationUndoHandler,
   useMigrationModalStore,
-} from "@/features/migrations";
-import { spaceNavigationName, useWindowSpace } from "@/features/spaces";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifactEvents";
-import { savePage } from "@/features/spaces/page/pageCodec";
-import { roomKinds } from "@/features/spaces/rooms/roomKinds";
-import { errorText } from "@/shared/lib/format";
+} from "@features/account/migrations";
+import { spaceNavigationName, useWindowSpace } from "@features/spaces";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { announceArtifact } from "@features/spaces/artifacts/artifactEvents";
+import { savePage } from "@features/spaces/page/pageCodec";
+import { roomKinds } from "@features/spaces/rooms/roomKinds";
+import { errorText } from "@shared/lib/format";
 import {
   parseNotionZipExport,
   prepareLocalLibraryFiles,

@@ -1,5 +1,5 @@
-import { dueReminderChoices, type DueReminder } from "@misty/work/notices/phoneNotices";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { dueReminderChoices, type DueReminder } from "@misty/live/notices/phoneNotices";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 export type { DueReminder };
 

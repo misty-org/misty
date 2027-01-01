@@ -9,16 +9,16 @@ import {
   RowTools,
   notify,
 } from "@misty-ui/desktop";
-import type { UserSidebarSection } from "@misty/work/spaces/sidebarPrefsTypes";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { spacesAPI } from "@/features/spaces/api/api";
+import type { UserSidebarSection } from "@misty/live/spaces/sidebarPrefsTypes";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
 import {
   MUTE_DURATIONS,
   isOverrideMuted,
   sectionNoticeKey,
   setTargetMuted,
   type MessageNoticePrefs,
-} from "@/shared/lib/messageNotices";
+} from "@shared/lib/messageNotices";
 
 export function SpaceCustomSections(props: {
   spaceId: string;

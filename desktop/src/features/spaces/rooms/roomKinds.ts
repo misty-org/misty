@@ -1,5 +1,5 @@
 import { File, FileText, PenTool, Presentation, Sheet, type LucideIcon } from "lucide-react";
-import { whiteboardText } from "@misty/work/files/whiteboardFile";
+import { whiteboardText } from "@misty/core/files/whiteboardFile";
 
 export type RoomKind = "page" | "docs" | "slides" | "sheets" | "whiteboard";
 

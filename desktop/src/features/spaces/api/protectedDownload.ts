@@ -1,7 +1,7 @@
-import { httpRequest } from "@/api/client/http";
-import { readAPIAuthToken, readAPISessionGeneration } from "@/api/client/session";
+import { httpRequest } from "@api/client/http";
+import { readAPIAuthToken, readAPISessionGeneration } from "@api/client/session";
 import { readDownloadBlob } from "./signedDownload";
-import { addRequestCorrelation } from "@/shared/platform/requestCorrelation";
+import { addRequestCorrelation } from "@shared/platform/requestCorrelation";
 import {
   assertStableSpaceAccount,
   resolveSpacesAPIBase,

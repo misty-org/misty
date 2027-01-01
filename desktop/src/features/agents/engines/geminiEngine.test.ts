@@ -1,15 +1,15 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { clearCachedResources } from "@/api/cache/cachedResource";
-import { usablePick } from "@misty/work/engines/engineModels";
+import { clearCachedResources } from "@api/cache/cachedResource";
+import { usablePick } from "@misty/agent-kit/engines/engineModels";
 import { engineModels, listEngineModels, listEngines } from "./enginesApi";
 import { engineSetupState } from "./engineReadiness";
 
 const native = vi.hoisted(() => vi.fn());
-vi.mock("@/native/invoke", () => ({ invoke: native }));
-vi.mock("@/features/engine-config/channels", () => ({ OFFERED_ENGINES: ["claude", "gemini"] }));
-vi.mock("@/features/engine-config/clis", () => ({ useCliVersionStatus: vi.fn() }));
-vi.mock("@/features/app-windows", () => ({ spaceWindow: vi.fn() }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({ agentAccountId: vi.fn() }));
+vi.mock("@api/native/invoke", () => ({ invoke: native }));
+vi.mock("@features/agents/engine-config/channels", () => ({ OFFERED_ENGINES: ["claude", "gemini"] }));
+vi.mock("@features/agents/engine-config/clis", () => ({ useCliVersionStatus: vi.fn() }));
+vi.mock("@app/windows", () => ({ spaceWindow: vi.fn() }));
+vi.mock("@features/agents/personal/agentAccount", () => ({ agentAccountId: vi.fn() }));
 
 const mode = { id: "default", label: "Supervised", kind: "asks" };
 const engine = {

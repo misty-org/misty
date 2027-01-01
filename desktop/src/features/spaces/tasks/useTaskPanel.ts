@@ -8,10 +8,10 @@ import type {
   TaskChange,
   TaskDetail,
   TaskRelationKind,
-} from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskTypes";
 import type { TaskViewProps } from "./TaskPanel";
-import { taskBranch, taskMarkdown } from "@misty/work/tasks/taskCopy";
-import { taskPrompt } from "@misty/work/tasks/taskPrompt";
+import { taskBranch, taskMarkdown } from "@misty/core/tasks/taskCopy";
+import { taskPrompt } from "@misty/core/tasks/taskPrompt";
 
 /** The last tasks that were opened, so that going back to one shows it at once. */
 const opened = new Map<string, TaskDetail>();

@@ -22,9 +22,9 @@ import {
   MenuSubmenu,
   Text,
 } from "@misty-ui/desktop";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { DOC_TYPE_LIST, docTypeMeta } from "@/features/spaces/artifacts/docTypes";
-import { roomOf } from "@/features/spaces/rooms/roomKinds";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { DOC_TYPE_LIST, docTypeMeta } from "@features/spaces/artifacts/docTypes";
+import { roomOf } from "@features/spaces/rooms/roomKinds";
 import { useLibrary } from "./LibraryProvider";
 import { newKinds, type NewPlace } from "./libraryNew";
 import { isShared, kindOf, titleOf } from "./libraryShelf";

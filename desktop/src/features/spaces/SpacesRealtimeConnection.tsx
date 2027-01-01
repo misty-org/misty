@@ -1,5 +1,5 @@
-import { reportSystemError } from "@/shared/platform/systemErrors";
-import { useAuth } from "@/features/account";
+import { reportSystemError } from "@shared/platform/systemErrors";
+import { useAuth } from "@features/account";
 import { useEffect, useRef } from "react";
 import { useSpacesStore } from "./list/useSpacesStore";
 

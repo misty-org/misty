@@ -6,13 +6,13 @@ const mocks = vi.hoisted(() => ({
   redeem: vi.fn(),
   finish: vi.fn(),
 }));
-vi.mock("@/features/account/api/api", () => ({ accountAPI: { redeemSetupKeyOn: mocks.redeemOn } }));
-vi.mock("@/features/account/sessions/useAccountStore", () => ({
+vi.mock("@features/account/api/api", () => ({ accountAPI: { redeemSetupKeyOn: mocks.redeemOn } }));
+vi.mock("@features/account/sessions/useAccountStore", () => ({
   accountRedeemSetupKey: mocks.redeem,
   accountFinishSetupKey: mocks.finish,
 }));
 
-import { useServerChoice } from "@/api/deployment/serverChoice";
+import { useServerChoice } from "@api/deployment/serverChoice";
 import { NoticeViewport } from "@misty-ui/desktop";
 import { CloudScreen } from "./CloudScreen";
 import { useSetupLinkStore } from "./setupLinkStore";

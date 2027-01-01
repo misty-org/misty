@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
-import { mistyEngine } from "@misty/work/engines/engineModels";
-import { mistyModes, mistyModesOf, type EngineModeOption } from "@misty/work/engines/engineModes";
+import { mistyEngine } from "@misty/agent-kit/engines/engineModels";
+import { mistyModes, mistyModesOf, type EngineModeOption } from "@misty/agent-kit/engines/engineModes";
 import { listEngines } from "./enginesApi";
 
 interface EngineModesStore {

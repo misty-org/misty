@@ -6,11 +6,11 @@ const borrowed =
   /t3 ?code|herdr|\borca\b|casual ?office|\bcasual[-_](?:doc|calc|slide)|opencalc|opencanvas|openslide|openpresent|\bopendoc\b|skydive|heyclicky|spacedrive/i;
 
 // Copyright lines the original authors wrote have to stay, with the "adapted from" line some of
-// them start on, and documents saved by earlier versions still carry the old format names.
+// them start on.
 const allowed =
-  /copyright|^\/\/ .*adapted from spacedrive's crates\/|org\.casualoffice\.normalized-json|vnd\.casualoffice\.document\+json/i;
+  /copyright|^\/\/ .*adapted from spacedrive's crates\//i;
 
-const skipped = /(^|\/)NOTICE$|lock(?:\.json)?$|borrowed_names\.contract\.test\.ts$/;
+const skipped = /(^|\/)NOTICE$|lock(?:\.json)?$|borrowedNames\.contract\.test\.ts$/;
 
 function trackedFiles(): string[] {
   return execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", maxBuffer: 1 << 26 })

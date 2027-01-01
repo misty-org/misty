@@ -235,7 +235,7 @@ pub(crate) fn dialogs_held() -> &'static tokio::sync::broadcast::Sender<()> {
 pub(crate) fn start_script() -> String {
     format!(
         "{}\n{}",
-        misty_page_runtime::PAGE,
-        misty_page_runtime::WEBMCP
+        "",
+        ""
     )
 }

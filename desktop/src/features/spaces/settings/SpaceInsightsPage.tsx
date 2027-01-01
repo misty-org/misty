@@ -9,8 +9,8 @@ import {
   Surface,
   Text,
 } from "@misty-ui/desktop";
-import type { Space, SpaceAnalytics } from "@/features/spaces/api/dto/entities";
-import { spacesAPI } from "@/features/spaces/api/api";
+import type { Space, SpaceAnalytics } from "@features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
 
 export function SpaceInsightsPage({
   space,

@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { ACTION_CATALOG } from "@misty/runtime";
+import { ACTION_CATALOG } from "@misty/agent-kit";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { commands, reads, workerActions, type Command } from "./contract";

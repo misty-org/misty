@@ -7,10 +7,10 @@ import {
   type AvatarSize,
   type ForgeKind,
 } from "@misty-ui/desktop";
-import { forgeLabelTone, toneForHandle } from "@misty/work/git/forgeWords";
-import { MistyMarkdown } from "@/features/agents";
-import { personInitials } from "@/shared/lib/personInitials";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { forgeLabelTone, toneForHandle } from "@misty/core/git/forgeWords";
+import { MistyMarkdown } from "@features/agents";
+import { personInitials } from "@shared/lib/personInitials";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 
 export function ForgeUserAvatar({
   login,

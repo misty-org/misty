@@ -1,11 +1,11 @@
-import { routes } from "@/shell";
+import { routes } from "@app/shell";
 import { InlineLink, StepPage } from "@misty-ui/desktop";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "@/features/account/AuthContext";
-import RegisterForm from "@/features/account/components/RegisterForm";
-import ServerLine from "@/features/account/components/ServerLine";
-import { useFinishSignIn } from "@/features/account/sign-in-sheet/useFinishSignIn";
+import { useAuth } from "@features/account/AuthContext";
+import RegisterForm from "@features/account/components/RegisterForm";
+import ServerLine from "@features/account/components/ServerLine";
+import { useFinishSignIn } from "@features/account/sign-in-sheet/useFinishSignIn";
 
 export default function RegisterPage() {
   const location = useLocation();

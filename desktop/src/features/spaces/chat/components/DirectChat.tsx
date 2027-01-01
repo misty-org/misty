@@ -1,14 +1,14 @@
 import { useMemo } from "react";
 import { Users } from "lucide-react";
 import { ChannelWelcome, composerDockClass, Text } from "@misty-ui/desktop";
-import { useAuth } from "@/features/account";
-import { channelAudience } from "@misty/work/spaces/channelAudience";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { useMemberPicture } from "@/features/spaces/members/memberPictures";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
-import { conversationName, directPeer } from "@/features/spaces/chat/sidebar/conversationGroups";
-import { useGroupPicture } from "@/features/spaces/chat/sidebar/GroupSettingsDialog";
+import { useAuth } from "@features/account";
+import { channelAudience } from "@misty/live/spaces/channelAudience";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { useMemberPicture } from "@features/spaces/members/memberPictures";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
+import { conversationName, directPeer } from "@features/spaces/chat/sidebar/conversationGroups";
+import { useGroupPicture } from "@features/spaces/chat/sidebar/GroupSettingsDialog";
 import { ChatAvatar } from "./ChatAvatar";
 import { ChatMemberList } from "./ChatMemberList";
 

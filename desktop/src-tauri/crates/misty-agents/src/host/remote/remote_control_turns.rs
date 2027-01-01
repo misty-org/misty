@@ -578,6 +578,8 @@ impl RemoteControl {
             depth: granted.depth,
             inside_ask_turn: false,
         });
+        self.mcp_server
+            .carry_permit(&mcp_run_token, granted.permit.clone());
         let delegate_reply = extra.delegate_reply;
         let chat_card = params.verified_card.clone();
 

@@ -47,12 +47,12 @@ import {
   statusChoiceChange,
   statusChoiceValue,
   statusChoices,
-} from "@misty/work/tasks/taskColumns";
-import type { SpaceProject, TeamCycle } from "@misty/work/tasks/projectTypes";
-import { laterChoices } from "@misty/work/tasks/inboxWords";
-import { taskBranch, taskLink, taskMarkdown } from "@misty/work/tasks/taskCopy";
-import { dueChoices } from "@misty/work/tasks/taskMoves";
-import { taskPrompt } from "@misty/work/tasks/taskPrompt";
+} from "@misty/core/tasks/taskColumns";
+import type { SpaceProject, TeamCycle } from "@misty/core/tasks/projectTypes";
+import { laterChoices } from "@misty/core/tasks/inboxWords";
+import { taskBranch, taskLink, taskMarkdown } from "@misty/core/tasks/taskCopy";
+import { dueChoices } from "@misty/core/tasks/taskMoves";
+import { taskPrompt } from "@misty/core/tasks/taskPrompt";
 import type {
   TeamSetup,
   SpaceTeam,
@@ -60,7 +60,7 @@ import type {
   TaskChange,
   TaskLabel,
   TaskPriority,
-} from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskTypes";
 
 export function PriorityMenuItems({
   value,

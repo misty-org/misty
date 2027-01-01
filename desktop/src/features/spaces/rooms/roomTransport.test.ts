@@ -11,12 +11,12 @@ const mocks = vi.hoisted(() => ({
   tokens: [] as ((options?: { fresh?: boolean }) => Promise<string>)[],
 }));
 
-vi.mock("@/api/deployment/api", () => ({ resolveAPIBase: async () => mocks.apiBase }));
-vi.mock("@/api/deployment/collabAddress", () => ({
+vi.mock("@api/deployment/api", () => ({ resolveAPIBase: async () => mocks.apiBase }));
+vi.mock("@api/deployment/collabAddress", () => ({
   collabAddress: async (base: string) => `${base.replace("https", "wss")}/collab`,
 }));
-vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
-vi.mock("@misty/runtime", async (original) => ({
+vi.mock("@api/native/invoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@misty/live", async (original) => ({
   ...(await original<object>()),
   webSocketTransport: (options: { token: (options?: { fresh?: boolean }) => Promise<string> }) => {
     mocks.tokens.push(options.token);
@@ -30,7 +30,7 @@ vi.mock("@misty/runtime", async (original) => ({
   },
 }));
 
-import { CLOSE_CODES } from "@misty/runtime";
+import { CLOSE_CODES } from "@misty/live";
 import { roomTransport } from "./roomTransport";
 
 let base = 0;

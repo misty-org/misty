@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from "vitest";
-import type { Item } from "@misty/work/turns/turnItemTypes";
-import { turnSegments } from "@misty/work/turns/turnItems";
-import { turnView } from "@misty/work/turns/turnView";
+import type { Item } from "@misty/agent-kit/turns/turnItemTypes";
+import { turnSegments } from "@misty/agent-kit/turns/turnItems";
+import { turnView } from "@misty/agent-kit/turns/turnView";
 import { applyTurnOutput, baseTurnItems, useTurnItemsStore } from "./turnItemsStore";
 
 const said = (id: string, text: string) =>

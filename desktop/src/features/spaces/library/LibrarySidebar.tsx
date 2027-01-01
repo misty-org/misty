@@ -26,8 +26,8 @@ import {
   Surface,
   Text,
 } from "@misty-ui/desktop";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { docTypeMeta } from "@/features/spaces/artifacts/docTypes";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { docTypeMeta } from "@features/spaces/artifacts/docTypes";
 import { prefetchLibraryArtifact } from "./libraryWarmup";
 import { useLibrary } from "./LibraryProvider";
 import { ItemIcon, ItemMenu, NewAnything, NewPages } from "./LibraryMenus";

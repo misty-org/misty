@@ -14,11 +14,11 @@ import {
   OptionSelect,
   Text,
 } from "@misty-ui/desktop";
-import { formatLocalTimestamp, type TimestampStyle } from "@misty/work/spaces/messageFormat";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { CreatePollDialog } from "@/features/spaces/chat/components/CreatePollDialog";
-import { CreateEventDialog } from "@/features/spaces/chat/components/CreateEventDialog";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { formatLocalTimestamp, type TimestampStyle } from "@misty/live/spaces/messageFormat";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import { CreatePollDialog } from "@features/spaces/chat/components/CreatePollDialog";
+import { CreateEventDialog } from "@features/spaces/chat/components/CreateEventDialog";
+import { spacesAPI } from "@features/spaces/api/api";
 
 export function ComposerDialogs(props: {
   spaceId: string;

@@ -1,11 +1,11 @@
 import { create } from "zustand";
-import { setRunStateAccount } from "@/features/agents/tools/run-state/documents";
+import { setRunStateAccount } from "@features/agents/tools/run-state/documents";
 import { collaborationAPI } from "./api";
 import type {
   ConversationCollaboration,
   ConversationMode,
   PermissionMode,
-} from "@misty/work/plans/planTypes";
+} from "@misty/agent-kit/plans/planTypes";
 
 const empty = (): ConversationCollaboration => ({
   mode: "act",

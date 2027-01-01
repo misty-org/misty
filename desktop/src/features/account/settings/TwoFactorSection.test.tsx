@@ -17,9 +17,9 @@ vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<typeof UiModule>()),
   notify: mocks.notify,
 }));
-vi.mock("@/features/account/api/api", () => ({ accountAPI: mocks.api }));
+vi.mock("@features/account/api/api", () => ({ accountAPI: mocks.api }));
 
-import { useUserStore } from "@/features/account/sessions/useUserStore";
+import { useUserStore } from "@features/account/sessions/useUserStore";
 import { TwoFactorSection } from "./TwoFactorSection";
 
 const codes = ["aaaa-1111", "bbbb-2222", "cccc-3333", "dddd-4444"];

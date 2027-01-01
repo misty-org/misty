@@ -11,9 +11,9 @@ import {
   notify,
   usePointerReorder,
 } from "@misty-ui/desktop";
-import { committedBeforePushFailed } from "@misty/work/git/workingTree";
-import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
-import { repositoryForgeAPI } from "@/features/agents/context-panel/repositoryForgeApi";
+import { committedBeforePushFailed } from "@misty/core/git/workingTree";
+import { checkoutChanged } from "@shared/lib/checkoutUpdates";
+import { repositoryForgeAPI } from "@features/agents/context-panel/repositoryForgeApi";
 import {
   clearCommitQueue,
   enqueueCommit,
@@ -21,7 +21,7 @@ import {
   reorderQueuedCommit,
   runCommitQueue,
   useCommitQueue,
-} from "@/features/agents/context-panel/commitQueue";
+} from "@features/agents/context-panel/commitQueue";
 
 export function ChatCommitControls({
   repoRoot,

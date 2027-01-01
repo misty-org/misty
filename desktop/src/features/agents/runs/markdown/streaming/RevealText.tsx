@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useSyncExternalStore } from "react";
-import { createVisibleTextReader, type StreamReveal } from "@misty/work/markdown/streamReveal";
+import { createVisibleTextReader, type StreamReveal } from "@misty/core/markdown/streamReveal";
 
 function useRevealed(controller: StreamReveal, start: number, length: number) {
   const subscribe = useCallback(

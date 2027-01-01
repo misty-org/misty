@@ -26,7 +26,7 @@ private object Engine {
 
 /**
  * Passes requests to the shared Rust engines, and draws PDF pages with the system's own reader.
- * Nothing is decided here: what a request means is in `packages/office`.
+ * Nothing is decided here: what a request means is in `desktop/src-tauri/crates/misty-office`.
  */
 class OfficeModule : Module() {
   // One thread, so a page is never drawn while an edit is changing it.

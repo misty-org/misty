@@ -1,5 +1,5 @@
-import { fileTitle } from "@misty/work/files/fileKinds";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { fileTitle } from "@misty/core/files/fileKinds";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 
 const mostBytes = 200;
 

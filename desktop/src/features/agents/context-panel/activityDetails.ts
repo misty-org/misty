@@ -1,4 +1,4 @@
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 // Persist IDs only. A device preference must never contain agent or workspace data.
 const sections = {

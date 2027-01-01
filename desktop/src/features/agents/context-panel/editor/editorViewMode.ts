@@ -1,4 +1,4 @@
-import { isMarkdownFile } from "@misty/work/files/fileKinds";
+import { isMarkdownFile } from "@misty/core/files/fileKinds";
 
 export { isMarkdownFile };
 

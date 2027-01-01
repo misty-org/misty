@@ -1,9 +1,10 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { create } from "zustand";
-import { useSettingsStore } from "@/features/settings";
-import { stringSetting } from "@/features/settings/settingsValues";
-import { browserSearchEngine } from "@/features/browser/browserSearch";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { useSettingsStore } from "@features/settings";
+import { stringSetting } from "@features/settings/settingsValues";
+import { browserSearchEngine } from "@features/browser/browserSearch";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { useAgentPages } from "./agentPages";
 import {
   addTab,
   changeLibrary,
@@ -50,7 +51,9 @@ function search(request: SearchRequest) {
 export function editAddress() {
   const box = document.querySelector("[data-browser-address]")?.getBoundingClientRect();
   search({
-    tab: useBrowserTabs.getState().active ?? undefined,
+    tab: useAgentPages.getState().chat
+      ? undefined
+      : (useBrowserTabs.getState().active ?? undefined),
     anchor: box?.width ? { left: box.left, top: box.top, width: box.width } : null,
   });
 }

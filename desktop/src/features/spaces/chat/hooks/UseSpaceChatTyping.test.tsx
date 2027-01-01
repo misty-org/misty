@@ -1,8 +1,8 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceMember } from "@/features/spaces/api/dto/entities";
-import { spaceTypingScopeKey } from "@/features/spaces/list/realtimeTypes";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import type { SpaceMember } from "@features/spaces/api/dto/entities";
+import { spaceTypingScopeKey } from "@features/spaces/list/realtimeTypes";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { useSpaceChatTyping } from "./useSpaceChatTyping";
 
 const members = [

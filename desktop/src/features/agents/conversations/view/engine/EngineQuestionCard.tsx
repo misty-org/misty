@@ -18,18 +18,18 @@ import {
   QuestionPanel,
   Text,
 } from "@misty-ui/desktop";
-import { maxMistyDraftAttachments } from "@/features/agents/conversations/composer/mistyImageValues";
-import type { ItemOf, Question } from "@misty/work/turns/turnItemTypes";
-import { questionWaiting } from "@misty/work/turns/turnView";
-import { desktopOs } from "@/shared/platform/desktopOs";
+import { maxMistyDraftAttachments } from "@features/agents/conversations/composer/mistyImageValues";
+import type { ItemOf, Question } from "@misty/agent-kit/turns/turnItemTypes";
+import { questionWaiting } from "@misty/agent-kit/turns/turnView";
+import { desktopOs } from "@shared/platform/desktopOs";
 import {
   answerOf,
   withOwn,
   withPicked,
   type EngineAnswers,
   type QuestionChoice,
-} from "@misty/work/turns/questionAnswers";
-import { useTurnAnswers } from "@/features/agents/turns/turnAnswers";
+} from "@misty/agent-kit/turns/questionAnswers";
+import { useTurnAnswers } from "@features/agents/turns/turnAnswers";
 import { answerEngineQuestion } from "./engineApi";
 import { forgetQuestionDraft, useQuestionDraft } from "./questionDrafts";
 import { useQuestionProgress } from "./useQuestionProgress";

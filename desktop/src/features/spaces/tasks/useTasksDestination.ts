@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { requestOpenRoute } from "@shared/lib/openRoute";
 import { inTeam } from "./taskScope";
 import type { TasksPageState, TasksSurface } from "./useTasksPageState";
 

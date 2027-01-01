@@ -2,14 +2,14 @@ import {
   removeAccountWorkspace,
   restoreAccountWorkspace,
   saveAccountWorkspace,
-} from "@/features/app-windows";
-import { flushWorkspaceRecovery } from "@/features/app-windows";
+} from "@app/windows";
+import { flushWorkspaceRecovery } from "@app/windows";
 import { useCallback } from "react";
-import { resetAccountScopedState, type AuthUser } from "@/features/account/sessions/authSession";
+import { resetAccountScopedState, type AuthUser } from "@features/account/sessions/authSession";
 import {
   listSavedAccountSessions,
   removeSavedAccountSession,
-} from "@/features/account/sessions/useAuthTokenStore";
+} from "@features/account/sessions/useAuthTokenStore";
 import type { AccountStateSetters } from "./providerTypes";
 
 export function useAccountListActions(

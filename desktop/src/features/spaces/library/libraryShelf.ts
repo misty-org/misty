@@ -1,13 +1,13 @@
 import { useMemo } from "react";
-import { useUserStore } from "@/features/account/core";
+import { useUserStore } from "@features/account/core";
 import {
   artifactDisplayTitle,
   artifactTypeLabel,
   artifactVisualKind,
-} from "@/features/spaces/artifacts/artifactKinds";
-import { docTypeMeta } from "@/features/spaces/artifacts/docTypes";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { useSpaceArtifacts } from "@/features/spaces/artifacts/useSpaceArtifacts";
+} from "@features/spaces/artifacts/artifactKinds";
+import { docTypeMeta } from "@features/spaces/artifacts/docTypes";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { useSpaceArtifacts } from "@features/spaces/artifacts/useSpaceArtifacts";
 
 /** Everyone in the Space can open it. */
 export const isShared = (item: Pick<Artifact, "open">) => item.open === true;

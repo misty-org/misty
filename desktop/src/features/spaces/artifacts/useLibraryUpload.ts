@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { pickFiles } from "@/shared/lib/filePick";
+import { pickFiles } from "@shared/lib/filePick";
 import { notify } from "@misty-ui/desktop";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
 import { announceArtifact } from "./artifactEvents";
 import type { Artifact } from "./artifactTypes";
-import type { NewPlace } from "@/features/spaces/library/libraryNew";
+import type { NewPlace } from "@features/spaces/library/libraryNew";
 
 const failureText = (cause: unknown, fallback: string) =>
   cause instanceof Error && cause.message

@@ -20,7 +20,7 @@ import {
   Surface,
   Text,
 } from "@misty-ui/desktop";
-import { FormattedMessageContent } from "@/features/spaces/chat/components/ChatMessageParts";
+import { FormattedMessageContent } from "@features/spaces/chat/components/ChatMessageParts";
 
 export function ComposerFormatBar(props: {
   onWrap(before: string, after?: string, placeholder?: string): void;

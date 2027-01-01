@@ -1200,6 +1200,7 @@ impl RemoteControl {
             depth: granted.depth,
             inside_ask_turn: false,
         });
+        self.mcp_server.carry_permit(&token, granted.permit);
         // Its task was written by an agent that had read all this.
         self.mcp_server
             .carry_sources(&token, &self.sources_of(config));

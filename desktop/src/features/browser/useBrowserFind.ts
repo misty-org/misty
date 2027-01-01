@@ -1,6 +1,6 @@
 // A search belongs to a single live guest. Never retain the query in settings,
 // history, shortcuts, the agent log or the browser recovery record.
-import { invoke } from "@/native/invoke";
+import { invoke } from "@api/native/invoke";
 import { useCallback, useLayoutEffect, useState } from "react";
 import type { BrowserFindProps } from "@misty-ui/desktop";
 

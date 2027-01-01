@@ -17,16 +17,16 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import type { SpaceCustomEmoji, SpaceSticker } from "@misty/work/spaces/expressionApi";
-import type { Space } from "@/features/spaces/api/dto/entities";
-import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceCustomEmoji, SpaceSticker } from "@misty/live/spaces/expressionApi";
+import type { Space } from "@features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
 import {
   useCustomEmojiImageUrl,
   useSpaceCustomEmoji,
   useSpaceExpressionStore,
   useSpaceStickers,
   useStickerImageUrl,
-} from "@/features/spaces/chat/emoji/spaceExpressionStore";
+} from "@features/spaces/chat/emoji/spaceExpressionStore";
 
 function sanitizeEmojiName(raw: string): string {
   return raw

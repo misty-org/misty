@@ -1,7 +1,7 @@
 import { availableParallelism } from "node:os";
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
-import { desktopSrcDir, mistyUiDir, SHARED_DEDUPE } from "./vite.config.ts";
+import { mistyUiDir, SHARED_ALIASES, SHARED_DEDUPE } from "./vite.config.ts";
 
 const rootDir = resolve(import.meta.dirname, "..");
 
@@ -17,7 +17,7 @@ export default defineConfig({
   resolve: {
     dedupe: SHARED_DEDUPE,
     mainFields: ["module", "jsnext:main", "jsnext", "main"],
-    alias: [{ find: "@", replacement: desktopSrcDir }],
+    alias: SHARED_ALIASES,
   },
   test: {
     server: { deps: { inline: [/[\\/]misty-ui[\\/]node_modules[\\/]/] } },
@@ -30,7 +30,7 @@ export default defineConfig({
       ? Math.max(1, Math.floor(availableParallelism() / 2))
       : Math.max(1, Math.min(10, availableParallelism() - 3)),
     testTimeout: 15_000,
-    include: ["src/**/*.test.{ts,tsx}", "../packages/{work,terminal}/src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}", "../sdk/*/src/**/*.test.ts", "../core/**/*.test.ts", "../mobile/web/terminal/src/**/*.test.ts"],
     restoreMocks: true,
     setupFiles: ["./src/tests/setup.ts"],
     coverage: {

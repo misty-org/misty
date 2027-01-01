@@ -3,8 +3,8 @@ import { useLocation } from "react-router-dom";
 import type * as Y from "yjs";
 import { notify } from "@misty-ui/desktop";
 import { pageFromState, type PageApi, type PageVersion } from "@misty-ui/desktop/page";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { useLibrary } from "@/features/spaces/library/LibraryProvider";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { useLibrary } from "@features/spaces/library/LibraryProvider";
 import { blocksOf, reconcileNotebook } from "./notebookBlocks";
 import { fateOf } from "./pageMissing";
 

@@ -20,11 +20,11 @@ import {
   useMigrationCardsStore,
   useMigrationHistoryStore,
   type MigrationBatchRecord,
-} from "@/features/migrations";
-import { agentAccountId } from "@/features/agents/runEvents";
-import { listImports, undoImport, type ImportSummary } from "@/native/sessionImport";
-import { DesktopSettingsRow as Row } from "@/features/settings/components/DesktopSettingsUI";
-import { errorText } from "@/shared/lib/format";
+} from "@features/account/migrations";
+import { agentAccountId } from "@features/agents/runEvents";
+import { listImports, undoImport, type ImportSummary } from "@api/native/sessionImport";
+import { DesktopSettingsRow as Row } from "@features/settings/components/DesktopSettingsUI";
+import { errorText } from "@shared/lib/format";
 
 function formatBatchSummary(item: ImportSummary): string {
   const parts: string[] = [];

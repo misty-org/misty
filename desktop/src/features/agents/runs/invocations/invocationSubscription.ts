@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import { followLocalRunEvents } from "@/features/agents/runs/local-run/localRunEvents";
-import { runIdOfFollowAddress } from "@/features/agents/runs/local-run/runIdentity";
-import type { AiInvocationEvent } from "@misty/work/runs/invocationTypes";
+import { followLocalRunEvents } from "@features/agents/runs/local-run/localRunEvents";
+import { runIdOfFollowAddress } from "@features/agents/runs/local-run/runIdentity";
+import type { AiInvocationEvent } from "@misty/agent-kit/runs/invocationTypes";
 
 interface RunFollow {
   state: string;

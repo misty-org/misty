@@ -3,7 +3,7 @@ const mocks = vi.hoisted(() => ({ setPermissionMode: vi.fn() }));
 vi.mock("./api", () => ({ collaborationAPI: { setPermissionMode: mocks.setPermissionMode } }));
 import { effectivePermissionMode, setPermissionMode } from "./permissionMode";
 import { useCollaborationStore } from "./store";
-import type { ConversationCollaboration } from "@misty/work/plans/planTypes";
+import type { ConversationCollaboration } from "@misty/agent-kit/plans/planTypes";
 
 const conversation = (
   overrides: Partial<ConversationCollaboration> = {},

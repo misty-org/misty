@@ -1,4 +1,4 @@
-import { RoomArtifactPage } from "@/features/spaces/rooms/RoomArtifactPage";
+import { RoomArtifactPage } from "@features/spaces/rooms/RoomArtifactPage";
 import { PageView } from "./PageView";
 
 export function PageRoute(props: { spaceId: string; artifactId: string; workspaceTabId?: string }) {

@@ -8,11 +8,11 @@ vi.mock("@tauri-apps/api/core", () => ({
     else return true;
   }),
 }));
-vi.mock("@/api/deployment/api", async (importOriginal) => ({
+vi.mock("@api/deployment/api", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   resolveAPIBase: async () => "https://misty.example/api",
 }));
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
 const ada = {
   id: "user-ada",
   username: "ada",

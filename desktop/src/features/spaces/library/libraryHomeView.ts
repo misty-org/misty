@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createUiMemory, useCollectionView, type CollectionSortDirection } from "@misty-ui/desktop";
-import type { ArtifactSortOrder } from "@/features/spaces/artifacts/artifactKinds";
+import type { ArtifactSortOrder } from "@features/spaces/artifacts/artifactKinds";
 
 export type Show = "all" | "private" | "shared";
 export type Section = "recent" | "artifacts";

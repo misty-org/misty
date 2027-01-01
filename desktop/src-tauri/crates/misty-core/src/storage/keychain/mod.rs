@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub use secrets::{delete, load, store};
+pub use secrets::{delete, load, load_at, store};
 
 static OVERRIDE_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 

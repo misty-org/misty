@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { useOnScreen } from "@/model/onScreen";
-import { useShared } from "@/model/sharedStore";
+import { useOnScreen } from "@/state/onScreen";
+import { useShared } from "@/state/sharedStore";
 
 /** One shared workspace that is open, kept up to date with its chats and its queue. */
 export function useSharedWorkspace(spaceId: string, id: string) {

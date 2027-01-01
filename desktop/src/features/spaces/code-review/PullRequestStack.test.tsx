@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { deferred } from "@/tests/deferred";
-import { apiSessionInvalidEvent } from "@/api/client/session";
+import { deferred } from "@/tests/mocks/deferred";
+import { apiSessionInvalidEvent } from "@api/client/session";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
 
 const api = vi.hoisted(() => ({
@@ -18,15 +18,15 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   options: vi.fn(),
 }));
-vi.mock("@/native/invoke", () => ({ invoke: api.invoke }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@api/native/invoke", () => ({ invoke: api.invoke }));
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents", () => ({ MistyMarkdown: () => null }));
+vi.mock("@app/windows", () => ({
   currentProfile: () => ({ id: api.profile }),
   spaceWindow: () => ({ spaceId: api.space }),
   onSpaceWindowSwitch: () => () => {},
 }));
-vi.mock("@/api/client/session", async (load) => ({
+vi.mock("@api/client/session", async (load) => ({
   ...(await load<object>()),
   readAPIAccountId: () => api.account,
   readAPISessionGeneration: () => api.generation,

@@ -12,15 +12,15 @@ import { TaskFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
 import { assigneeOptions, priorityOptions, statusChoiceOptions } from "./TaskProperties";
 import { TaskDatePicker, TaskLabelPicker } from "./TaskPickers";
-import { statusChoiceChange, statusChoiceValue } from "@misty/work/tasks/taskColumns";
-import { cycleName } from "@misty/work/tasks/cycles";
-import { estimateName } from "@misty/work/tasks/estimates";
-import type { SpaceProject, TeamCycle } from "@misty/work/tasks/projectTypes";
-import { dueState, dueWords, fullDay, plainDay } from "@misty/work/tasks/taskDates";
-import type { TaskAdded, TaskShown } from "@misty/work/tasks/taskDisplay";
-import { checklistOf } from "@misty/work/tasks/taskView";
-import { fieldWords } from "@misty/work/tasks/taskFields";
-import { recurrenceWords } from "@misty/work/tasks/recurrence";
+import { statusChoiceChange, statusChoiceValue } from "@misty/core/tasks/taskColumns";
+import { cycleName } from "@misty/core/tasks/cycles";
+import { estimateName } from "@misty/core/tasks/estimates";
+import type { SpaceProject, TeamCycle } from "@misty/core/tasks/projectTypes";
+import { dueState, dueWords, fullDay, plainDay } from "@misty/core/tasks/taskDates";
+import type { TaskAdded, TaskShown } from "@misty/core/tasks/taskDisplay";
+import { checklistOf } from "@misty/core/tasks/taskView";
+import { fieldWords } from "@misty/core/tasks/taskFields";
+import { recurrenceWords } from "@misty/core/tasks/recurrence";
 import {
   taskIsOpen,
   type TeamField,
@@ -29,7 +29,7 @@ import {
   type TaskChange,
   type TaskLabel,
   type TaskPriority,
-} from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskTypes";
 
 export function shortDue(due?: string, closed = false) {
   return due ? dueWords(due, closed) : undefined;

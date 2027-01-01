@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { openTool } from "@/features/agents/toolHost";
+import { openTool } from "@features/agents/toolHost";
 
 export interface OpenBrowserLog {
   runId: string;

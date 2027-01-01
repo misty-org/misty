@@ -6,8 +6,8 @@ import {
   type GithubProjectChange,
   type GithubProjectPage,
 } from "@misty-ui/desktop";
-import { repositoryForgeAPI } from "@/features/agents/projectRepository";
-import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
+import { openSystemExternalLink } from "@shared/platform/openExternalLink";
 import { shortRepoName, useProjectRepositoryStore } from "./projectRepositoryStore";
 
 interface Props {

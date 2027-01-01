@@ -1,6 +1,6 @@
-import { createPort } from "@/shared/lib/seams";
+import { createPort } from "@shared/lib/seams";
 import type * as Y from "yjs";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 import type { PageExportFormat } from "./pageExport";
 
 /** The routes this app answers itself. They load with the page editor, never at startup. */

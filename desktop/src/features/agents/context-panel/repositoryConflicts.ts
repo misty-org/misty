@@ -1,5 +1,5 @@
 import type { GitConflictChange, GitConflictFile } from "@misty-ui/desktop";
-import { invoke } from "@/native/invoke";
+import { invoke } from "@api/native/invoke";
 
 export type ConflictTarget = {
   folder: string;

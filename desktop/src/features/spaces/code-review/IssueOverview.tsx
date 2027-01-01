@@ -28,9 +28,9 @@ import {
   type ActionBarItem,
   type ForgeKind,
 } from "@misty-ui/desktop";
-import { relativeTime } from "@misty/work/git/forgeWords";
-import type { ForgeIssue } from "@/features/agents/projectRepository";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { relativeTime } from "@misty/core/git/forgeWords";
+import type { ForgeIssue } from "@features/agents/projectRepository";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 import { ForgeUserAvatar, ForgeMarkdown, ForgeLabelBadge, IssueStateIcon } from "./ForgeVisuals";
 import { useIssueReactions } from "./IssueReactions";
 import { issueSubmitShortcut } from "./IssueDialog";

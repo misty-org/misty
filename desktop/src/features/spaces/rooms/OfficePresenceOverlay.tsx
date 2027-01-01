@@ -1,6 +1,6 @@
-import type { OtPeer } from "@misty/runtime";
+import type { OtPeer } from "@misty/live";
 import { Surface } from "@misty-ui/desktop";
-import { personColor } from "@/shared/lib/personTone";
+import { personColor } from "@shared/lib/personTone";
 import { RoomPresence } from "./RoomBar";
 import type { RoomPerson } from "./roomPresence";
 

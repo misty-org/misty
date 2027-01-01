@@ -9,14 +9,14 @@ import {
   PersonProfileSection,
   Textarea,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceMember } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceMember } from "@features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import {
   BanMemberDialog,
   TimeoutMemberDialog,
-} from "@/features/spaces/moderation/ModerationDialogs";
-import { ReportDialog } from "@/features/spaces/moderation/ReportDialog";
+} from "@features/spaces/moderation/ModerationDialogs";
+import { ReportDialog } from "@features/spaces/moderation/ReportDialog";
 
 export function PersonSpaceProfileSections(props: {
   spaceId: string;

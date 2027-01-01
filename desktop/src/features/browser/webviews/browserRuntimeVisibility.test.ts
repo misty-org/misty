@@ -13,7 +13,7 @@ const windows = vi.hoisted(() => ({
   hideRequest: (id: string) => ({ id }),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-vi.mock("@/features/app-windows", () => windows);
+vi.mock("@app/windows", () => windows);
 
 import { presentReconciledPage } from "./browserRuntimeVisibility";
 

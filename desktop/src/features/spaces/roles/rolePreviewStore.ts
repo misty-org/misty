@@ -3,7 +3,7 @@ import type {
   ChannelOverwrite,
   SpacePermission,
   SpaceRoleDef,
-} from "@/features/spaces/api/dto/entities";
+} from "@features/spaces/api/dto/entities";
 
 interface RolePreviewState {
   roleIdBySpace: Record<string, string>;

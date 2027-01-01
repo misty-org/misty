@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Clock, Cpu } from "lucide-react";
-import type { EngineModel } from "@misty/work/engines/engineModels";
-import { supportsAccountProfiles } from "@misty/work/engines/engineNames";
-import { limitProviderForEngine, type ProviderLimits } from "@misty/work/usage/providerUsage";
+import type { EngineModel } from "@misty/agent-kit/engines/engineModels";
+import { supportsAccountProfiles } from "@misty/agent-kit/engines/engineNames";
+import { limitProviderForEngine, type ProviderLimits } from "@misty/agent-kit/usage/providerUsage";
 import {
   AgentLogo,
   Button,
@@ -15,12 +15,12 @@ import {
   TagDot,
   Text,
 } from "@misty-ui/desktop";
-import { engineModels } from "@/features/agents/engines/enginesApi";
+import { engineModels } from "@features/agents/engines/enginesApi";
 import {
   accountProfilesAPI,
   profileToneTagColor,
   type AccountProfileView,
-} from "@/native/accountProfiles";
+} from "@api/native/accountProfiles";
 import { MANUAL_WAIT_PRESETS, formatResetClockTime } from "./limitWaitStore";
 import { tierAlternativesForChat } from "./modelRoutingEngine";
 import { useModelRoutingConfig } from "./modelRoutingStore";

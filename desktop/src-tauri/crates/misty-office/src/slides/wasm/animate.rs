@@ -1,0 +1,391 @@
+use crate::slides::model::shape::ObjectId;
+use crate::slides::model::timing::TimeNodePresetClass;
+use crate::slides::transaction::animate::{
+    EffectEntry, build_transition_with, effects, tab_view, with_advance,
+};
+use crate::slides::transaction::{
+    EffectKind, EffectOption, EffectStart, NewEffect, Operation, TransitionKind, TransitionOption,
+};
+
+use crate::slides::wasm::{BridgeError, Viewer};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TransitionChoice {
+    pub kind: Option<TransitionKind>,
+    pub option: Option<TransitionOption>,
+    pub duration_ms: u32,
+    pub on_click: bool,
+    pub after_ms: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnimationItem {
+    pub node: Option<u32>,
+    pub entry: EffectEntry,
+}
+
+impl Viewer {
+    fn ordinal_at(&self, index: usize) -> Result<u32, BridgeError> {
+        self.deck
+            .parts()
+            .structure
+            .slide(index)
+            .ok_or(BridgeError::Render(
+                crate::slides::render::RenderError::NoSuchSlide(index),
+            ))
+    }
+
+    fn motion(&mut self, op: Operation) -> Result<bool, BridgeError> {
+        self.typing = None;
+        let changed = self.history.apply(self.deck.parts_mut(), op)?;
+        if changed {
+            self.reports.clear();
+        }
+        Ok(changed)
+    }
+
+    pub fn transition_choice(&self, index: usize) -> Result<TransitionChoice, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        let t = self
+            .deck
+            .parts()
+            .get(ordinal)
+            .and_then(|p| p.transition.as_ref())
+            .and_then(tab_view);
+        let Some(t) = t else {
+            return Ok(TransitionChoice {
+                kind: Some(TransitionKind::None),
+                option: None,
+                duration_ms: 0,
+                on_click: true,
+                after_ms: None,
+            });
+        };
+        let ms = self
+            .show_slide(index)?
+            .transition
+            .map_or(0, |s| s.duration_ms);
+        Ok(TransitionChoice {
+            kind: TransitionKind::of(t),
+            option: TransitionKind::option_of(t),
+            duration_ms: ms,
+            on_click: t.adv_click != Some(false),
+            after_ms: t.adv_tm,
+        })
+    }
+
+    pub fn set_transition(
+        &mut self,
+        index: usize,
+        kind: TransitionKind,
+        option: Option<TransitionOption>,
+        duration_ms: u32,
+    ) -> Result<bool, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        let existing = self
+            .deck
+            .parts()
+            .get(ordinal)
+            .and_then(|p| p.transition.clone());
+        let transition = build_transition_with(kind, option, duration_ms, existing.as_ref());
+        self.motion(Operation::SetTransition {
+            ordinal,
+            transition,
+        })
+    }
+
+    pub fn set_transition_advance(
+        &mut self,
+        index: usize,
+        on_click: bool,
+        after_ms: Option<u32>,
+    ) -> Result<bool, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        let existing = self
+            .deck
+            .parts()
+            .get(ordinal)
+            .and_then(|p| p.transition.clone());
+        let transition = with_advance(existing.as_ref(), on_click, after_ms);
+        self.motion(Operation::SetTransition {
+            ordinal,
+            transition,
+        })
+    }
+
+    pub fn transition_to_all(&mut self, index: usize) -> Result<bool, BridgeError> {
+        let from = self.ordinal_at(index)?;
+        let transition = self
+            .deck
+            .parts()
+            .get(from)
+            .and_then(|p| p.transition.clone());
+        let ops = self
+            .deck
+            .parts()
+            .structure
+            .slides
+            .iter()
+            .filter(|&&o| o != from)
+            .map(|&ordinal| Operation::SetTransition {
+                ordinal,
+                transition: transition.clone(),
+            })
+            .collect();
+        self.motion(Operation::Batch(ops))
+    }
+
+    pub fn animations(&self, index: usize) -> Result<Vec<AnimationItem>, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        let Some(part) = self.deck.parts().get(ordinal) else {
+            return Ok(Vec::new());
+        };
+        Ok(effects(ordinal, part.timing.as_ref())?
+            .into_iter()
+            .map(|entry| AnimationItem {
+                node: entry
+                    .spid
+                    .and_then(|s| part.animated_node(s))
+                    .map(|id| id.node),
+                entry,
+            })
+            .collect())
+    }
+
+    pub fn shape_name(&self, index: usize, node: u32) -> Result<String, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        Ok(self
+            .deck
+            .parts()
+            .get(ordinal)
+            .and_then(|p| {
+                p.node(ObjectId {
+                    part: ordinal,
+                    node,
+                })
+            })
+            .and_then(|n| n.non_visual.as_ref()?.name.clone())
+            .unwrap_or_default())
+    }
+
+    fn spid_of(&self, ordinal: u32, node: u32) -> Result<u32, BridgeError> {
+        self.deck
+            .parts()
+            .get(ordinal)
+            .and_then(|p| {
+                p.node(ObjectId {
+                    part: ordinal,
+                    node,
+                })
+            })
+            .and_then(|n| n.non_visual.as_ref()?.spid)
+            .ok_or(BridgeError::BadArgument)
+    }
+
+    pub fn add_animation(
+        &mut self,
+        index: usize,
+        node: u32,
+        kind: EffectKind,
+        start: EffectStart,
+    ) -> Result<bool, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        let spid = self.spid_of(ordinal, node)?;
+        let at = self.animations(index)?.len();
+        self.motion(Operation::AddEffect {
+            ordinal,
+            index: at,
+            effect: NewEffect {
+                spid,
+                kind,
+                start,
+                duration_ms: kind.default_ms(),
+                option: None,
+                delay_ms: 0,
+            },
+        })
+    }
+
+    pub fn replace_animation(
+        &mut self,
+        index: usize,
+        node: u32,
+        kind: Option<EffectKind>,
+    ) -> Result<bool, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        let spid = self.spid_of(ordinal, node)?;
+        let list = self.animations(index)?;
+        let mine: Vec<usize> = list
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| a.entry.spid == Some(spid))
+            .map(|(i, _)| i)
+            .collect();
+        let at = mine.first().copied().unwrap_or(list.len());
+        let start = mine
+            .first()
+            .and_then(|&i| list.get(i))
+            .map_or(EffectStart::OnClick, |a| a.entry.start);
+        let mut ops: Vec<Operation> = mine
+            .iter()
+            .rev()
+            .map(|&i| Operation::RemoveEffect { ordinal, index: i })
+            .collect();
+        if let Some(kind) = kind {
+            ops.push(Operation::AddEffect {
+                ordinal,
+                index: at,
+                effect: NewEffect {
+                    spid,
+                    kind,
+                    start,
+                    duration_ms: kind.default_ms(),
+                    option: None,
+                    delay_ms: 0,
+                },
+            });
+        }
+        self.motion(Operation::Batch(ops))
+    }
+
+    pub fn remove_animation(&mut self, index: usize, at: usize) -> Result<bool, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        self.motion(Operation::RemoveEffect { ordinal, index: at })
+    }
+
+    pub fn move_animation(
+        &mut self,
+        index: usize,
+        from: usize,
+        to: usize,
+    ) -> Result<bool, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        self.motion(Operation::MoveEffect { ordinal, from, to })
+    }
+
+    pub fn set_animation_start(
+        &mut self,
+        index: usize,
+        at: usize,
+        start: EffectStart,
+    ) -> Result<bool, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        self.motion(Operation::SetEffectStart {
+            ordinal,
+            index: at,
+            start,
+        })
+    }
+
+    pub fn set_animation(
+        &mut self,
+        index: usize,
+        at: usize,
+        option: Option<EffectOption>,
+        duration_ms: u32,
+        delay_ms: u32,
+    ) -> Result<bool, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        let list = self.animations(index)?;
+        let entry = &list.get(at).ok_or(BridgeError::BadArgument)?.entry;
+        let (Some(spid), Some(kind)) = (entry.spid, entry.kind) else {
+            return Err(BridgeError::BadArgument);
+        };
+        self.motion(Operation::SetEffect {
+            ordinal,
+            index: at,
+            effect: NewEffect {
+                spid,
+                kind,
+                start: entry.start,
+                duration_ms,
+                option: option.or(entry.option),
+                delay_ms,
+            },
+        })
+    }
+
+    pub fn paint_animation(
+        &mut self,
+        index: usize,
+        from: u32,
+        to: u32,
+    ) -> Result<bool, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        let source = self.spid_of(ordinal, from)?;
+        let target = self.spid_of(ordinal, to)?;
+        let list = self.animations(index)?;
+        let copies: Vec<NewEffect> = list
+            .iter()
+            .filter(|a| a.entry.spid == Some(source))
+            .filter_map(|a| {
+                Some(NewEffect {
+                    spid: target,
+                    kind: a.entry.kind?,
+                    start: a.entry.start,
+                    duration_ms: a.entry.duration_ms,
+                    option: a.entry.option,
+                    delay_ms: a.entry.delay_ms,
+                })
+            })
+            .collect();
+        if copies.is_empty() || source == target {
+            return Err(BridgeError::BadArgument);
+        }
+        let theirs: Vec<usize> = list
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| a.entry.spid == Some(target))
+            .map(|(i, _)| i)
+            .collect();
+        let mut ops: Vec<Operation> = theirs
+            .iter()
+            .rev()
+            .map(|&i| Operation::RemoveEffect { ordinal, index: i })
+            .collect();
+        let mut at = list.len().saturating_sub(theirs.len());
+        for effect in copies {
+            ops.push(Operation::AddEffect {
+                ordinal,
+                index: at,
+                effect,
+            });
+            at = at.saturating_add(1);
+        }
+        self.motion(Operation::Batch(ops))
+    }
+
+    pub fn render_png_hiding(
+        &mut self,
+        index: usize,
+        width: u32,
+        nodes: &[u32],
+    ) -> Result<Vec<u8>, BridgeError> {
+        let ordinal = self.ordinal_at(index)?;
+        let saved = self.deck.parts().get(ordinal).cloned();
+        if let Some(part) = self.deck.parts_mut().get_mut(ordinal) {
+            for &node in nodes {
+                if let Some(n) = part.node_mut(ObjectId {
+                    part: ordinal,
+                    node,
+                }) {
+                    n.non_visual.get_or_insert_with(Default::default).hidden = Some(true);
+                }
+            }
+        }
+        let drawn = self.render_png(index, width);
+        if let (Some(saved), Some(part)) = (saved, self.deck.parts_mut().get_mut(ordinal)) {
+            *part = saved;
+        }
+        drawn
+    }
+}
+
+pub(crate) fn class_code(class: Option<TimeNodePresetClass>) -> u32 {
+    match class {
+        Some(TimeNodePresetClass::Entrance) => 1,
+        Some(TimeNodePresetClass::Emphasis) => 2,
+        Some(TimeNodePresetClass::Exit) => 3,
+        _ => 0,
+    }
+}

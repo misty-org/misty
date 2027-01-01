@@ -16,7 +16,7 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { spacesAPI } from "@features/spaces/api/api";
 
 const durationOptions = [
   { value: "1", label: "1 hour" },

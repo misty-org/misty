@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { onArtifactChange } from "@/features/spaces/artifacts/artifactEvents";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { onArtifactChange } from "@features/spaces/artifacts/artifactEvents";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 
 /** What became of something a page still points at. `null`: deleted, or private to someone else. */
 type Fate = Artifact | null | undefined;

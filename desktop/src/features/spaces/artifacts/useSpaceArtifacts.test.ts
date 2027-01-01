@@ -1,14 +1,14 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/features/spaces/api/artifacts", () => ({
+vi.mock("@features/spaces/api/artifacts", () => ({
   artifactsAPI: { list: vi.fn(), content: vi.fn(), create: vi.fn(), get: vi.fn(), open: vi.fn() },
 }));
-vi.mock("@/features/spaces/api/attachments", () => ({
+vi.mock("@features/spaces/api/attachments", () => ({
   spaceAttachmentsAPI: { attachmentContent: vi.fn() },
 }));
 
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
 import {
   announceArtifact,
   announceArtifactDeleted,

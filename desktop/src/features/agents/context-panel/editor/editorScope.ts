@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type KeyboardEvent as ReactKey } from "react";
-import { claimShortcuts } from "@/features/shortcuts";
+import { claimShortcuts } from "@features/settings/shortcuts";
 import type { WorkspaceEditorBinding } from "./workspaceEditorNavigation";
 import { IS_MAC } from "./editorPaneSetup";
 

@@ -1,0 +1,44 @@
+mod body;
+mod chart;
+mod containers;
+mod custom_geometry;
+mod definitions;
+mod document;
+mod fill_rule;
+mod geometry_program;
+mod ids;
+mod intern;
+mod legacy_vml;
+mod locate;
+mod metadata;
+mod migration;
+mod numbering;
+mod plain_text;
+mod preset_shapes;
+mod properties;
+mod table;
+mod table_grid;
+
+pub use body::*;
+pub use chart::*;
+pub use containers::*;
+pub use custom_geometry::*;
+pub use definitions::*;
+pub use document::*;
+pub use fill_rule::*;
+pub use geometry_program::*;
+pub use ids::*;
+pub use intern::*;
+pub use legacy_vml::*;
+pub use locate::{reset_route_block_visits, route_block_visits};
+pub use metadata::*;
+pub use migration::*;
+pub use numbering::*;
+pub use plain_text::*;
+pub use preset_shapes::*;
+pub use properties::*;
+pub use table::*;
+pub use table_grid::*;
+
+#[cfg(test)]
+mod tests;

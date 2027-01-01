@@ -1,4 +1,0 @@
-#!/bin/sh
-# Runs one command in a room of its own:  run FOLDER PROGRAM [WORDS...]
-# When the room's first process ends, the kernel ends everything else in it, so no command leaves anything running.
-exec unshare --mount --net --ipc --pid --fork --kill-child=KILL --mount-proc /usr/local/lib/misty/room "$@"

@@ -1,13 +1,13 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ list: vi.fn(), revoke: vi.fn(), revokeAll: vi.fn() }));
-vi.mock("@/features/agents/grants/api", async (original) => ({
+vi.mock("@features/agents/grants/api", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   grantsAPI: { list: mocks.list, revoke: mocks.revoke, revokeAll: mocks.revokeAll },
 }));
-vi.mock("@/shared/lib/confirmAction", () => ({ confirmAction: vi.fn(async () => true) }));
+vi.mock("@shared/lib/confirmAction", () => ({ confirmAction: vi.fn(async () => true) }));
 import { NoticeViewport } from "@misty-ui/desktop";
-import { clearCachedResources } from "@/api/cache/cachedResource";
+import { clearCachedResources } from "@api/cache/cachedResource";
 import { AgentGrantsSection } from "./AgentGrantsSection";
 
 afterEach(() => {

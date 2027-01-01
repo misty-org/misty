@@ -8,9 +8,9 @@ import {
   RoleMention,
   Text,
 } from "@misty-ui/desktop";
-import { usePersonOpener } from "@/features/spaces/members/personOpener";
-import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { usePersonOpener } from "@features/spaces/members/personOpener";
+import { useSpaceRolesStore } from "@features/spaces/roles/useSpaceRoles";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { ChatAvatar } from "./ChatAvatar";
 
 export function ChatRoleMention(props: { roleId: string; label: string }) {

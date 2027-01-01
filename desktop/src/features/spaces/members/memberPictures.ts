@@ -1,6 +1,6 @@
-import { personPortrait } from "@/shared/lib/personPortrait";
-import { pictureFor, useVersionedPicture } from "@/shared/lib/versionedPicture";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { personPortrait } from "@shared/lib/personPortrait";
+import { pictureFor, useVersionedPicture } from "@shared/lib/versionedPicture";
+import { spacesAPI } from "@features/spaces/api/api";
 
 export function memberPicture(
   userId: string,

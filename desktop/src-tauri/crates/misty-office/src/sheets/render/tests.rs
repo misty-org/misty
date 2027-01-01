@@ -1,0 +1,2103 @@
+use crate::sheets::layout::{GridGeometry, Viewport, layout_full};
+use crate::sheets::model::{Cell, CellRef, CellValue, Id, Sheet, SheetId, Workbook};
+
+use crate::sheets::render::{render_pixmap, render_png, shaping_available};
+
+fn sample() -> Workbook {
+    let mut wb = Workbook::new(Id::from_parts(1, 1));
+    let mut sheet = Sheet::new(SheetId(Id::from_parts(2, 1)), "S");
+    sheet
+        .cells
+        .set(CellRef::new(0, 0), Cell::value(CellValue::Number(1.0)));
+    wb.sheets.push(sheet);
+    wb
+}
+
+fn viewport() -> Viewport {
+    Viewport {
+        x: 0,
+        y: 0,
+        width: 4 * 960,
+        height: 4 * 300,
+    }
+}
+
+#[test]
+fn renders_a_png() {
+    let wb = sample();
+    let geo = GridGeometry::default();
+    let list = layout_full(&wb, 0, &geo);
+    let png = render_png(&list, &geo, &viewport(), 96).unwrap();
+    assert!(png.len() > 8);
+    assert_eq!(
+        &png[0..8],
+        &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]
+    );
+}
+
+fn any_pixel(
+    pixmap: &tiny_skia::Pixmap,
+    x0: u32,
+    y0: u32,
+    x1: u32,
+    y1: u32,
+    pred: impl Fn(u8, u8, u8) -> bool,
+) -> bool {
+    for y in y0..y1 {
+        for x in x0..x1 {
+            if let Some(p) = pixmap.pixel(x, y)
+                && pred(p.red(), p.green(), p.blue())
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[test]
+fn content_cell_has_glyphs_and_empty_cell_is_white() {
+    let wb = sample();
+    let geo = GridGeometry::default();
+    let list = layout_full(&wb, 0, &geo);
+    let pixmap = render_pixmap(&list, &geo, &viewport(), 96).unwrap();
+
+    assert!(
+        any_pixel(&pixmap, 0, 0, 64, 20, |r, g, b| r < 128
+            && g < 128
+            && b < 128),
+        "A1 should contain painted glyph pixels"
+    );
+
+    let empty = pixmap.pixel(2 * 64 + 20, 2 * 20 + 8).unwrap();
+    assert!(
+        empty.red() > 240 && empty.green() > 240 && empty.blue() > 240,
+        "empty cell should be white, got r{} g{} b{}",
+        empty.red(),
+        empty.green(),
+        empty.blue()
+    );
+}
+
+fn styled_sample() -> Workbook {
+    use crate::sheets::model::{BorderEdge, Borders, Style};
+    let mut wb = Workbook::new(Id::from_parts(1, 1));
+    let styled = wb.intern_style(Style {
+        fill_color: Some("00FF00".to_owned()),
+        font_color: Some("FF0000".to_owned()),
+        border: Some(Borders {
+            left: Some(BorderEdge {
+                style: "thin".to_owned(),
+                color: Some("0000FF".to_owned()),
+            }),
+            ..Borders::default()
+        }),
+        ..Style::default()
+    });
+    let mut sheet = Sheet::new(SheetId(Id::from_parts(2, 1)), "S");
+    let mut cell = Cell::value(CellValue::Number(1.0));
+    cell.style = Some(styled);
+    sheet.cells.set(CellRef::new(0, 0), cell);
+    wb.sheets.push(sheet);
+    wb
+}
+
+#[test]
+fn fill_font_and_border_are_painted() {
+    let wb = styled_sample();
+    let geo = GridGeometry::default();
+    let list = layout_full(&wb, 0, &geo);
+    let pixmap = render_pixmap(&list, &geo, &viewport(), 96).unwrap();
+
+    let fill = pixmap.pixel(40, 3).unwrap();
+    assert!(
+        fill.green() > fill.red() && fill.green() > fill.blue() && fill.green() > 200,
+        "fill should be green, got r{} g{} b{}",
+        fill.red(),
+        fill.green(),
+        fill.blue()
+    );
+
+    assert!(
+        any_pixel(&pixmap, 0, 0, 64, 20, |r, g, b| r > 150
+            && g < 120
+            && b < 120),
+        "A1 should contain red glyph pixels"
+    );
+
+    let border = pixmap.pixel(0, 10).unwrap();
+    assert!(
+        border.blue() > border.red() && border.blue() > border.green() && border.blue() > 200,
+        "left border should be blue, got r{} g{} b{}",
+        border.red(),
+        border.green(),
+        border.blue()
+    );
+}
+
+#[test]
+fn render_is_deterministic() {
+    let wb = sample();
+    let geo = GridGeometry::default();
+    let list = layout_full(&wb, 0, &geo);
+    let vp = viewport();
+    assert_eq!(
+        render_png(&list, &geo, &vp, 96).unwrap(),
+        render_png(&list, &geo, &vp, 96).unwrap()
+    );
+}
+
+mod frozen {
+    use crate::sheets::layout::{
+        DEFAULT_COL_WIDTH, DEFAULT_ROW_HEIGHT, Freeze, GridGeometry, Viewport, layout_viewport,
+        panes,
+    };
+    use crate::sheets::model::{Cell, CellRef, CellValue, Id, Sheet, SheetId, Workbook};
+
+    use crate::sheets::render::{PanePaint, render_panes, render_pixmap};
+
+    fn labelled() -> Workbook {
+        let mut wb = Workbook::new(Id::from_parts(1, 1));
+        let mut sheet = Sheet::new(SheetId(Id::from_parts(2, 1)), "S");
+        for row in 0..40u32 {
+            for col in 0..12u32 {
+                sheet.cells.set(
+                    CellRef::new(row, col),
+                    Cell::value(CellValue::Number(f64::from(row * 100 + col))),
+                );
+            }
+        }
+        wb.sheets.push(sheet);
+        wb
+    }
+
+    fn viewport(x: i64, y: i64) -> Viewport {
+        Viewport {
+            x,
+            y,
+            width: DEFAULT_COL_WIDTH * 6,
+            height: DEFAULT_ROW_HEIGHT * 12,
+        }
+    }
+
+    fn render(wb: &Workbook, vp: &Viewport, freeze: Freeze) -> tiny_skia::Pixmap {
+        let geo = GridGeometry::default();
+        let regions = panes(&geo, vp, freeze);
+        let lists: Vec<_> = regions
+            .iter()
+            .map(|pane| layout_viewport(wb, 0, &geo, &pane.viewport))
+            .collect();
+        let paints: Vec<PanePaint<'_>> = regions
+            .iter()
+            .zip(&lists)
+            .map(|(pane, display_list)| PanePaint {
+                pane: *pane,
+                display_list,
+            })
+            .collect();
+        render_panes(&paints, &geo, vp, 96).unwrap()
+    }
+
+    fn region(pixmap: &tiny_skia::Pixmap, x0: u32, y0: u32, x1: u32, y1: u32) -> Vec<u8> {
+        let mut out = Vec::new();
+        for y in y0..y1.min(pixmap.height()) {
+            for x in x0..x1.min(pixmap.width()) {
+                if let Some(p) = pixmap.pixel(x, y) {
+                    out.extend_from_slice(&[p.red(), p.green(), p.blue(), p.alpha()]);
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn an_unfrozen_sheet_composes_to_exactly_the_unsplit_render() {
+        let wb = labelled();
+        let geo = GridGeometry::default();
+        let vp = viewport(2_000, 1_500);
+
+        let split = render(&wb, &vp, Freeze::default());
+        let unsplit = render_pixmap(&layout_viewport(&wb, 0, &geo, &vp), &geo, &vp, 96).unwrap();
+
+        assert_eq!(split.width(), unsplit.width());
+        assert_eq!(split.height(), unsplit.height());
+        assert_eq!(split.data(), unsplit.data(), "byte-identical");
+    }
+
+    fn band_w(cols: u32) -> u32 {
+        ((DEFAULT_COL_WIDTH * i64::from(cols)) as f32 * 96.0 / 1440.0).round() as u32
+    }
+
+    fn band_h(rows: u32) -> u32 {
+        ((DEFAULT_ROW_HEIGHT * i64::from(rows)) as f32 * 96.0 / 1440.0).round() as u32
+    }
+
+    #[test]
+    fn a_frozen_column_holds_still_while_the_body_scrolls_sideways() {
+        let wb = labelled();
+        let freeze = Freeze { rows: 2, cols: 1 };
+        let near = render(&wb, &viewport(0, 0), freeze);
+        let far = render(&wb, &viewport(DEFAULT_COL_WIDTH * 5, 0), freeze);
+        let (fw, fh) = (band_w(1), band_h(2));
+
+        assert_eq!(
+            region(&near, 0, 0, fw, near.height()),
+            region(&far, 0, 0, fw, far.height()),
+            "the frozen column is pinned"
+        );
+        assert_ne!(
+            region(&near, fw, fh, near.width(), near.height()),
+            region(&far, fw, fh, far.width(), far.height()),
+            "and the body did scroll — otherwise the assertion above proves nothing"
+        );
+    }
+
+    #[test]
+    fn frozen_rows_hold_still_while_the_body_scrolls_down() {
+        let wb = labelled();
+        let freeze = Freeze { rows: 2, cols: 1 };
+        let near = render(&wb, &viewport(0, 0), freeze);
+        let far = render(&wb, &viewport(0, DEFAULT_ROW_HEIGHT * 15), freeze);
+        let (fw, fh) = (band_w(1), band_h(2));
+
+        assert_eq!(
+            region(&near, 0, 0, near.width(), fh),
+            region(&far, 0, 0, far.width(), fh),
+            "the frozen rows are pinned"
+        );
+        assert_ne!(
+            region(&near, fw, fh, near.width(), near.height()),
+            region(&far, fw, fh, far.width(), far.height()),
+            "and the body did scroll"
+        );
+    }
+
+    #[test]
+    fn the_pinned_corner_shows_the_top_left_of_the_sheet() {
+        let wb = labelled();
+        let scrolled = render(
+            &wb,
+            &viewport(DEFAULT_COL_WIDTH * 3, DEFAULT_ROW_HEIGHT * 8),
+            Freeze { rows: 2, cols: 1 },
+        );
+        let home = render(&wb, &viewport(0, 0), Freeze::default());
+
+        let (fw, fh) = (band_w(1) - 2, band_h(2) - 2);
+        assert_eq!(
+            region(&scrolled, 0, 0, fw, fh),
+            region(&home, 0, 0, fw, fh),
+            "the corner is the sheet's own top-left, however far the body has gone"
+        );
+
+        assert!(
+            crate::sheets::render::tests::any_pixel(&scrolled, 0, 0, fw, fh, |r, g, b| r < 100
+                && g < 100
+                && b < 100),
+            "the pinned cells are painted with their text"
+        );
+    }
+
+    #[test]
+    fn the_freeze_boundary_is_drawn_darker_than_a_gridline() {
+        let wb = labelled();
+        let freeze = Freeze { rows: 2, cols: 1 };
+        let pixmap = render(&wb, &viewport(0, 0), freeze);
+
+        let fw = (DEFAULT_COL_WIDTH as f32 * 96.0 / 1440.0).round() as u32;
+        let fh = (DEFAULT_ROW_HEIGHT as f32 * 2.0 * 96.0 / 1440.0).round() as u32;
+        let divider = |r: u8, g: u8, b: u8| (r, g, b) == (95, 99, 104);
+
+        assert!(
+            crate::sheets::render::tests::any_pixel(
+                &pixmap,
+                fw - 2,
+                0,
+                fw + 1,
+                pixmap.height(),
+                divider
+            ),
+            "a vertical divider at the frozen column's edge"
+        );
+        assert!(
+            crate::sheets::render::tests::any_pixel(
+                &pixmap,
+                0,
+                fh - 2,
+                pixmap.width(),
+                fh + 1,
+                divider
+            ),
+            "a horizontal divider at the frozen rows' edge"
+        );
+    }
+
+    #[test]
+    fn a_pane_boundary_on_a_fractional_pixel_does_not_run_off_the_image() {
+        use crate::sheets::layout::Axis;
+
+        let geo = GridGeometry {
+            columns: Axis::with_sizes(1_503, [(0, 969)]),
+            rows: Axis::with_sizes(1_503, [(0, 969)]),
+        };
+        let vp = Viewport {
+            x: 0,
+            y: 0,
+            width: 2_472,
+            height: 2_472,
+        };
+        let freeze = Freeze { rows: 1, cols: 1 };
+
+        let regions = panes(&geo, &vp, freeze);
+        let px = |twips: i64| (twips as f32 * 96.0 / 1440.0).ceil() as u32;
+        let body = regions.last().unwrap();
+        assert!(
+            (body.origin.0 as f32 * 96.0 / 1440.0).round() as u32 + px(body.viewport.width)
+                > px(vp.width),
+            "the panes overhang the image, which is the case under test"
+        );
+
+        let wb = labelled();
+        let lists: Vec<_> = regions
+            .iter()
+            .map(|pane| layout_viewport(&wb, 0, &geo, &pane.viewport))
+            .collect();
+        let paints: Vec<PanePaint<'_>> = regions
+            .iter()
+            .zip(&lists)
+            .map(|(pane, display_list)| PanePaint {
+                pane: *pane,
+                display_list,
+            })
+            .collect();
+
+        let pixmap = render_panes(&paints, &geo, &vp, 96).unwrap();
+        assert_eq!(pixmap.width(), px(vp.width), "the image keeps its own size");
+        assert_eq!(pixmap.height(), px(vp.height));
+    }
+
+    #[test]
+    fn no_freeze_draws_no_divider() {
+        let wb = labelled();
+        let pixmap = render(&wb, &viewport(0, 0), Freeze::default());
+        assert!(
+            !crate::sheets::render::tests::any_pixel(
+                &pixmap,
+                0,
+                0,
+                pixmap.width(),
+                pixmap.height(),
+                |r, g, b| (r, g, b) == (95, 99, 104)
+            ),
+            "nothing is pinned, so there is no boundary to mark"
+        );
+    }
+}
+
+mod merged {
+    use crate::sheets::layout::{
+        DEFAULT_COL_WIDTH, DEFAULT_ROW_HEIGHT, GridGeometry, Viewport, layout_full,
+    };
+    use crate::sheets::model::{
+        Cell, CellRange, CellRef, CellValue, Id, Sheet, SheetId, Style, Workbook,
+    };
+
+    use crate::sheets::render::render_pixmap;
+
+    fn banner(fill: Option<&str>) -> Workbook {
+        let mut wb = Workbook::new(Id::from_parts(1, 1));
+        let style = fill.map(|hex| {
+            wb.intern_style(Style {
+                fill_color: Some(hex.to_owned()),
+                ..Style::default()
+            })
+        });
+        let mut sheet = Sheet::new(SheetId(Id::from_parts(2, 1)), "S");
+        let mut anchor = Cell::value(CellValue::Number(1.0));
+        anchor.style = style;
+        sheet.cells.set(CellRef::new(1, 1), anchor);
+        sheet
+            .merges
+            .push(CellRange::new(CellRef::new(1, 1), CellRef::new(1, 3)));
+        wb.sheets.push(sheet);
+        wb
+    }
+
+    fn viewport() -> Viewport {
+        Viewport {
+            x: 0,
+            y: 0,
+            width: DEFAULT_COL_WIDTH * 6,
+            height: DEFAULT_ROW_HEIGHT * 6,
+        }
+    }
+
+    fn band() -> (u32, u32, u32, u32) {
+        let px = |t: i64| (t as f32 * 96.0 / 1440.0).round() as u32;
+        (
+            px(DEFAULT_COL_WIDTH),
+            px(DEFAULT_ROW_HEIGHT),
+            px(DEFAULT_COL_WIDTH * 3),
+            px(DEFAULT_ROW_HEIGHT),
+        )
+    }
+
+    #[test]
+    fn no_gridline_is_drawn_inside_a_merged_range() {
+        let wb = banner(None);
+        let geo = GridGeometry::default();
+        let pixmap = render_pixmap(&layout_full(&wb, 0, &geo), &geo, &viewport(), 96).unwrap();
+
+        let (x0, y0, w, h) = band();
+        let mid = y0 + h / 2;
+        let gridline = |r: u8, g: u8, b: u8| (r, g, b) == (224, 224, 224);
+        assert!(
+            !crate::sheets::render::tests::any_pixel(
+                &pixmap,
+                x0 + 1,
+                mid,
+                x0 + w - 1,
+                mid + 1,
+                gridline
+            ),
+            "the interior of the merge is unruled"
+        );
+    }
+
+    #[test]
+    fn the_merged_range_is_still_outlined_as_one_cell() {
+        let wb = banner(None);
+        let geo = GridGeometry::default();
+        let pixmap = render_pixmap(&layout_full(&wb, 0, &geo), &geo, &viewport(), 96).unwrap();
+
+        let (x0, y0, w, h) = band();
+        let gridline = |r: u8, g: u8, b: u8| (r, g, b) == (224, 224, 224);
+        assert!(
+            crate::sheets::render::tests::any_pixel(&pixmap, x0, y0, x0 + w, y0 + 1, gridline),
+            "top edge"
+        );
+        assert!(
+            crate::sheets::render::tests::any_pixel(
+                &pixmap,
+                x0,
+                y0 + h - 1,
+                x0 + w,
+                y0 + h,
+                gridline
+            ),
+            "bottom edge"
+        );
+        assert!(
+            crate::sheets::render::tests::any_pixel(&pixmap, x0, y0, x0 + 1, y0 + h, gridline),
+            "left edge"
+        );
+    }
+
+    #[test]
+    fn a_fill_covers_the_whole_merge_and_not_just_its_anchor() {
+        let wb = banner(Some("00FF00"));
+        let geo = GridGeometry::default();
+        let pixmap = render_pixmap(&layout_full(&wb, 0, &geo), &geo, &viewport(), 96).unwrap();
+
+        let (x0, y0, w, h) = band();
+        let mid = y0 + h / 2;
+        let far = pixmap.pixel(x0 + w - 4, mid).unwrap();
+        assert!(
+            far.green() > 200 && far.red() < 100 && far.blue() < 100,
+            "the fill reaches the end of the merge, got r{} g{} b{}",
+            far.red(),
+            far.green(),
+            far.blue()
+        );
+    }
+
+    #[test]
+    fn a_sheet_without_merges_renders_exactly_as_it_did() {
+        let mut wb = banner(None);
+        wb.sheets[0].merges.clear();
+        let geo = GridGeometry::default();
+        let with_pass = render_pixmap(&layout_full(&wb, 0, &geo), &geo, &viewport(), 96).unwrap();
+
+        let (x0, y0, w, h) = band();
+        let gridline = |r: u8, g: u8, b: u8| (r, g, b) == (224, 224, 224);
+        assert!(
+            crate::sheets::render::tests::any_pixel(
+                &with_pass,
+                x0 + 1,
+                y0 + h / 2,
+                x0 + w - 1,
+                y0 + h / 2 + 1,
+                gridline
+            ),
+            "unmerged, so B/C/D are ruled apart as they always were"
+        );
+    }
+}
+
+#[test]
+fn adjacent_merged_ranges_keep_a_boundary_between_them() {
+    use crate::sheets::layout::{
+        DEFAULT_COL_WIDTH, DEFAULT_ROW_HEIGHT, GridGeometry, Viewport, layout_full,
+    };
+    use crate::sheets::model::{
+        Cell, CellRange, CellRef, CellValue, Id, Sheet, SheetId, Style, Workbook,
+    };
+
+    let mut wb = Workbook::new(Id::from_parts(1, 1));
+    let fill = wb.intern_style(Style {
+        fill_color: Some("D9E7FF".to_owned()),
+        ..Style::default()
+    });
+    let mut sheet = Sheet::new(SheetId(Id::from_parts(2, 1)), "S");
+    for col in [0u32, 2] {
+        let mut cell = Cell::value(CellValue::Number(f64::from(col)));
+        cell.style = Some(fill);
+        sheet.cells.set(CellRef::new(0, col), cell);
+        sheet.merges.push(CellRange::new(
+            CellRef::new(0, col),
+            CellRef::new(0, col + 1),
+        ));
+    }
+    wb.sheets.push(sheet);
+
+    let geo = GridGeometry::default();
+    let vp = Viewport {
+        x: 0,
+        y: 0,
+        width: DEFAULT_COL_WIDTH * 5,
+        height: DEFAULT_ROW_HEIGHT * 3,
+    };
+    let pixmap =
+        crate::sheets::render::render_pixmap(&layout_full(&wb, 0, &geo), &geo, &vp, 96).unwrap();
+
+    let px = |t: i64| (t as f32 * 96.0 / 1440.0).round() as u32;
+    let mid_y = px(DEFAULT_ROW_HEIGHT) / 2;
+    let seam = px(DEFAULT_COL_WIDTH * 2);
+    let gridline = |r: u8, g: u8, b: u8| (r, g, b) == (224, 224, 224);
+
+    assert!(
+        any_pixel(&pixmap, seam - 1, mid_y, seam + 1, mid_y + 1, gridline),
+        "the two ranges are separated where they meet"
+    );
+    let interior = px(DEFAULT_COL_WIDTH);
+    assert!(
+        !any_pixel(&pixmap, interior, mid_y, interior + 1, mid_y + 1, gridline),
+        "while A/B inside the first range is not"
+    );
+}
+
+fn data_bar_sheet(with_rule: bool) -> Workbook {
+    use crate::sheets::model::{CellRange, CfRule, ConditionalFormat};
+
+    let mut wb = Workbook::new(Id::from_parts(1, 1));
+    let mut sheet = Sheet::new(SheetId(Id::from_parts(2, 1)), "S");
+    for (row, value) in [(0u32, 1.0), (1, 50.0), (2, 100.0)] {
+        sheet
+            .cells
+            .set(CellRef::new(row, 0), Cell::value(CellValue::Number(value)));
+    }
+    if with_rule {
+        sheet.conditional_formats.push(ConditionalFormat {
+            range: CellRange::new(CellRef::new(0, 0), CellRef::new(2, 0)),
+            rule: CfRule::DataBar("FF0000".to_owned()),
+            fill: String::new(),
+            font_color: None,
+            bold: false,
+            priority: 0,
+            stop_if_true: false,
+        });
+    }
+    wb.sheets.push(sheet);
+    wb
+}
+
+fn rendered(wb: &Workbook) -> tiny_skia::Pixmap {
+    let geo = GridGeometry::default();
+    render_pixmap(&layout_full(wb, 0, &geo), &geo, &viewport(), 96).unwrap()
+}
+
+#[test]
+fn a_data_bar_is_painted_at_the_fraction_of_the_cell_the_value_earns() {
+    let with = rendered(&data_bar_sheet(true));
+    let without = rendered(&data_bar_sheet(false));
+
+    let changed = with
+        .data()
+        .iter()
+        .zip(without.data())
+        .filter(|(a, b)| a != b)
+        .count();
+    assert!(changed > 0, "the data bar changed no pixel at all");
+
+    let short = with.pixel(3, 8).unwrap();
+    assert!(
+        short.red() > 200 && short.green() < 200,
+        "the minimum drew no bar at all, got r{} g{} b{}",
+        short.red(),
+        short.green(),
+        short.blue()
+    );
+    let beyond = with.pixel(20, 8).unwrap();
+    assert!(
+        beyond.red() > 240 && beyond.green() > 240 && beyond.blue() > 240,
+        "the minimum's bar should stop near x=7, but x=20 is painted: r{} g{} b{}",
+        beyond.red(),
+        beyond.green(),
+        beyond.blue()
+    );
+
+    for x in [6u32, 55] {
+        let px = with.pixel(x, 2 * 20 + 3).unwrap();
+        assert!(
+            px.red() > 200 && px.green() < 200 && px.green() > 80,
+            "the maximum's bar should be a red wash at x={x}, got r{} g{} b{}",
+            px.red(),
+            px.green(),
+            px.blue()
+        );
+    }
+
+    let inside = with.pixel(20, 20 + 10).unwrap();
+    assert!(
+        inside.red() > 200 && inside.green() < 200,
+        "the middle value's bar should cover x=20, got r{} g{} b{}",
+        inside.red(),
+        inside.green(),
+        inside.blue()
+    );
+    let past = with.pixel(40, 20 + 10).unwrap();
+    assert!(
+        past.red() > 240 && past.green() > 240 && past.blue() > 240,
+        "the middle value's bar should stop well before x=40, got r{} g{} b{}",
+        past.red(),
+        past.green(),
+        past.blue()
+    );
+
+    assert!(
+        any_pixel(&with, 0, 40, 64, 60, |r, g, b| r < 100
+            && g < 100
+            && b < 100),
+        "the maximum's digits should survive on top of its bar"
+    );
+}
+
+#[test]
+fn the_exported_default_bar_colour_is_the_one_drawn() {
+    let exported = crate::sheets::render::data_bar_style().default_color;
+    let parsed = crate::sheets::render::parse_hex_color(exported)
+        .expect("the exported colour must be a colour");
+    assert_eq!(
+        parsed,
+        crate::sheets::render::default_data_bar(),
+        "the colour handed to the canvas is not the colour this renderer draws"
+    );
+}
+
+#[test]
+fn the_exported_geometry_matches_the_constants_used_to_draw() {
+    let style = crate::sheets::render::data_bar_style();
+    assert_eq!(style.pad_x, crate::sheets::render::DATA_BAR_PAD_X);
+    assert_eq!(style.pad_y, crate::sheets::render::DATA_BAR_PAD_Y);
+    assert_eq!(style.alpha, crate::sheets::render::DATA_BAR_ALPHA);
+}
+
+mod images {
+    use std::collections::BTreeMap;
+
+    use crate::sheets::layout::{GridGeometry, Viewport, layout_full};
+    use crate::sheets::model::{
+        Cell, CellRange, CellRef, CellValue, Emu, Id, ImageView, Sheet, SheetId, Workbook,
+    };
+
+    use crate::sheets::render::{
+        ImageReport, MAX_IMAGE_PIXELS, NoImages, UndrawnImage, UndrawnReason,
+        render_pixmap_with_images,
+    };
+
+    const PART: &str = "xl/media/image1.png";
+
+    const RED: (u8, u8, u8) = (220, 20, 20);
+    const GREEN: (u8, u8, u8) = (20, 200, 20);
+    const BLUE: (u8, u8, u8) = (20, 20, 220);
+    const YELLOW: (u8, u8, u8) = (230, 230, 20);
+
+    fn quadrant_png() -> Vec<u8> {
+        let mut src = tiny_skia::Pixmap::new(40, 40).unwrap();
+        for y in 0..40u32 {
+            for x in 0..40u32 {
+                let (r, g, b) = match (x < 20, y < 20) {
+                    (true, true) => RED,
+                    (false, true) => GREEN,
+                    (true, false) => BLUE,
+                    (false, false) => YELLOW,
+                };
+                let mut one = tiny_skia::Paint::default();
+                one.set_color(tiny_skia::Color::from_rgba8(r, g, b, 255));
+                one.anti_alias = false;
+                src.fill_rect(
+                    tiny_skia::Rect::from_xywh(x as f32, y as f32, 1.0, 1.0).unwrap(),
+                    &one,
+                    tiny_skia::Transform::identity(),
+                    None,
+                );
+            }
+        }
+        src.encode_png().unwrap()
+    }
+
+    fn sheet_with_picture() -> Workbook {
+        let mut wb = Workbook::new(Id::from_parts(1, 1));
+        let mut sheet = Sheet::new(SheetId(Id::from_parts(2, 1)), "S");
+        sheet
+            .cells
+            .set(CellRef::new(0, 0), Cell::value(CellValue::Number(8.0)));
+        sheet.images.push(ImageView {
+            anchor: CellRange::new(CellRef::new(0, 0), CellRef::new(2, 2)),
+            from_offset: Emu::default(),
+            to_offset: Emu::default(),
+            part: PART.to_owned(),
+            extent: None,
+        });
+        wb.sheets.push(sheet);
+        wb
+    }
+
+    fn viewport() -> Viewport {
+        Viewport {
+            x: 0,
+            y: 0,
+            width: 4 * 960,
+            height: 4 * 300,
+        }
+    }
+
+    fn media(bytes: Vec<u8>) -> BTreeMap<String, Vec<u8>> {
+        BTreeMap::from([(PART.to_owned(), bytes)])
+    }
+
+    fn render(
+        wb: &Workbook,
+        source: &BTreeMap<String, Vec<u8>>,
+    ) -> (tiny_skia::Pixmap, ImageReport) {
+        let geo = GridGeometry::default();
+        let list = layout_full(wb, 0, &geo);
+        render_pixmap_with_images(&list, &geo, &viewport(), 96, source).unwrap()
+    }
+
+    #[track_caller]
+    fn assert_pixel(pixmap: &tiny_skia::Pixmap, x: u32, y: u32, expect: (u8, u8, u8), what: &str) {
+        let p = pixmap.pixel(x, y).expect("pixel out of surface");
+        let got = (p.red(), p.green(), p.blue());
+        let close = |a: u8, b: u8| a.abs_diff(b) <= 3;
+        assert!(
+            close(got.0, expect.0) && close(got.1, expect.1) && close(got.2, expect.2),
+            "{what}: pixel ({x},{y}) is {got:?}, expected {expect:?}"
+        );
+    }
+
+    #[test]
+    fn a_picture_is_drawn_into_its_frame_the_right_way_round() {
+        let (pixmap, report) = render(&sheet_with_picture(), &media(quadrant_png()));
+
+        assert_pixel(&pixmap, 48, 15, RED, "top-left quadrant");
+        assert_pixel(&pixmap, 144, 15, GREEN, "top-right quadrant");
+        assert_pixel(&pixmap, 48, 45, BLUE, "bottom-left quadrant");
+        assert_pixel(&pixmap, 144, 45, YELLOW, "bottom-right quadrant");
+
+        assert_eq!(report.drawn, 1);
+        assert!(report.is_complete(), "unexpected misses: {report:?}");
+    }
+
+    #[test]
+    fn a_picture_does_not_paint_outside_its_frame() {
+        let (pixmap, _) = render(&sheet_with_picture(), &media(quadrant_png()));
+        let white = (255, 255, 255);
+        assert_pixel(&pixmap, 200, 30, white, "right of the frame");
+        assert_pixel(&pixmap, 100, 70, white, "below the frame");
+    }
+
+    #[test]
+    fn a_picture_larger_than_its_frame_is_scaled_into_it() {
+        let mut wb = sheet_with_picture();
+        wb.sheets[0].images[0].anchor = CellRange::new(CellRef::new(0, 0), CellRef::new(0, 0));
+        let (pixmap, report) = render(&wb, &media(quadrant_png()));
+        assert_eq!(report.drawn, 1);
+
+        assert_pixel(&pixmap, 16, 5, RED, "top-left quadrant");
+        assert_pixel(&pixmap, 48, 5, GREEN, "top-right quadrant");
+        assert_pixel(&pixmap, 16, 15, BLUE, "bottom-left quadrant");
+        assert_pixel(&pixmap, 48, 15, YELLOW, "bottom-right quadrant");
+        assert_pixel(&pixmap, 16, 25, (255, 255, 255), "below the frame");
+    }
+
+    #[test]
+    fn a_picture_covers_the_cell_text_beneath_it() {
+        let (pixmap, _) = render(&sheet_with_picture(), &media(quadrant_png()));
+        assert!(
+            !super::any_pixel(&pixmap, 0, 0, 64, 20, |r, g, b| r < 128
+                && g < 128
+                && b < 128),
+            "the glyph in A1 is still visible through the picture"
+        );
+    }
+
+    #[test]
+    fn the_media_less_form_draws_no_picture() {
+        let wb = sheet_with_picture();
+        let geo = GridGeometry::default();
+        let list = layout_full(&wb, 0, &geo);
+        let (pixmap, report) =
+            render_pixmap_with_images(&list, &geo, &viewport(), 96, &NoImages).unwrap();
+        assert_pixel(&pixmap, 48, 15, (255, 255, 255), "no picture drawn");
+        assert_eq!(report.drawn, 0);
+        assert_eq!(
+            report.undrawn,
+            vec![UndrawnImage {
+                part: PART.to_owned(),
+                reason: UndrawnReason::NotSupplied,
+            }]
+        );
+    }
+
+    #[test]
+    fn a_picture_with_no_media_is_named_not_skipped() {
+        let (_, report) = render(&sheet_with_picture(), &BTreeMap::new());
+        assert_eq!(report.drawn, 0);
+        assert_eq!(
+            report.undrawn,
+            vec![UndrawnImage {
+                part: PART.to_owned(),
+                reason: UndrawnReason::NotSupplied,
+            }]
+        );
+    }
+
+    #[cfg(feature = "raster")]
+    const FIX_RED: (u8, u8, u8) = (255, 0, 0);
+    #[cfg(feature = "raster")]
+    const FIX_GREEN: (u8, u8, u8) = (0, 255, 0);
+    #[cfg(feature = "raster")]
+    const FIX_BLUE: (u8, u8, u8) = (0, 0, 255);
+    #[cfg(feature = "raster")]
+    const FIX_YELLOW: (u8, u8, u8) = (255, 255, 0);
+
+    #[cfg(feature = "raster")]
+    #[track_caller]
+    fn assert_quadrants(pixmap: &tiny_skia::Pixmap, tolerance: u8, what: &str) {
+        let check = |x: u32, y: u32, expect: (u8, u8, u8), corner: &str| {
+            let p = pixmap.pixel(x, y).expect("pixel out of surface");
+            let got = (p.red(), p.green(), p.blue());
+            let close = |a: u8, b: u8| a.abs_diff(b) <= tolerance;
+            assert!(
+                close(got.0, expect.0) && close(got.1, expect.1) && close(got.2, expect.2),
+                "{what}, {corner}: pixel ({x},{y}) is {got:?}, expected {expect:?} \
+                 within {tolerance}"
+            );
+        };
+        check(48, 15, FIX_RED, "top-left");
+        check(144, 15, FIX_GREEN, "top-right");
+        check(48, 45, FIX_BLUE, "bottom-left");
+        check(144, 45, FIX_YELLOW, "bottom-right");
+    }
+
+    #[cfg(feature = "raster")]
+    #[test]
+    fn the_lossless_raster_formats_decode_and_land_the_right_way_up() {
+        for (name, bytes) in [
+            (
+                "gif",
+                &include_bytes!("../../../tests/sheets/render/fixtures/quad.gif")[..],
+            ),
+            (
+                "bmp",
+                &include_bytes!("../../../tests/sheets/render/fixtures/quad.bmp")[..],
+            ),
+            (
+                "tiff",
+                &include_bytes!("../../../tests/sheets/render/fixtures/quad.tiff")[..],
+            ),
+            (
+                "webp",
+                &include_bytes!("../../../tests/sheets/render/fixtures/quad.webp")[..],
+            ),
+        ] {
+            let (pixmap, report) = render(&sheet_with_picture(), &media(bytes.to_vec()));
+            assert_eq!(report.drawn, 1, "{name} was not drawn: {report:?}");
+            assert!(report.is_complete(), "{name}: {report:?}");
+            assert_quadrants(&pixmap, 3, name);
+        }
+    }
+
+    #[cfg(feature = "raster")]
+    #[test]
+    fn a_jpeg_in_a_workbook_renders() {
+        let jpeg = include_bytes!("../../../tests/sheets/render/fixtures/quad.jpeg").to_vec();
+        let (pixmap, report) = render(&sheet_with_picture(), &media(jpeg));
+        assert_eq!(report.drawn, 1, "the jpeg was not drawn: {report:?}");
+        assert!(report.is_complete(), "{report:?}");
+        assert_quadrants(&pixmap, 40, "jpeg");
+    }
+
+    #[cfg(not(feature = "raster"))]
+    #[test]
+    fn a_jpeg_is_still_named_when_the_decoders_are_compiled_out() {
+        let jpeg = include_bytes!("../../../tests/sheets/render/fixtures/quad.jpeg").to_vec();
+        let (_, report) = render(&sheet_with_picture(), &media(jpeg));
+        assert_eq!(
+            report.undrawn,
+            vec![UndrawnImage {
+                part: PART.to_owned(),
+                reason: UndrawnReason::UnsupportedFormat("jpeg"),
+            }],
+            "a build with no decoders must still say which format it declined"
+        );
+    }
+
+    #[test]
+    fn vector_formats_are_named_rather_than_half_drawn() {
+        let cases: [(&str, Vec<u8>); 3] = [
+            ("emf", {
+                let mut b = vec![1u8, 0, 0, 0];
+                b.resize(40, 0);
+                b.extend_from_slice(b" EMF");
+                b
+            }),
+            ("wmf", vec![0xd7, 0xcd, 0xc6, 0x9a, 0, 0, 0, 0]),
+            (
+                "svg",
+                b"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>".to_vec(),
+            ),
+        ];
+        for (name, bytes) in cases {
+            let (_, report) = render(&sheet_with_picture(), &media(bytes));
+            assert_eq!(
+                report.undrawn,
+                vec![UndrawnImage {
+                    part: PART.to_owned(),
+                    reason: UndrawnReason::UnsupportedFormat(name),
+                }],
+                "{name} should be named, not drawn"
+            );
+        }
+    }
+
+    #[cfg(feature = "raster")]
+    #[test]
+    fn a_truncated_jpeg_is_undecodable_rather_than_unsupported() {
+        let mut bytes = include_bytes!("../../../tests/sheets/render/fixtures/quad.jpeg").to_vec();
+        bytes.truncate(20);
+        let (_, report) = render(&sheet_with_picture(), &media(bytes));
+        assert_eq!(
+            report.undrawn,
+            vec![UndrawnImage {
+                part: PART.to_owned(),
+                reason: UndrawnReason::Undecodable,
+            }]
+        );
+    }
+
+    #[test]
+    fn a_corrupt_png_is_undecodable_rather_than_unsupported() {
+        let mut bytes = quadrant_png();
+        bytes.truncate(40);
+        let (_, report) = render(&sheet_with_picture(), &media(bytes));
+        assert_eq!(
+            report.undrawn,
+            vec![UndrawnImage {
+                part: PART.to_owned(),
+                reason: UndrawnReason::Undecodable,
+            }]
+        );
+    }
+
+    #[test]
+    fn a_png_over_the_pixel_limit_is_refused_from_its_header() {
+        let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+        bytes.extend_from_slice(&13u32.to_be_bytes());
+        bytes.extend_from_slice(b"IHDR");
+        bytes.extend_from_slice(&30_000u32.to_be_bytes());
+        bytes.extend_from_slice(&30_000u32.to_be_bytes());
+        bytes.extend_from_slice(&[8, 6, 0, 0, 0]);
+        const { assert!(30_000u64 * 30_000 > MAX_IMAGE_PIXELS) };
+
+        let (_, report) = render(&sheet_with_picture(), &media(bytes));
+        assert_eq!(
+            report.undrawn,
+            vec![UndrawnImage {
+                part: PART.to_owned(),
+                reason: UndrawnReason::TooLarge {
+                    width: 30_000,
+                    height: 30_000,
+                },
+            }]
+        );
+    }
+
+    #[test]
+    fn a_repeated_failure_is_reported_once() {
+        use crate::sheets::layout::{Freeze, layout_viewport, panes};
+
+        let wb = sheet_with_picture();
+        let geo = GridGeometry::default();
+        let vp = viewport();
+        let split = panes(&geo, &vp, Freeze { rows: 1, cols: 1 });
+        assert!(split.len() > 1, "expected a split viewport");
+        let lists: Vec<_> = split
+            .iter()
+            .map(|p| layout_viewport(&wb, 0, &geo, &p.viewport))
+            .collect();
+        let paints: Vec<crate::sheets::render::PanePaint<'_>> = split
+            .iter()
+            .zip(&lists)
+            .map(|(pane, display_list)| crate::sheets::render::PanePaint {
+                pane: *pane,
+                display_list,
+            })
+            .collect();
+        let (_, report) = crate::sheets::render::render_panes_with_images(
+            &paints,
+            &geo,
+            &vp,
+            96,
+            &BTreeMap::new(),
+        )
+        .unwrap();
+        assert_eq!(
+            report.undrawn,
+            vec![UndrawnImage {
+                part: PART.to_owned(),
+                reason: UndrawnReason::NotSupplied,
+            }]
+        );
+    }
+}
+
+#[test]
+fn a_build_reports_whether_it_can_shape() {
+    assert_eq!(
+        shaping_available(),
+        cfg!(feature = "shaping"),
+        "the reported capability disagrees with the build"
+    );
+}
+
+mod charts {
+    use crate::sheets::layout::{GridGeometry, Viewport, layout_full};
+    use crate::sheets::model::{
+        Cell, CellRange, CellRef, CellValue, ChartKind, ChartSeries, ChartView, Id, Sheet, SheetId,
+        Workbook,
+    };
+
+    use crate::sheets::render::render_pixmap;
+
+    const ACCENT1: (u8, u8, u8) = (0x44, 0x72, 0xC4);
+    const ACCENT2: (u8, u8, u8) = (0xED, 0x7D, 0x31);
+    const ACCENT3: (u8, u8, u8) = (0xA5, 0xA5, 0xA5);
+    const ACCENT4: (u8, u8, u8) = (0xFF, 0xC0, 0x00);
+    const GROUND: (u8, u8, u8) = (255, 255, 255);
+
+    fn sheet_with_chart(kind: ChartKind, values: &[f64]) -> Workbook {
+        let mut wb = Workbook::new(Id::from_parts(1, 1));
+        let mut sheet = Sheet::new(SheetId(Id::from_parts(2, 1)), "S");
+        for (i, v) in values.iter().enumerate() {
+            sheet.cells.set(
+                CellRef::new(i as u32, 0),
+                Cell::value(CellValue::Number(*v)),
+            );
+        }
+        let mut chart =
+            ChartView::new(CellRange::new(CellRef::new(0, 0), CellRef::new(9, 5)), kind);
+        chart.series = vec![ChartSeries {
+            name: String::new(),
+            categories: None,
+            values: format!("$A$1:$A${}", values.len()),
+            ..ChartSeries::default()
+        }];
+        sheet.charts.push(chart);
+        wb.sheets.push(sheet);
+        wb
+    }
+
+    fn render(wb: &Workbook) -> tiny_skia::Pixmap {
+        let geo = GridGeometry::default();
+        let list = layout_full(wb, 0, &geo);
+        let vp = Viewport {
+            x: 0,
+            y: 0,
+            width: 10 * 960,
+            height: 12 * 300,
+        };
+        render_pixmap(&list, &geo, &vp, 96).unwrap()
+    }
+
+    #[track_caller]
+    fn assert_pixel(pixmap: &tiny_skia::Pixmap, x: u32, y: u32, expect: (u8, u8, u8), what: &str) {
+        let p = pixmap.pixel(x, y).expect("pixel out of surface");
+        let got = (p.red(), p.green(), p.blue());
+        let close = |a: u8, b: u8| a.abs_diff(b) <= 3;
+        assert!(
+            close(got.0, expect.0) && close(got.1, expect.1) && close(got.2, expect.2),
+            "{what}: pixel ({x},{y}) is {got:?}, expected {expect:?}"
+        );
+    }
+
+    #[test]
+    fn a_column_charts_bars_stand_at_the_height_of_their_values() {
+        let pixmap = render(&sheet_with_chart(ChartKind::Column, &[1.0, 2.0]));
+
+        assert_pixel(&pixmap, 100, 140, ACCENT1, "inside the first bar");
+        assert_pixel(&pixmap, 100, 50, GROUND, "above the first bar");
+        assert_pixel(&pixmap, 280, 140, ACCENT1, "inside the second bar");
+        assert_pixel(
+            &pixmap,
+            280,
+            50,
+            ACCENT1,
+            "the second bar is twice the first, so it reaches here",
+        );
+        assert_pixel(&pixmap, 360, 100, GROUND, "right of the last bar");
+    }
+
+    fn ink(pixmap: &tiny_skia::Pixmap, x: u32, y: u32) -> bool {
+        let p = pixmap.pixel(x, y).expect("pixel out of surface");
+        (p.red(), p.green(), p.blue()) != GROUND
+    }
+
+    #[test]
+    fn the_zero_line_is_stroked_where_the_extent_puts_it() {
+        let pixmap = render(&sheet_with_chart(ChartKind::Column, &[1.0, 2.0]));
+
+        assert!(
+            ink(&pixmap, 200, 181) || ink(&pixmap, 200, 182),
+            "no ink on the zero line at y = 182"
+        );
+        assert!(!ink(&pixmap, 200, 170), "ink above the zero line");
+        assert!(
+            ink(&pixmap, 33, 100) || ink(&pixmap, 34, 100),
+            "no ink on the value axis at x = 34"
+        );
+        assert!(!ink(&pixmap, 45, 100), "ink right of the value axis");
+    }
+
+    #[test]
+    fn a_pies_slices_are_where_their_order_puts_them() {
+        let pixmap = render(&sheet_with_chart(ChartKind::Pie, &[1.0, 1.0, 1.0, 1.0]));
+
+        assert_pixel(&pixmap, 250, 48, ACCENT1, "first slice, top-right");
+        assert_pixel(&pixmap, 250, 140, ACCENT2, "second slice, bottom-right");
+        assert_pixel(&pixmap, 158, 140, ACCENT3, "third slice, bottom-left");
+        assert_pixel(&pixmap, 158, 48, ACCENT4, "fourth slice, top-left");
+        assert_pixel(&pixmap, 214, 84, ACCENT1, "a pie is filled to its centre");
+    }
+
+    #[test]
+    fn a_doughnut_has_a_hole_and_keeps_its_slices() {
+        let pixmap = render(&sheet_with_chart(
+            ChartKind::Doughnut,
+            &[1.0, 1.0, 1.0, 1.0],
+        ));
+
+        assert_pixel(&pixmap, 250, 48, ACCENT1, "first slice, top-right");
+        assert_pixel(&pixmap, 250, 140, ACCENT2, "second slice, bottom-right");
+        assert_pixel(&pixmap, 158, 140, ACCENT3, "third slice, bottom-left");
+        assert_pixel(&pixmap, 158, 48, ACCENT4, "fourth slice, top-left");
+        assert_pixel(&pixmap, 214, 84, GROUND, "inside the hole");
+        assert_pixel(&pixmap, 204, 94, GROUND, "the centre itself");
+    }
+
+    #[test]
+    fn a_legend_is_drawn_and_narrows_the_plot() {
+        let plain = sheet_with_chart(ChartKind::Pie, &[1.0, 1.0, 1.0, 1.0]);
+        let without = render(&plain);
+        assert_pixel(&without, 250, 48, ACCENT1, "first slice, no legend");
+
+        let mut legended = plain.clone();
+        legended.sheets[0].charts[0].legend = Some("r".to_owned());
+        let with = render(&legended);
+
+        let p = with.pixel(250, 48).expect("pixel");
+        assert_ne!(
+            (p.red(), p.green(), p.blue()),
+            ACCENT1,
+            "the pie still reaches where it did without a legend: the legend took \
+             nothing out of the plot"
+        );
+
+        let swatch = (300..380).any(|x| {
+            (10..60).any(|y| {
+                with.pixel(x, y).is_some_and(|p| {
+                    let got = (p.red(), p.green(), p.blue());
+                    let close = |a: u8, b: u8| a.abs_diff(b) <= 3;
+                    close(got.0, ACCENT1.0) && close(got.1, ACCENT1.1) && close(got.2, ACCENT1.2)
+                })
+            })
+        });
+        assert!(
+            swatch,
+            "no first-series swatch anywhere in the legend column"
+        );
+    }
+
+    #[test]
+    fn a_chart_frame_covers_the_cells_underneath_it() {
+        let mut wb = sheet_with_chart(ChartKind::Column, &[1.0, 2.0]);
+        let red = wb.intern_style(crate::sheets::model::Style {
+            fill_color: Some("FF0000".to_owned()),
+            ..crate::sheets::model::Style::default()
+        });
+        let mut a1 = Cell::value(CellValue::Number(1.0));
+        a1.style = Some(red);
+        wb.sheets[0].cells.set(CellRef::new(0, 0), a1);
+
+        assert_pixel(&render(&wb), 30, 10, GROUND, "A1 is under the chart");
+
+        wb.sheets[0].charts.clear();
+        assert_pixel(
+            &render(&wb),
+            30,
+            10,
+            (255, 0, 0),
+            "without the chart the cell's own fill is there",
+        );
+    }
+
+    #[test]
+    fn centred_text_is_centred_and_not_left_aligned() {
+        use crate::sheets::layout::{Align, DisplayList, PaintItem, Rect};
+
+        let geo = GridGeometry::default();
+        let vp = Viewport {
+            x: 0,
+            y: 0,
+            width: 300 * 15,
+            height: 20 * 15,
+        };
+        let paint =
+            |items: Vec<PaintItem>| render_pixmap(&DisplayList { items }, &geo, &vp, 96).unwrap();
+        let bare = paint(Vec::new());
+        let ink_starts_at = |align: Align| -> u32 {
+            let pixmap = paint(vec![PaintItem::Text {
+                rect: Rect {
+                    x: 0,
+                    y: 0,
+                    w: 300 * 15,
+                    h: 20 * 15,
+                },
+                content: "Hi".to_owned(),
+                align,
+                color: Some("000000".to_owned()),
+                bold: false,
+                italic: false,
+                font_name: None,
+                font_pt: Some(11.0),
+            }]);
+            (0..300)
+                .find(|x| (0..20).any(|y| pixmap.pixel(*x, y) != bare.pixel(*x, y)))
+                .expect("the string left no ink at all")
+        };
+
+        let left = ink_starts_at(Align::Left);
+        let centre = ink_starts_at(Align::Center);
+        assert!(left < 10, "left-aligned ink starts at {left}");
+        assert!(
+            centre > 130 && centre < 160,
+            "centred ink starts at {centre}, not near the middle of a 300px box"
+        );
+    }
+}
+
+mod pdf_backend {
+    use crate::sheets::layout::{Align, BorderLine, DisplayList, GridGeometry, PaintItem, Rect};
+
+    use crate::sheets::render::pdf::{PdfBand, PdfFurniture, PdfMetadata, PdfPage, write_pdf};
+
+    fn text(content: &str) -> DisplayList {
+        DisplayList {
+            items: vec![PaintItem::Text {
+                rect: Rect {
+                    x: 0,
+                    y: 0,
+                    w: 960,
+                    h: 300,
+                },
+                content: content.to_owned(),
+                align: Align::Left,
+                color: None,
+                bold: false,
+                italic: false,
+                font_name: None,
+                font_pt: Some(11.0),
+            }],
+        }
+    }
+
+    fn one_page(list: &DisplayList, gridlines: bool) -> PdfPage<'_> {
+        PdfPage {
+            width: 12240,
+            height: 15840,
+            margin_left: 1008,
+            margin_top: 1080,
+            scale: 1.0,
+            bands: vec![PdfBand {
+                display_list: list,
+                rows: (0, 3),
+                cols: (0, 3),
+                origin: (0, 0),
+                gridlines,
+            }],
+            header: PdfFurniture::default(),
+            footer: PdfFurniture::default(),
+        }
+    }
+
+    fn find_last(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+        haystack
+            .windows(needle.len())
+            .rposition(|window| window == needle)
+    }
+
+    fn objects(pdf: &[u8]) -> Vec<String> {
+        let marker = find_last(pdf, b"startxref").expect("a trailer");
+        let tail = String::from_utf8_lossy(&pdf[marker..]).into_owned();
+        let start: usize = tail
+            .lines()
+            .nth(1)
+            .expect("startxref names an offset on the next line")
+            .trim()
+            .parse()
+            .expect("startxref is a byte offset");
+        assert!(
+            start < pdf.len(),
+            "startxref points past the end of the file"
+        );
+
+        let table = String::from_utf8_lossy(&pdf[start..]).into_owned();
+        let mut lines = table.lines();
+        assert_eq!(lines.next().unwrap().trim(), "xref");
+        let header = lines.next().unwrap();
+        let count: usize = header.split_whitespace().nth(1).unwrap().parse().unwrap();
+
+        let mut out = Vec::new();
+        lines.next();
+        for id in 1..count {
+            let entry = lines.next().expect("an xref entry per object");
+            let offset: usize = entry.split_whitespace().next().unwrap().parse().unwrap();
+            assert!(offset < pdf.len(), "object {id} is out of the file");
+            let opening = format!("{id} 0 obj");
+            assert!(
+                pdf[offset..].starts_with(opening.as_bytes()),
+                "object {id} was promised at {offset}, which holds {:?}",
+                String::from_utf8_lossy(&pdf[offset..(offset + 20).min(pdf.len())])
+            );
+            let body = &pdf[offset + opening.len()..];
+            let end = body
+                .windows(6)
+                .position(|w| w == b"endobj")
+                .expect("every object is closed");
+            out.push(String::from_utf8_lossy(&body[..end]).trim().to_owned());
+        }
+        out
+    }
+
+    fn to_unicode(pdf: &[u8]) -> std::collections::BTreeMap<u32, char> {
+        let objects = objects(pdf);
+        let font = objects
+            .iter()
+            .find(|o| o.contains("/Subtype /Type0"))
+            .expect("a Type0 font");
+        let at = font
+            .find("/ToUnicode ")
+            .expect("the font must name a ToUnicode CMap for its text to be readable");
+        let id: usize = font[at + "/ToUnicode ".len()..]
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        let text = objects
+            .get(id - 1)
+            .expect("the referenced object exists")
+            .clone();
+
+        let mut map = std::collections::BTreeMap::new();
+        let mut rest = &text[..];
+        while let Some(at) = rest.find("beginbfchar") {
+            rest = &rest[at + "beginbfchar".len()..];
+            let end = rest.find("endbfchar").expect("a closed bfchar block");
+            for line in rest[..end].lines().map(str::trim).filter(|l| !l.is_empty()) {
+                let mut parts = line.split_whitespace();
+                let gid = parts.next().unwrap().trim_matches(['<', '>']);
+                let uni = parts.next().unwrap().trim_matches(['<', '>']);
+                let gid = u32::from_str_radix(gid, 16).unwrap();
+                let units: Vec<u16> = uni
+                    .as_bytes()
+                    .chunks(4)
+                    .map(|c| u16::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap())
+                    .collect();
+                map.insert(
+                    gid,
+                    String::from_utf16(&units).unwrap().chars().next().unwrap(),
+                );
+            }
+            rest = &rest[end..];
+        }
+        map
+    }
+
+    fn shown_hex(stream: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let bytes: Vec<char> = stream.chars().collect();
+        let mut at = 0;
+        while at < bytes.len() {
+            if bytes[at] == '<' && bytes.get(at + 1) != Some(&'<') {
+                let mut hex = String::new();
+                at += 1;
+                while at < bytes.len() && bytes[at] != '>' {
+                    hex.push(bytes[at]);
+                    at += 1;
+                }
+                if hex.len().is_multiple_of(4) && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+                    out.push(hex);
+                }
+            }
+            at += 1;
+        }
+        out
+    }
+
+    fn content_streams(pdf: &[u8]) -> String {
+        let body = String::from_utf8_lossy(pdf);
+        let mut out = String::new();
+        for chunk in body.split("endstream") {
+            let Some(at) = chunk.rfind("stream\n") else {
+                continue;
+            };
+            let stream = &chunk[at + "stream\n".len()..];
+            if stream.contains(" cm") || stream.contains(" Tf") {
+                out.push_str(stream);
+                out.push('\n');
+            }
+        }
+        out
+    }
+
+    fn drawn_glyphs(pdf: &[u8]) -> Vec<u32> {
+        shown_hex(&content_streams(pdf))
+            .iter()
+            .flat_map(|hex| {
+                hex.as_bytes()
+                    .chunks(4)
+                    .map(|c| u32::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap())
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_cross_reference_table_lands_on_every_object() {
+        let list = text("Hello");
+        let (pdf, _) = write_pdf(
+            &[one_page(&list, true)],
+            &GridGeometry::default(),
+            &PdfMetadata::default(),
+        )
+        .unwrap();
+        assert!(pdf.starts_with(b"%PDF-1.7"));
+        assert!(pdf.ends_with(b"%%EOF\n"));
+        let objects = objects(&pdf);
+        assert!(objects.iter().any(|o| o.contains("/Type /Catalog")));
+        assert!(objects.iter().any(|o| o.contains("/Type /Pages")));
+        assert!(objects.iter().any(|o| o.contains("/Type /Page ")));
+    }
+
+    #[test]
+    fn the_text_can_be_read_back_out_through_the_documents_own_map() {
+        let list = text("Süd Ω");
+        let (pdf, _) = write_pdf(
+            &[one_page(&list, false)],
+            &GridGeometry::default(),
+            &PdfMetadata::default(),
+        )
+        .unwrap();
+
+        let body = String::from_utf8_lossy(&pdf);
+        assert!(
+            body.contains("/Subtype /Type0"),
+            "a simple font cannot carry Ω"
+        );
+        assert!(body.contains("/Encoding /Identity-H"));
+        assert!(body.contains("/FontFile2"), "the face must be embedded");
+        assert!(body.contains("/CIDToGIDMap /Identity"));
+
+        let map = to_unicode(&pdf);
+        let recovered: String = drawn_glyphs(&pdf)
+            .into_iter()
+            .map(|gid| *map.get(&gid).unwrap_or(&'\u{fffd}'))
+            .collect();
+        assert_eq!(recovered, "Süd Ω");
+    }
+
+    #[test]
+    fn the_embedded_face_declares_its_own_length() {
+        let list = text("A");
+        let (pdf, _) = write_pdf(
+            &[one_page(&list, false)],
+            &GridGeometry::default(),
+            &PdfMetadata::default(),
+        )
+        .unwrap();
+        let body = String::from_utf8_lossy(&pdf);
+        let at = body.find("/Length1 ").unwrap();
+        let declared: usize = body[at + 9..]
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        let length_at = body[..at].rfind("/Length ").unwrap();
+        let length: usize = body[length_at + 8..]
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert_eq!(
+            declared, length,
+            "an uncompressed font stream is its own length"
+        );
+        assert!(declared > 10_000, "a real TrueType face, not a stub");
+    }
+
+    #[test]
+    fn the_same_input_writes_the_same_bytes() {
+        let list = text("determinism");
+        let go = || {
+            write_pdf(
+                &[one_page(&list, true)],
+                &GridGeometry::default(),
+                &PdfMetadata {
+                    title: "S".to_owned(),
+                },
+            )
+            .unwrap()
+            .0
+        };
+        assert_eq!(go(), go());
+    }
+
+    #[test]
+    fn gridlines_are_drawn_only_when_the_band_asks() {
+        let list = DisplayList::default();
+        let geometry = GridGeometry::default();
+        let stroked = |on: bool| {
+            let (pdf, _) =
+                write_pdf(&[one_page(&list, on)], &geometry, &PdfMetadata::default()).unwrap();
+            String::from_utf8_lossy(&pdf).matches(" m ").count()
+        };
+        assert_eq!(stroked(false), 0);
+        assert!(
+            stroked(true) >= 10,
+            "four rows and four columns make ten lines"
+        );
+    }
+
+    #[test]
+    fn a_picture_is_named_rather_than_silently_skipped() {
+        let list = DisplayList {
+            items: vec![PaintItem::Image {
+                rect: Rect {
+                    x: 0,
+                    y: 0,
+                    w: 960,
+                    h: 300,
+                },
+                part: "xl/media/image1.png".to_owned(),
+            }],
+        };
+        let (_, report) = write_pdf(
+            &[one_page(&list, false)],
+            &GridGeometry::default(),
+            &PdfMetadata::default(),
+        )
+        .unwrap();
+        assert_eq!(report.undrawn.len(), 1);
+        assert_eq!(report.undrawn[0].part, "xl/media/image1.png");
+        assert_eq!(
+            report.undrawn[0].reason.feature(),
+            "image (not drawn by this backend)"
+        );
+    }
+
+    #[test]
+    fn fills_and_borders_reach_the_content_stream() {
+        let list = DisplayList {
+            items: vec![
+                PaintItem::CellBackground {
+                    rect: Rect {
+                        x: 0,
+                        y: 0,
+                        w: 960,
+                        h: 300,
+                    },
+                    fill: Some("FF0000".to_owned()),
+                },
+                PaintItem::CellBorder {
+                    rect: Rect {
+                        x: 0,
+                        y: 0,
+                        w: 960,
+                        h: 300,
+                    },
+                    left: Some(BorderLine {
+                        width: 2,
+                        color: Some("0000FF".to_owned()),
+                    }),
+                    right: None,
+                    top: None,
+                    bottom: None,
+                },
+            ],
+        };
+        let (pdf, _) = write_pdf(
+            &[one_page(&list, false)],
+            &GridGeometry::default(),
+            &PdfMetadata::default(),
+        )
+        .unwrap();
+        let body = String::from_utf8_lossy(&pdf);
+        assert!(body.contains("1 0 0 rg"), "the red fill");
+        assert!(body.contains("0 0 1 RG"), "the blue edge");
+        assert!(body.contains("30 w"), "{body}");
+    }
+
+    #[test]
+    fn a_page_with_no_area_is_refused() {
+        let list = DisplayList::default();
+        let mut page = one_page(&list, false);
+        page.height = 0;
+        assert!(write_pdf(&[page], &GridGeometry::default(), &PdfMetadata::default()).is_err());
+    }
+
+    fn drawn_runs(pdf: &[u8]) -> Vec<Drawn> {
+        let body = String::from_utf8_lossy(pdf);
+        let map = if body.contains("/Subtype /Type0") {
+            to_unicode(pdf)
+        } else {
+            std::collections::BTreeMap::new()
+        };
+        let stream = content_streams(pdf);
+        let tokens: Vec<&str> = stream.split_whitespace().collect();
+        let mut out: Vec<Drawn> = Vec::new();
+        let mut open: Option<Drawn> = None;
+        for (at, token) in tokens.iter().enumerate() {
+            if *token == "Tm" {
+                if let Some(drawn) = open.take()
+                    && !drawn.text.is_empty()
+                {
+                    out.push(drawn);
+                }
+                let number = |back: usize| -> f64 {
+                    at.checked_sub(back)
+                        .and_then(|i| tokens.get(i))
+                        .and_then(|t| t.parse().ok())
+                        .unwrap_or(f64::NAN)
+                };
+                open = Some(Drawn {
+                    x: number(2),
+                    y: number(1),
+                    text: String::new(),
+                });
+                continue;
+            }
+            let Some(drawn) = open.as_mut() else { continue };
+            for hex in shown_hex(token) {
+                for chunk in hex.as_bytes().chunks(4) {
+                    if let Ok(gid) = u32::from_str_radix(std::str::from_utf8(chunk).unwrap(), 16)
+                        && let Some(ch) = map.get(&gid)
+                    {
+                        drawn.text.push(*ch);
+                    }
+                }
+            }
+        }
+        if let Some(drawn) = open
+            && !drawn.text.is_empty()
+        {
+            out.push(drawn);
+        }
+        out
+    }
+
+    #[derive(Debug, Clone)]
+    struct Drawn {
+        x: f64,
+        y: f64,
+        text: String,
+    }
+
+    fn run(text: &str, size_pt: f32) -> crate::sheets::layout::print::HeaderRun {
+        crate::sheets::layout::print::HeaderRun {
+            text: text.to_owned(),
+            font: None,
+            size_pt,
+            bold: false,
+            italic: false,
+        }
+    }
+
+    fn bare_page(header: PdfFurniture, footer: PdfFurniture) -> PdfPage<'static> {
+        PdfPage {
+            width: 12240,
+            height: 15840,
+            margin_left: 1008,
+            margin_top: 1080,
+            scale: 1.0,
+            bands: Vec::new(),
+            header,
+            footer,
+        }
+    }
+
+    fn furniture(sections: [Vec<Vec<crate::sheets::layout::print::HeaderRun>>; 3]) -> PdfFurniture {
+        PdfFurniture {
+            sections,
+            left: 1008,
+            width: 12240 - 2 * 1008,
+            inset: 432,
+            scale: 1.0,
+        }
+    }
+
+    #[test]
+    fn a_header_and_a_footer_are_drawn_in_the_margins() {
+        let page = bare_page(
+            furniture([Vec::new(), vec![vec![run("Sales", 9.0)]], Vec::new()]),
+            furniture([Vec::new(), vec![vec![run("Page 2 of 7", 9.0)]], Vec::new()]),
+        );
+        let (pdf, _) = write_pdf(&[page], &GridGeometry::default(), &PdfMetadata::default())
+            .expect("a page with only furniture still writes");
+        let runs = drawn_runs(&pdf);
+        assert_eq!(runs.len(), 2, "one header run and one footer run: {runs:?}");
+
+        let (header_y, footer_y) = (runs[0].y, runs[1].y);
+        assert_eq!(runs[0].text, "Sales");
+        assert_eq!(runs[1].text, "Page 2 of 7");
+        assert!(
+            header_y > 432.0 && header_y < 1080.0,
+            "the header sits between its own margin and the top of the body, at {header_y}"
+        );
+        assert!(
+            footer_y > 15840.0 - 1080.0 && footer_y < 15840.0 - 432.0,
+            "the footer sits between the bottom of the body and its own margin, at {footer_y}"
+        );
+    }
+
+    #[test]
+    fn a_second_footer_line_grows_upward_and_leaves_the_last_where_it_was() {
+        let one = bare_page(
+            PdfFurniture::default(),
+            furniture([Vec::new(), vec![vec![run("last", 9.0)]], Vec::new()]),
+        );
+        let two = bare_page(
+            PdfFurniture::default(),
+            furniture([
+                Vec::new(),
+                vec![vec![run("first", 9.0)], vec![run("last", 9.0)]],
+                Vec::new(),
+            ]),
+        );
+        let (pdf_one, _) =
+            write_pdf(&[one], &GridGeometry::default(), &PdfMetadata::default()).unwrap();
+        let (pdf_two, _) =
+            write_pdf(&[two], &GridGeometry::default(), &PdfMetadata::default()).unwrap();
+        let one = drawn_runs(&pdf_one);
+        let two = drawn_runs(&pdf_two);
+        assert_eq!(one.len(), 1);
+        assert_eq!(two.len(), 2, "two lines: {two:?}");
+        assert_eq!(two[1].text, "last");
+        assert!(
+            (two[1].y - one[0].y).abs() < 0.01,
+            "the last line moved from {} to {} when a line was added above it",
+            one[0].y,
+            two[1].y
+        );
+        assert!(
+            two[0].y < two[1].y,
+            "the added line goes above, not below: {two:?}"
+        );
+    }
+
+    #[test]
+    fn the_three_sections_are_left_centred_and_right_on_one_line() {
+        let page = bare_page(
+            furniture([
+                vec![vec![run("L", 9.0)]],
+                vec![vec![run("C", 9.0)]],
+                vec![vec![run("R", 9.0)]],
+            ]),
+            PdfFurniture::default(),
+        );
+        let (pdf, _) =
+            write_pdf(&[page], &GridGeometry::default(), &PdfMetadata::default()).unwrap();
+        let runs = drawn_runs(&pdf);
+        let xs: Vec<f64> = runs.iter().map(|r| r.x).collect();
+        assert_eq!(xs.len(), 3, "three sections drew three runs: {runs:?}");
+        assert!(
+            (xs[0] - 1008.0).abs() < 0.01,
+            "the left section starts at the left margin, not {}",
+            xs[0]
+        );
+        assert!(
+            xs[0] < xs[1] && xs[1] < xs[2],
+            "left, then centre, then right: {xs:?}"
+        );
+        assert!(
+            xs[2] > 12240.0 - 1008.0 - 400.0,
+            "the right section ends at the right margin, not {}",
+            xs[2]
+        );
+    }
+
+    #[cfg(feature = "shaping")]
+    #[test]
+    fn a_right_to_left_word_is_drawn_in_visual_order_not_memory_order() {
+        use skrifa::MetadataProvider as _;
+
+        let word = "\u{5e9}\u{5dc}\u{5d5}\u{5dd}";
+        let Some(bytes) =
+            crate::sheets::render::fonts::coverage_face_bytes('\u{5d0}', false, false)
+        else {
+            return;
+        };
+        let list = text(word);
+        let (pdf, _) = write_pdf(
+            &[one_page(&list, false)],
+            &GridGeometry::default(),
+            &PdfMetadata::default(),
+        )
+        .unwrap();
+
+        let font = skrifa::FontRef::new(bytes).expect("readable");
+        let charmap = font.charmap();
+        let naive: Vec<u32> = word
+            .chars()
+            .map(|c| charmap.map(c).map(|g| g.to_u32()).unwrap_or(0))
+            .collect();
+        let drawn = drawn_glyphs(&pdf);
+        assert_eq!(
+            drawn.len(),
+            naive.len(),
+            "the same glyphs, in a different order: {drawn:?} against {naive:?}"
+        );
+        let mut reversed = naive.clone();
+        reversed.reverse();
+        assert_eq!(
+            drawn, reversed,
+            "the page must draw the last character first, as the raster backend does"
+        );
+    }
+
+    #[cfg(feature = "shaping")]
+    #[test]
+    fn a_reordered_run_says_what_it_means_with_actual_text() {
+        let word = "\u{5e9}\u{5dc}\u{5d5}\u{5dd}";
+        if crate::sheets::render::fonts::coverage_face_bytes('\u{5d0}', false, false).is_none() {
+            return;
+        }
+        let list = text(word);
+        let (pdf, _) = write_pdf(
+            &[one_page(&list, false)],
+            &GridGeometry::default(),
+            &PdfMetadata::default(),
+        )
+        .unwrap();
+        let body = String::from_utf8_lossy(&pdf);
+        let expected: String = word
+            .encode_utf16()
+            .map(|unit| format!("{unit:04X}"))
+            .collect();
+        assert!(
+            body.contains(&format!("/ActualText <FEFF{expected}>")),
+            "the run must carry its own text in logical order"
+        );
+    }
+
+    #[test]
+    fn latin_without_ligatures_keeps_its_per_glyph_meaning() {
+        let list = text("Total 2024");
+        let (pdf, _) = write_pdf(
+            &[one_page(&list, false)],
+            &GridGeometry::default(),
+            &PdfMetadata::default(),
+        )
+        .unwrap();
+        let map = to_unicode(&pdf);
+        let read: String = drawn_glyphs(&pdf)
+            .into_iter()
+            .filter_map(|gid| map.get(&gid).copied())
+            .collect();
+        assert_eq!(read, "Total 2024");
+        assert!(
+            !String::from_utf8_lossy(&pdf).contains("/ActualText"),
+            "a run that maps one-to-one already says what it means"
+        );
+    }
+
+    #[cfg(feature = "shaping")]
+    #[test]
+    fn a_latin_ligature_says_what_it_means_with_actual_text() {
+        let list = text("Waffle");
+        let (pdf, _) = write_pdf(
+            &[one_page(&list, false)],
+            &GridGeometry::default(),
+            &PdfMetadata::default(),
+        )
+        .unwrap();
+        assert!(
+            drawn_glyphs(&pdf).len() < "Waffle".chars().count(),
+            "the bundled face ligates `ffl`; if it stops, this case moves"
+        );
+        let expected: String = "Waffle"
+            .encode_utf16()
+            .map(|unit| format!("{unit:04X}"))
+            .collect();
+        assert!(
+            String::from_utf8_lossy(&pdf).contains(&format!("/ActualText <FEFF{expected}>")),
+            "a ligated run must carry its own text"
+        );
+    }
+
+    #[test]
+    fn a_line_of_mixed_sizes_shares_one_baseline() {
+        let page = bare_page(
+            furniture([
+                vec![vec![run("big", 20.0), run("small", 9.0)]],
+                Vec::new(),
+                Vec::new(),
+            ]),
+            PdfFurniture::default(),
+        );
+        let (pdf, _) =
+            write_pdf(&[page], &GridGeometry::default(), &PdfMetadata::default()).unwrap();
+        let runs = drawn_runs(&pdf);
+        assert_eq!(runs.len(), 2, "{runs:?}");
+        assert!(
+            (runs[0].y - runs[1].y).abs() < 0.01,
+            "one baseline, not {runs:?}"
+        );
+    }
+}
+
+/// Cell text in a tile, where the tiles are the grid somebody reads.
+mod tile_text {
+    use crate::sheets::layout::{
+        Align, CellText, DisplayList, GridGeometry, Rect, Tile, Upright, Viewport,
+    };
+    use tiny_skia::Pixmap;
+
+    const PX: i64 = 15;
+
+    fn cell(content: &str) -> CellText {
+        let rect = Rect {
+            x: 0,
+            y: 0,
+            w: 64 * PX,
+            h: 60 * PX,
+        };
+        CellText {
+            rect,
+            clip: rect,
+            content: content.to_owned(),
+            number: false,
+            general: None,
+            align: Align::Left,
+            upright: Upright::Bottom,
+            wrap: false,
+            shrink: false,
+            indent: 0,
+            rotation: 0,
+            underline: false,
+            strike: false,
+            bold: false,
+            italic: false,
+            color: None,
+            font_name: None,
+            font_pt: None,
+        }
+    }
+
+    /// The first and last columns and rows with ink in them, for a view that
+    /// starts `x` pixels into the sheet.
+    fn ink(text: CellText, x: i64) -> Option<[u32; 4]> {
+        let tile = Tile {
+            ground: DisplayList::new(),
+            texts: vec![text],
+            drawings: DisplayList::new(),
+        };
+        let viewport = Viewport {
+            x: x * PX,
+            y: 0,
+            width: 200 * PX,
+            height: 60 * PX,
+        };
+        let geometry = GridGeometry::default();
+        let png = crate::sheets::render::render_tile_png(
+            &tile,
+            false,
+            &geometry,
+            &viewport,
+            96,
+            &crate::sheets::render::NoImages,
+        )
+        .unwrap();
+        let picture = Pixmap::decode_png(&png).unwrap();
+        let mut found: Option<[u32; 4]> = None;
+        for y in 0..60 {
+            for x in 0..200 {
+                if picture.pixel(x, y).unwrap().red() < 200 {
+                    let [left, right, top, bottom] = found.unwrap_or([x, x, y, y]);
+                    found = Some([left.min(x), right.max(x), top.min(y), bottom.max(y)]);
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn text_stops_at_its_cell_unless_it_may_run_on() {
+        let long = "A line much longer than its cell";
+        assert!(ink(cell(long), 0).unwrap()[1] < 64);
+        let mut runs = cell(long);
+        runs.clip.w = 200 * PX;
+        assert!(ink(runs.clone(), 0).unwrap()[1] > 150);
+        // The tile beside it draws the rest, though the cell itself isn't there.
+        assert!(ink(runs, 100).is_some());
+    }
+
+    #[test]
+    fn wrapped_text_uses_the_height_and_not_the_width() {
+        let mut wrapped = cell("Three or four words");
+        wrapped.wrap = true;
+        let [_, right, top, bottom] = ink(wrapped, 0).unwrap();
+        assert!(right < 64 && bottom - top > 25);
+    }
+
+    #[test]
+    fn a_number_that_does_not_fit_is_not_shown_as_another_number() {
+        let mut number = cell("1,234,567,890.12");
+        number.number = true;
+        number.align = Align::Right;
+        let hashes = ink(number.clone(), 0).unwrap();
+        number.content = "########".to_owned();
+        number.rect.w = 64 * PX;
+        assert_eq!(hashes, ink(number, 0).unwrap());
+    }
+
+    #[test]
+    fn turned_text_is_taller_than_it_is_wide() {
+        let mut turned = cell("Upward");
+        turned.rotation = 90;
+        let [left, right, top, bottom] = ink(turned, 0).unwrap();
+        assert!(bottom - top > right - left);
+    }
+}

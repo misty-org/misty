@@ -1,0 +1,26 @@
+pub mod chart;
+pub mod color;
+pub mod comment;
+pub mod custom_data;
+pub mod d3;
+pub mod diagram;
+pub mod drawing;
+pub mod effect;
+pub mod fill;
+pub mod geometry;
+pub mod line;
+pub mod math;
+pub mod media;
+pub mod presentation;
+pub mod properties;
+pub mod retained;
+#[rustfmt::skip]
+mod schema_names;
+pub mod section;
+pub mod shape;
+pub mod slide;
+pub mod table;
+pub mod text;
+pub mod theme;
+pub mod timing;
+pub mod transition;

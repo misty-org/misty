@@ -31,14 +31,14 @@ import {
   type EnvironmentTomlDraft,
   type HostEnvironmentSummary,
   type HostProviderStatus,
-} from "@/features/environment";
+} from "@features/settings/environment";
 import {
   hostEnvironmentApply,
   hostEnvironmentGet,
   hostProvidersProbe,
-} from "@/features/account/devices/hostTransport";
-import { invoke } from "@/native/invoke";
-import { errorText } from "@/shared/lib/format";
+} from "@features/account/devices/hostTransport";
+import { invoke } from "@api/native/invoke";
+import { errorText } from "@shared/lib/format";
 
 const POLICY_OPTIONS: Array<{ value: ApprovalPolicyMode; label: string }> = [
   { value: "plan", label: "Plan (read-only)" },

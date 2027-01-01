@@ -1,6 +1,6 @@
 import type { IDisposable, Terminal } from "@xterm/xterm";
-import { confirmAction } from "@/shared/lib/confirmAction";
-import { normalizeExternalUrl } from "@/shared/platform/openExternalLink";
+import { confirmAction } from "@shared/lib/confirmAction";
+import { normalizeExternalUrl } from "@shared/platform/openExternalLink";
 import {
   createPathLinkProvider,
   createUrlLinkProvider,

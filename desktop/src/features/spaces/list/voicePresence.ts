@@ -2,8 +2,8 @@ import {
   onRealtimeMessage,
   onRealtimeOpen,
   sendRealtimeMessage,
-} from "@/api/realtime/realtimeExtras";
-import { createVoicePresence } from "@misty/work/calls/voicePresence";
+} from "@api/realtime/realtimeExtras";
+import { createVoicePresence } from "@misty/live/calls/voicePresence";
 
 const presence = createVoicePresence(sendRealtimeMessage);
 

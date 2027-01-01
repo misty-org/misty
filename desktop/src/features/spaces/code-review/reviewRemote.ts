@@ -1,4 +1,4 @@
-import { shareableRemote } from "@misty/work/tasks/teamSource";
+import { shareableRemote } from "@misty/core/tasks/teamSource";
 import { repoWebUrl, shortRepoName } from "./projectRepositoryStore";
 
 export type ReviewRemote = { webUrl: string; repoLabel: string; defaultBranch: string };

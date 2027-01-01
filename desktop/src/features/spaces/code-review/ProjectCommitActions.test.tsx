@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
+import { checkoutChanged } from "@shared/lib/checkoutUpdates";
 import { ProjectCommitsView } from "./ProjectCommitsView";
 
 const api = vi.hoisted(() => ({
@@ -13,13 +13,13 @@ const api = vi.hoisted(() => ({
   state: vi.fn(),
   apply: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({
+vi.mock("@features/agents/projectRepository", () => ({
   repositoryForgeAPI: api,
   repositoryCommitAPI: { state: api.state, apply: api.apply },
 }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
-vi.mock("@/features/account/core", () => {
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents", () => ({ MistyMarkdown: () => null }));
+vi.mock("@features/account/core", () => {
   const getState = () => ({
     me: api.account ? { id: api.account } : undefined,
     accountId: api.fallback,
@@ -30,7 +30,7 @@ vi.mock("@/features/account/core", () => {
     }),
   };
 });
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   useWorkspaceViewId: () => "tab",
   useWorkspaceViewFocused: () => true,
   useProfileWindowStore: (select: (s: unknown) => unknown) =>

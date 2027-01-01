@@ -1,5 +1,5 @@
 import { Globe, PanelRight } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { EmptyState } from "@misty-ui/desktop";
 import { newTab } from "./browserActions";
 import { BrowserSearch } from "./BrowserSearch";
@@ -15,17 +15,23 @@ import { useWebPageEvents } from "./useWebPageEvents";
 import { WebPage } from "./WebPage";
 import { useLivePage } from "./webPages";
 
+/** A page an agent has open, in place of the person's own tab. */
+export interface AgentPageShown {
+  page: ReactNode;
+  close(): void;
+}
+
 /**
  * The Browser page: the open web page, filling its pane. Its tabs are in the sidebar, and are the
  * same ones the toolkit shows beside a chat, so only the place on screen last draws them.
  */
-export function BrowserPage() {
+export function BrowserPage({ agent }: { agent?: AgentPageShown }) {
   const root = useRef<HTMLElement>(null);
   const place = useBrowserPlace(root);
   return (
     <section ref={root} className="flex min-h-0 min-w-0 flex-1" aria-label="Browser">
-      {place.held ? (
-        <OpenPage />
+      {place.held || agent ? (
+        <OpenPage agent={agent} />
       ) : place.elsewhere ? (
         <EmptyState
           icon={PanelRight}
@@ -37,15 +43,17 @@ export function BrowserPage() {
   );
 }
 
-function OpenPage() {
+function OpenPage({ agent }: { agent?: AgentPageShown }) {
   const root = useRef<HTMLDivElement>(null);
-  const tab = useBrowserTabs((state) => state.tabs.find((item) => item.id === state.active));
+  const own = useBrowserTabs((state) => state.tabs.find((item) => item.id === state.active));
+  const tab = agent ? undefined : own;
   const { view } = useLivePage(tab?.id ?? null);
   const [history, setHistory] = useState(false);
   useWebPageEvents(tab);
   useBrowserShortcuts(root, {
     find: () => useFindRequest.getState().ask(),
     history: () => setHistory(true),
+    closeAgentPage: () => agent?.close(),
   });
   return (
     <div
@@ -53,7 +61,9 @@ function OpenPage() {
       data-browser-shortcuts={view || "start"}
       className="flex min-h-0 min-w-0 flex-1"
     >
-      {tab ? (
+      {agent ? (
+        agent.page
+      ) : tab ? (
         <WebPage key={tab.id} id={tab.id} />
       ) : (
         <EmptyState

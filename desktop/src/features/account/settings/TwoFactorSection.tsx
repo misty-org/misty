@@ -20,10 +20,10 @@ import {
   WordGrid,
   notify,
 } from "@misty-ui/desktop";
-import { DesktopSettingsRow as Row } from "@/features/settings";
-import { accountAPI } from "@/features/account/api/api";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
-import { errorText } from "@/shared/lib/format";
+import { DesktopSettingsRow as Row } from "@features/settings";
+import { accountAPI } from "@features/account/api/api";
+import { useUserStore } from "@features/account/sessions/useUserStore";
+import { errorText } from "@shared/lib/format";
 import { useSessionsStore } from "./sessionsStore";
 
 const groupedSecret = (secret: string) => secret.match(/.{1,4}/g)?.join(" ") ?? secret;

@@ -8,12 +8,12 @@ import {
   transferExpiryLabel,
   type QueuedInviteTarget,
   type SharedWorkspaceAccess,
-} from "@misty/work/spaces/sharedWorkspaceAccess";
+} from "@misty/live/spaces/sharedWorkspaceAccess";
 import {
   memberOf,
   type SharedAccessScope,
   type SharedWorkspace,
-} from "@misty/work/spaces/sharedWorkspaces";
+} from "@misty/live/spaces/sharedWorkspaces";
 import {
   Badge,
   BottomSheet,
@@ -34,14 +34,14 @@ import {
 import { Plus, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
-import { Face } from "@/chats/Face";
-import { me as currentMe } from "@/model/chatStore";
-import { ownerServer } from "@/model/ownerServer";
-import { reasonOf } from "@/model/reason";
-import { useShared } from "@/model/sharedStore";
-import { useSpace } from "@/model/spaceStore";
-import { useTasks } from "@/model/taskStore";
-import { say } from "@/notices/passing";
+import { Face } from "@/features/spaces/chats/Face";
+import { me as currentMe } from "@/state/chatStore";
+import { ownerServer } from "@/state/ownerServer";
+import { reasonOf } from "@/state/reason";
+import { useShared } from "@/state/sharedStore";
+import { useSpace } from "@/state/spaceStore";
+import { useTasks } from "@/state/taskStore";
+import { say } from "@/features/settings/notices/passing";
 import { nameTo, usePersonOf } from "./people";
 
 const accessApi = createSharedWorkspaceAccessApi(ownerServer);

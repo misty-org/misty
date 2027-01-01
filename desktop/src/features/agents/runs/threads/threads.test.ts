@@ -8,8 +8,8 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
   heard: new Map<string, Set<(event: { payload: unknown }) => void>>(),
 }));
-vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@api/native/invoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (event: string, handler: (event: { payload: unknown }) => void) => {
     const handlers = mocks.heard.get(event) ?? new Set();

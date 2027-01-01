@@ -1,11 +1,11 @@
 import { useCallback, useEffect } from "react";
 import { PaneLoading, ToolSuspense, lazyTool, notify } from "@misty-ui/desktop";
-import { isPdf } from "@misty/work/files/fileKinds";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { ArtifactCommentsHost } from "@/features/spaces/comments/ArtifactCommentsHost";
-import { PdfView } from "@/features/spaces/file/PdfView";
-import { OfficePresenceOverlay } from "@/features/spaces/rooms/OfficePresenceOverlay";
-import { useOfficeFile } from "@/features/spaces/rooms/useOfficeFile";
+import { isPdf } from "@misty/core/files/fileKinds";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { ArtifactCommentsHost } from "@features/spaces/comments/ArtifactCommentsHost";
+import { PdfView } from "@features/spaces/file/PdfView";
+import { OfficePresenceOverlay } from "@features/spaces/rooms/OfficePresenceOverlay";
+import { useOfficeFile } from "@features/spaces/rooms/useOfficeFile";
 
 const loadDocsEditor = async () => ({
   default: (await import("@misty-ui/desktop/docs")).DocsEditor,

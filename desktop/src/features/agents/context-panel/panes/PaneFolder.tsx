@@ -1,7 +1,7 @@
 import { RotateCw } from "lucide-react";
 import type { ReactNode } from "react";
 import { ErrorState, PaneLoading } from "@misty-ui/desktop";
-import { useChatFolder } from "@/features/agents/shared-folders/chatFolder";
+import { useChatFolder } from "@features/agents/shared-folders/chatFolder";
 
 export function PaneFolder(props: { conversationId: string; children(folder: string): ReactNode }) {
   const { folder, loaded, failed, retry } = useChatFolder(props.conversationId);

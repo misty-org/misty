@@ -1,12 +1,12 @@
 import type { CSSProperties } from "react";
-import { spaceInitials, spaceTone } from "@misty/work/spaces/spaceFace";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { Space } from "@/features/spaces/api/dto/entities";
+import { spaceInitials, spaceTone } from "@misty/live/spaces/spaceFace";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { Space } from "@features/spaces/api/dto/entities";
 import { Avatar, AvatarFallback, AvatarImage, cn } from "@misty-ui/desktop";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
-import { seedPicture, useVersionedPicture } from "@/shared/lib/versionedPicture";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
+import { seedPicture, useVersionedPicture } from "@shared/lib/versionedPicture";
 
-export { spaceInitials, spaceTone } from "@misty/work/spaces/spaceFace";
+export { spaceInitials, spaceTone } from "@misty/live/spaces/spaceFace";
 
 export function seedSpacePicture(spaceId: string, version: number, url: string) {
   seedPicture(`space:${spaceId}`, version, url);

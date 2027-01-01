@@ -11,8 +11,8 @@ import {
 import { groupMark } from "./TaskIcons";
 import { GroupNewTask, placesOf, rowOf, type TaskViewProps } from "./TaskRows";
 import type { ShownGroup } from "./useTaskPageGroups";
-import { sortedBy } from "@misty/work/tasks/taskDisplay";
-import type { SpaceTask } from "@misty/work/tasks/taskTypes";
+import { sortedBy } from "@misty/core/tasks/taskDisplay";
+import type { SpaceTask } from "@misty/core/tasks/taskTypes";
 
 export function TaskBoardView(props: TaskViewProps) {
   const { s, g, a, menu } = props;

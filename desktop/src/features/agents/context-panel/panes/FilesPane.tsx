@@ -27,28 +27,28 @@ import {
   lazyTool,
   useConfirmDelete,
 } from "@misty-ui/desktop";
-import type { AgentProfile } from "@/shared/schemas";
-import { disk, FileNameIcon } from "@/features/file-access";
+import type { AgentProfile } from "@shared/schemas";
+import { disk, FileNameIcon } from "@features/files/access";
 import {
   filesAPI,
   type DirEntry,
   type FileIndexEntry,
   type SearchHit,
-} from "@/features/agents/context-panel/files/filesApi";
+} from "@features/agents/context-panel/files/filesApi";
 import {
   createFilesStore,
   FilesStoreContext,
   useFilesStore,
   useFilesStoreApi,
-} from "@/features/agents/context-panel/files/filesStore";
-import { joinPath } from "@/features/agents/context-panel/files/paths";
-import { chatActivityAPI } from "@/features/agents/context-panel/chatActivityApi";
-import { nameOf, useFolderGrants } from "@/features/agents/context-panel/ChatActivity";
-import { useChatDialog } from "@/features/agents/context-panel/sidePanelStore";
-import { OpenInEditorSubmenu } from "@/features/agents/context-panel/editor/FavoriteEditor";
+} from "@features/agents/context-panel/files/filesStore";
+import { joinPath } from "@features/agents/context-panel/files/paths";
+import { chatActivityAPI } from "@features/agents/context-panel/chatActivityApi";
+import { nameOf, useFolderGrants } from "@features/agents/context-panel/ChatActivity";
+import { useChatDialog } from "@features/agents/context-panel/sidePanelStore";
+import { OpenInEditorSubmenu } from "@features/agents/context-panel/editor/FavoriteEditor";
 import { PaneFolder } from "./PaneFolder";
 
-const EditorPane = lazyTool(() => import("@/features/agents/context-panel/editor/EditorPane"));
+const EditorPane = lazyTool(() => import("@features/agents/context-panel/editor/EditorPane"));
 
 const MOST_FOUND = 200;
 

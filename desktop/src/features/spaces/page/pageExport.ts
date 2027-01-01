@@ -11,7 +11,7 @@ import {
   resolveAsset,
   type PageNames,
 } from "@misty-ui/desktop/page/engine";
-import { readAssetBytes } from "@/features/spaces/api/bundledAssets";
+import { readAssetBytes } from "@features/spaces/api/bundledAssets";
 
 const escapeHtml = (text: string) =>
   text.replace(

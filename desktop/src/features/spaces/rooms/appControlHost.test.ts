@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { usePreviewTarget } from "@/features/work/previewTarget";
+import { usePreviewTarget } from "@features/agents/work/previewTarget";
 
 const workspaceMocks = vi.hoisted(() => ({
   writeDevicePreference: vi.fn(),
@@ -68,21 +68,21 @@ workspaceMocks.layout.tabs = [
   },
 ];
 
-vi.mock("@/features/settings/preferenceAccess", async (actual) => ({
+vi.mock("@features/settings/preferenceAccess", async (actual) => ({
   ...(await actual<Record<string, unknown>>()),
   writeDevicePreference: workspaceMocks.writeDevicePreference,
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: workspaceMocks.invoke }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents", () => ({
   readResourceSessions: workspaceMocks.terminals,
 }));
 
-vi.mock("@/features/settings", () => ({
+vi.mock("@features/settings", () => ({
   isSettingsSection: () => true,
   openSettings: workspaceMocks.openSettings,
 }));
 
-vi.mock("@/features/app-windows", async (actual) => {
+vi.mock("@app/windows", async (actual) => {
   const real = await actual<Record<string, unknown>>();
   return {
     ...real,

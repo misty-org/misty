@@ -1,9 +1,9 @@
 import { Button, RowGroupStack, SearchField } from "@misty-ui/desktop";
 import { memo, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { isDeviceSection, openDevicesDialog } from "@/shared/lib/devicesDialog";
-import { hubSectionRoute, isHubSection } from "@/shared/lib/hubRoute";
-import { openServerDialog } from "@/shared/lib/serverDialog";
+import { isDeviceSection, openDevicesDialog } from "@shared/lib/devicesDialog";
+import { hubSectionRoute, isHubSection } from "@shared/lib/hubRoute";
+import { openServerDialog } from "@shared/lib/serverDialog";
 import { useShallow } from "zustand/react/shallow";
 import { DesktopSettingsFrame, DesktopSettingsNotice } from "./components/DesktopSettingsUI";
 import { SettingsSaveBar } from "./components/SettingsSaveBar";

@@ -15,21 +15,21 @@ import {
   Text,
   type MemberPresence,
 } from "@misty-ui/desktop";
-import { accountAPI } from "@/features/account";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { conversationPath } from "@/features/spaces/chat/chatRoute";
-import { reloadSpaceConversations } from "@/features/spaces/chat/spaceConversationsResource";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { blockPerson, unblockPerson, useBlockedIds } from "@/features/spaces/members/blocks";
-import { useMemberBanner, useMemberPicture } from "@/features/spaces/members/memberPictures";
+import { accountAPI } from "@features/account";
+import { spacesAPI } from "@features/spaces/api/api";
+import { conversationPath } from "@features/spaces/chat/chatRoute";
+import { reloadSpaceConversations } from "@features/spaces/chat/spaceConversationsResource";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { blockPerson, unblockPerson, useBlockedIds } from "@features/spaces/members/blocks";
+import { useMemberBanner, useMemberPicture } from "@features/spaces/members/memberPictures";
 import {
   memberColor,
   memberRoles,
   useSpaceCan,
   useSpaceRoles,
-} from "@/features/spaces/roles/useSpaceRoles";
-import { useAccountPresence } from "@/shared/lib/accountPresence";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
+} from "@features/spaces/roles/useSpaceRoles";
+import { useAccountPresence } from "@shared/lib/accountPresence";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
 import { ChatAvatar } from "./ChatAvatar";
 import {
   ChatPersonProfileDialogs,

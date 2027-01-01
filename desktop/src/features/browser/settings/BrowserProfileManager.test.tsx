@@ -4,10 +4,10 @@ import { BrowserProfileManager } from "./BrowserProfileManager";
 import { browserProfileScope, getBrowserProfiles, removeBrowserProfile } from "./browserProfiles";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/api/client/session", () => ({ readAPIAccountId: () => "acct-ui" }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@api/native/invoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@api/client/session", () => ({ readAPIAccountId: () => "acct-ui" }));
+vi.mock("@app/windows", () => ({
   accountScopeFor: (id?: string | null) => id?.trim() || "local",
   currentProfile: () => ({ id: "prof-ui" }),
 }));

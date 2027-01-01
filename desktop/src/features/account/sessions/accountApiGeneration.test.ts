@@ -9,10 +9,10 @@ const mocks = vi.hoisted(() => ({
     },
   }),
 }));
-vi.mock("@/native", () => ({
+vi.mock("@api/native", () => ({
   appSnapshot: mocks.appSnapshot,
 }));
-vi.mock("@/shared/platform/nativeInvoke", () => ({
+vi.mock("@shared/platform/nativeInvoke", () => ({
   invoke: async (command: string) => {
     if (command === "settings_session_state") {
       const choice = { mode: "server", url: "https://api.test" };
@@ -27,7 +27,7 @@ vi.mock("./useAuthTokenStore", () => ({
   readAccountSessionGeneration: () => mocks.generation,
   saveAccountAuthToken: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("@/api/client/session", () => ({
+vi.mock("@api/client/session", () => ({
   readAPIAuthToken: vi.fn().mockResolvedValue("account-a-token"),
   readAPISessionGeneration: () => mocks.generation,
   isAPISignedOut: () => false,

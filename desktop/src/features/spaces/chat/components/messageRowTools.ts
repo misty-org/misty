@@ -16,11 +16,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { notify, type MessageTool } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { holdChatReadReceipt } from "@/features/spaces/chat/hooks/useChatReadReceipts";
-import { reloadSpaceConversations } from "@/features/spaces/chat/spaceConversationsResource";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { conversationPath, spaceChatPath } from "@/features/spaces/chat/chatRoute";
+import { spacesAPI } from "@features/spaces/api/api";
+import { holdChatReadReceipt } from "@features/spaces/chat/hooks/useChatReadReceipts";
+import { reloadSpaceConversations } from "@features/spaces/chat/spaceConversationsResource";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import { conversationPath, spaceChatPath } from "@features/spaces/chat/chatRoute";
 
 export function buildMessageRowTools(opts: {
   spaceId: string;

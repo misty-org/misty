@@ -1,0 +1,358 @@
+use crate::slides::model::presentation::Coordinate;
+use crate::slides::model::properties::token_enum;
+
+token_enum!(
+    ShapeType {
+        Line = "line",
+        LineInv = "lineInv",
+        Triangle = "triangle",
+        RtTriangle = "rtTriangle",
+        Rect = "rect",
+        Diamond = "diamond",
+        Parallelogram = "parallelogram",
+        Trapezoid = "trapezoid",
+        NonIsoscelesTrapezoid = "nonIsoscelesTrapezoid",
+        Pentagon = "pentagon",
+        Hexagon = "hexagon",
+        Heptagon = "heptagon",
+        Octagon = "octagon",
+        Decagon = "decagon",
+        Dodecagon = "dodecagon",
+        Star4 = "star4",
+        Star5 = "star5",
+        Star6 = "star6",
+        Star7 = "star7",
+        Star8 = "star8",
+        Star10 = "star10",
+        Star12 = "star12",
+        Star16 = "star16",
+        Star24 = "star24",
+        Star32 = "star32",
+        RoundRect = "roundRect",
+        Round1Rect = "round1Rect",
+        Round2SameRect = "round2SameRect",
+        Round2DiagRect = "round2DiagRect",
+        SnipRoundRect = "snipRoundRect",
+        Snip1Rect = "snip1Rect",
+        Snip2SameRect = "snip2SameRect",
+        Snip2DiagRect = "snip2DiagRect",
+        Plaque = "plaque",
+        Ellipse = "ellipse",
+        Teardrop = "teardrop",
+        HomePlate = "homePlate",
+        Chevron = "chevron",
+        PieWedge = "pieWedge",
+        Pie = "pie",
+        BlockArc = "blockArc",
+        Donut = "donut",
+        NoSmoking = "noSmoking",
+        RightArrow = "rightArrow",
+        LeftArrow = "leftArrow",
+        UpArrow = "upArrow",
+        DownArrow = "downArrow",
+        StripedRightArrow = "stripedRightArrow",
+        NotchedRightArrow = "notchedRightArrow",
+        BentUpArrow = "bentUpArrow",
+        LeftRightArrow = "leftRightArrow",
+        UpDownArrow = "upDownArrow",
+        LeftUpArrow = "leftUpArrow",
+        LeftRightUpArrow = "leftRightUpArrow",
+        QuadArrow = "quadArrow",
+        LeftArrowCallout = "leftArrowCallout",
+        RightArrowCallout = "rightArrowCallout",
+        UpArrowCallout = "upArrowCallout",
+        DownArrowCallout = "downArrowCallout",
+        LeftRightArrowCallout = "leftRightArrowCallout",
+        UpDownArrowCallout = "upDownArrowCallout",
+        QuadArrowCallout = "quadArrowCallout",
+        BentArrow = "bentArrow",
+        UturnArrow = "uturnArrow",
+        CircularArrow = "circularArrow",
+        LeftCircularArrow = "leftCircularArrow",
+        LeftRightCircularArrow = "leftRightCircularArrow",
+        CurvedRightArrow = "curvedRightArrow",
+        CurvedLeftArrow = "curvedLeftArrow",
+        CurvedUpArrow = "curvedUpArrow",
+        CurvedDownArrow = "curvedDownArrow",
+        SwooshArrow = "swooshArrow",
+        Cube = "cube",
+        Can = "can",
+        LightningBolt = "lightningBolt",
+        Heart = "heart",
+        Sun = "sun",
+        Moon = "moon",
+        SmileyFace = "smileyFace",
+        IrregularSeal1 = "irregularSeal1",
+        IrregularSeal2 = "irregularSeal2",
+        FoldedCorner = "foldedCorner",
+        Bevel = "bevel",
+        Frame = "frame",
+        HalfFrame = "halfFrame",
+        Corner = "corner",
+        DiagStripe = "diagStripe",
+        Chord = "chord",
+        Arc = "arc",
+        LeftBracket = "leftBracket",
+        RightBracket = "rightBracket",
+        LeftBrace = "leftBrace",
+        RightBrace = "rightBrace",
+        BracketPair = "bracketPair",
+        BracePair = "bracePair",
+        StraightConnector1 = "straightConnector1",
+        BentConnector2 = "bentConnector2",
+        BentConnector3 = "bentConnector3",
+        BentConnector4 = "bentConnector4",
+        BentConnector5 = "bentConnector5",
+        CurvedConnector2 = "curvedConnector2",
+        CurvedConnector3 = "curvedConnector3",
+        CurvedConnector4 = "curvedConnector4",
+        CurvedConnector5 = "curvedConnector5",
+        Callout1 = "callout1",
+        Callout2 = "callout2",
+        Callout3 = "callout3",
+        AccentCallout1 = "accentCallout1",
+        AccentCallout2 = "accentCallout2",
+        AccentCallout3 = "accentCallout3",
+        BorderCallout1 = "borderCallout1",
+        BorderCallout2 = "borderCallout2",
+        BorderCallout3 = "borderCallout3",
+        AccentBorderCallout1 = "accentBorderCallout1",
+        AccentBorderCallout2 = "accentBorderCallout2",
+        AccentBorderCallout3 = "accentBorderCallout3",
+        WedgeRectCallout = "wedgeRectCallout",
+        WedgeRoundRectCallout = "wedgeRoundRectCallout",
+        WedgeEllipseCallout = "wedgeEllipseCallout",
+        CloudCallout = "cloudCallout",
+        Cloud = "cloud",
+        Ribbon = "ribbon",
+        Ribbon2 = "ribbon2",
+        EllipseRibbon = "ellipseRibbon",
+        EllipseRibbon2 = "ellipseRibbon2",
+        LeftRightRibbon = "leftRightRibbon",
+        VerticalScroll = "verticalScroll",
+        HorizontalScroll = "horizontalScroll",
+        Wave = "wave",
+        DoubleWave = "doubleWave",
+        Plus = "plus",
+        FlowChartProcess = "flowChartProcess",
+        FlowChartDecision = "flowChartDecision",
+        FlowChartInputOutput = "flowChartInputOutput",
+        FlowChartPredefinedProcess = "flowChartPredefinedProcess",
+        FlowChartInternalStorage = "flowChartInternalStorage",
+        FlowChartDocument = "flowChartDocument",
+        FlowChartMultidocument = "flowChartMultidocument",
+        FlowChartTerminator = "flowChartTerminator",
+        FlowChartPreparation = "flowChartPreparation",
+        FlowChartManualInput = "flowChartManualInput",
+        FlowChartManualOperation = "flowChartManualOperation",
+        FlowChartConnector = "flowChartConnector",
+        FlowChartPunchedCard = "flowChartPunchedCard",
+        FlowChartPunchedTape = "flowChartPunchedTape",
+        FlowChartSummingJunction = "flowChartSummingJunction",
+        FlowChartOr = "flowChartOr",
+        FlowChartCollate = "flowChartCollate",
+        FlowChartSort = "flowChartSort",
+        FlowChartExtract = "flowChartExtract",
+        FlowChartMerge = "flowChartMerge",
+        FlowChartOfflineStorage = "flowChartOfflineStorage",
+        FlowChartOnlineStorage = "flowChartOnlineStorage",
+        FlowChartMagneticTape = "flowChartMagneticTape",
+        FlowChartMagneticDisk = "flowChartMagneticDisk",
+        FlowChartMagneticDrum = "flowChartMagneticDrum",
+        FlowChartDisplay = "flowChartDisplay",
+        FlowChartDelay = "flowChartDelay",
+        FlowChartAlternateProcess = "flowChartAlternateProcess",
+        FlowChartOffpageConnector = "flowChartOffpageConnector",
+        ActionButtonBlank = "actionButtonBlank",
+        ActionButtonHome = "actionButtonHome",
+        ActionButtonHelp = "actionButtonHelp",
+        ActionButtonInformation = "actionButtonInformation",
+        ActionButtonForwardNext = "actionButtonForwardNext",
+        ActionButtonBackPrevious = "actionButtonBackPrevious",
+        ActionButtonEnd = "actionButtonEnd",
+        ActionButtonBeginning = "actionButtonBeginning",
+        ActionButtonReturn = "actionButtonReturn",
+        ActionButtonDocument = "actionButtonDocument",
+        ActionButtonSound = "actionButtonSound",
+        ActionButtonMovie = "actionButtonMovie",
+        Gear6 = "gear6",
+        Gear9 = "gear9",
+        Funnel = "funnel",
+        MathPlus = "mathPlus",
+        MathMinus = "mathMinus",
+        MathMultiply = "mathMultiply",
+        MathDivide = "mathDivide",
+        MathEqual = "mathEqual",
+        MathNotEqual = "mathNotEqual",
+        CornerTabs = "cornerTabs",
+        SquareTabs = "squareTabs",
+        PlaqueTabs = "plaqueTabs",
+        ChartX = "chartX",
+        ChartStar = "chartStar",
+        ChartPlus = "chartPlus",
+    }
+);
+
+token_enum!(
+    TextShapeType {
+        TextNoShape = "textNoShape",
+        TextPlain = "textPlain",
+        TextStop = "textStop",
+        TextTriangle = "textTriangle",
+        TextTriangleInverted = "textTriangleInverted",
+        TextChevron = "textChevron",
+        TextChevronInverted = "textChevronInverted",
+        TextRingInside = "textRingInside",
+        TextRingOutside = "textRingOutside",
+        TextArchUp = "textArchUp",
+        TextArchDown = "textArchDown",
+        TextCircle = "textCircle",
+        TextButton = "textButton",
+        TextArchUpPour = "textArchUpPour",
+        TextArchDownPour = "textArchDownPour",
+        TextCirclePour = "textCirclePour",
+        TextButtonPour = "textButtonPour",
+        TextCurveUp = "textCurveUp",
+        TextCurveDown = "textCurveDown",
+        TextCanUp = "textCanUp",
+        TextCanDown = "textCanDown",
+        TextWave1 = "textWave1",
+        TextWave2 = "textWave2",
+        TextDoubleWave1 = "textDoubleWave1",
+        TextWave4 = "textWave4",
+        TextInflate = "textInflate",
+        TextDeflate = "textDeflate",
+        TextInflateBottom = "textInflateBottom",
+        TextDeflateBottom = "textDeflateBottom",
+        TextInflateTop = "textInflateTop",
+        TextDeflateTop = "textDeflateTop",
+        TextDeflateInflate = "textDeflateInflate",
+        TextDeflateInflateDeflate = "textDeflateInflateDeflate",
+        TextFadeRight = "textFadeRight",
+        TextFadeLeft = "textFadeLeft",
+        TextFadeUp = "textFadeUp",
+        TextFadeDown = "textFadeDown",
+        TextSlantUp = "textSlantUp",
+        TextSlantDown = "textSlantDown",
+        TextCascadeUp = "textCascadeUp",
+        TextCascadeDown = "textCascadeDown",
+    }
+);
+
+token_enum!(
+    PathFillMode {
+        None = "none",
+        Norm = "norm",
+        Lighten = "lighten",
+        LightenLess = "lightenLess",
+        Darken = "darken",
+        DarkenLess = "darkenLess",
+    }
+);
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GeomGuide {
+    pub name: Option<String>,
+    pub formula: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AdjPoint {
+    pub x: Option<String>,
+    pub y: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GeomRect {
+    pub l: Option<String>,
+    pub t: Option<String>,
+    pub r: Option<String>,
+    pub b: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct XyHandle {
+    pub gd_ref_x: Option<String>,
+    pub min_x: Option<String>,
+    pub max_x: Option<String>,
+    pub gd_ref_y: Option<String>,
+    pub min_y: Option<String>,
+    pub max_y: Option<String>,
+    pub pos: Option<AdjPoint>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PolarHandle {
+    pub gd_ref_r: Option<String>,
+    pub min_r: Option<String>,
+    pub max_r: Option<String>,
+    pub gd_ref_ang: Option<String>,
+    pub min_ang: Option<String>,
+    pub max_ang: Option<String>,
+    pub pos: Option<AdjPoint>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AdjustHandle {
+    Xy(XyHandle),
+    Polar(PolarHandle),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ConnectionSite {
+    pub angle: Option<String>,
+    pub pos: Option<AdjPoint>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PathCommand {
+    MoveTo(Option<AdjPoint>),
+    LineTo(Option<AdjPoint>),
+    ArcTo {
+        width_radius: Option<String>,
+        height_radius: Option<String>,
+        start_angle: Option<String>,
+        swing_angle: Option<String>,
+    },
+    QuadBezTo(Vec<AdjPoint>),
+    CubicBezTo(Vec<AdjPoint>),
+    Close,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Path2D {
+    pub w: Option<Coordinate>,
+    pub h: Option<Coordinate>,
+    pub fill: Option<PathFillMode>,
+    pub stroke: Option<bool>,
+    pub extrusion_ok: Option<bool>,
+    pub commands: Vec<PathCommand>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CustomGeometry {
+    pub adjust: Option<Vec<GeomGuide>>,
+    pub guides: Option<Vec<GeomGuide>>,
+    pub handles: Option<Vec<AdjustHandle>>,
+    pub sites: Option<Vec<ConnectionSite>>,
+    pub rect: Option<GeomRect>,
+    pub paths: Option<Vec<Path2D>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PresetGeometry {
+    pub preset: Option<ShapeType>,
+    pub adjust: Option<Vec<GeomGuide>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PresetTextShape {
+    pub preset: Option<TextShapeType>,
+    pub adjust: Option<Vec<GeomGuide>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Geometry {
+    Preset(PresetGeometry),
+    Custom(Box<CustomGeometry>),
+}

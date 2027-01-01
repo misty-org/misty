@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-vi.mock("@/features/agents/personal/agentAccount", () => ({
+vi.mock("@features/agents/personal/agentAccount", () => ({
   agentAccountId: () => "the-account",
 }));
 

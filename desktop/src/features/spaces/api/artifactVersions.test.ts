@@ -11,8 +11,8 @@ vi.mock("./api", async (original) => ({
   spaceRequest: mocks.spaceRequest,
   assertStableSpaceAccount: vi.fn(),
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: mocks.device }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@shared/platform/nativeInvoke", () => ({ invoke: mocks.device }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.native }));
 
 import { artifactsAPI } from "./artifacts";

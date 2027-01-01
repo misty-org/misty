@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import type { InboxItem, SavedView, TeamCycle } from "@misty/work/tasks/projectTypes";
-import { defaultColumns, type TeamSetup } from "@misty/work/tasks/taskTypes";
+import type { InboxItem, SavedView, TeamCycle } from "@misty/core/tasks/projectTypes";
+import { defaultColumns, type TeamSetup } from "@misty/core/tasks/taskTypes";
 import {
   goTo,
   held,

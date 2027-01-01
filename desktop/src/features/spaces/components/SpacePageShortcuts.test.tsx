@@ -1,26 +1,26 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Space } from "@/features/spaces/api/dto/entities";
+import type { Space } from "@features/spaces/api/dto/entities";
 import {
   activeLayoutView,
   useWorkspaceStore,
   workspaceSurfaceFromRoute,
-} from "@/features/app-windows";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+} from "@app/windows";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { SpacePageShortcuts } from "./SpacePageShortcuts";
-import { WorkspaceViewRouteScope } from "@/features/app-windows/tabs/WorkspaceViewRouteScope";
-import { useSpaceRoute } from "@/features/spaces/routes/spaceRoute";
+import { WorkspaceViewRouteScope } from "@app/windows/tabs/WorkspaceViewRouteScope";
+import { useSpaceRoute } from "@features/spaces/routes/spaceRoute";
 
 const { preload, shortcuts } = vi.hoisted(() => ({
   preload: vi.fn(async () => {}),
   shortcuts: new Map<string, () => void>(),
 }));
-vi.mock("@/features/shortcuts", () => ({
+vi.mock("@features/settings/shortcuts", () => ({
   useShortcutHandler: (id: string, handler: () => void) => shortcuts.set(id, handler),
 }));
-vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "one" } }) }));
-vi.mock("@/features/spaces/overview/SpaceSectionView", () => ({ preloadSpaceSection: preload }));
+vi.mock("@features/account", () => ({ useAuth: () => ({ user: { id: "one" } }) }));
+vi.mock("@features/spaces/overview/SpaceSectionView", () => ({ preloadSpaceSection: preload }));
 const space = (id: string, name: string): Space => ({
   id,
   name,

@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { create, useStore } from "zustand";
-import { errorText } from "@/features/agents/context-panel/projectApi";
+import { errorText } from "@features/agents/context-panel/projectApi";
 import { filesAPI, type FileContent } from "./filesApi";
 
 export { fileName, joinPath } from "./paths";

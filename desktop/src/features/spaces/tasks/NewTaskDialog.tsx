@@ -42,21 +42,21 @@ import { assigneeChange, assigneeValue } from "./TaskMenus";
 import { assigneeOptions, priorityOptions, statusChoiceOptions } from "./TaskProperties";
 import { PlanPickers } from "./TaskPlanProperties";
 import { teamIcon, teamOptions, type SpaceName } from "./TeamOptions";
-import { recurrenceWords } from "@misty/work/tasks/recurrence";
+import { recurrenceWords } from "@misty/core/tasks/recurrence";
 import {
   statusChoiceChange,
   statusChoiceName,
   statusChoiceValue,
-} from "@misty/work/tasks/taskColumns";
+} from "@misty/core/tasks/taskColumns";
 import {
   changedDraft,
   draftedTask,
   templatedDraft,
   type TaskDraft,
-} from "@misty/work/tasks/taskDraft";
-import { orderedFields } from "@misty/work/tasks/taskFields";
-import { plainDay } from "@misty/work/tasks/taskDates";
-import type { SpaceProject, TeamCycle } from "@misty/work/tasks/projectTypes";
+} from "@misty/core/tasks/taskDraft";
+import { orderedFields } from "@misty/core/tasks/taskFields";
+import { plainDay } from "@misty/core/tasks/taskDates";
+import type { SpaceProject, TeamCycle } from "@misty/core/tasks/projectTypes";
 import type {
   TeamSetup,
   SpaceTeam,
@@ -65,7 +65,7 @@ import type {
   TaskLabel,
   TaskPriority,
   TaskTemplate,
-} from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskTypes";
 
 export interface NewTaskStart {
   /** Where it is made while there is no team yet. */

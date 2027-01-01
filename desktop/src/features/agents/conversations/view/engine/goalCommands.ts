@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { notify } from "@misty-ui/desktop";
-import type { GoalCommand } from "@misty/work/composer/chatCommands";
-import { errorText } from "@/shared/lib/format";
+import type { GoalCommand } from "@misty/agent-kit/composer/chatCommands";
+import { errorText } from "@shared/lib/format";
 import type { GoalSource, GoalStatus, GoalView } from "./goalSource";
 
 interface GoalDialogState {

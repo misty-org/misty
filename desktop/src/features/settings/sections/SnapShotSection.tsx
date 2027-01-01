@@ -1,11 +1,11 @@
 // The opt-in only exposes the picker. It never starts a capture or requests OS access.
-import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
+import { DesktopSettingsRow as SettingsRow } from "@features/settings/components/DesktopSettingsUI";
 import { SnapShotAccess } from "@misty-ui/desktop";
-import { buddyPermissionsAPI } from "@/native/ipc/buddy";
-import { ChoiceControl, SwitchControl } from "@/features/settings/SettingsControls";
-import { playSnapShotSound } from "@/features/settings/snapShotSound";
-import { desktopSnapShotsAvailable } from "@/features/settings/snapShot";
-import type { SettingsContentProps } from "@/features/settings/settingsTypes";
+import { buddyPermissionsAPI } from "@api/native/ipc/buddy";
+import { ChoiceControl, SwitchControl } from "@features/settings/SettingsControls";
+import { playSnapShotSound } from "@features/settings/snapShotSound";
+import { desktopSnapShotsAvailable } from "@features/settings/snapShot";
+import type { SettingsContentProps } from "@features/settings/settingsTypes";
 
 export function SnapShotSection({
   document,

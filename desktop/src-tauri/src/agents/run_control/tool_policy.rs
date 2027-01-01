@@ -1,94 +1,7 @@
+pub(crate) use misty_agents::starts::run_control::tool_policy::*;
 use serde_json::Value;
 
 use super::run_taint::{url_asks, Taint};
-use crate::engines::modes::ModeKind;
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct RunFacts {
-    pub(crate) run_id: String,
-    pub(crate) account: String,
-    pub(crate) agent_id: String,
-    pub(crate) task_id: String,
-    pub(crate) mode_id: String,
-    pub(crate) accepts_edits: bool,
-    pub(crate) auto_judge: bool,
-    pub(crate) bypass: bool,
-    pub(crate) planning: bool,
-    pub(crate) person_prompt: String,
-    pub(crate) parent_run_id: String,
-    pub(crate) nested_worker_max_depth: Option<usize>,
-    pub(crate) engine: bool,
-    pub(crate) buddy: bool,
-    pub(crate) conversation_id: String,
-    pub(crate) is_bot: bool,
-}
-
-impl RunFacts {
-    pub(crate) fn of_request(run_id: &str, body: &Value) -> Self {
-        let text = |name: &str| {
-            body.get(name)
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_owned()
-        };
-        let delegated = !text("delegated_from").is_empty() || !text("parent_run_id").is_empty();
-        let mode = super::engine_modes::of_request(body);
-        let kind = mode.map(|mode| mode.kind);
-        let is_bot = body["is_bot"].as_bool() == Some(true)
-            || body["caller"].as_str() == Some("bot")
-            || body["bot_id"]
-                .as_str()
-                .is_some_and(|id| !id.trim().is_empty())
-            || matches!(
-                body["trigger"].as_str(),
-                Some("bot" | "bot_schedule" | "automation")
-            );
-        Self {
-            run_id: run_id.to_owned(),
-            account: text("account"),
-            agent_id: text("agent_id"),
-            task_id: text("task_id"),
-            mode_id: mode.map(|mode| mode.id.to_owned()).unwrap_or_default(),
-            // Auto (judge) mode must NOT set accepts_edits: true so MCP file writes/edits
-            // always reach auto_judge::evaluate (enforcing guardrails & plain-language rules).
-            accepts_edits: matches!(kind, Some(ModeKind::Edits | ModeKind::NoAsking)),
-            auto_judge: kind == Some(ModeKind::Auto),
-            bypass: kind == Some(ModeKind::NoAsking),
-            planning: kind == Some(ModeKind::Plans),
-            person_prompt: if delegated {
-                String::new()
-            } else {
-                text("prompt")
-            },
-            parent_run_id: text("parent_run_id"),
-            // Set by the local desktop when launching the CLI, never by a tool argument.
-            nested_worker_max_depth: body["engine"]["nested_worker_max_depth"]
-                .as_u64()
-                .and_then(|n| usize::try_from(n).ok())
-                .filter(|n| *n > 0),
-            conversation_id: text("conversation_id"),
-            engine: body["engine"]["id"]
-                .as_str()
-                .is_some_and(|id| !id.is_empty()),
-            buddy: body["buddy"].as_bool() == Some(true),
-            is_bot,
-        }
-    }
-
-    pub(crate) fn mode_kind(&self) -> ModeKind {
-        if self.planning {
-            ModeKind::Plans
-        } else if self.bypass {
-            ModeKind::NoAsking
-        } else if self.auto_judge {
-            ModeKind::Auto
-        } else if self.accepts_edits {
-            ModeKind::Edits
-        } else {
-            ModeKind::Asks
-        }
-    }
-}
 
 const PLAN_MODE: &str = "Plan mode is read-only. Put this action in the plan as a step instead.";
 /// How much of a long text a question or a check carries.
@@ -244,10 +157,6 @@ fn ask(why: &str) -> Decision {
     }
 }
 
-pub(super) fn text<'a>(input: &'a Value, name: &str) -> &'a str {
-    input.get(name).and_then(Value::as_str).unwrap_or("")
-}
-
 pub(crate) fn prepared_input(name: &str, input: &Value) -> Value {
     if name == "browser.act"
         && input["allowConsequential"] == true
@@ -364,7 +273,7 @@ pub(super) fn gate_params(
 }
 
 /// A tool of Misty's domains that the app carries out itself, decided by the rules the background program and a Bot's
-/// jobs use too. The permissions documents aren't here, so what only they could allow is asked about.
+/// jobs use too. The permits aren't here, so what only they could allow is asked about.
 fn decide_in_app(facts: &RunFacts, taint: &Taint, domain: &str, input: &Value) -> Decision {
     use misty_agents::tools::{
         ActionSafety, BotCardScope, CallerKind, GateDecision, GateInput, PermissionMode,
@@ -451,7 +360,7 @@ fn decide_in_app(facts: &RunFacts, taint: &Taint, domain: &str, input: &Value) -
         target_bot_card: None,
         involved_teams: None,
         script_is_approved: false,
-        document: None,
+        permit: None,
         tab_url: None,
     });
     match decision {
@@ -460,9 +369,7 @@ fn decide_in_app(facts: &RunFacts, taint: &Taint, domain: &str, input: &Value) -
         }
         GateDecision::Allow => Decision::Run,
         GateDecision::Ask { reason, .. } => confirm(reason),
-        GateDecision::Deny { reason }
-        | GateDecision::ReadFirst { reason, .. }
-        | GateDecision::LimitReached { reason } => Decision::Refuse {
+        GateDecision::Deny { reason } | GateDecision::LimitReached { reason } => Decision::Refuse {
             code: "not_allowed",
             message: reason,
         },

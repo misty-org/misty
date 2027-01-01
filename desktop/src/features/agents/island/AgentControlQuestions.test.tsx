@@ -4,8 +4,8 @@ import { NoticeViewport, TooltipProvider } from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 
-vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/lib/liveAgentsPort", () => ({ liveAgentName: () => "Atlas" }));
+vi.mock("@shared/platform/nativeInvoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@shared/lib/liveAgentsPort", () => ({ liveAgentName: () => "Atlas" }));
 
 const { useFolderQuestion } = await import("./folderQuestions");
 const { AgentControlQuestions } = await import("./AgentControlQuestions");

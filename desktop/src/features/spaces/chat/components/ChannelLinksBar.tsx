@@ -29,14 +29,14 @@ import {
   Textarea,
   usePointerReorder,
 } from "@misty-ui/desktop";
-import type { ChannelLinkKind, SpaceChannelLink } from "@misty/work/spaces/conversationTypes";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { spaceArtifactsPath } from "@/features/spaces/artifacts/artifactsRoute";
-import { useSpaceArtifacts } from "@/features/spaces/artifacts/useSpaceArtifacts";
-import { updateSpaceConversations } from "@/features/spaces/chat/spaceConversationsResource";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+import type { ChannelLinkKind, SpaceChannelLink } from "@misty/live/spaces/conversationTypes";
+import { spacesAPI } from "@features/spaces/api/api";
+import { spaceArtifactsPath } from "@features/spaces/artifacts/artifactsRoute";
+import { useSpaceArtifacts } from "@features/spaces/artifacts/useSpaceArtifacts";
+import { updateSpaceConversations } from "@features/spaces/chat/spaceConversationsResource";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { requestOpenRoute } from "@shared/lib/openRoute";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 
 export function ChannelLinksBar(props: {
   spaceId: string;

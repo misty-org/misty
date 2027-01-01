@@ -232,7 +232,8 @@ async fn words_of(name: &str, mime: &str, bytes: Vec<u8>) -> Option<String> {
         return String::from_utf8(bytes).ok();
     }
     if name.ends_with(".page") || name.ends_with(".notebook") {
-        let page = misty_canvas_model::page::Page::read(std::str::from_utf8(&bytes).ok()?).ok()?;
+        let page =
+            misty_office::notes::model::page::Page::read(std::str::from_utf8(&bytes).ok()?).ok()?;
         return Some(page.markdown(&|_| None)).filter(|words| !words.is_empty());
     }
     if !name.ends_with(".docx") && !mime.contains("wordprocessingml") {

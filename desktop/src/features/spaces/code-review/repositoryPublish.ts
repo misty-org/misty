@@ -7,7 +7,7 @@ import {
   type RepositoryPublication,
   type RepositoryPublishHost,
 } from "@misty-ui/desktop";
-import { invoke } from "@/native/invoke";
+import { invoke } from "@api/native/invoke";
 
 export interface PublicationOwner {
   account: string;

@@ -1,2 +1,2 @@
-/** Dispatched when a Space's permission documents change in realtime. */
+/** Dispatched when a Space's permits change in realtime. */
 export const spacePermissionsEvent = "misty:space-permissions";

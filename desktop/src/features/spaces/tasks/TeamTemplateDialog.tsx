@@ -20,14 +20,14 @@ import {
 import { TaskTextEditor } from "./TaskTextEditor";
 import { PriorityMenuItems } from "./TaskMenus";
 import { ChipRow, FieldChip, LabelsChip } from "./TaskDraftChips";
-import { filledFields, orderedFields } from "@misty/work/tasks/taskFields";
+import { filledFields, orderedFields } from "@misty/core/tasks/taskFields";
 import {
   shortNameLimit,
   type TeamField,
   type TaskLabel,
   type TaskPriority,
   type TaskTemplate,
-} from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskTypes";
 
 export function TemplateDialog({
   spaceId,

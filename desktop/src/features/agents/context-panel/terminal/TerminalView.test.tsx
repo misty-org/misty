@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiMocks, xtermMocks, resizeMocks, fontMocks } from "./terminalView.fixture";
 import { TerminalView } from "./TerminalView";
-import { DEFAULT_MONO_STACK, TERMINAL_FONT_SIZE } from "@/shared/lib/terminal/appearance";
+import { DEFAULT_MONO_STACK, TERMINAL_FONT_SIZE } from "@shared/lib/terminal/appearance";
 import {
   clearTerminalSessionState,
   receiveTerminalClosed,

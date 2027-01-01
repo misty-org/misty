@@ -1,8 +1,8 @@
-import type { MistyPickerSource } from "@/features/file-access";
-import type { ChatComposerSuggestion } from "@/features/spaces/api/dto/spaceChat";
+import type { MistyPickerSource } from "@features/files/access";
+import type { ChatComposerSuggestion } from "@features/spaces/api/dto/spaceChat";
 import type { ChatSuggestionsState } from "./useChatSuggestions";
-import type { SpaceChatDraft } from "@/features/spaces/chat/composer/useSpaceChatDraft";
-import { rememberEmoji } from "@/features/spaces/chat/emoji/emojiData";
+import type { SpaceChatDraft } from "@features/spaces/chat/composer/useSpaceChatDraft";
+import { rememberEmoji } from "@features/spaces/chat/emoji/emojiData";
 
 const FILES_SHORTCUT = /(^|\s)@files\s*$/i;
 const TIME_SHORTCUT = /(^|\s)@time\s$/i;

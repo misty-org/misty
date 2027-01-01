@@ -1,4 +1,4 @@
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 export const useSensitiveImageBlur = createDeviceSetting<boolean>({
   scope: "social.blur_sensitive_images",

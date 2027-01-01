@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { TrackerView, TrackerViewStore } from "@misty-ui/desktop";
 import { readTrackerViews } from "@misty-ui/shared/review";
-import { useProjectRepositoryStore } from "@/features/spaces/code-review/projectRepositoryStore";
+import { useProjectRepositoryStore } from "@features/spaces/code-review/projectRepositoryStore";
 
 export function useTrackerViews(source: "issues" | "prs", generation: number): TrackerViewStore {
   const scope = useProjectRepositoryStore((s) => s.viewScope);

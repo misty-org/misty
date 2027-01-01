@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import type * as ReactRouter from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mistyCloudServer, useServerChoice } from "@/api/deployment/serverChoice";
+import { mistyCloudServer, useServerChoice } from "@api/deployment/serverChoice";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 
 let mockAccounts: Array<{ id: string; email: string; username: string }> = [];
 
-vi.mock("@/features/account/api/api", () => ({
+vi.mock("@features/account/api/api", () => ({
   accountAPI: {
     googleAvailable: async () => ({ enabled: false }),
     authProviders: async () => ({}),
@@ -32,7 +32,7 @@ vi.mock("react-router-dom", async () => {
   };
 });
 
-vi.mock("@/features/account/AuthContext", () => ({
+vi.mock("@features/account/AuthContext", () => ({
   useAuth: () => ({
     accounts: mockAccounts,
     user: mocks.user,
@@ -43,14 +43,14 @@ vi.mock("@/features/account/AuthContext", () => ({
   }),
 }));
 
-vi.mock("@/features/account/sessions/useAccountStore", () => ({
+vi.mock("@features/account/sessions/useAccountStore", () => ({
   accountSignIn: mocks.accountSignIn,
 }));
 
 import { NoticeViewport } from "@misty-ui/desktop";
 import SignIn from "./SignInPage";
-import { useSetupStore } from "@/features/account/setup/useSetupStore";
-import { SavedAccountSessionUnavailableError } from "@/features/account/sessions/sessionErrors";
+import { useSetupStore } from "@features/account/setup/useSetupStore";
+import { SavedAccountSessionUnavailableError } from "@features/account/sessions/sessionErrors";
 
 function setInputValue(input: HTMLInputElement, value: string) {
   const valueSetter = Object.getOwnPropertyDescriptor(

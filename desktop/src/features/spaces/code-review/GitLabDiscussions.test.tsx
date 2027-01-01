@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { deferred } from "@/tests/deferred";
+import { deferred } from "@/tests/mocks/deferred";
 
 const api = vi.hoisted(() => ({
   account: "me",
@@ -18,10 +18,10 @@ const api = vi.hoisted(() => ({
   commentPullRequest: vi.fn(),
   invalidate: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
-vi.mock("@/features/app-windows", async (load) => ({
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents", () => ({ MistyMarkdown: () => null }));
+vi.mock("@app/windows", async (load) => ({
   ...(await load<object>()),
   currentProfile: () => ({ id: "desktop" }),
   spaceWindow: () => ({ spaceId: api.space }),
@@ -30,7 +30,7 @@ vi.mock("@/features/app-windows", async (load) => ({
     return () => api.invalidate.mockReset();
   },
 }));
-vi.mock("@/api/client/session", async (load) => ({
+vi.mock("@api/client/session", async (load) => ({
   ...(await load<object>()),
   readAPIAccountId: () => api.account,
   readAPISessionGeneration: () => 2,

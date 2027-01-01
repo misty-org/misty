@@ -6,7 +6,7 @@ const native = vi.hoisted(() => ({
   reads: 0,
   invoke: vi.fn(),
 }));
-vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: native.invoke }));
+vi.mock("@shared/platform/nativeInvoke", () => ({ invoke: native.invoke }));
 
 import { createDeviceSetting } from "./deviceSetting";
 

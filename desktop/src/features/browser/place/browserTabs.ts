@@ -1,15 +1,16 @@
 import { isTabGroupColor, type TabGroupColor } from "@misty-ui/desktop";
-import { accountScopeFor, useProfileWindowStore } from "@/features/app-windows";
-import { useUserStore } from "@/features/account/core";
+import { accountScopeFor, useProfileWindowStore } from "@app/windows";
+import { useUserStore } from "@features/account/core";
 import {
   browserProfilesReady,
   generateDataStoreIdentifier,
   getBrowserProfiles,
   type NamedBrowserProfile,
-} from "@/features/browser/settings/browserProfiles";
-import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
-import { pageLabel } from "@/features/browser/webviews/pageLabel";
+} from "@features/browser/settings/browserProfiles";
+import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
+import { pageLabel } from "@features/browser/webviews/pageLabel";
 import { create } from "zustand";
+import { leaveAgentPages } from "./agentPages";
 
 export interface WebTab {
   id: string;
@@ -216,6 +217,7 @@ export function openBrowserFor(owner: string) {
   const [account, profile] = owner ? (JSON.parse(owner) as string[]) : [];
   const person = owner ? JSON.stringify([account, profile]) : "";
   if (person) libraryOf(person);
+  leaveAgentPages();
   useBrowserTabs.setState({
     ...(owner ? (savedTabs.get(owner) ?? noTabs) : noTabs),
     owner,
@@ -271,6 +273,7 @@ export function showTab(id: string) {
   const { tabs, groups } = get();
   const tab = tabs.find((item) => item.id === id);
   if (!tab) return;
+  leaveAgentPages();
   save({
     active: id,
     tabs: tabs.map((item) => (item.id === id ? { ...item, usedAt: nextUse() } : item)),
@@ -315,6 +318,7 @@ export function addTab(
     const last = tabs.findLastIndex((item) => item.group === options.group);
     next.splice(last + 1 || next.length, 0, tab);
   } else next.push(tab);
+  if (!options.background) leaveAgentPages();
   save({ tabs: next.slice(0, maxTabs), active: options.background ? active : tab.id });
   return tab.id;
 }
@@ -348,6 +352,7 @@ export function reopenTab(at = 0): string | null {
   const next = [...tabs];
   const group = groups.some((item) => item.id === last.tab.group) ? last.tab.group : undefined;
   next.splice(last.index, 0, { ...last.tab, group, usedAt: nextUse() });
+  leaveAgentPages();
   save({ tabs: next, active: last.tab.id });
   useBrowserTabs.setState({ closed: rest });
   return last.tab.id;
@@ -435,6 +440,7 @@ export function reopenGroup(id: string) {
   const { tabs, groups, kept } = get();
   const found = kept.find((item) => item.group.id === id);
   if (!found) return;
+  leaveAgentPages();
   save({
     tabs: [...tabs, ...found.tabs].slice(0, maxTabs),
     groups: [...groups, { ...found.group, collapsed: false }],

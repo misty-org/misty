@@ -4,8 +4,8 @@ import type {
   SpaceChannelCategory,
   SpaceConversation,
   SpaceRoleDef,
-} from "@/features/spaces/api/dto/entities";
-import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
+} from "@features/spaces/api/dto/entities";
+import { forgetSpaceResources } from "@features/spaces/api/spaceResource";
 
 const api = vi.hoisted(() => ({
   conversations: vi.fn(),
@@ -25,18 +25,18 @@ const agents = vi.hoisted(() => ({
   openHub: vi.fn(),
 }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@/features/account", () => ({
+vi.mock("@features/account", () => ({
   useAuth: () => ({ user: auth.id ? { id: auth.id } : null }),
 }));
 vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: ui.notify,
 }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents", () => ({
   mistyEngine: "misty",
   openAgentsHub: agents.openHub,
   saveAgent: agents.save,
@@ -45,8 +45,8 @@ vi.mock("@/features/agents", () => ({
   useEnginesList: () => ({ data: agents.engines, loading: false }),
 }));
 
-import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpaceRolesStore } from "@features/spaces/roles/useSpaceRoles";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>

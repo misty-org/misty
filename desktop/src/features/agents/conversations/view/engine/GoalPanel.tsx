@@ -19,7 +19,7 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { errorText } from "@/shared/lib/format";
+import { errorText } from "@shared/lib/format";
 import {
   formatDuration,
   formatTokenCount,

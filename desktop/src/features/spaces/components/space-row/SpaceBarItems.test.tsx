@@ -1,16 +1,16 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "@/features/spaces/api/dto/entities";
+import type { Space } from "@features/spaces/api/dto/entities";
 
-vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: { spacePicture: vi.fn(async () => null) },
 }));
 
 import { TooltipProvider } from "@misty-ui/desktop";
-import { useSpaceWindowStore } from "@/features/app-windows";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpaceWindowStore } from "@app/windows";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { SpacePresence } from "./SpaceBarItems";
 
 const home: Space = {

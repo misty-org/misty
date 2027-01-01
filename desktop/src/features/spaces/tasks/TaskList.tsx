@@ -3,7 +3,7 @@ import { Button, SectionHeading, TaskGroupCard, TaskRow } from "@misty-ui/deskto
 import { groupMark } from "./TaskIcons";
 import { GroupNewTask, placesOf, rowOf, type TaskViewProps } from "./TaskRows";
 import type { ShownGroup } from "./useTaskPageGroups";
-import type { SpaceTask } from "@misty/work/tasks/taskTypes";
+import type { SpaceTask } from "@misty/core/tasks/taskTypes";
 
 export function TaskList(props: TaskViewProps) {
   const { s, g, a, menu } = props;

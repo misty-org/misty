@@ -1,4 +1,4 @@
-import { useSettingsStore } from "@/features/settings";
+import { useSettingsStore } from "@features/settings";
 import { resolveNestedWorkerMaxDepth } from "./workerLimits";
 
 export function workerLimit() {

@@ -1,3 +1,5 @@
+> **READ ONLY — do not edit unless explicitly asked.**
+
 # Security
 
 ## Reporting & scope

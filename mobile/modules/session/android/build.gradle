@@ -16,7 +16,7 @@ android {
 }
 
 // The part of the engine's certificate check that is written in Kotlin. Both parts have to be of one version.
-def lock = file('../../../../packages/session/Cargo.lock').text
+def lock = file('../engine/crate/Cargo.lock').text
 def checker = (lock =~ /name = "rustls-platform-verifier-android"\nversion = "([^"]+)"/)
 if (!checker.find()) throw new GradleException("packages/session/Cargo.lock doesn't name rustls-platform-verifier-android.")
 

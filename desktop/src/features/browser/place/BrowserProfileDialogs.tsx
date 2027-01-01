@@ -12,7 +12,7 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { createBrowserProfile } from "@/features/browser/settings/browserProfiles";
+import { createBrowserProfile } from "@features/browser/settings/browserProfiles";
 
 export function NewBrowserProfileDialog({
   scope,

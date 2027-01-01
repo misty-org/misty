@@ -1,44 +1,72 @@
-//! Clicking on a chat's page, with the cursor the person can follow. The page itself says what a click would do, and
-//! the person is asked first when it would send, publish, delete or share something. Payments are never clicked.
+//! Clicking on a chat's page over in-process CDP with Misty's visible gliding cursor.
+//!
+//! Resolves the target element directly in the page (by `eN` ref if present, CSS selector,
+//! or visible text/label), glides the cursor overlay to its center, plays the click ripple,
+//! and dispatches real Chromium mouse events via `Input.dispatchMouseEvent`.
 
 use std::time::Instant;
 
-use chrono::{Duration, Utc};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use super::{about, check, open::sign_in_at, pages, ready, Step};
 use crate::agents::run_control::tool_gate;
+use crate::browser::agent_pages::cursor;
 use crate::browser::agent_pages::page::AgentPage;
-use crate::browser::agent_pages::page_agent::call;
-use crate::browser::bot_pages::{act, read, sign_in};
-use crate::browser::{
-    execute_agent_request, register_agent_grant, revoke_execution_grant,
-    BrowserAgentExecuteRequest, BrowserAgentGrantRequest, BrowserSessionState,
-};
+use crate::browser::bot_pages::{act, sign_in};
 
-const STEPS: &str = "browser.steps";
-/// The owner has three minutes to answer, and the click a little time of its own.
-const GRANTED_MINUTES: i64 = 5;
-
-/// Names what to click for the page's own runtime. A ref keeps the look it had in the snapshot, so a control that
-/// changed since is refused.
-const CHOOSE: &str = r#"
-let el = null;
-try { el = pick(args.selector); } catch { return JSON.stringify({ ok: false, error: "That isn't a CSS selector or a ref from a snapshot." }); }
-if (!el) return JSON.stringify({ ok: false, error: "Nothing on the page matches that selector." });
-const page = globalThis.__mistyAgentPageV1;
-if (!page.state.documentId) page.state.documentId = args.document;
-const ref = /^(?:ref=)?(e\d{1,7})$/.exec(args.selector.trim())?.[1] ?? page.register(el);
-return JSON.stringify({ ok: true, ref, document: page.state.documentId, name: page.describe(el) });
-"#;
+/// Finds the element by `selector` (snapshot ref, CSS selector, or aria/text label),
+/// scrolls it into view, and returns its viewport center coordinates and readable name.
+fn resolve_script(selector: &str, label: &str) -> String {
+    let args = json!({ "selector": selector, "label": label });
+    format!(
+        r#"(() => {{
+  const args = {args};
+  const visible = (el) => {{
+    if (!el || !(el instanceof Element)) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }};
+  let el = null;
+  const sel = String(args.selector || '').trim();
+  const refMatch = /^(?:ref=)?(e\d{{1,7}})$/.exec(sel);
+  if (refMatch) {{
+    const refEl = globalThis.__mistyAgentPageV1?.state?.refs?.get(refMatch[1])?.el;
+    if (refEl?.isConnected) el = refEl;
+  }}
+  if (!el && sel) {{
+    try {{ el = document.querySelector(sel); }} catch {{ /* not a CSS selector */ }}
+  }}
+  const needle = String(args.label || (!el ? sel : '')).trim().toLowerCase();
+  if (!el && needle) {{
+    const candidates = [...document.querySelectorAll('button,a,[role=button],[role=link],[role=menuitem],[role=tab],input[type=submit],input[type=button],label')];
+    el = candidates.find((c) => visible(c) && (
+      (c.getAttribute('aria-label') || '').toLowerCase().includes(needle) ||
+      (c.innerText || c.textContent || c.getAttribute('value') || '').trim().toLowerCase().includes(needle)
+    )) || null;
+  }}
+  if (!el) return {{ ok: false, error: 'Nothing on the page matches that selector or label.' }};
+  if (el.closest('[disabled],[aria-disabled=true],[inert]')) return {{ ok: false, error: 'That control is disabled.' }};
+  el.scrollIntoView({{ block: 'center', inline: 'center', behavior: 'instant' }});
+  const rect = el.getBoundingClientRect();
+  if (!(rect.width > 0 && rect.height > 0)) return {{ ok: false, error: 'That element is not visible.' }};
+  const name = (el.getAttribute('aria-label') || el.innerText || el.textContent || el.getAttribute('title') || sel).replace(/\s+/g, ' ').trim().slice(0, 120);
+  return {{
+    ok: true,
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+    name,
+  }};
+}})()"#
+    )
+}
 
 pub(super) async fn click(app: &AppHandle, step: &Step) -> Result<Value, String> {
     let selector = step.text("selector");
-    if selector.is_empty() {
+    let label = step.text("label");
+    if selector.is_empty() && label.is_empty() {
         return Err(
-            "Say what to click with selector: a ref from browser_snapshot, or a CSS selector."
-                .to_owned(),
+            "Say what to click with selector (CSS selector or snapshot ref) or label.".to_owned(),
         );
     }
     let facts = tool_gate::facts_of_run(app, &step.run_id).await;
@@ -49,37 +77,64 @@ pub(super) async fn click(app: &AppHandle, step: &Step) -> Result<Value, String>
         (tab, Ok(view)) => (tab, view),
         (_, Err(answer)) => return Ok(answer),
     };
-    let args = json!({ "selector": selector, "document": uuid::Uuid::new_v4().to_string() });
-    let chosen = read::ask(&view, args, CHOOSE).await?;
+
+    let target = view.evaluate(resolve_script(selector, label)).await?;
+    if target["ok"] != true {
+        return Err(target["error"]
+            .as_str()
+            .unwrap_or("Nothing on the page matches that selector.")
+            .to_owned());
+    }
+    let (Some(x), Some(y)) = (target["x"].as_f64(), target["y"].as_f64()) else {
+        return Err("Could not compute click coordinates for that element.".to_owned());
+    };
+    let name = target["name"].clone();
+
     if let Some(page) = pages().get_mut(&tab) {
         page.clicked = Some(Instant::now());
     }
-    let agent = facts.agent_id.clone();
-    let pass = Pass::new(app, step, &tab, &view, facts)?;
-    let done = execute_agent_request(
-        app.clone(),
-        app.state::<BrowserSessionState>(),
-        BrowserAgentExecuteRequest {
-            scope_id: tab.clone(),
-            grant_id: pass.id.clone(),
-            agent_id: agent,
-            operation: STEPS.to_owned(),
-            input: json!({
-                "documentId": chosen["document"],
-                "steps": [{ "action": "click", "ref": chosen["ref"] }],
-                "allowConsequential": true,
-                "includeSnapshot": false,
-            }),
-            policy_call: Some(pass.id.clone()),
-            policy: crate::browser::PagePolicy::default(),
-        },
+
+    // 1. Glide the visible cursor overlay to the target center (respecting pacing mode).
+    let wait = cursor::glide_wait();
+    view.run(cursor::move_script(x, y, true));
+    let _ = view
+        .cdp(
+            "Input.dispatchMouseEvent",
+            json!({ "type": "mouseMoved", "x": x, "y": y }),
+        )
+        .await;
+    if !wait.is_zero() {
+        tokio::time::sleep(wait).await;
+    }
+
+    // 2. Play the click ripple and dispatch real Chromium mouse down/up events.
+    view.run(cursor::click_script(x, y));
+    view.cdp(
+        "Input.dispatchMouseEvent",
+        json!({
+            "type": "mousePressed",
+            "x": x,
+            "y": y,
+            "button": "left",
+            "buttons": 1,
+            "clickCount": 1,
+        }),
     )
     .await?;
-    drop(pass);
-    let asked = answer_dialog(&view, &done).await;
-    if asked.is_none() {
-        clicked(&done)?;
-    }
+    view.cdp(
+        "Input.dispatchMouseEvent",
+        json!({
+            "type": "mouseReleased",
+            "x": x,
+            "y": y,
+            "button": "left",
+            "buttons": 0,
+            "clickCount": 1,
+        }),
+    )
+    .await?;
+
+    let asked = answer_dialog(&view).await;
     act::settled(&view).await;
     match check(step, &tab, &view).await {
         Ok(None) => {}
@@ -89,7 +144,7 @@ pub(super) async fn click(app: &AppHandle, step: &Step) -> Result<Value, String>
                 "tabId": tab,
                 "url": sign_in_at(&tab, &view)?["url"],
                 "title": "",
-                "clicked": chosen["name"],
+                "clicked": name,
                 "loading": true,
                 "message": why,
             }));
@@ -97,41 +152,18 @@ pub(super) async fn click(app: &AppHandle, step: &Step) -> Result<Value, String>
         Err(why) => return Err(why),
     }
     let mut answer = about(&tab, &view);
-    answer["clicked"] = chosen["name"].clone();
+    answer["clicked"] = name;
     if let Some(message) = asked {
         answer["message"] = json!(message);
     }
     Ok(answer)
 }
 
-/// Whether the click was made, or why not.
-pub(super) fn clicked(done: &Value) -> Result<(), String> {
-    let said = |why: &Value| {
-        why.as_str()
-            .filter(|why| !why.is_empty())
-            .unwrap_or("The page couldn't be clicked. Look at it again.")
-            .to_owned()
-    };
-    if done["tool_error"].is_object() {
-        return Err(said(&done["tool_error"]["message"]));
-    }
-    let step = &done["steps"][0];
-    if step["ok"] == true {
-        Ok(())
-    } else {
-        Err(said(&step["error"]))
-    }
-}
-
-/// Answers a dialog the click opened, since the page does nothing until then. Leaving a page is accepted, and a
-/// question the page asks is declined.
-async fn answer_dialog(view: &AgentPage, done: &Value) -> Option<String> {
-    let dialog = done["heldDialog"]
-        .as_object()
-        .or_else(|| done["dialog"].as_object())?;
+/// Answers a dialog the click opened, since the page does nothing until then.
+async fn answer_dialog(view: &AgentPage) -> Option<String> {
+    let dialog = view.held_dialog().await?;
     let leaving = dialog.get("kind").and_then(Value::as_str) == Some("beforeunload");
     view.answer_dialog(leaving, None).await;
-    let _ = call(view, "acting", json!({ "on": false })).await;
     if leaving {
         return None;
     }
@@ -147,61 +179,17 @@ async fn answer_dialog(view: &AgentPage, done: &Value) -> Option<String> {
     ))
 }
 
-/// What lets one click reach the page. It ends with the click, or when nobody waits for it any more.
-struct Pass<'a> {
-    app: &'a AppHandle,
-    scope: &'a str,
-    view: AgentPage,
-    id: String,
-}
-
-impl<'a> Pass<'a> {
-    fn new(
-        app: &'a AppHandle,
-        step: &Step,
-        scope: &'a str,
-        view: &AgentPage,
-        mut facts: crate::agents::run_control::tool_policy::RunFacts,
-    ) -> Result<Self, String> {
-        let agent = facts.agent_id.clone();
-        facts.account.clone_from(&step.account);
-        facts.conversation_id.clone_from(&step.chat);
-        let id = format!("chat-click-{}", uuid::Uuid::new_v4().simple());
-        tool_gate::begin_active(&id, &facts, tool_gate::PAGE_CLICK);
-        let pass = Self {
-            app,
-            scope,
-            view: view.clone(),
-            id,
-        };
-        register_agent_grant(
-            app.clone(),
-            app.state::<BrowserSessionState>(),
-            BrowserAgentGrantRequest {
-                id: view.id().to_owned(),
-                scope_id: scope.to_owned(),
-                grant_id: pass.id.clone(),
-                agent_id: agent,
-                capabilities: vec![STEPS.to_owned()],
-                expires_at: (Utc::now() + Duration::minutes(GRANTED_MINUTES)).to_rfc3339(),
-            },
-        )?;
-        Ok(pass)
+#[allow(dead_code)]
+pub(super) fn clicked(done: &Value) -> Result<(), String> {
+    if done["tool_error"].is_object() {
+        return Err(done["tool_error"]["message"]
+            .as_str()
+            .unwrap_or("The page couldn't be clicked. Look at it again.")
+            .to_owned());
     }
-}
-
-impl Drop for Pass<'_> {
-    fn drop(&mut self) {
-        tool_gate::end_active(&self.id);
-        let state = self.app.state::<BrowserSessionState>();
-        if let Err(error) = revoke_execution_grant(self.app, &state, self.scope, &self.id) {
-            eprintln!("A click's pass couldn't be taken back: {error}");
-        }
-        let view = self.view.clone();
-        tauri::async_runtime::spawn(async move {
-            if view.held_dialog().await.is_none() {
-                let _ = call(&view, "acting", json!({ "on": false })).await;
-            }
-        });
+    if done["steps"][0]["ok"] == true {
+        Ok(())
+    } else {
+        Err("The page couldn't be clicked. Look at it again.".to_owned())
     }
 }

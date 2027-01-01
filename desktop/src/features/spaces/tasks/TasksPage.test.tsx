@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import type { InboxItem } from "@misty/work/tasks/projectTypes";
-import type { TeamSetup } from "@misty/work/tasks/taskTypes";
+import type { InboxItem } from "@misty/core/tasks/projectTypes";
+import type { TeamSetup } from "@misty/core/tasks/taskTypes";
 import {
   goTo,
   held,

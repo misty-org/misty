@@ -1,6 +1,6 @@
-import { useCachedResource } from "@/api/cache/cachedResource";
-import { cliAPI } from "@/features/engine-config/host";
-import { supportedGemini } from "@/features/engine-config/gemini";
+import { useCachedResource } from "@api/cache/cachedResource";
+import { cliAPI } from "@features/agents/engine-config/host";
+import { supportedGemini } from "@features/agents/engine-config/gemini";
 import { listEngines } from "./enginesApi";
 
 async function loadSignedInEngines(): Promise<string[]> {

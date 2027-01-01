@@ -1,5 +1,5 @@
-import { loadRunEntry } from "@/features/agents";
-import { liveAgentName } from "@/shared/lib/liveAgentsPort";
+import { loadRunEntry } from "@features/agents";
+import { liveAgentName } from "@shared/lib/liveAgentsPort";
 
 export interface AppAgent {
   id: string;

@@ -1,8 +1,8 @@
 import * as Y from "yjs";
 import type { PageHistoryHost } from "@misty-ui/desktop/page";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifactEvents";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { announceArtifact } from "@features/spaces/artifacts/artifactEvents";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 import { pageCodec, readPageFile, savePage } from "./pageCodec";
 
 const NAMES = "versionNames";

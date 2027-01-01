@@ -24,6 +24,13 @@ pub(super) fn load_or_create(folder: &Path) -> io::Result<Key> {
     })
 }
 
+/// The key that is already there.
+#[cfg_attr(any(debug_assertions, test), allow(dead_code))]
+pub(super) fn load(folder: &Path) -> io::Result<Key> {
+    only_owner(&fs::symlink_metadata(folder)?, "its folder")?;
+    read(&folder.join("master.key"))
+}
+
 fn at(folder: &Path, path: &Path) -> io::Result<Key> {
     match fs::DirBuilder::new().mode(0o700).create(folder) {
         Err(error) if error.kind() != io::ErrorKind::AlreadyExists => return Err(error),

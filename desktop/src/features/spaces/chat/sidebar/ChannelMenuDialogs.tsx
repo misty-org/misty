@@ -1,11 +1,11 @@
 import { ConfirmDeleteDialog, RenameItemDialog, notify } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { Space, SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { Space, SpaceConversation } from "@features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import {
   SpaceDialogs,
   type SpaceDialog,
-} from "@/features/spaces/components/space-row/SpaceDialogs";
+} from "@features/spaces/components/space-row/SpaceDialogs";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 import { AddChannelMembersDialog } from "./AddChannelMembersDialog";
 import { GroupSettingsDialog } from "./GroupSettingsDialog";

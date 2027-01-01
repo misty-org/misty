@@ -1,9 +1,9 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { notify } from "@misty-ui/desktop";
 import { create } from "zustand";
-import { invoke } from "@/native/invoke";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { invoke } from "@api/native/invoke";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 export interface ReadAloudPrefs {
   /** Preferred voice name (empty means the device's default on-device voice). */

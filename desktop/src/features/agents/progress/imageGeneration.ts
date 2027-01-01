@@ -1,8 +1,8 @@
-import type { ProgressTool } from "@misty/work/progress/progressTimeline";
-import { tookText } from "@misty/work/progress/stepView";
-import { usageLimitNotice } from "@misty/work/progress/usageLimits";
-import { readWebFile } from "@/api/client/webFile";
-import { safeTauriAssetUrl } from "@/shared/platform/tauri";
+import type { ProgressTool } from "@misty/agent-kit/progress/progressTimeline";
+import { tookText } from "@misty/agent-kit/progress/stepView";
+import { usageLimitNotice } from "@misty/agent-kit/progress/usageLimits";
+import { readWebFile } from "@api/client/webFile";
+import { safeTauriAssetUrl } from "@shared/platform/tauri";
 
 type Fields = Record<string, unknown>;
 

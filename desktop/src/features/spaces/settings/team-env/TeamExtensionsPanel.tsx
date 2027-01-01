@@ -14,8 +14,8 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { errorText } from "@/shared/lib/format";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { errorText } from "@shared/lib/format";
 import {
   applyTeamSkillToComputer,
   loadInstalledLocalSkillIds,
@@ -23,15 +23,15 @@ import {
   stageTeamMcpServerLocally,
   syncSpaceTeamExtensionsToComputer,
   teamSkillLocalId,
-} from "@/features/extensions/teamExtensions";
-import { mcpAPI } from "@/features/engine-config/mcp";
+} from "@features/settings/extensions/teamExtensions";
+import { mcpAPI } from "@features/agents/engine-config/mcp";
 import {
   useTeamEnvStore,
   type SpaceTeamMcpServer,
   type SpaceTeamMcpServerInput,
   type SpaceTeamSkill,
   type SpaceTeamSkillInput,
-} from "@/features/team-environment";
+} from "@features/spaces/team-environment";
 import { LocalMcpKeyDialog, TeamMcpServerDialog } from "./TeamMcpDialogs";
 import { TeamMcpServersSection } from "./TeamMcpServersSection";
 import { skillToDraft, TeamSkillDialog, type TeamSkillDraft } from "./TeamSkillDialog";

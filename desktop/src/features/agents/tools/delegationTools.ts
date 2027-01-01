@@ -1,4 +1,4 @@
-import { localDocuments } from "@/features/agents/conversations/state/localChats";
+import { localDocuments } from "@features/agents/conversations/state/localChats";
 import { LocalToolRejected } from "./host";
 
 import type { WorkerPlacement } from "./orchestration/contract";

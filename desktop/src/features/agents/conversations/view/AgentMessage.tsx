@@ -1,18 +1,18 @@
 import { memo, useContext, useEffect, useMemo, useState } from "react";
-import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import { MistyMessageAttachments } from "@/features/agents/conversations/composer/MistyMessageAttachments";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
-import { LinkPreviews } from "@/features/file-access";
+import { MistyMarkdown } from "@features/agents/runs/markdown/MistyMarkdown";
+import { MistyMessageAttachments } from "@features/agents/conversations/composer/MistyMessageAttachments";
+import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import { LinkPreviews } from "@features/files/access";
 import { AgentTurn, Text, isOutgoingConversationMessage } from "@misty-ui/desktop";
-import type { AgentProfile } from "@/shared/schemas";
+import type { AgentProfile } from "@shared/schemas";
 import { messageStamp, PersonFace, useYou } from "./AgentChatFaces";
-import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
-import { continuationEvent } from "@misty/work/conversation/continuationEvent";
-import { splitUnfinished } from "@misty/work/progress/unfinished";
-import { ProjectFolder } from "@/features/agents/progress/projectFolder";
-import { useMessageProgress } from "@/features/agents/progress/useMessageProgress";
-import { useChatFolders } from "@/features/agents/shared-folders/chatFolder";
-import { replyDetails } from "@misty/work/conversation/replyDetails";
+import { AgentProgress, runningOutput } from "@features/agents/progress/AgentProgress";
+import { continuationEvent } from "@misty/live/conversation/continuationEvent";
+import { splitUnfinished } from "@misty/agent-kit/progress/unfinished";
+import { ProjectFolder } from "@features/agents/progress/projectFolder";
+import { useMessageProgress } from "@features/agents/progress/useMessageProgress";
+import { useChatFolders } from "@features/agents/shared-folders/chatFolder";
+import { replyDetails } from "@misty/live/conversation/replyDetails";
 import {
   AgentMessageFrame,
   useMessageTurnActions,
@@ -24,18 +24,18 @@ import { EngineThinking } from "./engine/EngineThinking";
 import { EngineAsks } from "./engine/EngineTurnParts";
 import { EngineHelpers } from "./engine/EngineHelpers";
 import { TaskParentContext, useOpenHelper } from "./openHelper";
-import { turnPhrase } from "@misty/work/progress/turnModel";
+import { turnPhrase } from "@misty/agent-kit/progress/turnModel";
 import { LiveStatus } from "./status/LiveStatus";
 import { CollapsibleText, EarlierReply } from "./AgentTranscriptParts";
-import { visibleConversationContent } from "@misty/work/conversation/conversationTurns";
-import { currentFailureWords, splitFailure } from "@misty/work/conversation/failureSummary";
-import { splitReplyQuote, withReplyQuote } from "@misty/work/conversation/replyQuote";
+import { visibleConversationContent } from "@misty/live/conversation/conversationTurns";
+import { currentFailureWords, splitFailure } from "@misty/live/conversation/failureSummary";
+import { splitReplyQuote, withReplyQuote } from "@misty/live/conversation/replyQuote";
 import { WentOnMessage } from "./WentOnMessage";
-import { TurnItemsBody, useTurnItemsView } from "@/features/agents/turns/TurnItemsBody";
-import { useTurnView } from "@/features/agents/turns/turnItemsStore";
-import { answerOf } from "@misty/work/turns/turnItems";
-import { ForceStopCard } from "@/features/agents/turns/ForceStopCard";
-import { engineDisplayName } from "@/features/agents/personal/engineDisplayName";
+import { TurnItemsBody, useTurnItemsView } from "@features/agents/turns/TurnItemsBody";
+import { useTurnView } from "@features/agents/turns/turnItemsStore";
+import { answerOf } from "@misty/agent-kit/turns/turnItems";
+import { ForceStopCard } from "@features/agents/turns/ForceStopCard";
+import { engineDisplayName } from "@features/agents/personal/engineDisplayName";
 
 type AgentMessageProps = {
   personal?: boolean;

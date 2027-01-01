@@ -1,5 +1,5 @@
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import type { SpaceEvent } from "@features/spaces/api/dto/entities";
 import { refreshHandoff } from "./artifactHandoff";
 import type { Artifact } from "./artifactTypes";
 

@@ -19,8 +19,8 @@ import {
   Text,
   type ForgeKind,
 } from "@misty-ui/desktop";
-import { forgeLabelName, relativeTime } from "@misty/work/git/forgeWords";
-import type { ForgePullRequest } from "@/features/agents/projectRepository";
+import { forgeLabelName, relativeTime } from "@misty/core/git/forgeWords";
+import type { ForgePullRequest } from "@features/agents/projectRepository";
 import { ForgeUserAvatar, PrStateIcon } from "./ForgeVisuals";
 
 export type PrStateFilter = "open" | "merged" | "closed" | "all";

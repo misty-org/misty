@@ -124,7 +124,7 @@ impl AgentCommsAction {
                 "properties": {
                     "spaceId": {
                         "type": "string",
-                        "description": "Space ID from spaces_list. Server enforces Space membership and Work permission document."
+                        "description": "Space ID from spaces_list. Server enforces Space membership and Work permit."
                     },
                     "workspaceId": {
                         "type": "string",

@@ -15,18 +15,18 @@ import {
   PaneLoading,
   PropertyList,
 } from "@misty-ui/desktop";
-import type { DeviceConfirmationRequest } from "@misty/work/devices/deviceTrustTypes";
-import { APIRequestError } from "@/api/client/errors";
+import type { DeviceConfirmationRequest } from "@misty/core/devices/deviceTrustTypes";
+import { APIRequestError } from "@api/client/errors";
 import {
   isAPISessionTransitioning,
   isAPISignedOut,
   readAPISessionGeneration,
-} from "@/api/client/session";
-import { currentAPIBase, useServerChoice } from "@/api/deployment/serverChoice";
-import { deviceTrustAPI } from "@/features/account/api/deviceTrust";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
-import { DeviceConfirmationDialog } from "@/features/account/settings/DeviceConfirmationDialog";
-import { serverHost } from "@/features/account/setup/serverAddress";
+} from "@api/client/session";
+import { currentAPIBase, useServerChoice } from "@api/deployment/serverChoice";
+import { deviceTrustAPI } from "@features/account/api/deviceTrust";
+import { useUserStore } from "@features/account/sessions/useUserStore";
+import { DeviceConfirmationDialog } from "@features/account/settings/DeviceConfirmationDialog";
+import { serverHost } from "@features/account/setup/serverAddress";
 import { closeDeviceApproval, useDeviceApprovalStore } from "./deviceApprovalStore";
 import { deviceCodePlaceholder, formatDeviceCode, isDeviceCode } from "./deviceCode";
 import { deviceSignInAPI, type DeviceSignInRequest } from "./deviceSignInApi";

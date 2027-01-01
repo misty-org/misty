@@ -1,10 +1,10 @@
 // Resolve an existing, versioned Library link. Never publish or open a local path.
 import { useLayoutEffect, useRef } from "react";
 import { notify } from "@misty-ui/desktop";
-import { readAPISessionGeneration } from "@/api/client/session";
-import { agentAccountId, useAgentAccountId } from "@/features/agents/personal/agentAccount";
-import { spaceWindow, useSpaceWindowStore } from "@/features/app-windows";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { readAPISessionGeneration } from "@api/client/session";
+import { agentAccountId, useAgentAccountId } from "@features/agents/personal/agentAccount";
+import { spaceWindow, useSpaceWindowStore } from "@app/windows";
+import { requestOpenRoute } from "@shared/lib/openRoute";
 import { chatActivityAPI, type ChatOutput } from "./chatActivityApi";
 
 export function useSavedOutput(conversation: string, space: string | undefined) {

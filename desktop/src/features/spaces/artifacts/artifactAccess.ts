@@ -1,6 +1,6 @@
-import { useUserStore } from "@/features/account/core";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
+import { useUserStore } from "@features/account/core";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
 import type { Artifact } from "./artifactTypes";
 
 export function useArtifactManage(

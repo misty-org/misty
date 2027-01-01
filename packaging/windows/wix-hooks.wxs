@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Misty WiX MSI hooks matching `desktop/src-tauri/packaging/windows/installer-hooks.nsh`:
+  Misty WiX MSI hooks matching `packaging/desktop/windows/installer-hooks.nsh`:
   - Post-install/upgrade/repair: promote CEF's prebuilt sandbox broker (`misty-desktop-bootstrap.exe`)
     to `misty-desktop.exe` beside `misty-desktop.dll` so launches run inside Chromium's Windows sandbox.
   - Pre-uninstall (non-upgrade): stop running `misty-agents.exe` daemon processes.

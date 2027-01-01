@@ -30,27 +30,27 @@ vi.mock("@misty-ui/desktop", async (original) => ({
     if (show) mocks.notices.push(options);
   },
 }));
-vi.mock("@/features/account/api/api", () => ({ accountAPI: mocks.api }));
-vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/lib/filePick", () => ({ pickFile: mocks.pickFile }));
-vi.mock("@/features/account/hooks/useAccountAvatarUrl", () => ({
+vi.mock("@features/account/api/api", () => ({ accountAPI: mocks.api }));
+vi.mock("@api/native/invoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@shared/lib/filePick", () => ({ pickFile: mocks.pickFile }));
+vi.mock("@features/account/hooks/useAccountAvatarUrl", () => ({
   useAccountAvatarUrl: (id?: string, version?: number) => (id && version ? "blob:face" : ""),
   seedAccountAvatar: vi.fn(),
 }));
-vi.mock("@/features/account/sessions/useAccountStore", () => ({
+vi.mock("@features/account/sessions/useAccountStore", () => ({
   accountFetchBanner: mocks.banner,
   accountFetchAvatar: () => new Promise(() => undefined),
 }));
-vi.mock("@/features/account/setup/serverSetup", () => ({ openSignInSheet: mocks.signIn }));
-vi.mock("@/features/account/profile/BannerDialog", () => ({
+vi.mock("@features/account/setup/serverSetup", () => ({ openSignInSheet: mocks.signIn }));
+vi.mock("@features/account/profile/BannerDialog", () => ({
   BannerDialog: ({ file }: { file: File | null }) =>
     file ? <div role="dialog" aria-label={`Banner ${file.name}`} /> : null,
 }));
 
-import { AuthContext } from "@/features/account/sessions/authState";
-import type { AuthContextValue } from "@/features/account/sessions/authSession";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
-import { useDeviceApprovalStore } from "@/features/account/devices/deviceApprovalStore";
+import { AuthContext } from "@features/account/sessions/authState";
+import type { AuthContextValue } from "@features/account/sessions/authSession";
+import { useUserStore } from "@features/account/sessions/useUserStore";
+import { useDeviceApprovalStore } from "@features/account/devices/deviceApprovalStore";
 import { AccountRemovalSection, AccountSection } from "./AccountSection";
 import { SessionsSection } from "./SessionsSection";
 import { useSessionsStore } from "./sessionsStore";

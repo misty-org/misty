@@ -1,5 +1,5 @@
 import { Image } from "@tiptap/extension-image";
-import { imageTitle, readImageTitle } from "@misty/work/tasks/taskWriting";
+import { imageTitle, readImageTitle } from "@misty/core/tasks/taskWriting";
 
 export type TaskImageLease = { url: string; release(): void };
 

@@ -1,4 +1,4 @@
-import { useAgentBrowser } from "@/features/agents/agent-browser/agentBrowserStore";
+import { useAgentBrowser } from "@features/agents/agent-browser/agentBrowserStore";
 
 /** Whether a tab is a page an agent opened for a chat. The browser keeps those, signed out, for that chat alone. */
 export const isChatPage = (scopeId: string) => scopeId.startsWith("chat-page-");

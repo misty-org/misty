@@ -1,0 +1,72 @@
+use super::{run_probe_for, EngineModel};
+
+pub const MANIFEST_AGY_MODELS: &[(&str, &str)] = &[
+    ("gemini-4-carbon", "Gemini 4 Carbon"),
+    ("gemini-4-argon", "Gemini 4 Argon"),
+    ("gemini-3.8-flash", "Gemini 3.8 Flash"),
+    ("gemini-3.8-flash-high", "Gemini 3.8 Flash (High)"),
+    ("gemini-3.8-flash-medium", "Gemini 3.8 Flash (Medium)"),
+    ("gemini-3.8-flash-low", "Gemini 3.8 Flash (Low)"),
+];
+
+pub async fn agy_catalog(bin: &str) -> super::EngineCatalog {
+    if let Ok(stdout) = run_probe_for("agy", bin, &["models"], "models").await {
+        let models = parse_agy_models_tsv(&stdout);
+        if !models.is_empty() {
+            return super::EngineCatalog::authoritative(models);
+        }
+    }
+    let fallback = MANIFEST_AGY_MODELS
+        .iter()
+        .map(|(id, name)| EngineModel {
+            id: (*id).to_string(),
+            name: Some((*name).to_string()),
+            description: Some((*id).to_string()),
+            provider: provider_of(id).to_string(),
+            context_window: None,
+        })
+        .collect();
+    super::EngineCatalog::authoritative(fallback)
+}
+
+pub fn parse_agy_models_tsv(stdout: &str) -> Vec<EngineModel> {
+    let mut models = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for line in stdout.lines() {
+        let line = line.trim();
+        if line.is_empty() || !line.contains('\t') {
+            continue;
+        }
+        let mut parts = line.splitn(2, '\t');
+        let Some(id) = parts.next().map(str::trim).filter(|id| !id.is_empty()) else {
+            continue;
+        };
+        if id.contains(' ') || !seen.insert(id.to_string()) {
+            continue;
+        }
+        let name = parts
+            .next()
+            .map(str::trim)
+            .filter(|name| !name.is_empty() && *name != id)
+            .map(str::to_string);
+        models.push(EngineModel {
+            id: id.to_string(),
+            name,
+            description: None,
+            provider: provider_of(id).to_string(),
+            context_window: None,
+        });
+    }
+    models
+}
+
+pub fn provider_of(id: &str) -> &'static str {
+    let lower = id.to_ascii_lowercase();
+    if lower.starts_with("claude") {
+        "anthropic"
+    } else if lower.starts_with("gpt") || lower.starts_with("o1") || lower.starts_with("o3") {
+        "openai"
+    } else {
+        "google"
+    }
+}

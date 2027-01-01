@@ -1,6 +1,6 @@
-import { spacesAPI } from "@/features/spaces/api/api";
-import { errorText } from "@/shared/lib/format";
-import { isJoinPending } from "@/features/spaces/settings/spaceSecurity";
+import { spacesAPI } from "@features/spaces/api/api";
+import { errorText } from "@shared/lib/format";
+import { isJoinPending } from "@features/spaces/settings/spaceSecurity";
 import type { SpacesStore } from "./spacesStoreTypes";
 type SpacesSet = (
   partial: Partial<SpacesStore> | ((state: SpacesStore) => Partial<SpacesStore>),

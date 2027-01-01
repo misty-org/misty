@@ -1,6 +1,6 @@
 import { type DiscoveredSkill } from "@misty-ui/desktop";
-import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
-import { type SharedSkillEntry } from "@/features/agents/tools/skillsAndProjectApi";
+import { ENGINE_NAMES, type EngineId } from "@features/agents/engine-config/channels";
+import { type SharedSkillEntry } from "@features/agents/tools/skillsAndProjectApi";
 
 export function catalogRows(results: { engine: EngineId; skills: SharedSkillEntry[] }[]) {
   const catalog = new Map<string, DiscoveredSkill>();

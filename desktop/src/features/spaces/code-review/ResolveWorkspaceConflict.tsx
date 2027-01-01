@@ -5,13 +5,13 @@ import {
   type GitConflictChange,
   type GitConflictFile,
 } from "@misty-ui/desktop";
-import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
-import { repositoryConflictAPI, hasPendingChatEditsIn } from "@/features/agents/projectRepository";
+import { checkoutChanged } from "@shared/lib/checkoutUpdates";
+import { repositoryConflictAPI, hasPendingChatEditsIn } from "@features/agents/projectRepository";
 import {
   setWorkspaceFileDirty,
   hasOtherWorkspaceFileChanges,
   useWorkspaceViewId,
-} from "@/features/app-windows";
+} from "@app/windows";
 
 type Props = {
   account: string;

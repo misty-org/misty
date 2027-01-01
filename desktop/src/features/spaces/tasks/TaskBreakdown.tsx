@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChoiceGroup, ListRow, Meter, Text } from "@misty-ui/desktop";
-import { cycleDays, cycleName } from "@misty/work/tasks/cycles";
+import { cycleDays, cycleName } from "@misty/core/tasks/cycles";
 import { optionIcon } from "./TaskIcons";
 import { CycleGlance } from "./places/CycleGlance";
 import type { TasksPageState } from "./useTasksPageState";
@@ -10,8 +10,8 @@ import {
   filterOptions,
   setChoice,
   subjectFilter,
-} from "@misty/work/tasks/taskFilters";
-import { filterTasks, type BaseSubject } from "@misty/work/tasks/taskView";
+} from "@misty/core/tasks/taskFilters";
+import { filterTasks, type BaseSubject } from "@misty/core/tasks/taskView";
 
 type Part = Extract<BaseSubject, "assignee" | "labels" | "priority" | "team" | "project" | "cycle">;
 

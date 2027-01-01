@@ -18,14 +18,14 @@ import {
   TaskStatusMark,
   notify,
 } from "@misty-ui/desktop";
-import type { ProjectChange, SpaceProject } from "@misty/work/tasks/projectTypes";
-import { projectLink } from "@misty/work/tasks/taskCopy";
-import { projectStatusMarks } from "@misty/work/tasks/projectWords";
-import { failed } from "@/features/spaces/tasks/taskErrors";
-import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
-import type { TaskPageActions } from "@/features/spaces/tasks/useTaskPageActions";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
-import { projectSubjectOptions } from "@/features/spaces/tasks/WorkOptions";
+import type { ProjectChange, SpaceProject } from "@misty/core/tasks/projectTypes";
+import { projectLink } from "@misty/core/tasks/taskCopy";
+import { projectStatusMarks } from "@misty/core/tasks/projectWords";
+import { failed } from "@features/spaces/tasks/taskErrors";
+import { tasksAPI } from "@features/spaces/tasks/tasksApi";
+import type { TaskPageActions } from "@features/spaces/tasks/useTaskPageActions";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
+import { projectSubjectOptions } from "@features/spaces/tasks/WorkOptions";
 import { projectFrom } from "./ProjectFacts";
 
 /** Changes a project, and can take it back. */

@@ -12,7 +12,7 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { spacesAPI } from "@features/spaces/api/api";
 
 function toYmd(ms: number): string {
   const d = new Date(ms);

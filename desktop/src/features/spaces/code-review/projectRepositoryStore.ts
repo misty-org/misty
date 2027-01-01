@@ -120,4 +120,4 @@ export function useProjectCheckout(teamId: string | undefined): string | undefin
   );
 }
 
-export { repoWebUrl, shortRepoName } from "@misty/work/tasks/teamSource";
+export { repoWebUrl, shortRepoName } from "@misty/core/tasks/teamSource";

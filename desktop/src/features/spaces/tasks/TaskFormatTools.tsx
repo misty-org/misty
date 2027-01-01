@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { FormatBar, FormatBarGap, FormatButton, Input } from "@misty-ui/desktop";
-import { writtenHref } from "@misty/work/tasks/taskWriting";
+import { writtenHref } from "@misty/core/tasks/taskWriting";
 
 export function FormatTools({ editor }: { editor: Editor }) {
   const [linking, setLinking] = useState<string | null>(null);

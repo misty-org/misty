@@ -6,7 +6,7 @@ import { receiveTerminalState, useTerminalLive } from "./terminalLive";
 const api = vi.hoisted(() => ({ modeTabs: vi.fn(), close: vi.fn() }));
 vi.mock("./terminalApi", () => ({ terminalAPI: api, TERMINAL_GONE: "Gone" }));
 vi.mock("./sessions", () => ({ clearTerminalSessionState: vi.fn() }));
-vi.mock("@/features/agents/engines/enginesApi", () => ({
+vi.mock("@features/agents/engines/enginesApi", () => ({
   folderName: (folder: string) => folder.split("/").pop(),
 }));
 

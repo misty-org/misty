@@ -13,7 +13,7 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { spacesAPI } from "@features/spaces/api/api";
 
 export function CreateEventDialog({
   spaceId,

@@ -12,7 +12,7 @@ use crate::agents::run_control::windows::{emit_to_account, emit_to_own};
 use crate::browser::agent_pages::page::AgentPage;
 use crate::browser::BrowserAgentExecuteRequest;
 
-pub(in crate::browser) const KINDS: [&str; 4] = misty_page_runtime::CONSEQUENCE_KINDS;
+pub(in crate::browser) const KINDS: [&str; 4] = ["purchase", "delete", "send", "account"];
 
 /// A step that would change something for others in another way. It is asked about each time.
 pub(in crate::browser) const OTHER_KIND: &str = "action";

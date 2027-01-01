@@ -16,17 +16,17 @@ import {
   MessageComposer,
   notify,
 } from "@misty-ui/desktop";
-import type { TimestampStyle } from "@misty/work/spaces/messageFormat";
-import type { MistyPickerSource } from "@/features/file-access";
-import type { ChatComposerSuggestion } from "@/features/spaces/api/dto/spaceChat";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { TimestampStyle } from "@misty/live/spaces/messageFormat";
+import type { MistyPickerSource } from "@features/files/access";
+import type { ChatComposerSuggestion } from "@features/spaces/api/dto/spaceChat";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import type { SpaceChatDraft } from "./useSpaceChatDraft";
-import { useFileDropZone } from "@/shared/hooks/useFileDropZone";
-import type { ChatSuggestionsState } from "@/features/spaces/chat/hooks/useChatSuggestions";
-import type { useComposerInput } from "@/features/spaces/chat/hooks/useComposerInput";
-import type { useSpaceChatTyping } from "@/features/spaces/chat/hooks/useSpaceChatTyping";
-import { useGifSearchEnabled } from "@/features/spaces/chat/emoji/GifPickerPanel";
-import { useMessageNotices } from "@/shared/lib/messageNotices";
+import { useFileDropZone } from "@shared/hooks/useFileDropZone";
+import type { ChatSuggestionsState } from "@features/spaces/chat/hooks/useChatSuggestions";
+import type { useComposerInput } from "@features/spaces/chat/hooks/useComposerInput";
+import type { useSpaceChatTyping } from "@features/spaces/chat/hooks/useSpaceChatTyping";
+import { useGifSearchEnabled } from "@features/spaces/chat/emoji/GifPickerPanel";
+import { useMessageNotices } from "@shared/lib/messageNotices";
 import { ComposerFormatBar, ComposerFormattingPreview } from "./ComposerFormatBar";
 import { ComposerSuggestionsPopup } from "./ComposerSuggestions";
 import { ComposerDialogs } from "./ComposerDialogs";

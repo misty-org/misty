@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import type * as Y from "yjs";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { fileNameFor, onRenamed } from "@/features/spaces/library/libraryNames";
-import { untitled } from "@/features/spaces/library/libraryNew";
-import { titleOf } from "@/features/spaces/library/libraryShelf";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { fileNameFor, onRenamed } from "@features/spaces/library/libraryNames";
+import { untitled } from "@features/spaces/library/libraryNew";
+import { titleOf } from "@features/spaces/library/libraryShelf";
 import { pageMeta } from "./pageCodec";
 
 const RENAME_AFTER_MS = 800;

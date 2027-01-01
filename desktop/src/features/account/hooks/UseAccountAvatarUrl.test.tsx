@@ -1,4 +1,4 @@
-import { personPortrait } from "@/shared/lib/personPortrait";
+import { personPortrait } from "@shared/lib/personPortrait";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   accountFetchAvatar: vi.fn<() => Promise<Blob>>(),
 }));
 
-vi.mock("@/features/account/sessions/useAccountStore", () => ({
+vi.mock("@features/account/sessions/useAccountStore", () => ({
   accountFetchAvatar: mocks.accountFetchAvatar,
 }));
 

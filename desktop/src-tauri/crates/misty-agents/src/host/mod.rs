@@ -8,6 +8,7 @@ pub mod bots;
 pub(crate) mod build;
 pub(crate) mod cli_tools;
 mod clients;
+pub(crate) mod command;
 mod computer;
 #[allow(
     clippy::disallowed_methods,

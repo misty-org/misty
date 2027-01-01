@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import type { ProviderLimits } from "@misty/work/usage/providerUsage";
-import { cachedUsageLimits } from "@/features/engine-config/usage";
+import type { ProviderLimits } from "@misty/agent-kit/usage/providerUsage";
+import { cachedUsageLimits } from "@features/agents/engine-config/usage";
 
 const REFRESH_TTL_MS = 30_000;
 

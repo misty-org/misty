@@ -8,12 +8,12 @@ import {
   SettingsRow,
   Text,
 } from "@misty-ui/desktop";
-import { answersFor, questionDetails, type BotAnswer } from "@misty/work/bots/botAnswers";
-import type { BotApprovalQuestion } from "@misty/work/bots/botJobTypes";
-import { useAuth } from "@/features/account";
-import { answerQuestion } from "@/features/account/remoteDevices";
-import { engineDisplayName } from "@/features/agents/engineCatalog";
-import { errorText } from "@/shared/lib/format";
+import { answersFor, questionDetails, type BotAnswer } from "@misty/agent-kit/bots/botAnswers";
+import type { BotApprovalQuestion } from "@misty/agent-kit/bots/botJobTypes";
+import { useAuth } from "@features/account";
+import { answerQuestion } from "@features/account/remoteDevices";
+import { engineDisplayName } from "@features/agents/engineCatalog";
+import { errorText } from "@shared/lib/format";
 
 export { useOpenQuestions } from "./openQuestions";
 

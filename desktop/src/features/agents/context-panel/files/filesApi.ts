@@ -1,6 +1,6 @@
-import { invoke } from "@/native/invoke";
-import { safeTauriAssetUrl } from "@/shared/platform/tauri";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
+import { invoke } from "@api/native/invoke";
+import { safeTauriAssetUrl } from "@shared/platform/tauri";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
 
 export interface DirEntry {
   name: string;

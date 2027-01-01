@@ -1,6 +1,6 @@
-import type { OpenPage } from "@misty/work/runs/openPage";
-import type { DelegationTarget } from "@/features/agents/runs/local-run/delegationTarget";
-import type { AiSurfaceId } from "@misty/work/runs/invocationTypes";
+import type { OpenPage } from "@misty/agent-kit/runs/openPage";
+import type { DelegationTarget } from "@features/agents/runs/local-run/delegationTarget";
+import type { AiSurfaceId } from "@misty/agent-kit/runs/invocationTypes";
 
 type AiInvocationMode = "quick" | "drawer";
 type AiTrigger =
@@ -37,6 +37,8 @@ export interface AiInvocationRequest {
   /** Local preflight only. Never accept the mode or scope from the tool payload. */
   delegationTarget?: DelegationTarget & { verify(): void };
   permissionMode?: string;
+  /** One of Buddy's chats, which always have Full access. */
+  buddyChat?: boolean;
   /** The files as the thread shows them. */
   shownFiles?: { name: string; mime: string; size: number }[];
   /** The settings the message is sent with, for the window that shows it. */

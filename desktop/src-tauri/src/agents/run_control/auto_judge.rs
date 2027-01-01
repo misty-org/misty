@@ -11,6 +11,8 @@
 //!    invoked with no tools, strict JSON verdict, short timeout, ALWAYS failing closed to Ask.
 //! 4. Every decision is persisted to `decision_log` with secrets redacted.
 
+#[cfg(test)]
+pub(crate) use misty_agents::starts::run_control::auto_judge::*;
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::OnceLock;
@@ -76,13 +78,6 @@ pub(crate) struct AutoJudgeOutcome {
     pub(crate) rule_matched: Option<String>,
     pub(crate) hardcoded_guardrail: bool,
     pub(crate) auto_approved: bool,
-}
-
-/// Whether Claude Code runs in Auto (judge) mode should pass Claude's own classifier flag
-/// (`--permission-mode auto`) instead of routing through Misty's judge.
-pub(crate) fn claude_uses_own_classifier(store: &Store, account: &str) -> bool {
-    let (config, _) = auto_policy::load_config_and_personal(store, account);
-    config.enabled && config.claude_reviewer == ClaudeReviewer::ClaudeClassifier
 }
 
 /// Checks whether a user-drafted "Always allow" rule directly attempts to override a hardcoded

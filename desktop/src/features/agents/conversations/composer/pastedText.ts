@@ -1,4 +1,4 @@
-import type { MistyImageAttachment } from "@misty/work/conversation/conversationTypes";
+import type { MistyImageAttachment } from "@misty/live/conversation/conversationTypes";
 
 type TextFile = Pick<MistyImageAttachment, "name" | "mimeType" | "previewUrl">;
 

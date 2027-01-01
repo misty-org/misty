@@ -1,0 +1,53 @@
+import { useCallback } from "react";
+import { refreshCachedResource, useCachedResource } from "@api/cache/cachedResource";
+import { cliAPI, type CliSignInStatus, type CliVersionStatus } from "./api";
+import { errorText } from "@shared/lib/format";
+
+interface Probe {
+  status: CliVersionStatus | null;
+  signIn: CliSignInStatus | null;
+}
+
+let generation = 0;
+const keyOf = (engine: string) =>
+  generation ? `engine-cli/status:${engine}#${generation}` : `engine-cli/status:${engine}`;
+
+async function probe(engine: string): Promise<Probe> {
+  const [status, signIn] = await Promise.all([
+    cliAPI.status(engine),
+    engine === "gemini" ? null : cliAPI.signedIn(engine).catch(() => null),
+  ]);
+  return { status, signIn };
+}
+
+export function refreshCliStatus(engine: string): Promise<void> {
+  return refreshCachedResource(keyOf(engine), () => probe(engine), "device").then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+export interface CliVersionStatusView {
+  status: CliVersionStatus | null;
+  signIn: CliSignInStatus | null;
+  loading: boolean;
+  error: string | null;
+  refresh: () => void;
+}
+
+export function useCliVersionStatus(engine: string): CliVersionStatusView {
+  const resource = useCachedResource(engine ? keyOf(engine) : null, () => probe(engine), {
+    persist: "device",
+  });
+  return {
+    status: resource.data?.status ?? null,
+    signIn: resource.data?.signIn ?? null,
+    loading: resource.loading || resource.refreshing,
+    error: resource.error ? errorText(resource.error) : null,
+    refresh: useCallback(() => void refreshCliStatus(engine), [engine]),
+  };
+}
+
+export function resetCliStatusForTests() {
+  generation += 1;
+}

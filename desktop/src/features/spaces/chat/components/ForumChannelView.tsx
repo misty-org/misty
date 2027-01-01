@@ -9,34 +9,34 @@ import {
   type ActionBarItem,
   type FramedPageColumn,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { spacesAPI } from "@features/spaces/api/api";
 import type {
   ForumLayout,
   SpaceConversation,
   SpaceEvent,
   SpaceThread,
-} from "@/features/spaces/api/dto/entities";
-import { useAuth, useNativeSessionStore } from "@/features/account";
-import { useWorkspaceViewShown, useWorkspaceViewTitle } from "@/features/app-windows";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { spaceReadEvent, spacesResyncEvent } from "@/features/spaces/list/spacesResync";
+} from "@features/spaces/api/dto/entities";
+import { useAuth, useNativeSessionStore } from "@features/account";
+import { useWorkspaceViewShown, useWorkspaceViewTitle } from "@app/windows";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { spaceReadEvent, spacesResyncEvent } from "@features/spaces/list/spacesResync";
 import {
   reloadSpaceConversations,
   updateSpaceConversations,
-} from "@/features/spaces/chat/spaceConversationsResource";
-import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chatSidebarPreferences";
-import { useSpaceChatAccess } from "@/features/spaces/chat/hooks/useSpaceChatAccess";
-import { useChatMemberRoles } from "@/features/spaces/chat/hooks/useChatMemberRoles";
-import { useSpaceChatTyping } from "@/features/spaces/chat/hooks/useSpaceChatTyping";
-import { useSpaceThread } from "@/features/spaces/chat/hooks/useSpaceThread";
-import { useMentionableAgents } from "@/features/spaces/chat/ownAgents";
-import { useScopedChatPanel } from "@/features/spaces/chat/chatSidePanelStore";
-import { chatSideColumn } from "@/features/spaces/chat/ChatSideColumn";
-import { withoutBlocked, useBlockedIds } from "@/features/spaces/members/blocks";
+} from "@features/spaces/chat/spaceConversationsResource";
+import { useChatSidebarPreferences } from "@features/spaces/chat/sidebar/chatSidebarPreferences";
+import { useSpaceChatAccess } from "@features/spaces/chat/hooks/useSpaceChatAccess";
+import { useChatMemberRoles } from "@features/spaces/chat/hooks/useChatMemberRoles";
+import { useSpaceChatTyping } from "@features/spaces/chat/hooks/useSpaceChatTyping";
+import { useSpaceThread } from "@features/spaces/chat/hooks/useSpaceThread";
+import { useMentionableAgents } from "@features/spaces/chat/ownAgents";
+import { useScopedChatPanel } from "@features/spaces/chat/chatSidePanelStore";
+import { chatSideColumn } from "@features/spaces/chat/ChatSideColumn";
+import { withoutBlocked, useBlockedIds } from "@features/spaces/members/blocks";
 import {
   PersonOpenerContext,
   type PersonOpenerTarget,
-} from "@/features/spaces/members/personOpener";
+} from "@features/spaces/members/personOpener";
 import { SpaceChatHeader } from "./SpaceChatHeader";
 import { ChannelLinksBar } from "./ChannelLinksBar";
 import { ChatThreadColumn, ChatThreadHeader } from "./ChatThreadColumn";

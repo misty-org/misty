@@ -2,11 +2,11 @@ import { useCallback } from "react";
 import { Quote, Send } from "lucide-react";
 import { IconButton, MenuItem } from "@misty-ui/desktop";
 import type { Artifact } from "./artifactTypes";
-import { useReviewDraftController } from "@/features/spaces/code-review/ReviewDraftButtons";
+import { useReviewDraftController } from "@features/spaces/code-review/ReviewDraftButtons";
 import {
   formatArtifactDraft,
   type ReviewDraftMode,
-} from "@/features/spaces/code-review/reviewDraftPrompts";
+} from "@features/spaces/code-review/reviewDraftPrompts";
 
 export interface ArtifactPassage {
   excerpt?: string;

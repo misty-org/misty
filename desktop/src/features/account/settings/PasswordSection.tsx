@@ -1,7 +1,7 @@
-import { accountAPI } from "@/features/account/api/api";
-import { useAuth } from "@/features/account/sessions/authState";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
-import { DesktopSettingsRow as Row } from "@/features/settings";
+import { accountAPI } from "@features/account/api/api";
+import { useAuth } from "@features/account/sessions/authState";
+import { useUserStore } from "@features/account/sessions/useUserStore";
+import { DesktopSettingsRow as Row } from "@features/settings";
 import {
   AlertDialog,
   AlertDialogAction,

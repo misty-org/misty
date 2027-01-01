@@ -5,7 +5,7 @@ const native = vi.hoisted(() => ({
   calls: [] as Array<[string, Record<string, unknown>]>,
   replies: {} as Record<string, unknown>,
 }));
-vi.mock("@/native/invoke", () => ({
+vi.mock("@api/native/invoke", () => ({
   invoke: vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
     native.calls.push([command, args]);
     const reply = native.replies[command];

@@ -3,15 +3,15 @@ import {
   apiSessionInvalidEvent,
   isAPISessionTransitioning,
   readAPIAccountId,
-} from "@/api/client/session";
+} from "@api/client/session";
 import {
   currentProfile,
   currentWindowId,
   onSpaceWindowSwitch,
   spaceWindow,
-} from "@/features/app-windows";
-import type { IssueTemplates } from "@misty/work/git/issueDraft";
-import { invoke } from "@/native/invoke";
+} from "@app/windows";
+import type { IssueTemplates } from "@misty/core/git/issueDraft";
+import { invoke } from "@api/native/invoke";
 import { reviewThreadOwner } from "./inlineReviewThreads";
 
 interface Draft {

@@ -2,9 +2,9 @@ import type { ReactElement, ReactNode } from "react";
 import { Button, TagDots } from "@misty-ui/desktop";
 import { Tag } from "lucide-react";
 import { TaskLabelPicker } from "./TaskPickers";
-import { fieldWords } from "@misty/work/tasks/taskFields";
+import { fieldWords } from "@misty/core/tasks/taskFields";
 import { fieldIcons, TaskFieldValue } from "./TaskFieldValue";
-import type { TeamField, TaskLabel } from "@misty/work/tasks/taskTypes";
+import type { TeamField, TaskLabel } from "@misty/core/tasks/taskTypes";
 
 export function ChipRow({ children }: { children: ReactNode }) {
   return <div className="flex min-w-0 flex-wrap gap-2">{children}</div>;

@@ -1,0 +1,46 @@
+[package]
+name = "misty-cli"
+version = "0.1.0"
+edition = "2021"
+description = "The misty command: for people and agents, to work on Misty and with it"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/misty-org/misty"
+readme = "README.md"
+keywords = ["misty", "agents", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+rust-version = "1.91"
+include = ["/src", "/docs", "/README.md", "/LICENSE", "/NOTICE"]
+
+# crates.io has another crate called misty. The command is misty all the same.
+[[bin]]
+name = "misty"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.98"
+base64 = "0.22.1"
+chrono = { version = "0.4.41", default-features = false, features = ["clock", "serde"] }
+clap = { version = "4.5.40", features = ["derive"] }
+dirs = "6.0.0"
+dotenvy = "0.15.7"
+keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+minisign-verify = "0.2.5"
+rand = "0.8.5"
+serde = { version = "1.0.219", features = ["derive"] }
+serde_json = "1.0.140"
+sha2 = "0.10.9"
+tempfile = "3.20.0"
+url = "2.5.4"
+walkdir = "2.5.0"
+cliclack = "0.5.7"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Match the desktop's development storage policy for this standalone tool.
+[profile.dev]
+debug = 1
+incremental = false
+
+# On its own, so building the app never builds it too.
+[workspace]

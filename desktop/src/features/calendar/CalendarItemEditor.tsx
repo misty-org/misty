@@ -39,7 +39,7 @@ import {
   TimeField,
   formatShortDuration,
 } from "@misty-ui/desktop";
-import type { CalendarEventRecord, CalendarItemKind } from "@misty/work/calendar/calendarTypes";
+import type { CalendarEventRecord, CalendarItemKind } from "@misty/core/calendar/calendarTypes";
 import { calendarKinds, colorOfKind, kindOf, type KindColors } from "./calendarKinds";
 import { CalendarRepeatRule } from "./CalendarRepeatRule";
 import { ColorChoices } from "./ColorChoices";

@@ -1,14 +1,14 @@
-import type { DevicePlatform } from "@misty/work/devices/deviceTrustTypes";
+import type { DevicePlatform } from "@misty/core/devices/deviceTrustTypes";
 import { create } from "zustand";
-import { readDeviceHeaders } from "@/api/client/deviceHeaders";
+import { readDeviceHeaders } from "@api/client/deviceHeaders";
 import {
   deviceTrustAPI,
   signingInTrustAPI,
   isDeviceConfirmationRequiredError,
   type CurrentDeviceConfirmationResponse,
-} from "@/features/account/api/deviceTrust";
-import { agentControlPort, readLocalDeviceKeys } from "@/shared/lib/agentControlPort";
-import { desktopOs } from "@/shared/platform/desktopOs";
+} from "@features/account/api/deviceTrust";
+import { agentControlPort, readLocalDeviceKeys } from "@shared/lib/agentControlPort";
+import { desktopOs } from "@shared/platform/desktopOs";
 
 const lookAgainMs = 3000;
 

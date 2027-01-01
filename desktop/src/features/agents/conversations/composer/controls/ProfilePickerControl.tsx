@@ -13,14 +13,14 @@ import {
   type ActionBarItem,
   type ActionBarMode,
 } from "@misty-ui/desktop";
-import { supportsAccountProfiles } from "@misty/work/engines/engineNames";
+import { supportsAccountProfiles } from "@misty/agent-kit/engines/engineNames";
 import {
   ACCOUNT_PROFILES_CHANGED_EVENT,
   accountProfilesAPI,
   profileToneTagColor,
   type AccountProfileView,
-} from "@/native/accountProfiles";
-import { openHubSection } from "@/shared/lib/hubRoute";
+} from "@api/native/accountProfiles";
+import { openHubSection } from "@shared/lib/hubRoute";
 import { profileIdForEngine, useChatChoices, useComposerChoices } from "./composerChoices";
 
 const LOCAL_ACCOUNT_VALUE = "__local__";

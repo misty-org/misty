@@ -1,0 +1,182 @@
+[package]
+name = "misty-office"
+version = "0.0.1"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later AND Apache-2.0"
+description = "Docs, Sheets, Slides and pages, for the desktop and phone apps and the editors in their pages."
+
+[workspace]
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+[features]
+default = ["app"]
+# The sessions the desktop and phone apps hold open, with every bundled font.
+app = [
+    "docs",
+    "sheets",
+    "slides",
+    "all-fonts",
+    "raster",
+    "shaping",
+    "system-fonts",
+    "dep:base64",
+    "dep:chrono",
+    "dep:png",
+    "dep:uuid",
+]
+# What the phone calls: one C function, and pages drawn to picture files.
+phone = ["app"]
+# Pages and everything in them. The phone leaves it out.
+notes = [
+    "notes-formula",
+    "notes-sheet",
+    "dep:base64",
+    "dep:flate2",
+    "dep:fontdb",
+    "dep:percent-encoding",
+    "dep:pulldown-cmark",
+    "dep:resvg",
+    "dep:roxmltree",
+    "dep:serde",
+    "dep:skrifa_notes",
+    "dep:thiserror",
+    "dep:tracing",
+    "dep:unicode-script",
+    "dep:yrs",
+    "dep:zip",
+    "flate2/default",
+]
+
+# The editors in the app's pages, each built alone for the browser.
+docs-web = ["docs", "viewer-core-fonts"]
+sheets-web = ["sheets", "dep:wasm-bindgen"]
+slides-web = ["slides"]
+notes-formula = []
+notes-sheet = ["sheets"]
+
+# The parts.
+docs = [
+    "dep:flate2",
+    "dep:fontique",
+    "dep:image",
+    "dep:parley",
+    "dep:pulldown-cmark",
+    "dep:quick-xml",
+    "dep:resvg_docs",
+    "dep:serde",
+    "dep:sha2",
+    "dep:skrifa_docs",
+    "dep:tiny-skia",
+    "dep:unicode-segmentation",
+    "dep:wasm-bindgen",
+    "dep:zip",
+    "flate2/default",
+    "image/bmp",
+    "image/gif",
+    "image/jpeg",
+    "image/png",
+    "image/tiff",
+    "image/webp",
+    "tiny-skia/default",
+]
+sheets = [
+    "fonts",
+    "dep:quick-xml",
+    "dep:serde",
+    "dep:tiny-skia",
+    "dep:zip",
+    "serde_json/float_roundtrip",
+    "tiny-skia/default",
+]
+slides = [
+    "fonts",
+    "shaping",
+    "dep:flate2",
+    "dep:image",
+    "dep:quick-xml",
+    "dep:tiny-skia",
+    "dep:unicode-linebreak",
+    "dep:wasm-bindgen",
+    "dep:zip",
+    "flate2/zlib-rs",
+    "image/jpeg",
+]
+fonts = ["dep:brotli-decompressor", "dep:skrifa"]
+
+# Off in the browser editors, which fetch the fonts they need.
+all-fonts = []
+shaping = ["dep:harfrust"]
+system-fonts = ["fontique/fontconfig-dlopen", "fontique/system", "parley/system"]
+# The few fonts the Docs editor starts with.
+viewer-core-fonts = []
+# Pictures drawn into sheets.
+raster = ["dep:image", "image/bmp", "image/gif", "image/jpeg", "image/tiff", "image/webp"]
+
+[dependencies]
+base64 = { version = "0.22", optional = true }
+# The East Asian fonts are WOFF2, served to browsers and handed to the exporters as the same files.
+brotli-decompressor = { version = "5", optional = true }
+chrono = { version = "0.4", default-features = false, features = ["clock"], optional = true }
+flate2 = { version = "1.1", default-features = false, optional = true }
+# The version resvg uses; `fs` and `memmap` load system fonts and MISTY_CANVAS_FONT_DIRS.
+fontdb = { version = "0.24", default-features = false, features = ["std", "fs", "memmap"], optional = true }
+fontique = { version = "0.11", default-features = false, features = ["std"], optional = true }
+# Shaping, on the same parser as skrifa, so glyph ids agree.
+harfrust = { version = "0.13", optional = true }
+image = { version = "0.25", default-features = false, optional = true }
+parley = { version = "0.11", default-features = false, features = ["std", "complex-scripts"], optional = true }
+percent-encoding = { version = "2", optional = true }
+png = { version = "0.18", optional = true }
+pulldown-cmark = { version = "0.13.5", default-features = false, optional = true }
+quick-xml = { version = "0.41", optional = true }
+resvg = { version = "0.50", default-features = false, features = ["text", "raster-images"], optional = true }
+roxmltree = { version = "0.21", optional = true }
+serde = { version = "1.0.229", features = ["derive"], optional = true }
+serde_json = "1.0.145"
+sha2 = { version = "0.10.9", default-features = false, optional = true }
+# Outlines and metrics from the bundled fonts. Each part keeps the version its text layout is pinned to.
+skrifa = { version = "0.46", optional = true }
+skrifa_docs = { package = "skrifa", version = "0.43", optional = true }
+skrifa_notes = { package = "skrifa", version = "0.49", default-features = false, features = ["std"], optional = true }
+thiserror = { version = "2", optional = true }
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "png-format"], optional = true }
+tracing = { version = "0.1", optional = true }
+unicode-linebreak = { version = "0.1", optional = true }
+unicode-script = { version = "0.5", optional = true }
+unicode-segmentation = { version = "1.13.3", optional = true }
+uuid = { version = "1", features = ["v4"], optional = true }
+wasm-bindgen = { version = "0.2", optional = true }
+yrs = { version = "0.28", features = ["sync"], optional = true }
+zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+resvg_docs = { package = "resvg", version = "0.45", default-features = false, optional = true }
+
+[[test]]
+name = "docs"
+path = "tests/docs/main.rs"
+required-features = ["app"]
+
+[[test]]
+name = "sheets"
+path = "tests/sheets/main.rs"
+required-features = ["app"]
+
+[[test]]
+name = "slides"
+path = "tests/slides/main.rs"
+required-features = ["app"]
+
+[[test]]
+name = "notes"
+path = "tests/notes/main.rs"
+required-features = ["notes"]
+
+[profile.release]
+opt-level = "s"

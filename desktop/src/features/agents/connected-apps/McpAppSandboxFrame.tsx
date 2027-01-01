@@ -16,8 +16,8 @@ import {
   type McpAppView,
   type McpAppsServer,
   type McpCallToolResult,
-} from "@misty/runtime/mcp-apps";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+} from "@misty/agent-kit/mcp-apps";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 import { hostTheme } from "./appHostTheme";
 
 const INLINE_MIN_HEIGHT = 160;

@@ -6,9 +6,10 @@ import {
   BrowserSidebarFrame,
   BrowserSidebarTabs,
   RenameItemDialog,
+  type BrowserSidebarTab,
 } from "@misty-ui/desktop";
-import { SidebarMigrationCard } from "@/features/migrations";
-import { TabIcon } from "@/features/browser/WebTabs";
+import { SidebarMigrationCard } from "@features/account/migrations";
+import { TabIcon } from "@features/browser/WebTabs";
 import { editAddress, newTab } from "./browserActions";
 import { useBrowserDialogs } from "./BrowserDialogs";
 import { BrowserMenu, type BrowserDialog } from "./BrowserMenu";
@@ -21,8 +22,17 @@ import { TabMenu } from "./TabMenu";
 import { hostAddress } from "./webAddress";
 import { closeTab, useLivePages } from "./webPages";
 
+/** The pages agents have open, listed after the person's own tabs. */
+export interface AgentPagesListed {
+  tabs: readonly BrowserSidebarTab[];
+  /** The one on screen in place of the person's tab. */
+  active: string | null;
+  onSelect(id: string): void;
+  onClose(id: string): void;
+}
+
 /** The Browser page's sidebar: the address, favorites, and every open page down its side. */
-export function BrowserSidebar() {
+export function BrowserSidebar({ agents }: { agents?: AgentPagesListed }) {
   const tabs = useBrowserTabs((state) => state.tabs);
   const groups = useBrowserTabs((state) => state.groups);
   const active = useBrowserTabs((state) => state.active);
@@ -35,7 +45,8 @@ export function BrowserSidebar() {
       return next;
     }),
   );
-  const tab = tabs.find((item) => item.id === active);
+  const tab = agents?.active ? undefined : tabs.find((item) => item.id === active);
+  const isAgents = (id: string) => Boolean(agents?.tabs.some((item) => item.id === id));
   const [dialog, setDialog] = useState<BrowserDialog | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -60,24 +71,31 @@ export function BrowserSidebar() {
       </BrowserSidebarAddress>
       <BrowserSidebarFavorites {...favorites} />
       <BrowserSidebarTabs
-        active={active}
-        tabs={tabs.map((item) => ({
-          id: item.id,
-          label: tabName(item),
-          icon: <TabIcon tab={item} />,
-          group: item.group,
-          loading: Boolean(loadingById[item.id]),
-          menu: <TabMenu tab={item} onRename={setRenaming} onEditGroup={setEditing} />,
-        }))}
+        active={agents?.active ?? active}
+        tabs={[
+          ...tabs.map((item) => ({
+            id: item.id,
+            label: tabName(item),
+            icon: <TabIcon tab={item} />,
+            group: item.group,
+            loading: Boolean(loadingById[item.id]),
+            menu: <TabMenu tab={item} onRename={setRenaming} onEditGroup={setEditing} />,
+          })),
+          ...(agents?.tabs ?? []),
+        ]}
         groups={groups.map((group) => ({
           id: group.id,
           label: group.title,
           color: group.color,
           collapsed: group.collapsed,
         }))}
-        onSelect={showTab}
-        onClose={closeTab}
-        onMove={moveTab}
+        onSelect={(id) => (isAgents(id) ? agents?.onSelect(id) : showTab(id))}
+        onClose={(id) => (isAgents(id) ? agents?.onClose(id) : closeTab(id))}
+        onMove={(id, place) => {
+          if (isAgents(id)) return;
+          const before = place.before && isAgents(place.before) ? null : place.before;
+          moveTab(id, { ...place, before });
+        }}
         onNew={() => newTab()}
         onToggleGroup={(id) =>
           updateGroup(id, { collapsed: !groups.find((group) => group.id === id)?.collapsed })

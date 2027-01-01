@@ -1,14 +1,14 @@
-import { DesktopSettingsRow, openSettings, type SettingsContentProps } from "@/features/settings";
+import { DesktopSettingsRow, openSettings, type SettingsContentProps } from "@features/settings";
 import {
   booleanSetting,
   DropdownControl,
   stringSetting,
   SwitchControl,
-} from "@/features/settings/SettingsControls";
+} from "@features/settings/SettingsControls";
 import { useState } from "react";
 import { Button, notify } from "@misty-ui/desktop";
-import { personStore } from "@/features/browser/place/browserTabs";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { personStore } from "@features/browser/place/browserTabs";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import {
   defaultDisplay,
   zoomOptions,
@@ -18,7 +18,7 @@ import {
   pageZoom,
   pageViewport,
 } from "./browserDisplay";
-import { browserSearchEngine, browserSearchOptions } from "@/features/browser/browserSearch";
+import { browserSearchEngine, browserSearchOptions } from "@features/browser/browserSearch";
 import { BrowserProfileManager } from "./BrowserProfileManager";
 import { CookieImportDialog } from "./CookieImportDialog";
 

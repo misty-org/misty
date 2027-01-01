@@ -13,12 +13,12 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import type { Space, SpaceMember } from "@/features/spaces/api/dto/entities";
-import type { AuditLogEntry, SpaceBan, SpaceReport } from "@misty/work/spaces/moderationApi";
-import { reportReasonChoices } from "@misty/work/spaces/moderationApi";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
-import { spansToText } from "@/features/spaces/chat/components/messageText";
+import type { Space, SpaceMember } from "@features/spaces/api/dto/entities";
+import type { AuditLogEntry, SpaceBan, SpaceReport } from "@misty/live/spaces/moderationApi";
+import { reportReasonChoices } from "@misty/live/spaces/moderationApi";
+import { spacesAPI } from "@features/spaces/api/api";
+import { ChatAvatar } from "@features/spaces/chat/components/ChatAvatar";
+import { spansToText } from "@features/spaces/chat/components/messageText";
 
 const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
   month: "short",

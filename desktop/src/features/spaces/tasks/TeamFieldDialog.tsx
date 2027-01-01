@@ -24,8 +24,8 @@ import {
   isChoice,
   kindsFor,
   optionLines,
-} from "@misty/work/tasks/taskFields";
-import { shortNameLimit, type FieldKind, type TeamField } from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskFields";
+import { shortNameLimit, type FieldKind, type TeamField } from "@misty/core/tasks/taskTypes";
 
 export function FieldDialog({
   start,

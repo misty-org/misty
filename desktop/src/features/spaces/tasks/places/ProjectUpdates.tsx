@@ -8,15 +8,15 @@ import {
   Surface,
   Text,
 } from "@misty-ui/desktop";
-import type { ProjectHealth, ProjectUpdate, SpaceProject } from "@misty/work/tasks/projectTypes";
-import { healthNames, projectHealths } from "@misty/work/tasks/projectWords";
-import { who } from "@misty/work/tasks/taskActivity";
-import { TaskPersonFace } from "@/features/spaces/tasks/TaskFace";
-import { TaskTextEditor } from "@/features/spaces/tasks/TaskTextEditor";
-import { failed } from "@/features/spaces/tasks/taskErrors";
-import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
-import { HealthMark } from "@/features/spaces/tasks/WorkOptions";
+import type { ProjectHealth, ProjectUpdate, SpaceProject } from "@misty/core/tasks/projectTypes";
+import { healthNames, projectHealths } from "@misty/core/tasks/projectWords";
+import { who } from "@misty/core/tasks/taskActivity";
+import { TaskPersonFace } from "@features/spaces/tasks/TaskFace";
+import { TaskTextEditor } from "@features/spaces/tasks/TaskTextEditor";
+import { failed } from "@features/spaces/tasks/taskErrors";
+import { tasksAPI } from "@features/spaces/tasks/tasksApi";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
+import { HealthMark } from "@features/spaces/tasks/WorkOptions";
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 const fullFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short" });

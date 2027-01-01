@@ -3,13 +3,13 @@ import {
   assertAccountIdentity,
   authUserFromMe,
   type AuthUser,
-} from "@/features/account/sessions/authSession";
-import { accountFetchMe } from "@/features/account/sessions/useAccountStore";
+} from "@features/account/sessions/authSession";
+import { accountFetchMe } from "@features/account/sessions/useAccountStore";
 import {
   listSavedAccountSessions,
   readAccountSessionGeneration,
-} from "@/features/account/sessions/useAuthTokenStore";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
+} from "@features/account/sessions/useAuthTokenStore";
+import { useUserStore } from "@features/account/sessions/useUserStore";
 import type { SetUserState } from "./providerTypes";
 
 export function useRefreshUser(

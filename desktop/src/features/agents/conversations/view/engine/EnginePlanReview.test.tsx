@@ -3,18 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ respond: vi.fn(), setPermissionMode: vi.fn(), setMode: vi.fn() }));
 vi.mock("./engineApi", () => ({ respondToPlan: m.respond }));
-vi.mock("@/features/agents/plans/permissionMode", () => ({
+vi.mock("@features/agents/plans/permissionMode", () => ({
   setPermissionMode: m.setPermissionMode,
 }));
-vi.mock("@/features/agents/plans/store", () => ({
+vi.mock("@features/agents/plans/store", () => ({
   useCollaborationStore: { getState: () => ({ setMode: m.setMode }) },
 }));
-vi.mock("@/features/agents/runs/markdown/MistyMarkdown", () => ({
+vi.mock("@features/agents/runs/markdown/MistyMarkdown", () => ({
   MistyMarkdown: (props: { children: string }) => <div>{props.children}</div>,
 }));
 
 import { EnginePlanReview } from "./EnginePlanReview";
-import type { ItemOf } from "@misty/work/turns/turnItemTypes";
+import type { ItemOf } from "@misty/agent-kit/turns/turnItemTypes";
 
 const plan = (extra: Partial<ItemOf<"proposed_plan">> = {}): ItemOf<"proposed_plan"> => ({
   id: "item:t:proposed_plan:p1",

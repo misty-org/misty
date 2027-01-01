@@ -1,6 +1,6 @@
 import { EmptyState, PaneLoading } from "@misty-ui/desktop";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import type { Space } from "@/features/spaces/api/dto/core";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import type { Space } from "@features/spaces/api/dto/core";
 import { TasksPage, type TasksPageProps } from "./TasksPage";
 
 /** The Tasks page of the Space that is open. */

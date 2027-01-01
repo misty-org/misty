@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Pin, PinOff } from "lucide-react";
 import type { MessageTool } from "@misty-ui/desktop";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import { useCanPin, useIsPinned, usePinnedStore } from "./pinnedStore";
 
 export function usePinTool(

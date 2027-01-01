@@ -1,16 +1,16 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useAccountNotSetUp } from "@/api/client/accountLimits";
-import { settleDeviceSettings } from "@/tests/fakeDeviceSettings";
+import { useAccountNotSetUp } from "@api/client/accountLimits";
+import { settleDeviceSettings } from "@/tests/mocks/fakeDeviceSettings";
 
 type Held = { message: string; onDismiss?: () => void };
 const notices = vi.hoisted(() => ({ shown: [] as Held[] }));
 const db = await vi.hoisted(async () =>
-  (await import("@/tests/fakeDeviceSettings")).fakeDeviceSettings(),
+  (await import("@/tests/mocks/fakeDeviceSettings")).fakeDeviceSettings(),
 );
 
-vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: db.invoke }));
-vi.mock("@/features/account/sessions/authState", () => ({
+vi.mock("@shared/platform/nativeInvoke", () => ({ invoke: db.invoke }));
+vi.mock("@features/account/sessions/authState", () => ({
   useAuth: () => ({ user: { id: "account" } }),
 }));
 vi.mock("@misty-ui/desktop", () => ({

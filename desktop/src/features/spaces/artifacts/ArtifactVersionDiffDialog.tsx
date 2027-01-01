@@ -23,9 +23,9 @@ import {
   Text,
 } from "@misty-ui/desktop";
 import { pageFromState } from "@misty-ui/desktop/page";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { readPageFile } from "@/features/spaces/page/pageCodec";
-import { roomOf } from "@/features/spaces/rooms/roomKinds";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { readPageFile } from "@features/spaces/page/pageCodec";
+import { roomOf } from "@features/spaces/rooms/roomKinds";
 import type { Artifact, ArtifactVersion } from "./artifactTypes";
 
 function extractYjsPlainText(doc: Y.Doc): string {

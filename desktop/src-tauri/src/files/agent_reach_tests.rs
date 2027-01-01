@@ -5,6 +5,8 @@ use misty_core::storage::store::Store;
 use super::*;
 use crate::files::agent_access::{allow, refuse};
 use crate::files::agent_authorize::resolve;
+use rusqlite::Connection;
+use std::path::PathBuf;
 
 struct Desk {
     _dir: tempfile::TempDir,

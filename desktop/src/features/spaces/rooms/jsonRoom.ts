@@ -1,8 +1,8 @@
-import { FILE_META, openRoomClient, type BridgeRoom } from "@misty/runtime";
+import { FILE_META, openRoomClient, type BridgeRoom } from "@misty/live";
 import type * as Y from "yjs";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifactEvents";
-import { roomTransport } from "@/features/spaces/rooms/roomTransport";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { announceArtifact } from "@features/spaces/artifacts/artifactEvents";
+import { roomTransport } from "@features/spaces/rooms/roomTransport";
 import { followAgentVersions, mergeSaved } from "./agentVersions";
 
 export interface JsonRoomState {

@@ -7,8 +7,8 @@ import {
   type CalendarRecurrence,
   type CalendarSettingsRecord,
   type CalendarShortfall,
-} from "@misty/work/calendar/calendarTypes";
-import type { OwnerPageRecord } from "@misty/work/pages/pageTypes";
+} from "@misty/core/calendar/calendarTypes";
+import type { OwnerPageRecord } from "@misty/live/pages/pageTypes";
 import {
   calendarAPI,
   ownerPagesAPI,
@@ -18,8 +18,8 @@ import {
   type UpdateCalendarSettingsInput,
 } from "./api/calendarApi";
 import { startOfWeekDayString, weekRangeIso } from "./calendarGridAdapter";
-import { allLayoutViews, useWorkspaceStore, useWorkspaceViewId } from "@/features/app-windows";
-import { errorText } from "@/shared/lib/format";
+import { allLayoutViews, useWorkspaceStore, useWorkspaceViewId } from "@app/windows";
+import { errorText } from "@shared/lib/format";
 import type { CalendarLook } from "./calendarView";
 
 interface CalendarStoreState {

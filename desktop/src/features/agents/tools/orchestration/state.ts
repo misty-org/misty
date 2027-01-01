@@ -11,7 +11,7 @@ import {
 import { buildOrchestrationTaskDisplayMetadata } from "./orchestrationTaskDisplay";
 import { abbreviateOrchestrationTasks } from "./orchestrationTaskSummary";
 import { describeMutationRequestState } from "./orchestrationMutationRequest";
-import { LocalToolRejected } from "@/features/agents/tools/host";
+import { LocalToolRejected } from "@features/agents/tools/host";
 
 export interface Task {
   id: string;

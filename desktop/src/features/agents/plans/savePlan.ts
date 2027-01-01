@@ -1,8 +1,8 @@
-import { filesAPI } from "@/features/agents/context-panel/files/filesApi";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
-import { currentSpaceKey } from "@/features/agents/engines/enginesApi";
-import { useChatFolders } from "@/features/agents/shared-folders/chatFolder";
-import { normalizePlanMarkdownForExport } from "@misty/work/plans/proposedPlan";
+import { filesAPI } from "@features/agents/context-panel/files/filesApi";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
+import { currentSpaceKey } from "@features/agents/engines/enginesApi";
+import { useChatFolders } from "@features/agents/shared-folders/chatFolder";
+import { normalizePlanMarkdownForExport } from "@misty/agent-kit/plans/proposedPlan";
 
 // Save only new Markdown files inside the thread's existing grant. Never interpret
 // a generated title or user-entered name as a subpath or an absolute path.

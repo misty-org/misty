@@ -1,4 +1,4 @@
-import { normalizeAPIBaseUrl, withDefaultAPIPath } from "@/api/client/baseUrl";
+import { normalizeAPIBaseUrl, withDefaultAPIPath } from "@api/client/baseUrl";
 import { describe, expect, it } from "vitest";
 
 describe("API base URL contract", () => {

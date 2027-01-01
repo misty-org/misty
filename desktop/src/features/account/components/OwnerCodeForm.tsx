@@ -1,14 +1,14 @@
 import { ButtonStack, FieldError } from "@misty-ui/desktop";
 import { useState, type FormEvent } from "react";
-import { useAuth } from "@/features/account/AuthContext";
-import { passwordProblem } from "@/features/account/sessions/passwordRules";
+import { useAuth } from "@features/account/AuthContext";
+import { passwordProblem } from "@features/account/sessions/passwordRules";
 import {
   emailProblem,
   usernameOf,
   usernameProblem,
-} from "@/features/account/sessions/signUpRules";
-import { accountClaimWithOwnerCode } from "@/features/account/sessions/useAccountStore";
-import { errorText } from "@/shared/lib/format";
+} from "@features/account/sessions/signUpRules";
+import { accountClaimWithOwnerCode } from "@features/account/sessions/useAccountStore";
+import { errorText } from "@shared/lib/format";
 import AuthField from "./AuthField";
 import AuthSubmitButton from "./AuthSubmitButton";
 import NewPasswordField from "./NewPasswordField";

@@ -1,7 +1,7 @@
-import { browserAvailable } from "@/shared/platform/os";
+import { browserAvailable } from "@shared/platform/os";
 import { Maximize2, Minimize2, Plus } from "lucide-react";
 import { useContext, useState } from "react";
-import { useShortcutLabel } from "@/features/shortcuts";
+import { useShortcutLabel } from "@features/settings/shortcuts";
 import { registerPanelMenu } from "./usePanelShortcuts";
 import {
   DropdownMenu,
@@ -16,16 +16,16 @@ import {
   Toolkit,
   lazyTool,
 } from "@misty-ui/desktop";
-import type { AgentProfile } from "@/shared/schemas";
-import { useWorkspaceViewId } from "@/features/app-windows";
+import type { AgentProfile } from "@shared/schemas";
+import { useWorkspaceViewId } from "@app/windows";
 import {
   browserPageScope,
   useBrowserPages,
-} from "@/features/agents/agent-browser/AgentBrowserTabs";
-import { setBrowserExpanded } from "@/features/agents/agent-browser/agentBrowserStore";
-import { newTab } from "@/features/browser";
-import { isWebTab, moveWebTab, useWebTabs } from "@/features/browser/WebTabs";
-import { chatKey } from "@/features/agents/conversations/state/draftChat";
+} from "@features/agents/agent-browser/AgentBrowserTabs";
+import { setBrowserExpanded } from "@features/agents/agent-browser/agentBrowserStore";
+import { newTab } from "@features/browser";
+import { isWebTab, moveWebTab, useWebTabs } from "@features/browser/WebTabs";
+import { chatKey } from "@features/agents/conversations/state/draftChat";
 import {
   terminalChatKey,
   terminalTabTitle,

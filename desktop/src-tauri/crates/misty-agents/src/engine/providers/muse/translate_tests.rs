@@ -49,7 +49,10 @@ fn turn_lifecycle_streams_reasoning_text_usage_cost_and_completes() {
         .iter()
         .any(|o| matches!(o, EngineOutput::TurnUpdated(r) if r.status == TurnStatus::Running)));
     let _ = state.on_message(
-        &msg("turn/started", json!({ "sessionId": "sess-1", "turnId": "nt-1" })),
+        &msg(
+            "turn/started",
+            json!({ "sessionId": "sess-1", "turnId": "nt-1" }),
+        ),
         105,
     );
     assert!(state.accepted());

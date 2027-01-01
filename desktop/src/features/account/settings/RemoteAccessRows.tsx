@@ -18,16 +18,16 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { DesktopSettingsRow as Row, useDevicePreferences } from "@/features/settings";
+import { DesktopSettingsRow as Row, useDevicePreferences } from "@features/settings";
 import {
   readHostRemoteControl,
   readHostRemoteControlAudit,
   setHostRemoteControl,
-} from "@/features/account/devices/hostRemoteControl";
-import type { RemoteAuditEntry } from "@/features/account/devices/remoteControl";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
-import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
-import { onWindowFocus } from "@/shared/platform/windowFocus";
+} from "@features/account/devices/hostRemoteControl";
+import type { RemoteAuditEntry } from "@features/account/devices/remoteControl";
+import { useUserStore } from "@features/account/sessions/useUserStore";
+import { isAPISessionTransitioning, readAPISessionGeneration } from "@api/client/session";
+import { onWindowFocus } from "@shared/platform/windowFocus";
 
 function formatAuditTime(atMs: number): string {
   if (!atMs) return "";

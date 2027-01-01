@@ -5,8 +5,8 @@ import type {
   CalendarEventRecord,
   CalendarSettingsRecord,
   CalendarShortfall,
-} from "@misty/work/calendar/calendarTypes";
-import type { OwnerPageRecord } from "@misty/work/pages/pageTypes";
+} from "@misty/core/calendar/calendarTypes";
+import type { OwnerPageRecord } from "@misty/live/pages/pageTypes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
+import type { Space, SpaceMember, SpaceRoleDef } from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({ personAvatar: vi.fn(), roles: vi.fn() }));
 const agents = vi.hoisted(() => ({
@@ -16,11 +16,11 @@ const agents = vi.hoisted(() => ({
 }));
 const conversations = vi.hoisted(() => ({ value: [] as unknown[] }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@/features/agents", async (original) => ({
+vi.mock("@features/agents", async (original) => ({
   ...(await original<object>()),
   usePersonalAgentsStore: (select: (state: { agents: unknown[] }) => unknown) =>
     select({ agents: agents.personal }),
@@ -28,19 +28,19 @@ vi.mock("@/features/agents", async (original) => ({
     select({ conversations: agents.chats }),
   useAgentsNow: () => ({ agents: agents.mine }),
 }));
-vi.mock("@/features/spaces/roles/MemberRolesMenu", () => ({
+vi.mock("@features/spaces/roles/MemberRolesMenu", () => ({
   MemberRolesMenu: (props: { children: unknown }) => props.children,
 }));
-vi.mock("@/features/spaces/chat/sidebar/useSpaceConversations", () => ({
+vi.mock("@features/spaces/chat/sidebar/useSpaceConversations", () => ({
   useSpaceConversations: (spaceId: string) => ({
     conversations: spaceId ? conversations.value : [],
   }),
 }));
 
-import { useAccountPresence } from "@/shared/lib/accountPresence";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { useVoicePresence } from "@/features/spaces/list/voicePresence";
-import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
+import { useAccountPresence } from "@shared/lib/accountPresence";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { useVoicePresence } from "@features/spaces/list/voicePresence";
+import { useSpaceRolesStore } from "@features/spaces/roles/useSpaceRoles";
 import { ChatMemberList } from "./ChatMemberList";
 
 const space = { id: "sp", name: "Crew", role: "member" } as unknown as Space;

@@ -12,10 +12,10 @@ import {
   Text,
   type SelectOption,
 } from "@misty-ui/desktop";
-import type { EngineModel } from "@misty/work/engines/engineModels";
-import { supportsAccountProfiles } from "@misty/work/engines/engineNames";
-import type { AccountProfileView } from "@/native/accountProfiles";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import type { EngineModel } from "@misty/agent-kit/engines/engineModels";
+import { supportsAccountProfiles } from "@misty/agent-kit/engines/engineNames";
+import type { AccountProfileView } from "@api/native/accountProfiles";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { ROUTING_PROBLEM_OPTIONS } from "./modelRoutingEngine";
 import { probeAndTestModelRouting, type ModelProbeResult } from "./modelRoutingProbe";
 import type { ModelRoutingConfig, RoutingProblemKind } from "./modelRoutingStore";

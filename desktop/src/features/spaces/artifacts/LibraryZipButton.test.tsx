@@ -14,15 +14,15 @@ const host = vi.hoisted(() => ({
   bytes: vi.fn(),
   get: vi.fn(),
 }));
-vi.mock("@/features/spaces/api/artifacts", () => ({
+vi.mock("@features/spaces/api/artifacts", () => ({
   artifactsAPI: { get: host.get, bytes: host.bytes },
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   spaceWindow: () => ({ spaceId: host.space }),
   currentProfile: () => ({ id: "desktop" }),
   currentWindowId: () => "first",
 }));
-vi.mock("@/api/client/session", () => ({
+vi.mock("@api/client/session", () => ({
   readAPISessionGeneration: () => host.epoch,
   readAPIAccountId: () => host.account,
   isAPISignedOut: () => false,

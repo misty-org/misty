@@ -3,11 +3,11 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const here = vi.hoisted(() => vi.fn());
 const there = vi.hoisted(() => vi.fn());
-vi.mock("@/features/engine-config/usage", async (original) => ({
+vi.mock("@features/agents/engine-config/usage", async (original) => ({
   ...(await original<object>()),
   usageLimits: here,
 }));
-vi.mock("@misty/work/host/appRequests", () => ({ askApp: there }));
+vi.mock("@misty/agent-kit/host/appRequests", () => ({ askApp: there }));
 
 const { useEngineLimits } = await import("./engineLimits");
 

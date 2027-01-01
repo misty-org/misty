@@ -9,19 +9,19 @@ const mocks = vi.hoisted(() => ({
   tauri: true,
 }));
 
-vi.mock("@/features/account/sessions/accountPassword", () => ({
+vi.mock("@features/account/sessions/accountPassword", () => ({
   accountSetFirstPassword: mocks.setPassword,
 }));
-vi.mock("@/api/deployment/serverChoice", () => ({
+vi.mock("@api/deployment/serverChoice", () => ({
   currentAPIBase: () => mocks.current,
   mistyCloudServer: () => "https://cloud.test/v1",
   saveServerChoice: mocks.save,
   useServerChoice: { getState: () => ({ choice: mocks.choice }) },
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.tauri }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.tauri }));
 
-import { AuthContext } from "@/features/account/sessions/authState";
-import type { AuthContextValue } from "@/features/account/sessions/authSession";
+import { AuthContext } from "@features/account/sessions/authState";
+import type { AuthContextValue } from "@features/account/sessions/authSession";
 import { ChoosePasswordScreen } from "./ChoosePasswordScreen";
 
 const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));

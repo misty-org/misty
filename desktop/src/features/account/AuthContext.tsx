@@ -1,5 +1,5 @@
 import { useNativeSessionStore } from "./native-session";
-import { accountScopeFor } from "@/features/app-windows";
+import { accountScopeFor } from "@app/windows";
 import {
   useCallback,
   useEffect,

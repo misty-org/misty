@@ -1,4 +1,4 @@
-import { Refused } from "@misty/work/host/refused";
+import { Refused } from "@misty/agent-kit/host/refused";
 import { expect, it } from "vitest";
 import { answerRefusal } from "./answerRefusal";
 

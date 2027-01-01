@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { PanelLeft } from "lucide-react";
 import { EmptyState, FramedPage, IconButton, Portal } from "@misty-ui/desktop";
-import type { Space } from "@/features/spaces/api/dto/core";
-import { useUnfocusedKeys } from "@/shared/hooks/useUnfocusedKeys";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
-import { projectRepositoryPort } from "@/features/spaces/code-review/projectPorts";
-import type { StartRepositoryWorkspace } from "@/features/spaces/code-review/ProjectRepositoryViews";
+import type { Space } from "@features/spaces/api/dto/core";
+import { useUnfocusedKeys } from "@shared/hooks/useUnfocusedKeys";
+import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
+import { projectRepositoryPort } from "@features/spaces/code-review/projectPorts";
+import type { StartRepositoryWorkspace } from "@features/spaces/code-review/ProjectRepositoryViews";
 import { taskViews, type WorkspaceFor } from "./TaskViewSetup";
 import { TasksDialogs } from "./TasksDialogs";
 import { trailOf } from "./TasksHeader";
@@ -18,7 +18,7 @@ import { useTaskPageActions } from "./useTaskPageActions";
 import { useTaskPageGroups } from "./useTaskPageGroups";
 import { useTasksDestination } from "./useTasksDestination";
 import { useTasksPageState } from "./useTasksPageState";
-import { useWorkspaceViewFocused } from "@/features/app-windows";
+import { useWorkspaceViewFocused } from "@app/windows";
 import { useTasksSidebarHost } from "./tasksSidebarHost";
 import { useTasksTravel } from "./useTasksTravel";
 

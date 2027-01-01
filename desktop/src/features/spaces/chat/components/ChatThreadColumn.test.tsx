@@ -1,14 +1,14 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({ threads: vi.fn(), personAvatar: vi.fn() }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
+vi.mock("@features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ChatEmojiPicker: (props: { children: unknown; onSelect(emoji: string): void }) => (
     <>
       {props.children as never}
@@ -20,7 +20,7 @@ vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   isJumbo: () => false,
 }));
 
-import { useChatSidePanel } from "@/features/spaces/chat/chatSidePanelStore";
+import { useChatSidePanel } from "@features/spaces/chat/chatSidePanelStore";
 import { ChatThreadColumn, ChatThreadHeader } from "./ChatThreadColumn";
 
 let ids = 0;

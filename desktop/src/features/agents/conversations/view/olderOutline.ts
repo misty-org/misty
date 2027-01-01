@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { notify } from "@misty-ui/desktop";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
-import { conversationTurns } from "@misty/work/conversation/conversationTurns";
-import { errorText } from "@/shared/lib/format";
+import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import { conversationTurns } from "@misty/live/conversation/conversationTurns";
+import { errorText } from "@shared/lib/format";
 
 /** The part of a chat that isn't on screen yet. Keep it the same between renders. */
 export interface OlderMessages {

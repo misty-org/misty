@@ -8,27 +8,27 @@ import {
   withNoticeKind,
   type NoticeKind,
   type SeverityToggleMap,
-} from "@misty/work/notices/phoneNotices";
+} from "@misty/live/notices/phoneNotices";
 import {
   accountAPI,
   computerDevicesOf,
   useAuth,
   useRemoteDevicesStore,
   useSessionsStore,
-} from "@/features/account";
+} from "@features/account";
 import {
   DesktopSettingsRow as Row,
   DesktopSettingsSection,
   resolveSetting,
   useDevicePreferences,
-} from "@/features/settings";
-import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
-import { CHIME_OPTIONS, playChime, type SoundChoice } from "@/shared/lib/chimes";
+} from "@features/settings";
+import { DropdownControl, SwitchControl } from "@features/settings/SettingsControls";
+import { CHIME_OPTIONS, playChime, type SoundChoice } from "@shared/lib/chimes";
 import {
   severitiesForHost,
   useNotificationPreferences,
-} from "@/shared/lib/notificationPreferences";
-import { setKindSound, useSoundPreferences } from "@/shared/lib/soundPreferences";
+} from "@shared/lib/notificationPreferences";
+import { setKindSound, useSoundPreferences } from "@shared/lib/soundPreferences";
 
 const THIS_COMPUTER = "__this_computer__";
 

@@ -2,17 +2,17 @@ import type {
   SpaceConversation,
   SpaceMember,
   SpaceMessage,
-} from "@/features/spaces/api/dto/entities";
-import type { SpaceChatDraft } from "@/features/spaces/chat/composer/useSpaceChatDraft";
-import { spacesAPI } from "@/features/spaces/api/api";
+} from "@features/spaces/api/dto/entities";
+import type { SpaceChatDraft } from "@features/spaces/chat/composer/useSpaceChatDraft";
+import { spacesAPI } from "@features/spaces/api/api";
 import {
   buildMessageSpans,
   mergeSavedSpaceMessage,
   mergeSpaceMessages,
   noteDeletedSpaceMessage,
   type MentionableAgent,
-} from "@misty/work/spaces/messageList";
-import { parseSilentMessageText } from "@misty/work/spaces/messageNotices";
+} from "@misty/live/spaces/messageList";
+import { parseSilentMessageText } from "@misty/live/spaces/messageNotices";
 import { useRef } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import type { MessageEditingState } from "./useMessageEditing";

@@ -1,4 +1,4 @@
-import "@/setup/settingsSections";
+import "@app/setup/settingsSections";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CombinedDiffViewer, TurnReviewDialog } from "@misty-ui/desktop";

@@ -1,5 +1,5 @@
 import { Bell, BellOff, LogOut, Settings2, UserPlus, UsersRound } from "lucide-react";
-import type { Space } from "@/features/spaces/api/dto/entities";
+import type { Space } from "@features/spaces/api/dto/entities";
 import type { ReactNode } from "react";
 import {
   DropdownMenuSeparator,
@@ -16,10 +16,10 @@ import {
   setTargetNoticeLevel,
   spaceNoticeKey,
   useMessageNotices,
-} from "@/shared/lib/messageNotices";
-import { canManageSpaceLifecycle } from "@misty/work/spaces/spaceLifecycle";
-import { spaceSettingsPages } from "@misty/work/spaces/spaceSettingsPages";
-import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
+} from "@shared/lib/messageNotices";
+import { canManageSpaceLifecycle } from "@misty/live/spaces/spaceLifecycle";
+import { spaceSettingsPages } from "@misty/live/spaces/spaceSettingsPages";
+import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
 import type { SpaceDialog } from "./SpaceDialogs";
 
 export function SpaceMenuGroup(props: { card?: boolean; first?: boolean; children: ReactNode }) {

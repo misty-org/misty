@@ -11,8 +11,8 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceMember, SpaceThread } from "@/features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceMember, SpaceThread } from "@features/spaces/api/dto/entities";
 import { ChatAvatar } from "./ChatAvatar";
 
 export function ChatThreadMembersPopover({

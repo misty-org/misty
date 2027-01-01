@@ -3,8 +3,8 @@ import type * as SiteIconLoaderModule from "./siteIconLoader";
 
 const invoke = vi.hoisted(() => vi.fn());
 const tauri = vi.hoisted(() => ({ present: true }));
-vi.mock("@/native/invoke", () => ({ invoke }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => tauri.present }));
+vi.mock("@api/native/invoke", () => ({ invoke }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => tauri.present }));
 
 let loader: typeof SiteIconLoaderModule;
 let images: { src: string; fail: boolean }[];

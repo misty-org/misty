@@ -210,7 +210,11 @@ impl Terminal {
         screen.with_phys_lines(first..last + 1, |lines| {
             for (offset, line) in lines.iter().enumerate() {
                 let row = first + offset;
-                let col_start = if row == first { usize::from(start.0) } else { 0 };
+                let col_start = if row == first {
+                    usize::from(start.0)
+                } else {
+                    0
+                };
                 let col_end = if row == last {
                     usize::from(end.0) + 1
                 } else {
@@ -254,7 +258,11 @@ impl Terminal {
                 if offset > 0 {
                     out.push('\n');
                 }
-                let col_start = if row == first { usize::from(start.0) } else { 0 };
+                let col_start = if row == first {
+                    usize::from(start.0)
+                } else {
+                    0
+                };
                 let col_end = if row == last {
                     usize::from(end.0) + 1
                 } else {

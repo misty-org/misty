@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty-ui/desktop";
 
-vi.mock("@/features/spaces/api/artifacts", () => ({
+vi.mock("@features/spaces/api/artifacts", () => ({
   artifactsAPI: {
     versions: vi.fn(),
     content: vi.fn(),
@@ -15,12 +15,12 @@ vi.mock("@/features/spaces/api/artifacts", () => ({
     get: vi.fn(),
   },
 }));
-vi.mock("@/features/spaces/tasks/TaskFace", () => ({
+vi.mock("@features/spaces/tasks/TaskFace", () => ({
   TaskPersonFace: () => null,
   useTaskPeople: () => ({ members: [{ user_id: "u1", name: "Ana" }], agents: [] }),
 }));
 
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
 import { ArtifactDetails } from "./ArtifactDetails";
 import { onArtifactChange, type ArtifactChange } from "./artifactEvents";
 import type { Artifact, ArtifactVersion } from "./artifactTypes";

@@ -12,7 +12,7 @@ import {
   Input,
   Textarea,
 } from "@misty-ui/desktop";
-import type { ProjectChange } from "@misty/work/tasks/projectTypes";
+import type { ProjectChange } from "@misty/core/tasks/projectTypes";
 import { ChipRow } from "./TaskDraftChips";
 import { TaskTextEditor } from "./TaskTextEditor";
 import { ProjectIcon, ToneIcon, iconNamed } from "./ToneIcon";

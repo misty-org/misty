@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { computedMonoFontStack } from "@/shared/lib/terminal/appearance";
+import { computedMonoFontStack } from "@shared/lib/terminal/appearance";
 
 describe("terminal font", () => {
   afterEach(() => vi.restoreAllMocks());

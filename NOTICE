@@ -53,7 +53,7 @@ Under the MIT License (text at the end of this section)
     Chat layout.
   browser-use (https://github.com/browser-use/browser-use)
     Copyright (c) 2024 Gregor Zunic
-    What a browser step changed on a page. packages/browser-harness is its harness; see the LICENSE there.
+    What a browser step changed on a page. packages/runtime/agent/browser-harness is its harness; see the LICENSE there.
   page-agent (https://github.com/alibaba/page-agent)
     Copyright (c) 2026 SimonLuvRamen
     Copyright (c) 2026 Alibaba Group Holding Limited
@@ -94,11 +94,15 @@ Under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2
   Herdr (https://github.com/herdrdev/herdr)
     The agents host's terminals, agent state detection, sessions, worktrees and remote transport, the
     Windows changes in desktop/src-tauri/crates/misty-core/src/pty, and the binding to libghostty-vt.
-  OpenCanvas, OpenDoc, OpenCalc and OpenPresent (https://github.com/CasualOffice)
+  CasualOffice: OpenDoc, OpenCalc, OpenPresent and OpenCanvas (https://github.com/CasualOffice)
     Copyright 2026 CasualOffice; Copyright CasualOffice contributors; Copyright 2026 the OpenSlide
-    authors, CasualOffice
-    The Canvas, Docs, Sheets and Slides engines in packages/canvas, docs, sheets and slides, each
-    with its LICENSE.
+    authors, CasualOffice; Copyright The opendoc Authors
+    Misty Office (desktop/src-tauri/crates/misty-office) is heavily based on CasualOffice's work:
+    its documents, spreadsheets, slides, notes and fonts all started from their code, and Misty has
+    changed it since. Thank you to everyone who works on CasualOffice. If Misty Office is useful to
+    you, please support their projects too. Their licenses and full notices are in the crate's
+    licenses/ folder. The copyright lines that stood at the top of their files, and of
+    desktop/src-tauri/src/files/artifacts/canvas_server/import.rs, are kept here instead.
   Spacedrive (https://github.com/spacedriveapp/spacedrive)
     Copyright 2026 Spacedrive Technology Inc.
     File operations, folder grants and safe writes for agents. In Files: background jobs, transfers
@@ -109,11 +113,11 @@ Under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2
     Copyright 2026 Sim Studio, Inc.
     This product includes software developed for the Sim project.
     The Automations page's workflows: their blocks and how a run goes through them in
-    packages/workflows, and the services packed in desktop/src-tauri/crates/misty-agents/src/workflows, changed to
+    packages/runtime/agent/workflows, and the services packed in desktop/src-tauri/crates/misty-agents/src/workflows, changed to
     run on this computer. Nothing from its Enterprise directories.
   Microsandbox (https://github.com/superradcompany/microsandbox)
     Runs a Bot's own computer: its program msb, unchanged, and its library in
-    desktop/src-tauri/vm. tasks/bot_computer.json has the exact version.
+    desktop/src-tauri/vm. scripts/bot_computer.json has the exact version.
   Playwright (https://github.com/microsoft/playwright)
     Copyright (c) Microsoft Corporation
     The browser tools' names and answers. Playwright's notice: This software contains code derived
@@ -137,7 +141,7 @@ Under the BSD 3-Clause License (text at the end of this section)
   Chromium Embedded Framework (https://bitbucket.org/chromiumembedded/cef)
     Copyright (c) 2008-2026 Marshall A. Greenblatt
     Embedded Chromium engine (`desktop/src-tauri/crates/misty-cef`) and proprietary-codec CEF binary
-    distribution manifest (`tasks/cef_manifest.json`).
+    distribution manifest (`scripts/cef_manifest.json`).
 
   All rights reserved. Redistribution and use in source and binary forms, with or without
   modification, are permitted provided that the following conditions are met:
@@ -165,7 +169,7 @@ Under the GNU General Public License 2.0 and the GNU Lesser General Public Licen
   libkrunfw (https://github.com/superradcompany/libkrunfw), LGPL-2.1-only, with the Linux kernel it
     holds (https://www.kernel.org), GPL-2.0-only. Both come unchanged with the app for a Bot's own
     computer, as a file of their own that can be replaced. Their complete source is beside each
-    release of Misty that has them; tasks/bot_computer.json names it.
+    release of Misty that has them; scripts/bot_computer.json names it.
   The system for a Bot's own computer is a separate download made of Debian's packages
     (https://www.debian.org), each under its own license in /usr/share/doc there. Their source is in
     Debian's archive for the day the system was built, and beside the download.
@@ -183,10 +187,11 @@ Fonts, icons and data
   Under the Apache License 2.0:
     Roboto, Copyright 2015 Google Inc.
     Caladea, Copyright (c) 2012 Huerta Tipografia
-  Lucide icons (https://lucide.dev), ISC and MIT: packages/canvas/icons/LICENSE-lucide.txt
+  Lucide icons (https://lucide.dev), ISC and MIT:
+    desktop/src-tauri/crates/misty-office/assets/icons/LICENSE-lucide.txt
   Twemoji (https://github.com/jdecked/twemoji), by Twitter, Inc and other contributors, CC BY 4.0
     (https://creativecommons.org/licenses/by/4.0/), through @misty-ui/desktop
   The map in Files: map data (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright),
     with the OpenMapTiles schema (https://openmaptiles.org), from OpenFreeMap (https://openfreemap.org)
   ECMA-376 shape definitions, (c) Ecma International:
-    packages/docs/crates/misty-docs-model/data/LICENSE-ECMA-376.txt
+    desktop/src-tauri/crates/misty-office/assets/docs/LICENSE-ECMA-376.txt

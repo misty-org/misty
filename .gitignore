@@ -22,7 +22,9 @@
 
 **/build/
 !desktop/src-tauri/crates/misty-agents/src/host/build/
-!packages/work/src/build/
+!desktop/src/features/build/
+!mobile/src/features/build/
+!sdk/misty-agent-kit/src/build/
 **/dist/
 **/dist-*/
 **/dist-web/
@@ -47,6 +49,9 @@
 !desktop/src-tauri/src/artifacts/
 !desktop/src-tauri/src/config/
 !desktop/src-tauri/src/sessions/
+!desktop/src-tauri/src/agents/sessions/
+!desktop/src-tauri/crates/misty-agents/src/starts/config/
+!desktop/src/features/agents/sessions/
 # Extra programs of the Rust crates, and the npm launcher.
 !desktop/src-tauri/crates/*/src/bin/
 !packaging/npm/bin/
@@ -162,7 +167,7 @@
 !desktop/src/features/**/*.png
 !desktop/src/features/**/*.webp
 !desktop/src-tauri/crates/misty-agents/src/host/sounds/*.mp3
-!desktop/src/features/voice/calls/sounds/*.mp3
+!desktop/src/features/spaces/voice/calls/sounds/*.mp3
 !mobile/assets/sounds/*.mp3
 !desktop/src/features/settings/assets/snap-shot-click.mp3
 !desktop/src/features/settings/assets/snap-shot-whoosh.mp3
@@ -176,9 +181,9 @@ mockups/
 coverage/
 test-results/
 
-# The desktop Rust crates embed these vendored fonts at compile time.
-!packages/canvas/crates/misty-canvas-model/fonts/*.ttf
-!packages/fonts/files/**/*.ttf
+# misty-office embeds these fonts at compile time, and its tests read the files beside them.
+!desktop/src-tauri/crates/misty-office/assets/**
+!desktop/src-tauri/crates/misty-office/tests/**
 
 # The system map in docs/ is source.
 !/docs/system-map.svg

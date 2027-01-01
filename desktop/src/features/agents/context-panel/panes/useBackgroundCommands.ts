@@ -4,7 +4,7 @@ import {
   backgroundCommandAction,
   backgroundCommandStart,
   type BackgroundCommandItem,
-} from "@/native/backgroundWork";
+} from "@api/native/backgroundWork";
 import { backgroundWorkErrorText } from "./tasksPaneFormat";
 
 /** Starts and changes the commands that run behind a chat. */

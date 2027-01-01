@@ -10,7 +10,7 @@ const windows = vi.hoisted(() => ({
   switchSpaceWindow: vi.fn(),
 }));
 
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   startProfileWindow: () => {
     windows.startProfileWindow();
     return windows.stop;

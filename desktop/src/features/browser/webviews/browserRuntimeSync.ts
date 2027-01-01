@@ -1,4 +1,4 @@
-import { browserRuntimeResumeEvent, lastBounds } from "@/features/app-windows";
+import { browserRuntimeResumeEvent, lastBounds } from "@app/windows";
 
 export function requestBrowserWebviewLayoutByRuntimeId(runtimeId: string): void {
   lastBounds.delete(runtimeId);

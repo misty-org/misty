@@ -3,7 +3,7 @@ import {
   waitingMessages,
   type SharedBuildDoes,
   type SharedBuildTogether,
-} from "@misty/work/spaces/sharedBuildWork";
+} from "@misty/live/spaces/sharedBuildWork";
 import {
   Button,
   GroupRow,
@@ -16,11 +16,11 @@ import {
 } from "@misty-ui/mobile";
 import { X } from "lucide-react-native";
 import { ScrollView, View } from "react-native";
-import { Face } from "@/chats/Face";
-import { useAgents } from "@/model/agentStore";
-import { useDoing } from "@/model/asked";
-import { me } from "@/model/chatStore";
-import { MessageBox } from "@/shell/MessageBox";
+import { Face } from "@/features/spaces/chats/Face";
+import { useAgents } from "@/state/agentStore";
+import { useDoing } from "@/state/asked";
+import { me } from "@/state/chatStore";
+import { MessageBox } from "@/app/shell/MessageBox";
 import { usePersonOf } from "./people";
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();

@@ -1,4 +1,4 @@
-import type { ServerRequest } from "@misty/work/conversation/conversationsApi";
+import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
 import {
   DEFAULT_DESKTOP_SEVERITIES,
   deleteHostNotificationPreferences,
@@ -10,9 +10,9 @@ import {
   saveNotificationPreferences,
   type NotificationSeverity,
   type SeverityToggleMap,
-} from "@misty/work/notices/phoneNotices";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
-import { useDoNotDisturb } from "@/shared/lib/doNotDisturb";
+} from "@misty/live/notices/phoneNotices";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
+import { useDoNotDisturb } from "@shared/lib/doNotDisturb";
 
 export interface DesktopNotificationPreferences {
   /** Alert toggles for this computer and the default fallback when a host has no override. */

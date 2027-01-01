@@ -1,0 +1,115 @@
+import { deploymentStorageKey } from "@api/deployment/api";
+import { workspaceRecoveryKey } from "@app/windows/recovery/workspaceRecoveryStorage";
+import { partialWorkspaceStore } from "./workspaceStorePersistence";
+import { beforeEach, describe, expect, it } from "vitest";
+import { useWorkspaceStore } from "./useWorkspaceStore";
+import { allLayoutViews } from "@app/windows/panes/layoutTabs";
+import {
+  adoptAccountWorkspace,
+  liveWorkspace,
+  saveAccountWorkspace,
+  restoreAccountWorkspace,
+  removeAccountWorkspace,
+  resetWorkspaceAccountState,
+} from "./workspaceAccountState";
+import { openPage } from "@/tests/mocks/workspacePage";
+
+describe("workspaceAccountState per-account isolation", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    useWorkspaceStore.persist.clearStorage();
+    useWorkspaceStore.getState().reset();
+  });
+
+  it("saves and restores distinct workspace layouts for different accounts", () => {
+    const titles = () =>
+      allLayoutViews(useWorkspaceStore.getState().layout).map((view) => view.title);
+    useWorkspaceStore.getState().openSurface({
+      surfaceId: "work",
+      groupKey: "app:workbench",
+      title: "Code Editor",
+      route: "/build?conversation=code",
+      forceNew: true,
+    });
+
+    saveAccountWorkspace("user-a");
+    resetWorkspaceAccountState();
+    restoreAccountWorkspace("user-b");
+
+    expect(titles()).not.toContain("Code Editor");
+    saveAccountWorkspace("user-b");
+
+    resetWorkspaceAccountState();
+    restoreAccountWorkspace("user-a");
+    expect(titles()).toContain("Code Editor");
+
+    resetWorkspaceAccountState();
+    restoreAccountWorkspace("user-b");
+    expect(titles()).not.toContain("Code Editor");
+  });
+
+  it("removeAccountWorkspace purges persisted state for deleted account", () => {
+    const tab = openPage(useWorkspaceStore.getState(), { url: "https://deleted.example" });
+    saveAccountWorkspace("deleted-user");
+    removeAccountWorkspace("deleted-user");
+
+    resetWorkspaceAccountState();
+    restoreAccountWorkspace("deleted-user");
+    expect(
+      allLayoutViews(useWorkspaceStore.getState().layout).map((view) => view.id),
+    ).not.toContain(tab.id);
+  });
+});
+
+it("backs up each legacy account before migration and removes its backup on account removal", () => {
+  localStorage.clear();
+  useWorkspaceStore.getState().reset();
+  const key = deploymentStorageKey("misty:workspace-account:legacy-owner");
+  const raw = JSON.stringify(partialWorkspaceStore(useWorkspaceStore.getState()));
+  localStorage.setItem(key, raw);
+  restoreAccountWorkspace("legacy-owner");
+  saveAccountWorkspace("legacy-owner");
+  expect(localStorage.getItem(workspaceRecoveryKey(key))).toBe(raw);
+  expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({
+    version: 19,
+    state: { activeWindowId: useWorkspaceStore.getState().activeWindowId },
+  });
+  removeAccountWorkspace("legacy-owner");
+  expect(localStorage.getItem(key)).toBeNull();
+  expect(localStorage.getItem(workspaceRecoveryKey(key))).toBeNull();
+});
+
+describe("workspace adoption across sign-in", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    useWorkspaceStore.persist.clearStorage();
+    useWorkspaceStore.getState().reset();
+  });
+
+  it("carries the windows on screen into the account that signs in, and back on sign-out", () => {
+    const titles = () =>
+      allLayoutViews(useWorkspaceStore.getState().layout).map((view) => view.title);
+    useWorkspaceStore.getState().openSurface({
+      surfaceId: "work",
+      groupKey: "app:workbench",
+      title: "Browsed signed out",
+      route: "/build?conversation=signed-out",
+      forceNew: true,
+    });
+    const live = liveWorkspace();
+    resetWorkspaceAccountState();
+    adoptAccountWorkspace("user-a", live);
+    expect(titles()).toContain("Browsed signed out");
+
+    resetWorkspaceAccountState();
+    restoreAccountWorkspace("user-a");
+    expect(titles()).toContain("Browsed signed out");
+
+    const signedIn = liveWorkspace();
+    resetWorkspaceAccountState();
+    adoptAccountWorkspace("local", signedIn);
+    resetWorkspaceAccountState();
+    restoreAccountWorkspace("local");
+    expect(titles()).toContain("Browsed signed out");
+  });
+});

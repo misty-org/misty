@@ -3,8 +3,8 @@ import {
   validPreference,
   projectPreferences,
   type PreferenceValues,
-} from "@/features/settings/device-preferences/registry";
-import { writeDevicePreference } from "@/features/settings/device-preferences/bridge";
+} from "@features/settings/device-preferences/registry";
+import { writeDevicePreference } from "@features/settings/device-preferences/bridge";
 import {
   hydrateShortcutsSnapshot,
   settingsApplyLaunchOnLogin,
@@ -13,7 +13,7 @@ import {
   settingsSnapshot,
   shortcutsReplace,
   shortcutsSnapshot,
-} from "@/native";
+} from "@api/native";
 import type {
   LaunchOnLoginSnapshot,
   ReassignShortcutRequest,
@@ -21,8 +21,8 @@ import type {
   SettingsSnapshot,
   ShortcutsSnapshot,
   UpdateShortcutRequest,
-} from "@/native/ipc";
-import { errorText } from "@/shared/lib/format";
+} from "@api/native/ipc";
+import { errorText } from "@shared/lib/format";
 import { create } from "zustand";
 import type { SettingsSection, SettingValue } from "./settingsStoreTypes";
 import { settingsBoolean } from "./preferences";

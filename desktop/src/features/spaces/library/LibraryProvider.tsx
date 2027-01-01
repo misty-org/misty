@@ -9,24 +9,24 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { notify, useConfirmDelete } from "@misty-ui/desktop";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { useArtifactManage } from "@/features/spaces/artifacts/artifactAccess";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { useArtifactManage } from "@features/spaces/artifacts/artifactAccess";
 import {
   announceArtifact,
   announceArtifactDeleted,
-} from "@/features/spaces/artifacts/artifactEvents";
+} from "@features/spaces/artifacts/artifactEvents";
 import type {
   Artifact,
   ArtifactDocType,
   ArtifactPlace,
-} from "@/features/spaces/artifacts/artifactTypes";
-import { useLibraryUpload } from "@/features/spaces/artifacts/useLibraryUpload";
-import { loadSpaceArtifacts } from "@/features/spaces/artifacts/useSpaceArtifacts";
-import { spaceArtifactsPath } from "@/features/spaces/artifacts/artifactsRoute";
-import { useSpaceCan } from "@/features/spaces/roles/useSpaceRoles";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { libraryItemPath } from "@/features/spaces/rooms/roomKinds";
-import { useTaskPeople } from "@/features/spaces/tasks/TaskFace";
+} from "@features/spaces/artifacts/artifactTypes";
+import { useLibraryUpload } from "@features/spaces/artifacts/useLibraryUpload";
+import { loadSpaceArtifacts } from "@features/spaces/artifacts/useSpaceArtifacts";
+import { spaceArtifactsPath } from "@features/spaces/artifacts/artifactsRoute";
+import { useSpaceCan } from "@features/spaces/roles/useSpaceRoles";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { libraryItemPath } from "@features/spaces/rooms/roomKinds";
+import { useTaskPeople } from "@features/spaces/tasks/TaskFace";
 import { LibraryDialogs, type Asking } from "./LibraryDialogs";
 import { LibraryDiskSyncDialog } from "./LibraryDiskSyncDialog";
 import { toggleFavorite, unfoldNotebook, useFavorites } from "./libraryMemory";

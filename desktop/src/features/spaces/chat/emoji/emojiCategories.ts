@@ -16,7 +16,7 @@ import {
   withSkinTone,
   type EmojiCategoryKey,
   type EmojiData,
-} from "@misty/work/emoji/emojiCatalog";
+} from "@misty/core/emoji/emojiCatalog";
 
 const categoryIcons: Record<EmojiCategoryKey, LucideIcon> = {
   people: Smile,

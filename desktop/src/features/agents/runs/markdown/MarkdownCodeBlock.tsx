@@ -6,7 +6,7 @@ import {
   WireframeBlock,
 } from "@misty-ui/desktop";
 import { createContext, Fragment, memo, useContext, useRef, type ReactNode } from "react";
-import { ReplyDiagram } from "@/features/agents/conversations/view/ReplyDiagram";
+import { ReplyDiagram } from "@features/agents/conversations/view/ReplyDiagram";
 import { closedFence, useCodeTokens } from "./streaming/shikiTokens";
 
 /** The text a code block came from, and whether it is still being written. */

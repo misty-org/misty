@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, type FormEvent, type ReactNode } from "react";
 import { Hash, Lock } from "lucide-react";
 import { ChannelDivider, ChannelWelcome, cn, composerScrollClass } from "@misty-ui/desktop";
-import { SystemErrorNotice } from "@/shared/platform/systemErrors";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { SystemErrorNotice } from "@shared/platform/systemErrors";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
 import {
   buildChatDisplayRows,

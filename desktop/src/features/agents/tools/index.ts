@@ -1,4 +1,4 @@
-import { watchAllRunEvents } from "@/features/agents/runs/local-run/localRunEvents";
+import { watchAllRunEvents } from "@features/agents/runs/local-run/localRunEvents";
 import { cancelSubAgentsOf } from "./delegationRuns";
 import { registerLocalTools } from "./host";
 

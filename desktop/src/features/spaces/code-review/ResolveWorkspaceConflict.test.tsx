@@ -10,16 +10,16 @@ const api = vi.hoisted(() => ({
   chat: vi.fn(),
   refresh: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({
+vi.mock("@features/agents/projectRepository", () => ({
   repositoryConflictAPI: api,
   hasPendingChatEditsIn: api.chat,
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   useWorkspaceViewId: () => "tab",
   setWorkspaceFileDirty: api.dirty,
   hasOtherWorkspaceFileChanges: api.pending,
 }));
-vi.mock("@/shared/lib/checkoutUpdates", () => ({ checkoutChanged: api.refresh }));
+vi.mock("@shared/lib/checkoutUpdates", () => ({ checkoutChanged: api.refresh }));
 const target = { account: "person", folder: "/linked", path: "doc/file" };
 const original = {
   kind: "both_modified",

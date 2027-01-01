@@ -15,28 +15,28 @@ import {
   RowTools,
   Text,
 } from "@misty-ui/desktop";
-import { invoke } from "@/native/invoke";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
-import { browserAvailable } from "@/shared/platform/os";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { useWorkspaceViewId } from "@/features/app-windows";
-import { openLocalUrlInBrowser } from "@/features/browser";
-import { setBrowserExpanded } from "@/features/agents/agent-browser/agentBrowserStore";
-import { chatKey } from "@/features/agents/conversations/state/draftChat";
-import { useSidePanel } from "@/features/agents/context-panel/sidePanelStore";
-import { useTerminalLive } from "@/features/agents/context-panel/terminal/terminalLive";
+import { invoke } from "@api/native/invoke";
+import { openExternalLink } from "@shared/platform/openExternalLink";
+import { browserAvailable } from "@shared/platform/os";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { useWorkspaceViewId } from "@app/windows";
+import { openLocalUrlInBrowser } from "@features/browser";
+import { setBrowserExpanded } from "@features/agents/agent-browser/agentBrowserStore";
+import { chatKey } from "@features/agents/conversations/state/draftChat";
+import { useSidePanel } from "@features/agents/context-panel/sidePanelStore";
+import { useTerminalLive } from "@features/agents/context-panel/terminal/terminalLive";
 import {
   parseLocalOrigin,
   syncTerminalPortsFromHost,
   useTerminalPorts,
-} from "@/features/agents/context-panel/terminal/terminalPorts";
+} from "@features/agents/context-panel/terminal/terminalPorts";
 import {
   terminalChatKey,
   terminalPanes,
   terminalTabTitle,
   useTerminalStore,
   type TerminalTab,
-} from "@/features/agents/context-panel/terminal/terminalStore";
+} from "@features/agents/context-panel/terminal/terminalStore";
 import { ForwardedPorts, PortForwardForm } from "./PortForwards";
 import { portErrorText, usePortForwards } from "./usePortForwards";
 

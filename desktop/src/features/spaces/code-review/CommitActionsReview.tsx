@@ -11,8 +11,8 @@ import {
   repositoryCommitAPI,
   type GitCommitState,
   type GitCommitChange,
-} from "@/features/agents/projectRepository";
-import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkoutUpdates";
+} from "@features/agents/projectRepository";
+import { checkoutChanged, useCheckoutUpdates } from "@shared/lib/checkoutUpdates";
 
 type Review = {
   expected: GitCommitState;

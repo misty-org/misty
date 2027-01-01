@@ -1,6 +1,6 @@
 import type { DayString } from "@misty-ui/desktop";
-import type { CalendarEventRecord } from "@misty/work/calendar/calendarTypes";
-import { expandRecurrences } from "@misty/work/calendar/weekLayout";
+import type { CalendarEventRecord } from "@misty/core/calendar/calendarTypes";
+import { expandRecurrences } from "@misty/core/calendar/weekLayout";
 import { describe, expect, it } from "vitest";
 import { createInput } from "./calendarItemFields";
 import { isFirstRepeat, repeatDayOf, ruleWithout, splitFields } from "./calendarRepeats";

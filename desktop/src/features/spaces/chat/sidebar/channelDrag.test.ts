@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
+import type { SpaceChannelCategory, SpaceConversation } from "@features/spaces/api/dto/entities";
+import { forgetSpaceResources } from "@features/spaces/api/spaceResource";
 
 const api = vi.hoisted(() => ({
   conversations: vi.fn(),
@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({
 }));
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));

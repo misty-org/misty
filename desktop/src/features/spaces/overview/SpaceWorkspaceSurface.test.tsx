@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import type { WorkspaceView } from "@/features/app-windows/core";
+import type { WorkspaceView } from "@app/windows/core";
 import { NoticeViewport, resetNotices } from "@misty-ui/desktop";
 import { SpaceWorkspaceSurface } from "./SpaceWorkspaceSurface";
 const state = vi.hoisted(() => ({
@@ -12,8 +12,8 @@ const state = vi.hoisted(() => ({
   load: vi.fn(),
   setViewingSpace: vi.fn(),
 }));
-vi.mock("@/features/account", () => ({ useAuth: () => ({ user: state.user }) }));
-vi.mock("@/features/spaces/list/useSpacesStore", () => ({
+vi.mock("@features/account", () => ({ useAuth: () => ({ user: state.user }) }));
+vi.mock("@features/spaces/list/useSpacesStore", () => ({
   useSpacesStore: (select: (value: typeof state) => unknown) => select(state),
 }));
 vi.mock("./SpaceSectionView", () => ({
@@ -21,11 +21,11 @@ vi.mock("./SpaceSectionView", () => ({
     <input aria-label={`${section} draft`} defaultValue="kept draft" />
   ),
 }));
-vi.mock("@/features/spaces/components/SpacePageShortcuts", () => ({
+vi.mock("@features/spaces/components/SpacePageShortcuts", () => ({
   SpacePageShortcuts: () => <header aria-label="Space navigation" />,
 }));
 const create = vi.hoisted(() => vi.fn());
-vi.mock("@/features/spaces/create/GlobalCreateSpaceDialog", () => ({
+vi.mock("@features/spaces/create/GlobalCreateSpaceDialog", () => ({
   GlobalCreateSpaceDialog: ({ children }: { children: (open: () => void) => unknown }) =>
     children(create),
 }));

@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
-import { hasChat } from "@misty/work/engines/engineNames";
+import { hasChat } from "@misty/agent-kit/engines/engineNames";
 import { listTerminalAgents } from "./terminalCatalog";
 
 const invoke = vi.hoisted(() => vi.fn());
-vi.mock("@/native/invoke", () => ({ invoke }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({ agentAccountId: () => "alice" }));
+vi.mock("@api/native/invoke", () => ({ invoke }));
+vi.mock("@features/agents/personal/agentAccount", () => ({ agentAccountId: () => "alice" }));
 
 it("offers exactly the extra agents the host looks for, and each has a chat", async () => {
   const source = readFileSync("desktop/src-tauri/src/project/terminal/workspace_agent.rs", "utf8");

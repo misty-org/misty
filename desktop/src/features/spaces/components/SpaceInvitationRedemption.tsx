@@ -1,11 +1,11 @@
-import { shellSwitchSpace } from "@/shell/shellNavigationPort";
+import { shellSwitchSpace } from "@app/shell/shellNavigationPort";
 import { Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { useAuth, useUserStore } from "@/features/account";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceInvitationPreview } from "@/features/spaces/api/dto/entities";
+import { useAuth, useUserStore } from "@features/account";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceInvitationPreview } from "@features/spaces/api/dto/entities";
 import {
   Button,
   ButtonStack,
@@ -16,13 +16,13 @@ import {
   Text,
   useNotice,
 } from "@misty-ui/desktop";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import {
   blockedBySecondFactor,
   isJoinPending,
   notifyJoinPending,
   notifySecondFactorNeeded,
-} from "@/features/spaces/settings/spaceSecurity";
+} from "@features/spaces/settings/spaceSecurity";
 
 export function SpaceInvitationRedemption() {
   const { token = "" } = useParams();

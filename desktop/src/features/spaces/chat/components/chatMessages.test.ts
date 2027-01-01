@@ -4,9 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { buildChatDisplayRows } from "./ChatDisplay";
 import { messageReplyPreviewText } from "./messageText";
-import { mergeSpaceMessages } from "@misty/work/spaces/messageList";
-import { ChatMessageList } from "@/features/spaces/chat/components/ChatMessageList";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { mergeSpaceMessages } from "@misty/live/spaces/messageList";
+import { ChatMessageList } from "@features/spaces/chat/components/ChatMessageList";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 
 function message(id: string, sender: string, createdAt: string): SpaceMessage {
   return {

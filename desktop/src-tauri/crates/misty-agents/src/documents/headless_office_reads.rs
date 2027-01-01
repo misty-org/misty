@@ -63,8 +63,8 @@ fn without_pictures(markdown: &str) -> String {
 }
 
 pub(crate) fn document(bytes: &[u8], author: Option<&str>) -> Result<Value, String> {
-    let said = |_| misty_docs_wasm::take_last_error();
-    let mut doc = misty_docs_wasm::open(bytes).map_err(said)?;
+    let said = |_| misty_office::docs::wasm::take_last_error();
+    let mut doc = misty_office::docs::wasm::open(bytes).map_err(said)?;
     if let Some(name) = author.filter(|name| !name.trim().is_empty()) {
         doc.set_active_author(name, None, None).map_err(said)?;
     }

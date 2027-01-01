@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { ARTIFACT_SCHEME } from "@/features/spaces/rooms/useArtifactImages";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { ARTIFACT_SCHEME } from "@features/spaces/rooms/useArtifactImages";
 
 export const pageAssetVersion = createStore<{ version: number }>()(() => ({ version: 0 }));
 

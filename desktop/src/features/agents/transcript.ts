@@ -2,7 +2,7 @@ export {
   buildStructuredTranscript,
   type StructuredRunDescriptor,
   type StructuredRunEvent,
-} from "@misty/work/bots/structuredTranscript";
+} from "@misty/agent-kit/bots/structuredTranscript";
 export { AgentConversationTranscript } from "./conversations/view/AgentConversationTranscript";
 export { useShowAllSteps } from "./conversations/view/allSteps";
 export type { OlderMessages } from "./conversations/view/olderOutline";
@@ -15,10 +15,10 @@ export { ReviewDraftProvider } from "./turns/ReviewDraftProvider";
 export type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "@misty/work/conversation/conversationTypes";
-export type { ApprovalDecision, EngineOutput } from "@misty/work/turns/turnItemTypes";
+} from "@misty/live/conversation/conversationTypes";
+export type { ApprovalDecision, EngineOutput } from "@misty/agent-kit/turns/turnItemTypes";
 export { applyTurnOutput, baseTurnItems, seedTurnItems } from "./turns/turnItemsStore";
-export type { AiInvocationEvent } from "@misty/work/runs/invocationTypes";
+export type { AiInvocationEvent } from "@misty/agent-kit/runs/invocationTypes";
 export { conversationIdFor } from "./runs/local-run/runIdentity";
 export { subscribeToAiInvocation } from "./runs/invocations/invocationSubscription";
 export { ChatEndedNote } from "./conversations/view/ChatEndedNote";

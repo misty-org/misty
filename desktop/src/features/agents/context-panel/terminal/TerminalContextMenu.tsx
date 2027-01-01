@@ -27,7 +27,7 @@ import {
   MenuItem,
   notify,
 } from "@misty-ui/desktop";
-import { browserAvailable } from "@/shared/platform/os";
+import { browserAvailable } from "@shared/platform/os";
 import { isMacPlatform, isPathUnder, probePath } from "./links";
 import {
   openTerminalPath,
@@ -37,7 +37,7 @@ import {
   resolveTerminalUrl,
 } from "./openTarget";
 import type { Direction } from "./tileLayout";
-import { filesAPI } from "@/features/agents/context-panel/files/filesApi";
+import { filesAPI } from "@features/agents/context-panel/files/filesApi";
 import { TerminalDraftAccess } from "./terminalSelection";
 
 const revealLabel = () =>

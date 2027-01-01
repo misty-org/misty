@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { addDays, dayString, useConfirmDelete } from "@misty-ui/desktop";
-import { useAuth } from "@/features/account";
-import { useWorkspaceViewId } from "@/features/app-windows";
-import type { Space } from "@/features/spaces/api/dto/core";
-import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
+import { useAuth } from "@features/account";
+import { useWorkspaceViewId } from "@app/windows";
+import type { Space } from "@features/spaces/api/dto/core";
+import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
 import type { NewProjectStart } from "./NewProjectDialog";
 import type { NewTaskStart } from "./NewTaskDialog";
 import type { NewViewStart } from "./ViewDialog";
-import type { ProjectRepoSurface } from "@/features/spaces/code-review/ProjectRepositoryViews";
+import type { ProjectRepoSurface } from "@features/spaces/code-review/ProjectRepositoryViews";
 import { assigneeName, useSpacesPeople } from "./TaskFace";
 import {
   firstScope,
@@ -18,16 +18,16 @@ import {
   rememberTabScope,
   type TaskScope,
 } from "./taskScope";
-import { projectIsOpen } from "@misty/work/tasks/projectTypes";
-import { filterSeed, filterTeam } from "@misty/work/tasks/taskDisplay";
-import { filterName, type FilterFrom } from "@misty/work/tasks/taskFilters";
-import { filterTasks, sortTasks } from "@misty/work/tasks/taskView";
+import { projectIsOpen } from "@misty/core/tasks/projectTypes";
+import { filterSeed, filterTeam } from "@misty/core/tasks/taskDisplay";
+import { filterName, type FilterFrom } from "@misty/core/tasks/taskFilters";
+import { filterTasks, sortTasks } from "@misty/core/tasks/taskView";
 import { chooseTab, overviewTab, useTaskList } from "./useTaskList";
 import { useInboxLook } from "./useInboxLook";
 import { openPageIn } from "./useTasksTravel";
 import { useSpaceWork } from "./useSpaceWork";
 import { useTasksData, type TaskSource } from "./useTasks";
-import type { SpaceTask, TaskChange } from "@misty/work/tasks/taskTypes";
+import type { SpaceTask, TaskChange } from "@misty/core/tasks/taskTypes";
 
 /** What the page shows of a repository. */
 export type TasksSurface = ProjectRepoSurface;

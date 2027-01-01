@@ -1,13 +1,13 @@
-import { spaceCan } from "@misty/work/spaces/spaceRights";
+import { spaceCan } from "@misty/live/spaces/spaceRights";
 import {
   createSharedWorkspaceAccessApi,
   type SharedWorkspaceTransfer,
-} from "@misty/work/spaces/sharedWorkspaceAccess";
+} from "@misty/live/spaces/sharedWorkspaceAccess";
 import {
   memberOf,
   type SharedChat,
   type SharedWorkspace,
-} from "@misty/work/spaces/sharedWorkspaces";
+} from "@misty/live/spaces/sharedWorkspaces";
 import {
   ActionSheet,
   afterSheet,
@@ -38,17 +38,17 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Face } from "@/chats/Face";
-import { shortTime } from "@/chats/time";
-import { me } from "@/model/chatStore";
-import { ownerServer } from "@/model/ownerServer";
-import { reasonOf } from "@/model/reason";
-import { useShared } from "@/model/sharedStore";
-import { useSpace } from "@/model/spaceStore";
-import { say } from "@/notices/passing";
-import { AgentRulesButton } from "@/permissions/AgentRulesButton";
-import { NameSheet } from "@/shell/NameSheet";
-import type { Pages, PagesNavigation } from "@/shell/pages";
+import { Face } from "@/features/spaces/chats/Face";
+import { shortTime } from "@/features/spaces/chats/time";
+import { me } from "@/state/chatStore";
+import { ownerServer } from "@/state/ownerServer";
+import { reasonOf } from "@/state/reason";
+import { useShared } from "@/state/sharedStore";
+import { useSpace } from "@/state/spaceStore";
+import { say } from "@/features/settings/notices/passing";
+import { AgentRulesButton } from "@/features/account/permissions/AgentRulesButton";
+import { NameSheet } from "@/app/shell/NameSheet";
+import type { Pages, PagesNavigation } from "@/app/shell/pages";
 import { Joining } from "./Joining";
 import { nameTo, useJoined, usePersonOf } from "./people";
 import { SharedAccessSheet } from "./SharedAccessSheet";

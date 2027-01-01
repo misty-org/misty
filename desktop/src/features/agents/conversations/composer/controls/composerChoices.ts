@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
-import { changeDocument, readDocument } from "@/features/agents/tools/run-state/documents";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
+import { changeDocument, readDocument } from "@features/agents/tools/run-state/documents";
 
 export interface ComposerChoices {
   model: string;

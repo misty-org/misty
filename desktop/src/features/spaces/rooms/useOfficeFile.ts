@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { notify } from "@misty-ui/desktop";
-import { isPdf } from "@misty/work/files/fileKinds";
+import { isPdf } from "@misty/core/files/fileKinds";
 import {
   errorTextOf,
   isOfflineLikeError,
   registerSyncFlusher,
   syncStatusActions,
-} from "@/features/sync";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifactEvents";
+} from "@features/account/sync";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { announceArtifact } from "@features/spaces/artifacts/artifactEvents";
 import {
   fetchArtifactBytesCached,
   getPendingArtifact,
   isPendingArtifactId,
   peekArtifactBytes,
-} from "@/features/spaces/artifacts/artifactHandoff";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+} from "@features/spaces/artifacts/artifactHandoff";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 import { followAgentVersions } from "./agentVersions";
 import { useOfficeLiveRoom, type OfficeLiveOp } from "./officeLiveRoom";
 

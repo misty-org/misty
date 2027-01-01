@@ -6,17 +6,17 @@ const api = vi.hoisted(() => ({ invitationPreview: vi.fn(), redeemInvitation: vi
 const auth = vi.hoisted(() => ({ user: { id: "me", email: "me@example.com" } as unknown }));
 const notices = vi.hoisted(() => ({ useNotice: vi.fn() }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@/features/account", () => ({ useAuth: () => auth }));
+vi.mock("@features/account", () => ({ useAuth: () => auth }));
 vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   useNotice: notices.useNotice,
 }));
 
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { SpaceInvitationRedemption } from "./SpaceInvitationRedemption";
 
 const load = vi.fn(async () => undefined);

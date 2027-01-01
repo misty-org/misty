@@ -1,8 +1,8 @@
-import { useAuth } from "@/features/account/sessions/authState";
-import AuthField from "@/features/account/components/AuthField";
-import NewPasswordField from "@/features/account/components/NewPasswordField";
-import { passwordProblem } from "@/features/account/sessions/passwordRules";
-import { accountSetFirstPassword } from "@/features/account/sessions/accountPassword";
+import { useAuth } from "@features/account/sessions/authState";
+import AuthField from "@features/account/components/AuthField";
+import NewPasswordField from "@features/account/components/NewPasswordField";
+import { passwordProblem } from "@features/account/sessions/passwordRules";
+import { accountSetFirstPassword } from "@features/account/sessions/accountPassword";
 import { Button, ButtonStack } from "@misty-ui/desktop";
 import { useState, type FormEvent } from "react";
 

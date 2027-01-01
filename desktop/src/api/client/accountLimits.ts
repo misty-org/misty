@@ -1,10 +1,10 @@
-import { accountLimitMessages } from "@misty/work/account/accountLimitMessages";
+import { accountLimitMessages } from "@misty/core/account/accountLimitMessages";
 import { create } from "zustand";
 
 export {
   accountClosingMessage,
   accountLimitMessages,
-} from "@misty/work/account/accountLimitMessages";
+} from "@misty/core/account/accountLimitMessages";
 
 export function accountLimitMessage(code: string | null | undefined): string | null {
   return code ? (accountLimitMessages[code] ?? null) : null;

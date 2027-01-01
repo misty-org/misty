@@ -7,8 +7,8 @@ import {
   MenuTrigger,
   SidewaysScroll,
 } from "@misty-ui/desktop";
-import { viewListsFinished } from "@misty/work/tasks/taskDisplay";
-import { filterCount } from "@misty/work/tasks/taskView";
+import { viewListsFinished } from "@misty/core/tasks/taskDisplay";
+import { filterCount } from "@misty/core/tasks/taskView";
 import { TaskDisplayMenu } from "./TaskDisplayMenu";
 import { TaskFilterMenu, type TaskFilterProps } from "./TaskFilterMenu";
 import { failed } from "./taskErrors";

@@ -15,7 +15,7 @@ import {
   Input,
   OptionSelect,
 } from "@misty-ui/desktop";
-import type { SavedView } from "@misty/work/tasks/projectTypes";
+import type { SavedView } from "@misty/core/tasks/projectTypes";
 import { ToneIcon, iconNamed } from "./ToneIcon";
 import { ToneIconPicker } from "./ToneIconPicker";
 import { looks } from "./taskDisplay";

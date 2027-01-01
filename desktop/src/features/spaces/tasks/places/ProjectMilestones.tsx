@@ -9,11 +9,11 @@ import {
   SectionHeading,
   Text,
 } from "@misty-ui/desktop";
-import { shareOf } from "@misty/work/tasks/cycles";
-import type { ProjectMilestone, SpaceProject } from "@misty/work/tasks/projectTypes";
-import type { SpaceTask } from "@misty/work/tasks/taskTypes";
-import type { TaskPageActions } from "@/features/spaces/tasks/useTaskPageActions";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
+import { shareOf } from "@misty/core/tasks/cycles";
+import type { ProjectMilestone, SpaceProject } from "@misty/core/tasks/projectTypes";
+import type { SpaceTask } from "@misty/core/tasks/taskTypes";
+import type { TaskPageActions } from "@features/spaces/tasks/useTaskPageActions";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
 import { MilestoneDate, NewMilestoneRow, type MilestoneDraft } from "./MilestoneFields";
 import { changeProject } from "./ProjectMenu";
 

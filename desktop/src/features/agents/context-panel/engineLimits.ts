@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { askApp } from "@misty/work/host/appRequests";
-import { parseHostId } from "@misty/work/project/remoteFolder";
-import { usageLimits, windowLength, type LimitWindow } from "@/features/engine-config/usage";
+import { askApp } from "@misty/agent-kit/host/appRequests";
+import { parseHostId } from "@misty/core/project/remoteFolder";
+import { usageLimits, windowLength, type LimitWindow } from "@features/agents/engine-config/usage";
 import { mergeLimitWindows, useLatestTurnLimits } from "./chatSession";
 
 const MIN_SPIN_MS = 600;

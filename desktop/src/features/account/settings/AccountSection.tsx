@@ -1,11 +1,11 @@
-import { accountAPI } from "@/features/account/api/api";
-import type { AccountMeResponse } from "@/features/account/api/accountTypes";
-import { AccountDeleteDialog } from "@/features/account/export/AccountDeleteDialog";
-import { AccountExportDialog } from "@/features/account/export/AccountExportDialog";
-import { useAuth } from "@/features/account/sessions/authState";
-import { signOutSheetPort } from "@/features/account/accountSeams";
-import { openSignInSheet } from "@/features/account/setup/serverSetup";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
+import { accountAPI } from "@features/account/api/api";
+import type { AccountMeResponse } from "@features/account/api/accountTypes";
+import { AccountDeleteDialog } from "@features/account/export/AccountDeleteDialog";
+import { AccountExportDialog } from "@features/account/export/AccountExportDialog";
+import { useAuth } from "@features/account/sessions/authState";
+import { signOutSheetPort } from "@features/account/accountSeams";
+import { openSignInSheet } from "@features/account/setup/serverSetup";
+import { useUserStore } from "@features/account/sessions/useUserStore";
 import {
   Button,
   Input,
@@ -17,7 +17,7 @@ import {
   useNotice,
 } from "@misty-ui/desktop";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { DesktopSettingsNotice, DesktopSettingsRow as Row } from "@/features/settings";
+import { DesktopSettingsNotice, DesktopSettingsRow as Row } from "@features/settings";
 import { AccountBannerRow } from "./AccountBannerRow";
 import { AccountPictureRow } from "./AccountPictureRow";
 

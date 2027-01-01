@@ -1,8 +1,8 @@
-import { FILE_META } from "@misty/runtime";
+import { FILE_META } from "@misty/live";
 import * as Y from "yjs";
-import { SpaceRequestError } from "@/features/spaces/api/api";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { onVersionSaved } from "@/features/spaces/artifacts/artifactEvents";
+import { SpaceRequestError } from "@features/spaces/api/api";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { onVersionSaved } from "@features/spaces/artifacts/artifactEvents";
 
 export interface AgentVersions {
   /** Waits until what agents saved so far is taken in. Throws while it can't be read. */

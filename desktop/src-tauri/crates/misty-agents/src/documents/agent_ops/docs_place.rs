@@ -1,6 +1,6 @@
 //! Where in a document a step goes, found by the words that are there.
 
-use misty_docs_wasm::WasmDocument;
+use misty_office::docs::wasm::WasmDocument;
 use serde::Deserialize;
 
 use super::fields::{Op, Wrong};

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { roomKinds } from "@/features/spaces/rooms/roomKinds";
+import { roomKinds } from "@features/spaces/rooms/roomKinds";
 import { newPage } from "@misty-ui/desktop/page/engine";
-import { savePage } from "@/features/spaces/page/pageCodec";
+import { savePage } from "@features/spaces/page/pageCodec";
 import { coverKind, drawCover } from "./artifactCovers";
 
 afterEach(() => vi.restoreAllMocks());

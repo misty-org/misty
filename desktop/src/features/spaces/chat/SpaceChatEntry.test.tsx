@@ -2,9 +2,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { SpaceChatEntry } from "./SpaceChatEntry";
-vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "owner" } }) }));
+vi.mock("@features/account", () => ({ useAuth: () => ({ user: { id: "owner" } }) }));
 vi.mock("./hooks/useSpaceChatAccess", () => ({
   useSpaceChatAccess: () => ({ isOwner: false, canWriteMessages: true }),
 }));

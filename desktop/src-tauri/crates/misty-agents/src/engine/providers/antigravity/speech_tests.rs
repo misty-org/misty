@@ -172,7 +172,9 @@ fn single_helper_launch_detaches_and_routes_live_child_updates_without_file_dupl
     );
     assert_eq!(started.len(), 1);
     let sent = drain_orders(&mut orders);
-    assert!(matches!(&sent[0], Order::Launch(workers) if workers.len() == 1 && workers[0].native == "launch-1" && workers[0].role == "Reviewer"));
+    assert!(
+        matches!(&sent[0], Order::Launch(workers) if workers.len() == 1 && workers[0].native == "launch-1" && workers[0].role == "Reviewer")
+    );
 
     // Launch completes with conversationId -> detached with _meta.misty.goesOn and linked immediately.
     let detached = speech.read(
@@ -197,9 +199,9 @@ fn single_helper_launch_detaches_and_routes_live_child_updates_without_file_dupl
     assert!(sent
         .iter()
         .any(|o| matches!(o, Order::Detached(n) if n == "launch-1")));
-    assert!(sent
-        .iter()
-        .any(|o| matches!(o, Order::Child { native, child } if native == "launch-1" && child == CHILD_A)));
+    assert!(sent.iter().any(
+        |o| matches!(o, Order::Child { native, child } if native == "launch-1" && child == CHILD_A)
+    ));
 
     // Live child tool update routed by `<uuid>:<call>` maps to helper:launch-1 and marks child as live.
     let live = speech.read(
@@ -379,9 +381,9 @@ fn background_command_stays_in_progress_until_desk_reports_completion() {
     assert!(update["rawOutput"].is_null());
     assert_eq!(update["content"], json!([]));
     let sent = drain_orders(&mut orders);
-    assert!(sent
-        .iter()
-        .any(|o| matches!(o, Order::Task { native, task } if native == "cmd-1" && task == "task-42")));
+    assert!(sent.iter().any(
+        |o| matches!(o, Order::Task { native, task } if native == "cmd-1" && task == "task-42")
+    ));
 
     // Daemon commands are ignored by background tracking.
     let _ = speech.read(
@@ -566,7 +568,10 @@ fn desk_idle_emits_failed_working_idle_and_model_updates_config() {
     // usage_update signals Order::Replied.
     let _ = speech.read(
         "session/update",
-        &session_update(ROOT, json!({ "sessionUpdate": "usage_update", "used": 100 })),
+        &session_update(
+            ROOT,
+            json!({ "sessionUpdate": "usage_update", "used": 100 }),
+        ),
     );
     let sent = drain_orders(&mut orders);
     assert!(matches!(&sent[0], Order::Replied));
@@ -597,7 +602,10 @@ fn desk_idle_emits_failed_working_idle_and_model_updates_config() {
     speech.begin_turn();
     let _ = speech.read(
         "session/update",
-        &session_update(ROOT, json!({ "sessionUpdate": "usage_update", "used": 200 })),
+        &session_update(
+            ROOT,
+            json!({ "sessionUpdate": "usage_update", "used": 200 }),
+        ),
     );
     news.lock().unwrap().push(News::Idle(None));
     let clean = speech.read(DESK, &Value::Null);

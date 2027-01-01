@@ -2,11 +2,11 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
 import { Button, TooltipProvider } from "@misty-ui/desktop";
-import type { CalendarPageProps } from "@/features/calendar";
-import type { Space } from "@/features/spaces/api/dto/core";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import type { SavedView, SpaceProject } from "@misty/work/tasks/projectTypes";
-import type { SpaceTeam, SpaceTask, TaskChange } from "@misty/work/tasks/taskTypes";
+import type { CalendarPageProps } from "@features/calendar";
+import type { Space } from "@features/spaces/api/dto/core";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import type { SavedView, SpaceProject } from "@misty/core/tasks/projectTypes";
+import type { SpaceTeam, SpaceTask, TaskChange } from "@misty/core/tasks/taskTypes";
 import { TasksPage, type TasksPageProps } from "./TasksPage";
 
 /** A Tasks page over a made-up server, for its tests. */
@@ -75,13 +75,13 @@ vi.mock("./tasksApi", () => ({
     updateTask: server.updateTask,
   },
 }));
-vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
+vi.mock("@features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 // Every test reads its own lists, not the ones another test left behind.
-vi.mock("@/api/client/session", async (original) => ({
+vi.mock("@api/client/session", async (original) => ({
   ...(await original<object>()),
   readAPIAccountId: () => `account-${server.account}`,
 }));
-vi.mock("@/features/calendar", () => ({
+vi.mock("@features/calendar", () => ({
   planTask: server.planTask,
   CalendarPage: ({ toolbar, tasks, onPlaceTask, onPlanTask, onDone }: CalendarPageProps) => (
     <div>

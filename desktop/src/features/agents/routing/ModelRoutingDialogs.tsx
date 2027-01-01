@@ -15,8 +15,8 @@ import {
   OptionSelect,
   type SelectOption,
 } from "@misty-ui/desktop";
-import type { EngineModel } from "@misty/work/engines/engineModels";
-import { engineName } from "@misty/work/engines/engineNames";
+import type { EngineModel } from "@misty/agent-kit/engines/engineModels";
+import { engineName } from "@misty/agent-kit/engines/engineNames";
 import { matchingModelsForEntry } from "./modelRoutingEngine";
 import {
   addRoutingTier,

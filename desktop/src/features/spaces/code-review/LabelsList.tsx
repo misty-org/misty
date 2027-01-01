@@ -25,8 +25,8 @@ import {
   useConfirmDelete,
 } from "@misty-ui/desktop";
 import { tagToneNumbers } from "@misty-ui/shared/tasks";
-import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
-import { shortNameLimit, type SpaceTask, type TaskLabel } from "@misty/work/tasks/taskTypes";
+import { tasksAPI } from "@features/spaces/tasks/tasksApi";
+import { shortNameLimit, type SpaceTask, type TaskLabel } from "@misty/core/tasks/taskTypes";
 
 const tones = tagToneNumbers;
 

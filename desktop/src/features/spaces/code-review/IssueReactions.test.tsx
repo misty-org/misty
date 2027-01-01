@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TooltipProvider } from "@misty-ui/desktop";
-import { deferred } from "@/tests/deferred";
-import { trackerFieldLookup } from "@/features/spaces/tasks/trackers/trackerFieldLookup";
+import { deferred } from "@/tests/mocks/deferred";
+import { trackerFieldLookup } from "@features/spaces/tasks/trackers/trackerFieldLookup";
 import { useIssueReactions } from "./IssueReactions";
 
 const api = vi.hoisted(() => ({
@@ -12,8 +12,8 @@ const api = vi.hoisted(() => ({
   reactToIssue: vi.fn(),
   changeIssueComment: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@app/windows", () => ({
   currentProfile: () => ({ id: "p" }),
   spaceWindow: () => ({ spaceId: api.space }),
   onSpaceWindowSwitch: (fn: () => void) => {
@@ -21,7 +21,7 @@ vi.mock("@/features/app-windows", () => ({
     return () => api.invalidate.mockReset();
   },
 }));
-vi.mock("@/api/client/session", async (load) => ({
+vi.mock("@api/client/session", async (load) => ({
   ...(await load<object>()),
   readAPIAccountId: () => "me",
   readAPISessionGeneration: () => 1,

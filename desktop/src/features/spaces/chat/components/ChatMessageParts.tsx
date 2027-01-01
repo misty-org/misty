@@ -23,17 +23,17 @@ import {
   type MentionSpan,
   type MessageBlock,
   type MessageInline,
-} from "@misty/work/spaces/messageFormat";
-import { parseStickerMessage } from "@misty/work/spaces/expressionApi";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import type { MessageSpan } from "@/features/spaces/api/dto/common";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
-import { usePersonOpener } from "@/features/spaces/members/personOpener";
+} from "@misty/live/spaces/messageFormat";
+import { parseStickerMessage } from "@misty/live/spaces/expressionApi";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import type { MessageSpan } from "@features/spaces/api/dto/common";
+import { openExternalLink } from "@shared/platform/openExternalLink";
+import { usePersonOpener } from "@features/spaces/members/personOpener";
 import {
   useCustomEmojiImageUrl,
   useSpaceCustomEmoji,
   useStickerImageUrl,
-} from "@/features/spaces/chat/emoji/spaceExpressionStore";
+} from "@features/spaces/chat/emoji/spaceExpressionStore";
 import { ChatAvatar } from "./ChatAvatar";
 import { ChatRoleMention } from "./ChatRoleMention";
 import { messageReplyPreviewText, spansToText } from "./messageText";

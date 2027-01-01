@@ -53,7 +53,11 @@ fn home_of_resolves_default_and_flag_overrides_and_rejects_relative_and_symlinks
     let env = vec![(OsString::from("HOME"), root.as_os_str().to_os_string())];
     let default_home = Home::of(&env, &[]).expect("default home");
     fs::create_dir_all(root.join(".gemini/antigravity-cli/conversations")).unwrap();
-    fs::write(root.join(".gemini/antigravity-cli/conversations/ok.txt"), "hi").unwrap();
+    fs::write(
+        root.join(".gemini/antigravity-cli/conversations/ok.txt"),
+        "hi",
+    )
+    .unwrap();
     assert!(default_home.file(&["conversations", "ok.txt"]).is_some());
 
     // --gemini-dir and --app-data-dir override the default location.
@@ -231,8 +235,9 @@ fn work_links_helper_delays_steps_one_look_and_finishes_on_idle_report() {
 
     // Write subagent record + child launch message + child transcript.
     write_json(
-        &dir.path()
-            .join(format!("brain/{ROOT}/.system_generated/subagents/{CHILD}.json")),
+        &dir.path().join(format!(
+            "brain/{ROOT}/.system_generated/subagents/{CHILD}.json"
+        )),
         &json!({
             "state": "SUBAGENT_STATE_RUNNING",
             "subagentDescriptor": { "role": "Auditor" }
@@ -269,9 +274,9 @@ fn work_links_helper_delays_steps_one_look_and_finishes_on_idle_report() {
 
     // First look links CHILD and buffers the transcript step in `later`.
     let first = work.look();
-    assert!(first
-        .iter()
-        .any(|n| matches!(n, News::Linked { child, native } if child == CHILD && native == "call-1")));
+    assert!(first.iter().any(
+        |n| matches!(n, News::Linked { child, native } if child == CHILD && native == "call-1")
+    ));
     assert!(!first.iter().any(|n| matches!(n, News::Step { .. })));
 
     // Write root inbox message from CHILD with a fuller report so second look flushes step and ends helper.
@@ -443,8 +448,14 @@ async fn steps_reads_wal_db_immutably_without_creating_sidecars_and_detects_post
         )
         .unwrap();
     }
-    let wal_path = dir.path().join("conversations").join(format!("{ROOT}.db-wal"));
-    let shm_path = dir.path().join("conversations").join(format!("{ROOT}.db-shm"));
+    let wal_path = dir
+        .path()
+        .join("conversations")
+        .join(format!("{ROOT}.db-wal"));
+    let shm_path = dir
+        .path()
+        .join("conversations")
+        .join(format!("{ROOT}.db-shm"));
     let _ = fs::remove_file(&wal_path);
     let _ = fs::remove_file(&shm_path);
 

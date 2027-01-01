@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { TooltipProvider } from "@misty-ui/desktop";
 import type { FormEvent } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { SpaceMember, SpaceMessage } from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   session: 0,
@@ -11,15 +11,15 @@ const api = vi.hoisted(() => ({
   discardUnsentAttachment: vi.fn(async () => undefined),
 }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@/api/client/session", async (original) => ({
+vi.mock("@api/client/session", async (original) => ({
   ...(await original<object>()),
   readAPISessionGeneration: () => api.session,
 }));
-vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
+vi.mock("@features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ChatEmojiPicker: (props: { children: unknown; onSelect(emoji: string): void }) => (
     <>
       {props.children as never}
@@ -59,8 +59,8 @@ vi.mock("./SpaceChatPicker", () => ({
   ),
 }));
 
-import { useChatSuggestions } from "@/features/spaces/chat/hooks/useChatSuggestions";
-import { useComposerInput } from "@/features/spaces/chat/hooks/useComposerInput";
+import { useChatSuggestions } from "@features/spaces/chat/hooks/useChatSuggestions";
+import { useComposerInput } from "@features/spaces/chat/hooks/useComposerInput";
 import { SpaceChatComposer } from "./SpaceChatComposer";
 import { useSpaceChatDraft, type SpaceChatDraft } from "./useSpaceChatDraft";
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { SidebarTextThreads } from "@/features/spaces";
-import type { SpaceThread } from "@/features/spaces";
+import { SidebarTextThreads } from "@features/spaces";
+import type { SpaceThread } from "@features/spaces";
 
 export function SidebarTextChannel({
   conversationId,

@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from "react";
 import { create } from "zustand";
-import type { QuestionChoice } from "@misty/work/turns/questionAnswers";
-import { questionWaiting } from "@misty/work/turns/turnView";
-import { useTurnItemsStore } from "@/features/agents/turns/turnItemsStore";
+import type { QuestionChoice } from "@misty/agent-kit/turns/questionAnswers";
+import { questionWaiting } from "@misty/agent-kit/turns/turnView";
+import { useTurnItemsStore } from "@features/agents/turns/turnItemsStore";
 
 /** What a person has picked and typed for one request of an agent, and which question they are at. */
 export interface QuestionDraft {

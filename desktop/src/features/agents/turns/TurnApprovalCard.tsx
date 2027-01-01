@@ -6,8 +6,8 @@ import {
   ApprovalWarnings,
   Input,
 } from "@misty-ui/desktop";
-import type { ApprovalDecision, ItemOf } from "@misty/work/turns/turnItemTypes";
-import { requestWords } from "@misty/work/turns/turnBody";
+import type { ApprovalDecision, ItemOf } from "@misty/agent-kit/turns/turnItemTypes";
+import { requestWords } from "@misty/agent-kit/turns/turnBody";
 import { useTurnAnswers } from "./turnAnswers";
 
 export function TurnApprovalCard(props: { runId: string; item: ItemOf<"approval_request"> }) {

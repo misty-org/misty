@@ -14,16 +14,16 @@ import {
   type CollectionItem,
   type LibraryCreateItem,
 } from "@misty-ui/desktop";
-import { libraryMatches, updatedSince } from "@misty/work/files/libraryList";
-import { openMigrationModal } from "@/features/migrations";
+import { libraryMatches, updatedSince } from "@misty/core/files/libraryList";
+import { openMigrationModal } from "@features/account/migrations";
 import {
   artifactVersionsText,
   formatArtifactBytes,
   formatArtifactRelativeDate,
   sortArtifacts,
-} from "@/features/spaces/artifacts/artifactKinds";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { useArtifactThumbs } from "@/features/spaces/artifacts/useArtifactContent";
+} from "@features/spaces/artifacts/artifactKinds";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { useArtifactThumbs } from "@features/spaces/artifacts/useArtifactContent";
 import { prefetchLibraryArtifact, warmLibraryKind } from "./libraryWarmup";
 import { useLibrary } from "./LibraryProvider";
 import { ItemIcon, ItemMenu } from "./LibraryMenus";

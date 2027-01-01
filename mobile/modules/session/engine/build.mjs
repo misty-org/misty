@@ -1,4 +1,4 @@
-// Builds the sign-in engine in packages/session for phones: the framework the iOS app links, and the
+// Builds the sign-in engine in mobile/modules/session/engine/crate for phones: the framework the iOS app links, and the
 // library the Android app loads. Run it once after cloning, and again after changing the engine:
 //   node modules/session/engine/build.mjs             iPhones and the simulator
 //   node modules/session/engine/build.mjs --sim       the simulator only, which is quicker
@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const session = path.resolve(here, "../../../../packages/session");
+const session = path.resolve(here, "../../../../mobile/modules/session/engine/crate");
 const run = (command, args, env) => execFileSync(command, args, { cwd: session, stdio: "inherit", env: { ...process.env, ...env } });
 const engine = (target, env) => {
   run("cargo", ["rustc", "--locked", "--release", "--target", target, "--crate-type", "staticlib"], env);

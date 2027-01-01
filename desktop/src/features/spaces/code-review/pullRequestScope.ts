@@ -2,9 +2,9 @@ import {
   apiSessionInvalidEvent,
   isAPISessionTransitioning,
   readAPIAccountId,
-} from "@/api/client/session";
-import type { ForgePullRequest } from "@/features/agents/projectRepository";
-import { currentProfile, onSpaceWindowSwitch, spaceWindow } from "@/features/app-windows";
+} from "@api/client/session";
+import type { ForgePullRequest } from "@features/agents/projectRepository";
+import { currentProfile, onSpaceWindowSwitch, spaceWindow } from "@app/windows";
 import { reviewThreadOwner } from "./inlineReviewThreads";
 
 // CI and reviewer controls share the same target. Offer native access only

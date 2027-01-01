@@ -1,19 +1,19 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { notify, type PRLineDraft, type PRLineNote } from "@misty-ui/desktop";
-import { formatForgeError } from "@misty/work/git/forgeWords";
+import { formatForgeError } from "@misty/core/git/forgeWords";
 import {
   readLineNotes,
   readViewedFiles,
   reviewChanged as changed,
   verifyViewedFiles,
   type ReviewSnapshot,
-} from "@misty/work/git/fileReview";
-import { withThread } from "@misty/work/git/inlineThreads";
+} from "@misty/core/git/fileReview";
+import { withThread } from "@misty/core/git/inlineThreads";
 import {
   repositoryForgeAPI,
   type ForgePullRequest,
   type GitPatchDiff,
-} from "@/features/agents/projectRepository";
+} from "@features/agents/projectRepository";
 import type { FocusedThread } from "./inlineReviewThreads";
 import {
   readGitLab,

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useState } from "react";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { pageLabel } from "@/features/browser/webviews/pageLabel";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { pageLabel } from "@features/browser/webviews/pageLabel";
 import { browserStore, useBrowserLibrary, useBrowserTabs } from "./browserTabs";
 import { useLocalServers } from "./localServers";
 import { looksLikeAddress, shownAddress } from "./webAddress";

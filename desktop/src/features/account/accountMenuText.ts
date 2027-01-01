@@ -1,4 +1,4 @@
-import { isRememberableAppRoute } from "@/shell";
+import { isRememberableAppRoute } from "@app/shell";
 
 export function initialsForProfile(name: string, email: string): string {
   const initials = name

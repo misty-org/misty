@@ -10,18 +10,18 @@ const net = vi.hoisted(() => ({
   invalid: vi.fn(),
 }));
 
-vi.mock("@/api/client/http", () => ({ httpRequest: net.http }));
-vi.mock("@/api/client/cookieSession", () => ({ otherServerFetch: net.other }));
-vi.mock("@/api/cache/cachedRequest", () => ({ cachedRequest: net.cached }));
-vi.mock("@/api/deployment/api", () => ({ resolveAPIBase: async () => net.base }));
-vi.mock("@/api/client/session", () => ({
+vi.mock("@api/client/http", () => ({ httpRequest: net.http }));
+vi.mock("@api/client/cookieSession", () => ({ otherServerFetch: net.other }));
+vi.mock("@api/cache/cachedRequest", () => ({ cachedRequest: net.cached }));
+vi.mock("@api/deployment/api", () => ({ resolveAPIBase: async () => net.base }));
+vi.mock("@api/client/session", () => ({
   readAPIAuthToken: async () => net.token,
   readAPISessionGeneration: () => net.generation,
   notifyAPISessionInvalid: net.invalid,
 }));
-vi.mock("@/shared/platform/desktopOs", () => ({ desktopOs: () => "macos" }));
+vi.mock("@shared/platform/desktopOs", () => ({ desktopOs: () => "macos" }));
 
-import { useUserStore } from "@/features/account/sessions/useUserStore";
+import { useUserStore } from "@features/account/sessions/useUserStore";
 import { AccountAPIError, accountAPI, isAccountUnauthorizedError } from "./api";
 import { errorMessage, parseResponse } from "./responses";
 

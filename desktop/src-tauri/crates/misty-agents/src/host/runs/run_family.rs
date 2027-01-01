@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
+use crate::host::mcp::permits::Permit;
 use crate::host::remote::realtime::Failure;
 use crate::host::remote::remote_control::{lock, RemoteControl};
 
@@ -54,10 +55,14 @@ pub(crate) struct RunGrant {
     pub parent_run_id: String,
     pub depth: u32,
     pub spaces: Vec<String>,
+    /// What the run may do. None without a connection, and from a server that gives none yet.
+    pub permit: Option<Arc<Permit>>,
 }
 
 /// How long a Bot waits for a server that may be out of reach before it works without it.
 const OFFLINE_WAIT: std::time::Duration = std::time::Duration::from_secs(8);
+/// The same for a chat, where a person is watching.
+const OFFLINE_CHAT_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// The Spaces both may reach. An empty list is every Space.
 pub(crate) fn narrow_spaces(parent: &[String], child: &[String]) -> Vec<String> {
@@ -180,8 +185,11 @@ impl RemoteControl {
             },
             ..without_server
         };
+        let is_bot = run.bot.is_some();
         let asked = self.ask_for_run(run, family);
-        let wait = if !status.connected {
+        let wait = if !status.connected && !is_bot {
+            OFFLINE_CHAT_WAIT
+        } else if !status.connected {
             OFFLINE_WAIT
         } else {
             std::time::Duration::from_secs(12)
@@ -246,6 +254,7 @@ impl RemoteControl {
                 body["exchange_id"] = json!(bot.exchange_id);
             }
         }
+        let asked_at = self.permits.changes_so_far();
         let answer = self
             .realtime
             .call("/me/runs", body)
@@ -271,6 +280,10 @@ impl RemoteControl {
             parent_run_id: said("parent_run_id").map_or(run.parent_run_id, str::to_owned),
             depth: begun["depth"].as_u64().unwrap_or(0) as u32,
             spaces: given_spaces(&begun["space_ids"], &run.spaces),
+            permit: self
+                .permits
+                .read(&self.device_trust, &answer["permit"], asked_at)
+                .map(Arc::new),
         })
     }
 

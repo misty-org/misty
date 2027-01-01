@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "@/features/spaces/api/dto/entities";
+import type { Space } from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   personAvatar: vi.fn(),
@@ -12,20 +12,20 @@ const api = vi.hoisted(() => ({
   downloadAttachment: vi.fn(),
 }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@/features/file-access", () => ({
+vi.mock("@features/files/access", () => ({
   LinkPreviews: () => null,
   FileNameIcon: () => null,
 }));
-vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
+vi.mock("@features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ChatEmojiPicker: (props: { children: unknown }) => <>{props.children as never}</>,
   isJumbo: () => false,
 }));
 
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { usePinnedStore } from "./pinnedStore";
 import { MessageRow } from "./ChatMessageRow";
 import type { SpaceChatMessagesProps } from "./ChatMessages";

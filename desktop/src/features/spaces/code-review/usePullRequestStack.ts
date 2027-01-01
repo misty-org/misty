@@ -7,16 +7,16 @@ import {
   type PullRequestStack,
   type PullRequestStackPanelProps,
 } from "@misty-ui/desktop";
-import { formatForgeError } from "@misty/work/git/forgeWords";
-import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/projectRepository";
+import { formatForgeError } from "@misty/core/git/forgeWords";
+import { repositoryForgeAPI, type ForgePullRequest } from "@features/agents/projectRepository";
 import {
   stackFailure,
   stackMatches as verified,
   stackPending,
   stackUnread as failed,
-} from "@misty/work/git/stackReview";
+} from "@misty/core/git/stackReview";
 import { pullRequestScope } from "./pullRequestScope";
-import type { LocalTrackerTarget } from "@misty/work/git/trackerPages";
+import type { LocalTrackerTarget } from "@misty/core/git/trackerPages";
 import type { PrStateFilter } from "./PullRequestList";
 
 type Scope = NonNullable<ReturnType<typeof pullRequestScope>>;

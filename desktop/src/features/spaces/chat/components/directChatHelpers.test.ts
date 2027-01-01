@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
 import { directClosedLine } from "./DirectChat";
 
 const direct = (patch: Partial<SpaceConversation> = {}) =>

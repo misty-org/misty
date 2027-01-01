@@ -6,12 +6,12 @@ import {
   useWorkspaceStore,
   useWorkspaceViewFocused,
   useWorkspaceViewId,
-} from "@/features/app-windows";
-import { agentAccountId, useAgentAccountId } from "@/features/agents/personal/agentAccount";
-import { useChatFolders } from "@/features/agents/shared-folders/chatFolder";
-import { useFilesStore } from "@/features/agents/context-panel/files/filesStore";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import type { Item } from "@misty/work/turns/turnItemTypes";
+} from "@app/windows";
+import { agentAccountId, useAgentAccountId } from "@features/agents/personal/agentAccount";
+import { useChatFolders } from "@features/agents/shared-folders/chatFolder";
+import { useFilesStore } from "@features/agents/context-panel/files/filesStore";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import type { Item } from "@misty/agent-kit/turns/turnItemTypes";
 import { TurnReviewOwner } from "./turnReviewContext";
 import { turnWorkingFile } from "./turnWorkingFile";
 

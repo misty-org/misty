@@ -8,20 +8,20 @@ const device = vi.hoisted(() => ({
   models: vi.fn(),
   invoke: vi.fn(),
 }));
-vi.mock("@/features/agents/engines/enginesApi", () => ({
+vi.mock("@features/agents/engines/enginesApi", () => ({
   listEngines: device.list,
   listEngineModels: device.models,
 }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({
+vi.mock("@features/agents/personal/agentAccount", () => ({
   agentAccountId: () => device.account,
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   spacesSnapshot: () => ({ spaces: device.spaces.map((id) => ({ id })) }),
 }));
-vi.mock("@/features/engine-config/channels", () => ({
+vi.mock("@features/agents/engine-config/channels", () => ({
   OFFERED_ENGINES: ["claude", "codex", "grok", "agy", "gemini"],
 }));
-vi.mock("@/native/invoke", () => ({ invoke: device.invoke }));
+vi.mock("@api/native/invoke", () => ({ invoke: device.invoke }));
 
 const parent = {
   runId: "parent",

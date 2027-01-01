@@ -1,16 +1,16 @@
 import { useEffect, type RefObject } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { notify } from "@misty-ui/desktop";
-import type { ConversationTurn } from "@misty/work/conversation/savedTurns";
-import type { EngineModel } from "@misty/work/engines/engineModels";
-import type { Failure, Item } from "@misty/work/turns/turnItemTypes";
-import { limitProviderForEngine, type ProviderLimits } from "@misty/work/usage/providerUsage";
-import type { TerminalAgentId } from "@/features/agents";
-import { engineModels } from "@/features/agents/engines/enginesApi";
-import { turnLimits } from "@/features/agents/runs/local-run/turnLimits";
-import { useTurnItemsStore } from "@/features/agents/turns/turnItemsStore";
-import { accountProfilesAPI, type AccountProfileView } from "@/native/accountProfiles";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { EngineModel } from "@misty/agent-kit/engines/engineModels";
+import type { Failure, Item } from "@misty/agent-kit/turns/turnItemTypes";
+import { limitProviderForEngine, type ProviderLimits } from "@misty/agent-kit/usage/providerUsage";
+import type { TerminalAgentId } from "@features/agents";
+import { engineModels } from "@features/agents/engines/enginesApi";
+import { turnLimits } from "@features/agents/runs/local-run/turnLimits";
+import { useTurnItemsStore } from "@features/agents/turns/turnItemsStore";
+import { accountProfilesAPI, type AccountProfileView } from "@api/native/accountProfiles";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { consumeLimitWait, type PersistedLimitWait } from "./limitWaitStore";
 import {
   classifyTurnFailure,

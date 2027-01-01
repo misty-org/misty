@@ -1,5 +1,5 @@
-import { invoke } from "@/shared/platform/nativeInvoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { invoke } from "@shared/platform/nativeInvoke";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 let deviceHeaders: Promise<Record<string, string>> | null = null;
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { deferred } from "@/tests/deferred";
+import { deferred } from "@/tests/mocks/deferred";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
 import { checkLogLookup } from "./checkLogLookup";
 
@@ -16,13 +16,13 @@ const api = vi.hoisted(() => ({
   invalidate: vi.fn(),
   open: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents", () => ({
   MistyMarkdown: () => null,
   draftRequestForLocalAgent: api.open,
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   currentProfile: () => ({ id: api.profile }),
   spaceWindow: () => ({ spaceId: api.space }),
   onSpaceWindowSwitch: (fn: () => void) => {
@@ -30,7 +30,7 @@ vi.mock("@/features/app-windows", () => ({
     return () => api.invalidate.mockReset();
   },
 }));
-vi.mock("@/api/client/session", async (load) => ({
+vi.mock("@api/client/session", async (load) => ({
   ...(await load<object>()),
   readAPIAccountId: () => api.account,
   readAPISessionGeneration: () => api.generation,

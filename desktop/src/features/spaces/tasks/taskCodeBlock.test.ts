@@ -3,7 +3,7 @@ import { StarterKit } from "@tiptap/starter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const tokenize = vi.hoisted(() => vi.fn());
-vi.mock("@/shared/lib/highlight/shikiHighlighter", () => ({ tokenize }));
+vi.mock("@shared/lib/highlight/shikiHighlighter", () => ({ tokenize }));
 
 import { TaskCodeBlock } from "./taskCodeBlock";
 

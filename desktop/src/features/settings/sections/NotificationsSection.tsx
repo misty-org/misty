@@ -1,19 +1,19 @@
 import type { ReactNode } from "react";
 import { TimeField } from "@misty-ui/desktop";
-import { spaceNoticeChoices } from "@misty/work/spaces/messageNotices";
+import { spaceNoticeChoices } from "@misty/live/spaces/messageNotices";
 import {
   DesktopSettingsRow as Row,
   DesktopSettingsSection,
-} from "@/features/settings/components/DesktopSettingsUI";
-import { ChoiceControl, SwitchControl } from "@/features/settings/SettingsControls";
-import { useDoNotDisturb } from "@/shared/lib/doNotDisturb";
+} from "@features/settings/components/DesktopSettingsUI";
+import { ChoiceControl, SwitchControl } from "@features/settings/SettingsControls";
+import { useDoNotDisturb } from "@shared/lib/doNotDisturb";
 import {
   setGlobalNoticePrefs,
   setQuietHours,
   useMessageNotices,
-} from "@/shared/lib/messageNotices";
-import { dueReminderChoices } from "@misty/work/notices/phoneNotices";
-import { useTaskNotices, type DueReminder } from "@/shared/lib/taskNotices";
+} from "@shared/lib/messageNotices";
+import { dueReminderChoices } from "@misty/live/notices/phoneNotices";
+import { useTaskNotices, type DueReminder } from "@shared/lib/taskNotices";
 import { PreferenceRow } from "./PreferenceRow";
 import { SoundPreviews } from "./SoundPreviews";
 

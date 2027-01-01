@@ -1,7 +1,7 @@
 import { FileCode2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@misty-ui/desktop";
-import { DesktopSettingsRow as Row } from "@/features/settings";
+import { DesktopSettingsRow as Row } from "@features/settings";
 import { DeviceEnvironmentDialog } from "./DeviceEnvironmentDialog";
 import { RemoteAccessRows } from "./RemoteAccessRows";
 

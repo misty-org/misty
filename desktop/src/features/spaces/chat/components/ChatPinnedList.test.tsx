@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { Space, SpaceMessage } from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   pinnedMessages: vi.fn(),
@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
 }));
 const notices = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
@@ -28,8 +28,8 @@ vi.mock("@misty-ui/desktop", async (original) => ({
   notify: notices.notify,
 }));
 
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { useChatSidePanel } from "@/features/spaces/chat/chatSidePanelStore";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { useChatSidePanel } from "@features/spaces/chat/chatSidePanelStore";
 import { ChatPinnedHeader, ChatPinnedList, usePinnedMessagesSync } from "./ChatPinnedList";
 import { usePinTool } from "./pinTool";
 import { pinnedChatKey, useIsPinned, usePinnedStore } from "./pinnedStore";

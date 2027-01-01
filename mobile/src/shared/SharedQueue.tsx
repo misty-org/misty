@@ -3,7 +3,7 @@ import {
   orderAfterMove,
   type SharedTurn,
   type SharedWorkspace,
-} from "@misty/work/spaces/sharedWorkspaces";
+} from "@misty/live/spaces/sharedWorkspaces";
 import { ActionSheet, GroupRow, IconButton, Notice, RowGroup, Spinner } from "@misty-ui/mobile";
 import {
   ArrowDown,
@@ -16,10 +16,10 @@ import {
 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
-import { Face } from "@/chats/Face";
-import { useDoing } from "@/model/asked";
-import { me } from "@/model/chatStore";
-import { useShared } from "@/model/sharedStore";
+import { Face } from "@/features/spaces/chats/Face";
+import { useDoing } from "@/state/asked";
+import { me } from "@/state/chatStore";
+import { useShared } from "@/state/sharedStore";
 import { nameTo, usePersonOf } from "./people";
 
 const none: SharedTurn[] = [];

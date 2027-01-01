@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
   ],
 }));
 
-vi.mock("@/features/account", () => ({
+vi.mock("@features/account", () => ({
   hostAttachTerminal: vi.fn(),
   hostTerminalClose: vi.fn(),
   hostTerminalInput: vi.fn(),
@@ -25,14 +25,14 @@ vi.mock("@/features/account", () => ({
   },
 }));
 
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   spaceWindow: () => ({ spaceId: state.spaceId }),
   useProfileWindowStore: {
     getState: () => ({ profile: { id: state.profileId }, windowId: state.windowId }),
   },
 }));
 
-vi.mock("@/features/agents/personal/agentAccount", () => ({
+vi.mock("@features/agents/personal/agentAccount", () => ({
   agentAccountId: () => state.account,
   isSignedIn: () => state.signedIn,
 }));

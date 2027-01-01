@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { ContextMenuContent, MenuItem, MenuSeparator, MenuSubmenu } from "@misty-ui/desktop";
-import type { CalendarEventRecord } from "@misty/work/calendar/calendarTypes";
+import type { CalendarEventRecord } from "@misty/core/calendar/calendarTypes";
 import { colorOfKind, kindOf, type KindColors } from "./calendarKinds";
 import type { CalendarPlace } from "./calendarPoint";
 import type { CalendarTask } from "./calendarTasks";

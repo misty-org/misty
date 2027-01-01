@@ -1,13 +1,13 @@
-import { isJoinPending } from "@misty/work/spaces/spacesApi";
-import { createJoinRequestsAPI, createSpaceSecurityAPI } from "@misty/work/spaces/securityApi";
+import { isJoinPending } from "@misty/live/spaces/spacesApi";
+import { createJoinRequestsAPI, createSpaceSecurityAPI } from "@misty/live/spaces/securityApi";
 import { useEffect, useRef, useState } from "react";
 import { notify } from "@misty-ui/desktop";
-import { useUserStore } from "@/features/account";
-import { APIRequestError } from "@/api/client/errors";
-import { openSettings } from "@/features/settings";
-import { spaceRequest } from "@/features/spaces/api/api";
+import { useUserStore } from "@features/account";
+import { APIRequestError } from "@api/client/errors";
+import { openSettings } from "@features/settings";
+import { spaceRequest } from "@features/spaces/api/api";
 
-export type { SpaceJoinRequest, SpaceSecurity } from "@misty/work/spaces/securityApi";
+export type { SpaceJoinRequest, SpaceSecurity } from "@misty/live/spaces/securityApi";
 
 export const spaceSecurityAPI = createSpaceSecurityAPI(spaceRequest);
 export const spaceJoinRequestsAPI = createJoinRequestsAPI(spaceRequest);

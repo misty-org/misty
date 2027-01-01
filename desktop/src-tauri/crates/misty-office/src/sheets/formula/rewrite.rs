@@ -1,0 +1,336 @@
+use crate::sheets::formula::ast::Expr;
+use crate::sheets::formula::stored::{Origin, StoredRef};
+
+#[must_use]
+pub fn restore_at(expr: &Expr, from: Origin, to: Origin) -> Expr {
+    let moved = |r: &StoredRef| -> StoredRef {
+        match r.resolve(from) {
+            Some(target) => target.store(to),
+            None => r.clone(),
+        }
+    };
+    match expr {
+        Expr::Reference(r) => Expr::Reference(moved(r)),
+        Expr::Range(a, b) => Expr::Range(moved(a), moved(b)),
+        Expr::Reference3d(r) => {
+            let mut r = r.clone();
+            r.start = moved(&r.start);
+            r.end = r.end.as_ref().map(moved);
+            Expr::Reference3d(r)
+        }
+        Expr::Unary { op, operand } => Expr::Unary {
+            op: *op,
+            operand: Box::new(restore_at(operand, from, to)),
+        },
+        Expr::Binary { op, left, right } => Expr::Binary {
+            op: *op,
+            left: Box::new(restore_at(left, from, to)),
+            right: Box::new(restore_at(right, from, to)),
+        },
+        Expr::Function { name, args } => Expr::Function {
+            name: name.clone(),
+            args: args.iter().map(|a| restore_at(a, from, to)).collect(),
+        },
+        Expr::Call { callee, args } => Expr::Call {
+            callee: Box::new(restore_at(callee, from, to)),
+            args: args.iter().map(|a| restore_at(a, from, to)).collect(),
+        },
+        other => other.clone(),
+    }
+}
+
+pub fn rename_sheet_references(expr: &mut Expr, old: &str, new: &str) -> bool {
+    match expr {
+        Expr::Reference(r) => rename_ref(r, old, new),
+        Expr::Range(a, b) => {
+            let left = rename_ref(a, old, new);
+            let right = rename_ref(b, old, new);
+            left || right
+        }
+        Expr::Reference3d(r) => {
+            let mut changed = false;
+            for end in [&mut r.first, &mut r.last] {
+                if end.eq_ignore_ascii_case(old) {
+                    new.clone_into(end);
+                    changed = true;
+                }
+            }
+            changed
+        }
+        Expr::Unary { operand, .. } => rename_sheet_references(operand, old, new),
+        Expr::Binary { left, right, .. } => {
+            let l = rename_sheet_references(left, old, new);
+            let r = rename_sheet_references(right, old, new);
+            l || r
+        }
+        Expr::Function { args, .. } => {
+            let mut changed = false;
+            for arg in args {
+                changed |= rename_sheet_references(arg, old, new);
+            }
+            changed
+        }
+        Expr::Call { callee, args } => {
+            let mut changed = rename_sheet_references(callee, old, new);
+            for arg in args {
+                changed |= rename_sheet_references(arg, old, new);
+            }
+            changed
+        }
+        _ => false,
+    }
+}
+
+pub fn rename_name_references(expr: &mut Expr, old: &str, new: &str) -> bool {
+    match expr {
+        Expr::Name(n) if n.eq_ignore_ascii_case(old) => {
+            new.clone_into(n);
+            true
+        }
+        Expr::Unary { operand, .. } => rename_name_references(operand, old, new),
+        Expr::Binary { left, right, .. } => {
+            let l = rename_name_references(left, old, new);
+            let r = rename_name_references(right, old, new);
+            l || r
+        }
+        Expr::Function { name, args } => {
+            let mut changed = false;
+            if name.eq_ignore_ascii_case(old) {
+                *name = new.to_ascii_uppercase();
+                changed = true;
+            }
+            for arg in args {
+                changed |= rename_name_references(arg, old, new);
+            }
+            changed
+        }
+        Expr::Call { callee, args } => {
+            let mut changed = rename_name_references(callee, old, new);
+            for arg in args {
+                changed |= rename_name_references(arg, old, new);
+            }
+            changed
+        }
+        _ => false,
+    }
+}
+
+pub fn shrink_3d_span(expr: &mut Expr, gone: &str, order: &[&str]) -> bool {
+    let position = |name: &str| order.iter().position(|s| s.eq_ignore_ascii_case(name));
+    match expr {
+        Expr::Reference3d(r) => {
+            let (Some(first), Some(last)) = (position(&r.first), position(&r.last)) else {
+                return false;
+            };
+            let Some(at) = position(gone) else {
+                return false;
+            };
+            if at != first && at != last {
+                return false;
+            }
+            if first == last {
+                *expr = Expr::Error("#REF!".to_owned());
+                return true;
+            }
+            let inward = |from: usize, toward: usize| {
+                if from < toward { from + 1 } else { from - 1 }
+            };
+            if at == first {
+                order[inward(first, last)].clone_into(&mut r.first);
+            } else {
+                order[inward(last, first)].clone_into(&mut r.last);
+            }
+            *expr = (**r).clone().into_expr();
+            true
+        }
+        Expr::Unary { operand, .. } => shrink_3d_span(operand, gone, order),
+        Expr::Binary { left, right, .. } => {
+            let l = shrink_3d_span(left, gone, order);
+            let r = shrink_3d_span(right, gone, order);
+            l || r
+        }
+        Expr::Function { args, .. } => {
+            let mut changed = false;
+            for arg in args {
+                changed |= shrink_3d_span(arg, gone, order);
+            }
+            changed
+        }
+        Expr::Call { callee, args } => {
+            let mut changed = shrink_3d_span(callee, gone, order);
+            for arg in args {
+                changed |= shrink_3d_span(arg, gone, order);
+            }
+            changed
+        }
+        _ => false,
+    }
+}
+
+pub fn break_sheet_references(expr: &mut Expr, gone: &str) -> bool {
+    let names = |r: &StoredRef| {
+        r.sheet
+            .as_deref()
+            .is_some_and(|s| s.eq_ignore_ascii_case(gone))
+    };
+    let broken = match expr {
+        Expr::Reference(r) => names(r),
+        Expr::Range(a, b) => names(a) || names(b),
+        Expr::Reference3d(r) => {
+            r.first.eq_ignore_ascii_case(gone) || r.last.eq_ignore_ascii_case(gone)
+        }
+        Expr::Unary { operand, .. } => return break_sheet_references(operand, gone),
+        Expr::Binary { left, right, .. } => {
+            let l = break_sheet_references(left, gone);
+            let r = break_sheet_references(right, gone);
+            return l || r;
+        }
+        Expr::Function { args, .. } => {
+            let mut changed = false;
+            for arg in args {
+                changed |= break_sheet_references(arg, gone);
+            }
+            return changed;
+        }
+        Expr::Call { callee, args } => {
+            let mut changed = break_sheet_references(callee, gone);
+            for arg in args {
+                changed |= break_sheet_references(arg, gone);
+            }
+            return changed;
+        }
+        _ => false,
+    };
+    if broken {
+        *expr = Expr::Error("#REF!".to_owned());
+    }
+    broken
+}
+
+fn rename_ref(r: &mut StoredRef, old: &str, new: &str) -> bool {
+    if r.sheet
+        .as_deref()
+        .is_some_and(|s| s.eq_ignore_ascii_case(old))
+    {
+        r.sheet = Some(new.to_owned());
+        true
+    } else {
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::restore_at;
+
+    #[test]
+    fn a_renamed_name_is_followed_wherever_it_is_used() {
+        use super::rename_name_references;
+        let mut e = crate::sheets::formula::parse("SUM(total)+total*2+OTHER").unwrap();
+        assert!(rename_name_references(&mut e, "Total", "Revenue"));
+        assert_eq!(e.to_string(), "SUM(Revenue)+Revenue*2+OTHER");
+        let mut untouched = crate::sheets::formula::parse("SUM(A1:A3)+Totals").unwrap();
+        assert!(!rename_name_references(&mut untouched, "Total", "Revenue"));
+    }
+    use crate::sheets::formula::parse;
+    use crate::sheets::formula::print::print_at;
+    use crate::sheets::formula::stored::{ABSOLUTE, Origin};
+
+    fn copied(src: &str, dr: u32, dc: u32) -> String {
+        print_at(&parse(src).unwrap(), Origin::at(dr, dc))
+    }
+
+    #[test]
+    fn a_copied_formula_shifts_its_relative_references_and_holds_its_anchors() {
+        assert_eq!(copied("A1", 1, 0), "A2");
+        assert_eq!(copied("A1", 0, 1), "B1");
+        assert_eq!(copied("$A$1", 5, 5), "$A$1");
+        assert_eq!(copied("$A1", 2, 3), "$A3");
+        assert_eq!(copied("A$1", 2, 3), "D$1");
+        assert_eq!(copied("SUM(A1:A3)", 1, 0), "SUM(A2:A4)");
+        assert_eq!(copied("A1+$B$2*C1", 1, 1), "B2+$B$2*D2");
+    }
+
+    #[test]
+    fn a_reference_carried_off_the_sheet_is_ref_rather_than_clamped() {
+        let in_a2 = restore_at(&parse("A1").unwrap(), ABSOLUTE, Origin::at(1, 0));
+        assert_eq!(
+            print_at(&in_a2, Origin::at(1, 0)),
+            "A1",
+            "stored where it lives"
+        );
+        assert_eq!(print_at(&in_a2, ABSOLUTE), "#REF!");
+    }
+
+    #[test]
+    fn a_moved_formula_names_the_same_cells() {
+        let stored = restore_at(&parse("A1").unwrap(), ABSOLUTE, Origin::at(1, 0));
+        let moved = restore_at(&stored, Origin::at(1, 0), Origin::at(4, 2));
+        assert_eq!(print_at(&moved, Origin::at(4, 2)), "A1");
+    }
+
+    #[test]
+    fn a_move_to_the_same_place_is_the_identity() {
+        let tree = parse("A1+$B$2*C1").unwrap();
+        assert_eq!(restore_at(&tree, ABSOLUTE, ABSOLUTE), tree);
+    }
+
+    #[test]
+    fn a_first_class_calls_arguments_shift_with_everything_else() {
+        assert_eq!(copied("LAMBDA(x,x+1)(A1)", 2, 0), "LAMBDA(x,x+1)(A3)");
+        assert_eq!(copied("LAMBDA(x,x+1)($A$1)", 2, 0), "LAMBDA(x,x+1)($A$1)");
+        assert_eq!(
+            copied("IF(TRUE,LAMBDA(x,x+A1),LAMBDA(x,x))(B1)", 1, 0),
+            "IF(TRUE,LAMBDA(x,x+A2),LAMBDA(x,x))(B2)"
+        );
+        let moved = restore_at(
+            &parse("LAMBDA(x,x+A1)(B1)").unwrap(),
+            ABSOLUTE,
+            Origin::at(3, 0),
+        );
+        assert_eq!(print_at(&moved, Origin::at(3, 0)), "LAMBDA(x,x+A1)(B1)");
+    }
+
+    use super::rename_sheet_references;
+
+    fn renamed(src: &str, old: &str, new: &str) -> (String, bool) {
+        let mut expr = parse(src).unwrap();
+        let changed = rename_sheet_references(&mut expr, old, new);
+        (expr.to_string(), changed)
+    }
+
+    #[test]
+    fn renames_qualified_refs_leaving_bare_ones() {
+        assert_eq!(renamed("Old!A1", "Old", "New"), ("New!A1".into(), true));
+        assert_eq!(renamed("A1", "Old", "New"), ("A1".into(), false));
+        assert_eq!(
+            renamed("SUM(Old!A1:A3)", "Old", "New"),
+            ("SUM(New!A1:A3)".into(), true)
+        );
+        assert_eq!(
+            renamed("Old!A1+Other!B2", "Old", "New"),
+            ("New!A1+Other!B2".into(), true)
+        );
+    }
+
+    #[test]
+    fn rename_is_case_insensitive_and_quotes_when_needed() {
+        assert_eq!(renamed("OLD!A1", "Old", "New"), ("New!A1".into(), true));
+        assert_eq!(
+            renamed("Old!A1", "Old", "My Data"),
+            ("'My Data'!A1".into(), true)
+        );
+    }
+
+    #[test]
+    fn a_first_class_calls_arguments_follow_a_sheet_rename() {
+        assert_eq!(
+            renamed("LAMBDA(x,x+1)(Old!A1)", "Old", "New"),
+            ("LAMBDA(x,x+1)(New!A1)".into(), true)
+        );
+        assert_eq!(
+            renamed("LAMBDA(x,x+Old!B2)(1)", "Old", "New"),
+            ("LAMBDA(x,x+New!B2)(1)".into(), true)
+        );
+    }
+}

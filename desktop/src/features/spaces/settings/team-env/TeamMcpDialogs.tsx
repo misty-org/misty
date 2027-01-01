@@ -17,13 +17,13 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { errorText } from "@/shared/lib/format";
-import { stageTeamMcpServerLocally } from "@/features/extensions/teamExtensions";
+import { errorText } from "@shared/lib/format";
+import { stageTeamMcpServerLocally } from "@features/settings/extensions/teamExtensions";
 import type {
   SpaceTeamMcpServer,
   SpaceTeamMcpServerInput,
   TeamMcpTransport,
-} from "@/features/team-environment";
+} from "@features/spaces/team-environment";
 
 const TRANSPORT_OPTIONS = [
   { value: "stdio", label: "Local command (stdio)" },

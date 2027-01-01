@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { GitCompareArrows, Link2, Play, Plus } from "lucide-react";
 import { Button, InlineLink, SidewaysScroll, Text, cn } from "@misty-ui/desktop";
-import { workDraftPort } from "@/shared/lib/workDraftPort";
+import { workDraftPort } from "@shared/lib/workDraftPort";
 import { tasksAPI } from "./tasksApi";
 import { WorkDraftDialog } from "./WorkDraftDialog";
-import { taskPrompt } from "@misty/work/tasks/taskPrompt";
+import { taskPrompt } from "@misty/core/tasks/taskPrompt";
 import { TaskConversation } from "./TaskConversation";
 import { TaskDocumentsSection } from "./TaskDocumentsSection";
 import { TaskProperties } from "./TaskProperties";
@@ -17,7 +17,7 @@ import type {
   TaskChange,
   TaskDetail,
   TaskRelationKind,
-} from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskTypes";
 import type { TaskViewProps } from "./TaskPanel";
 
 export function TaskWork({

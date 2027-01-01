@@ -23,7 +23,7 @@ export function recordTokenDebugEvent(event: {
   detail?: string;
 }): void {
   if (!tokenDebugEnabled()) return;
-  void import("@/shared/platform/clientDebug").then(({ recordClientDebugEvent }) => {
+  void import("@shared/platform/clientDebug").then(({ recordClientDebugEvent }) => {
     recordClientDebugEvent(event);
   });
 }

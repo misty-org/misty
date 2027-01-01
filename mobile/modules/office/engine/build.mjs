@@ -1,4 +1,4 @@
-// Builds the Docs, Sheets and Slides engines in packages/office for phones: the framework the iOS app
+// Builds the Docs, Sheets and Slides engines in desktop/src-tauri/crates/misty-office for phones: the framework the iOS app
 // links, and the library the Android app loads. Run it once after cloning, and again after changing an engine:
 //   npm run engines                iPhones and the simulator
 //   npm run engines -- --sim       the simulator only, which is quicker
@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const office = path.resolve(here, "../../../../packages/office");
+const office = path.resolve(here, "../../../../desktop/src-tauri/crates/misty-office");
 const run = (command, args, env) => execFileSync(command, args, { cwd: office, stdio: "inherit", env: { ...process.env, ...env } });
 const engine = (target, env) => {
   run("cargo", ["rustc", "--locked", "--release", "--features", "phone", "--target", target, "--crate-type", "staticlib"], env);

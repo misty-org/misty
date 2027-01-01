@@ -513,12 +513,8 @@ impl AppToolHost {
 }
 
 impl AppToolHost {
-    /// `approved` when the owner has already said yes to exactly this call, so nobody is asked again.
-    pub(super) fn call(
-        &self,
-        call: LocalToolCall,
-        approved: bool,
-    ) -> BoxFuture<'_, LocalToolOutcome> {
+    /// Carries out a call the background program let through.
+    pub(super) fn call(&self, call: LocalToolCall) -> BoxFuture<'_, LocalToolOutcome> {
         Box::pin(async move {
             let read_only = READ_ONLY.contains(&call.name.as_str())
                 || call.name.strip_prefix("app.misty.").is_some_and(|domain| {
@@ -561,9 +557,7 @@ impl AppToolHost {
                 journal.finish(&call.run_id, &key, &outcome).await;
                 return outcome;
             }
-            let input = match tool_gate::admit_from_host(&self.app, &store, &facts, &call, approved)
-                .await
-            {
+            let input = match tool_gate::admit(&self.app, &store, &facts, &call).await {
                 Admission::Run(input) => input,
                 Admission::Done(outcome) => {
                     journal.finish(&call.run_id, &key, &outcome).await;

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { searchSpaceText } from "./spaceSearch";
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock("@/features/spaces/api/api", () => ({ spaceRequest: request }));
+vi.mock("@features/spaces/api/api", () => ({ spaceRequest: request }));
 
 function said(id: string, patch: Record<string, unknown> = {}) {
   return {

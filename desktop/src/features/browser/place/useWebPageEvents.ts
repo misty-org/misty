@@ -1,9 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
-import { browserSearchUrl } from "@/features/browser/browserSearch";
-import { parseChromeWebStorePage } from "@/features/browser/useCefBrowser";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { browserSearchUrl } from "@features/browser/browserSearch";
+import { parseChromeWebStorePage } from "@features/browser/useCefBrowser";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { searchEngine } from "./browserActions";
 import { addTab, useBrowserTabs, type WebTab } from "./browserTabs";
 import { addExtension, removeExtension, useExtensions } from "./extensions";

@@ -5779,15 +5779,18 @@ dependencies = [
  "anyhow",
  "axum",
  "base64 0.22.1",
+ "blake3",
  "bytes",
  "chrono",
  "core-foundation 0.10.1",
  "csv",
  "ctor 0.8.0",
  "ctrlc",
+ "dirs 6.0.0",
  "flate2",
  "futures-util",
  "getrandom 0.3.4",
+ "git2",
  "hex",
  "hmac 0.12.1",
  "interprocess",
@@ -5795,12 +5798,11 @@ dependencies = [
  "libc",
  "mac-notification-sys",
  "md-5",
- "misty-canvas-model",
  "misty-core",
- "misty-docs-wasm",
  "misty-office",
  "notify-rust",
  "nucleo-matcher",
+ "parking_lot",
  "regex",
  "reqwest 0.13.4",
  "rmcp",
@@ -5819,57 +5821,19 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "toml 1.1.2+spec-1.1.0",
+ "toml_edit 0.25.12+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
  "url",
  "uuid",
  "wezterm-surface",
  "wezterm-term",
+ "which",
  "widestring",
  "windows 0.62.2",
  "windows-sys 0.61.2",
+ "zeroize",
  "zip 4.6.1",
-]
-
-[[package]]
-name = "misty-canvas-formula"
-version = "0.4.4"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "misty-canvas-model"
-version = "0.4.4"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "fontdb",
- "misty-canvas-formula",
- "misty-canvas-sheet",
- "percent-encoding",
- "pulldown-cmark",
- "resvg 0.50.0",
- "roxmltree 0.21.2",
- "serde",
- "serde_json",
- "skrifa 0.49.0",
- "thiserror 2.0.21",
- "tracing",
- "unicode-script",
- "yrs",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "misty-canvas-sheet"
-version = "0.4.4"
-dependencies = [
- "misty-sheets-eval",
- "misty-sheets-formula",
- "misty-sheets-model",
- "misty-sheets-sdk",
- "serde_json",
 ]
 
 [[package]]
@@ -6020,11 +5984,9 @@ dependencies = [
  "libc",
  "mac-notification-sys",
  "misty-agents",
- "misty-canvas-model",
  "misty-cef",
  "misty-core",
  "misty-office",
- "misty-page-runtime",
  "notify",
  "notify-rust",
  "objc2",
@@ -6087,468 +6049,41 @@ dependencies = [
 ]
 
 [[package]]
-name = "misty-docs"
+name = "misty-office"
 version = "0.0.1"
 dependencies = [
- "misty-docs-io",
- "misty-docs-ooxml",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "misty-docs-command"
-version = "0.0.1"
-dependencies = [
- "misty-docs-edit",
- "misty-docs-model",
- "misty-docs-selection",
-]
-
-[[package]]
-name = "misty-docs-diff"
-version = "0.0.1"
-dependencies = [
- "misty-docs-layout",
- "misty-docs-model",
- "serde",
- "serde_json",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "misty-docs-edit"
-version = "0.0.1"
-dependencies = [
- "misty-docs-model",
- "serde",
-]
-
-[[package]]
-name = "misty-docs-export"
-version = "0.0.1"
-dependencies = [
- "misty-docs-import",
- "misty-docs-model",
- "quick-xml 0.41.0",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "misty-docs-import"
-version = "0.0.1"
-dependencies = [
- "misty-docs-model",
- "misty-docs-ooxml",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "misty-docs-io"
-version = "0.0.1"
-dependencies = [
- "misty-docs-export",
- "misty-docs-import",
- "misty-docs-layout",
- "misty-docs-model",
- "misty-docs-odf",
- "misty-docs-ooxml",
- "misty-docs-pdf",
- "misty-docs-rtf",
- "pulldown-cmark",
-]
-
-[[package]]
-name = "misty-docs-layout"
-version = "0.0.1"
-dependencies = [
- "fontique",
- "misty-docs-model",
- "parley",
- "serde",
- "skrifa 0.43.2",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "misty-docs-model"
-version = "0.0.1"
-dependencies = [
- "serde",
- "serde_json",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "misty-docs-odf"
-version = "0.0.1"
-dependencies = [
- "misty-docs-model",
- "misty-docs-package",
- "quick-xml 0.41.0",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "misty-docs-ooxml"
-version = "0.0.1"
-dependencies = [
- "misty-docs-package",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "misty-docs-package"
-version = "0.0.1"
-dependencies = [
- "zip 9.0.5",
-]
-
-[[package]]
-name = "misty-docs-pdf"
-version = "0.0.1"
-dependencies = [
+ "base64 0.22.1",
+ "brotli-decompressor 5.0.3",
+ "chrono",
  "flate2",
+ "fontdb",
+ "fontique",
+ "harfrust 0.13.3",
  "image",
- "misty-docs-edit",
- "misty-docs-layout",
- "misty-docs-model",
- "skrifa 0.43.2",
-]
-
-[[package]]
-name = "misty-docs-render"
-version = "0.0.1"
-dependencies = [
- "image",
- "misty-docs-layout",
- "misty-docs-model",
+ "parley",
+ "percent-encoding",
+ "png 0.18.1",
+ "pulldown-cmark",
+ "quick-xml 0.41.0",
  "resvg 0.45.1",
- "skrifa 0.43.2",
- "tiny-skia 0.11.4",
-]
-
-[[package]]
-name = "misty-docs-review"
-version = "0.0.1"
-dependencies = [
- "misty-docs-edit",
- "misty-docs-layout",
- "misty-docs-model",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "misty-docs-rtf"
-version = "0.0.1"
-dependencies = [
- "misty-docs-model",
-]
-
-[[package]]
-name = "misty-docs-selection"
-version = "0.0.1"
-dependencies = [
- "misty-docs-model",
-]
-
-[[package]]
-name = "misty-docs-transaction"
-version = "0.0.1"
-dependencies = [
- "misty-docs-edit",
- "misty-docs-model",
-]
-
-[[package]]
-name = "misty-docs-wasm"
-version = "0.0.1"
-dependencies = [
- "misty-docs-command",
- "misty-docs-diff",
- "misty-docs-edit",
- "misty-docs-export",
- "misty-docs-io",
- "misty-docs-layout",
- "misty-docs-model",
- "misty-docs-ooxml",
- "misty-docs-render",
- "misty-docs-review",
- "misty-docs-selection",
- "misty-docs-transaction",
+ "resvg 0.50.0",
+ "roxmltree 0.21.2",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "unicode-segmentation",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "misty-fonts"
-version = "0.0.0"
-dependencies = [
- "brotli-decompressor 5.0.3",
- "harfrust 0.13.3",
+ "skrifa 0.43.2",
  "skrifa 0.46.2",
-]
-
-[[package]]
-name = "misty-office"
-version = "0.0.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "misty-docs",
- "misty-docs-wasm",
- "misty-sheets-eval",
- "misty-sheets-formula",
- "misty-sheets-layout",
- "misty-sheets-model",
- "misty-sheets-sdk",
- "misty-sheets-transaction",
- "misty-slides-model",
- "misty-slides-render",
- "misty-slides-transaction",
- "misty-slides-wasm",
- "png 0.18.1",
- "serde_json",
- "uuid",
-]
-
-[[package]]
-name = "misty-page-runtime"
-version = "0.1.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "misty-sheets-eval"
-version = "0.0.0"
-dependencies = [
- "misty-sheets-formula",
- "misty-sheets-io",
- "misty-sheets-layout",
- "misty-sheets-model",
-]
-
-[[package]]
-name = "misty-sheets-export"
-version = "0.0.0"
-dependencies = [
- "misty-sheets-formula",
- "misty-sheets-model",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "misty-sheets-formula"
-version = "0.0.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "misty-sheets-import"
-version = "0.0.0"
-dependencies = [
- "misty-sheets-formula",
- "misty-sheets-model",
- "misty-sheets-ooxml",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "misty-sheets-io"
-version = "0.0.0"
-dependencies = [
- "misty-sheets-layout",
- "misty-sheets-model",
-]
-
-[[package]]
-name = "misty-sheets-layout"
-version = "0.0.0"
-dependencies = [
- "misty-fonts",
- "misty-sheets-formula",
- "misty-sheets-model",
- "serde",
-]
-
-[[package]]
-name = "misty-sheets-model"
-version = "0.0.0"
-dependencies = [
- "misty-sheets-formula",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "misty-sheets-ods"
-version = "0.0.0"
-dependencies = [
- "misty-sheets-formula",
- "misty-sheets-import",
- "misty-sheets-model",
- "quick-xml 0.41.0",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "misty-sheets-ooxml"
-version = "0.0.0"
-dependencies = [
- "misty-sheets-package",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "misty-sheets-package"
-version = "0.0.0"
-dependencies = [
- "zip 9.0.5",
-]
-
-[[package]]
-name = "misty-sheets-render"
-version = "0.0.0"
-dependencies = [
- "image",
- "misty-fonts",
- "misty-sheets-layout",
- "skrifa 0.46.2",
+ "skrifa 0.49.0",
+ "thiserror 2.0.21",
  "tiny-skia 0.11.4",
-]
-
-[[package]]
-name = "misty-sheets-sdk"
-version = "0.0.0"
-dependencies = [
- "misty-sheets-eval",
- "misty-sheets-export",
- "misty-sheets-formula",
- "misty-sheets-import",
- "misty-sheets-io",
- "misty-sheets-layout",
- "misty-sheets-model",
- "misty-sheets-ods",
- "misty-sheets-ooxml",
- "misty-sheets-render",
- "misty-sheets-transaction",
-]
-
-[[package]]
-name = "misty-sheets-transaction"
-version = "0.0.0"
-dependencies = [
- "misty-sheets-formula",
- "misty-sheets-model",
- "serde",
-]
-
-[[package]]
-name = "misty-slides-export"
-version = "0.0.0"
-dependencies = [
- "misty-slides-import",
- "misty-slides-model",
- "misty-slides-ooxml",
- "misty-slides-package",
-]
-
-[[package]]
-name = "misty-slides-geometry"
-version = "0.0.0"
-
-[[package]]
-name = "misty-slides-import"
-version = "0.0.0"
-dependencies = [
- "misty-slides-geometry",
- "misty-slides-model",
- "misty-slides-ooxml",
-]
-
-[[package]]
-name = "misty-slides-model"
-version = "0.0.0"
-
-[[package]]
-name = "misty-slides-ooxml"
-version = "0.0.0"
-dependencies = [
- "misty-slides-package",
- "quick-xml 0.41.0",
-]
-
-[[package]]
-name = "misty-slides-package"
-version = "0.0.0"
-dependencies = [
- "flate2",
- "zip 9.0.5",
-]
-
-[[package]]
-name = "misty-slides-render"
-version = "0.0.0"
-dependencies = [
- "flate2",
- "image",
- "misty-fonts",
- "misty-slides-geometry",
- "misty-slides-import",
- "misty-slides-model",
- "misty-slides-ooxml",
- "misty-slides-style",
- "misty-slides-text",
- "skrifa 0.46.2",
- "tiny-skia 0.11.4",
-]
-
-[[package]]
-name = "misty-slides-style"
-version = "0.0.0"
-dependencies = [
- "misty-slides-model",
-]
-
-[[package]]
-name = "misty-slides-text"
-version = "0.0.0"
-dependencies = [
- "misty-fonts",
- "misty-slides-model",
- "misty-slides-style",
- "skrifa 0.46.2",
+ "tracing",
  "unicode-linebreak",
-]
-
-[[package]]
-name = "misty-slides-transaction"
-version = "0.0.0"
-dependencies = [
- "misty-slides-model",
-]
-
-[[package]]
-name = "misty-slides-wasm"
-version = "0.0.0"
-dependencies = [
- "misty-fonts",
- "misty-slides-export",
- "misty-slides-geometry",
- "misty-slides-import",
- "misty-slides-model",
- "misty-slides-ooxml",
- "misty-slides-render",
- "misty-slides-style",
- "misty-slides-text",
- "misty-slides-transaction",
- "serde_json",
+ "unicode-script",
+ "unicode-segmentation",
+ "uuid",
  "wasm-bindgen",
+ "yrs",
+ "zip 9.0.5",
 ]
 
 [[package]]
@@ -14001,7 +13536,6 @@ dependencies = [
  "memchr",
  "nix 0.31.4",
  "typed-path",
- "zopfli",
 ]
 
 [[package]]

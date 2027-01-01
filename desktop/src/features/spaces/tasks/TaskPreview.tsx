@@ -9,11 +9,11 @@ import {
   taskPriorityName,
   taskStatusName,
 } from "@misty-ui/desktop";
-import { MistyMarkdown } from "@/features/agents";
+import { MistyMarkdown } from "@features/agents";
 import { TaskPersonFace, assigneeName, useTaskPeople } from "./TaskFace";
-import { fullDay } from "@misty/work/tasks/taskDates";
+import { fullDay } from "@misty/core/tasks/taskDates";
 import { tasksAPI } from "./tasksApi";
-import type { TaskDetail } from "@misty/work/tasks/taskTypes";
+import type { TaskDetail } from "@misty/core/tasks/taskTypes";
 
 type Loaded = { key: string; detail?: TaskDetail; failed?: boolean };
 

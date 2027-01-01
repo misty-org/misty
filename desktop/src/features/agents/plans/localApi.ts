@@ -3,9 +3,9 @@ import {
   collaborationOf,
   conversationStateExists,
   readConversationState,
-} from "@/features/agents/tools/run-state/conversationState";
-import { RunStateError, runStateAccount } from "@/features/agents/tools/run-state/documents";
-import type { ConversationMode, PermissionMode } from "@misty/work/plans/planTypes";
+} from "@features/agents/tools/run-state/conversationState";
+import { RunStateError, runStateAccount } from "@features/agents/tools/run-state/documents";
+import type { ConversationMode, PermissionMode } from "@misty/agent-kit/plans/planTypes";
 
 function account(): string {
   const current = runStateAccount();

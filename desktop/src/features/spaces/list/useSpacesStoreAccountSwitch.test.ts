@@ -1,6 +1,6 @@
-import type { Space, SpaceMember, SpacesSnapshot } from "@/features/spaces/api/dto/entities";
+import type { Space, SpaceMember, SpacesSnapshot } from "@features/spaces/api/dto/entities";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { deferred } from "@/tests/deferred";
+import { deferred } from "@/tests/mocks/deferred";
 import { resetSpacesAccountState, useSpacesStore } from "./useSpacesStore";
 
 const apiMocks = vi.hoisted(() => ({
@@ -8,7 +8,7 @@ const apiMocks = vi.hoisted(() => ({
   members: vi.fn(),
 }));
 
-vi.mock("@/features/spaces/api/api", () => ({
+vi.mock("@features/spaces/api/api", () => ({
   spaceRequest: vi.fn(),
   resolveSpacesAPIBase: vi.fn(async () => "http://localhost:8081/api"),
   spacesAPI: {

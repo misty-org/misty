@@ -16,7 +16,7 @@ vi.mock("@tauri-apps/api/webview", () => ({
     },
   }),
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.tauri }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.tauri }));
 
 import {
   answerToolCall,

@@ -14,15 +14,15 @@ import {
   SegmentTrack,
   Surface,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { spacesAPI } from "@features/spaces/api/api";
 import type {
   MessageAttachment,
   SpaceConversation,
   SpaceMember,
   SpaceMessage,
-} from "@/features/spaces/api/dto/entities";
-import { MessageContextPreview } from "@/features/spaces/search/MessageContextPreview";
-import { conversationPath, spaceChatPath } from "@/features/spaces/chat/chatRoute";
+} from "@features/spaces/api/dto/entities";
+import { MessageContextPreview } from "@features/spaces/search/MessageContextPreview";
+import { conversationPath, spaceChatPath } from "@features/spaces/chat/chatRoute";
 import { ChatSearchResults } from "./ChatSearchResults";
 export { ChatSearchHeader } from "./ChatSearchHeader";
 

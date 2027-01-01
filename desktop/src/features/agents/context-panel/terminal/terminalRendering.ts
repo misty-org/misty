@@ -2,8 +2,8 @@
 // device-pixel conversion, including fractional scales on a second display.
 import type { Terminal } from "@xterm/xterm";
 import { uiPx } from "@misty-ui/desktop";
-import { TERMINAL_FONT_SIZE, terminalFontFamily } from "@/shared/lib/terminal/appearance";
-import type { XtermModules } from "@/shared/lib/terminal/xtermLoader";
+import { TERMINAL_FONT_SIZE, terminalFontFamily } from "@shared/lib/terminal/appearance";
+import type { XtermModules } from "@shared/lib/terminal/xtermLoader";
 import { waitForFontLoad } from "./terminalDom";
 
 export function terminalTypography() {

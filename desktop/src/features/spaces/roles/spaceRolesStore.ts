@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceRoleDef } from "@/features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceRoleDef } from "@features/spaces/api/dto/entities";
 
 interface SpaceRolesState {
   bySpace: Record<string, SpaceRoleDef[]>;

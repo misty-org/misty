@@ -1,7 +1,7 @@
 import { Plus, X } from "lucide-react";
-import type { SpacePerson } from "@/features/spaces/api/dto/entities";
+import type { SpacePerson } from "@features/spaces/api/dto/entities";
 import { inviteEmail } from "./useCreateSpaceDialog";
-import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatarPalette";
+import { avatarColorClass, avatarInkClass } from "@shared/lib/avatarPalette";
 import {
   Avatar,
   AvatarFallback,

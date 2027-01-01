@@ -16,24 +16,17 @@ import {
 
 const extensions = new Set([".ts", ".tsx"]);
 const customPropertyDefinitionOwners = new Set([
-  "src/desktop/shell/DesktopLayout/panes/dockingGeometry.ts",
+  "src/app/desktop-shell/DesktopLayout/panes/dockingGeometry.ts",
   "src/features/settings/preferences/appTheme.ts",
   "src/features/agents/methods/AgentWorkspaceFrame.tsx",
   "src/features/agents/connected-apps/appHostTheme.ts",
 ]);
 const allowedSourceRoots = new Set([
   "api",
-  "desktop",
-  "dev",
+  "app",
   "features",
   "main.tsx",
-  "native",
-  "overlay",
-  "routing",
-  "setup",
   "shared",
-  "shell",
-  "styles",
   "tests",
 ]);
 
@@ -41,7 +34,7 @@ describe("UI architecture contract", () => {
   it("frames every in-window page with FramedPage", () => {
     const pages = [
       "src/features/agents/methods/AgentWorkspaceFrame.tsx",
-      "src/features/voice/calls/VoiceChannelPage.tsx",
+      "src/features/spaces/voice/calls/VoiceChannelPage.tsx",
       "src/features/settings/components/DesktopSettingsUI.tsx",
       "src/features/spaces/chat/SpaceChat.tsx",
       "src/features/spaces/tasks/TasksPage.tsx",
@@ -320,7 +313,7 @@ describe("UI rules", () => {
       "css-mono": 1,
       "css-z": 1,
     });
-    expect(count("src/styles/theme.css", css)).toEqual({});
+    expect(count("src/app/styles/theme.css", css)).toEqual({});
   });
 });
 

@@ -2,12 +2,12 @@ import { expect, it } from "vitest";
 import {
   DEFAULT_PERMISSION_MODE,
   effectivePermissionMode,
-} from "@/features/agents/plans/permissionMode";
+} from "@features/agents/plans/permissionMode";
 import {
   migrateSavedMode,
   mistyModesOf,
   resolveEngineMode,
-} from "@misty/work/engines/engineModes";
+} from "@misty/agent-kit/engines/engineModes";
 
 const claude = mistyModesOf([
   { id: "default", label: "Manual", kind: "asks" },

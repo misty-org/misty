@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NoticeViewport } from "@misty-ui/desktop";
 import { AgentBrowser } from "./AgentBrowser";
 import { updateBrowserTab, useAgentBrowser } from "./agentBrowserStore";
-import { useBrowserLog } from "@/features/agents/browser-log/browserLogStore";
+import { useBrowserLog } from "@features/agents/browser-log/browserLogStore";
 
 const m = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -11,11 +11,11 @@ const m = vi.hoisted(() => ({
   resume: vi.fn(),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: m.invoke }));
-vi.mock("@/features/agents/runs/invocations/api", () => ({
+vi.mock("@features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: { pauseInvocation: m.pause, resumeInvocation: m.resume },
 }));
-vi.mock("@/features/browser", async () => ({
-  ...(await import("@/features/browser/webviews/BrowserNavigationButtons")),
+vi.mock("@features/browser", async () => ({
+  ...(await import("@features/browser/webviews/BrowserNavigationButtons")),
   SignInsButton: () => <button type="button">Sign-ins</button>,
 }));
 vi.mock("./AgentBrowserStage", () => ({
@@ -24,10 +24,10 @@ vi.mock("./AgentBrowserStage", () => ({
   ),
 }));
 vi.mock("./AgentViewSwitcher", () => ({ AgentViewSwitcher: () => null }));
-vi.mock("@/features/agents/tabs/agentTabs", () => ({
+vi.mock("@features/agents/tabs/agentTabs", () => ({
   agentTab: () => ({ runId: "run-1" }),
 }));
-vi.mock("@/features/agents/browser-log/BrowserLog", () => ({
+vi.mock("@features/agents/browser-log/BrowserLog", () => ({
   BrowserLog: (props: { runId: string }) => <div>Log of {props.runId}</div>,
 }));
 

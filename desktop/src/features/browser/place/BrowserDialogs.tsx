@@ -2,8 +2,8 @@ import { useState } from "react";
 import {
   recordProfileCookieImport,
   useBrowserProfiles,
-} from "@/features/browser/settings/browserProfiles";
-import { CookieImportDialog } from "@/features/browser/settings/CookieImportDialog";
+} from "@features/browser/settings/browserProfiles";
+import { CookieImportDialog } from "@features/browser/settings/CookieImportDialog";
 import type { BrowserDialog } from "./BrowserMenu";
 import { NewBrowserProfileDialog, SwitchProfileDialog } from "./BrowserProfileDialogs";
 import { browserStore, tabStore, useBrowserTabs, type WebTab } from "./browserTabs";

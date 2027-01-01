@@ -26,20 +26,20 @@ import {
   type ProjectGroup,
   type ProjectLook,
   type ProjectShown,
-} from "@misty/work/tasks/projectLists";
+} from "@misty/core/tasks/projectLists";
 import {
   projectIsOpen,
   type ProjectChange,
   type SpaceProject,
-} from "@misty/work/tasks/projectTypes";
-import { healthNames, projectShare, projectStatusMarks } from "@misty/work/tasks/projectWords";
-import { plainDay } from "@misty/work/tasks/taskDates";
-import type { TaskPriority } from "@misty/work/tasks/taskTypes";
-import { TaskPersonFace } from "@/features/spaces/tasks/TaskFace";
-import { ProjectMark, TeamMark } from "@/features/spaces/tasks/ToneIcon";
-import type { TaskPageActions } from "@/features/spaces/tasks/useTaskPageActions";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
-import { HealthMark, projectChoiceIcon } from "@/features/spaces/tasks/WorkOptions";
+} from "@misty/core/tasks/projectTypes";
+import { healthNames, projectShare, projectStatusMarks } from "@misty/core/tasks/projectWords";
+import { plainDay } from "@misty/core/tasks/taskDates";
+import type { TaskPriority } from "@misty/core/tasks/taskTypes";
+import { TaskPersonFace } from "@features/spaces/tasks/TaskFace";
+import { ProjectMark, TeamMark } from "@features/spaces/tasks/ToneIcon";
+import type { TaskPageActions } from "@features/spaces/tasks/useTaskPageActions";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
+import { HealthMark, projectChoiceIcon } from "@features/spaces/tasks/WorkOptions";
 import { ProjectFactPicker, projectFrom } from "./ProjectFacts";
 import { ProjectMenuItems, changeProject } from "./ProjectMenu";
 

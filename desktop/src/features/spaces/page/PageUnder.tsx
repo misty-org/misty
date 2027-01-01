@@ -13,10 +13,10 @@ import {
   PopoverTrigger,
   OnlyYouMark,
 } from "@misty-ui/desktop";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { ItemIcon } from "@/features/spaces/library/LibraryMenus";
-import { useLibrary } from "@/features/spaces/library/LibraryProvider";
-import { isShared, titleOf } from "@/features/spaces/library/libraryShelf";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { ItemIcon } from "@features/spaces/library/LibraryMenus";
+import { useLibrary } from "@features/spaces/library/LibraryProvider";
+import { isShared, titleOf } from "@features/spaces/library/libraryShelf";
 import { blocksOf } from "./notebookBlocks";
 import { useLinkedFrom } from "./pageLinks";
 

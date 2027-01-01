@@ -1,15 +1,28 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
-import { ExternalLink, Globe, Hand, Maximize2, Minimize2, Play, X } from "lucide-react";
+import { ExternalLink, Gauge, Globe, Hand, Maximize2, Minimize2, Play, X, Zap } from "lucide-react";
 import { Badge, IconButton, PaneLoading, Text, notify } from "@misty-ui/desktop";
-import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
-import { useSidePanel } from "@/features/agents/context-panel/sidePanelStore";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
+import { useSidePanel } from "@features/agents/context-panel/sidePanelStore";
+import { globalPagePath } from "@app/shell/shellModes";
+import { showAgentPages } from "@features/browser";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { useAgentBrowser } from "./agentBrowserStore";
 import { useAgentBrowserPip } from "./agentBrowserPipStore";
+import { showsOnBrowserPage } from "./revealAgentPage";
 import { hostAddress } from "./hostAddress";
 
+type CursorPacing = "normal" | "fast" | "instant";
+const PACING_ORDER: CursorPacing[] = ["normal", "fast", "instant"];
+const PACING_LABEL: Record<CursorPacing, string> = {
+  normal: "Normal speed (280ms glide) — click for Fast",
+  fast: "Fast speed (80ms glide) — click for Instant",
+  instant: "Instant speed (no animation) — click for Normal",
+};
+
 export function AgentBrowserPip() {
+  const navigate = useNavigate();
   const target = useAgentBrowserPip((state) => state.target);
   const pos = useAgentBrowserPip((state) => state.pos);
   const close = useAgentBrowserPip((state) => state.close);
@@ -18,9 +31,38 @@ export function AgentBrowserPip() {
   const liveTab = useAgentBrowser((state) => (target ? state.tabs[target.scope] : undefined));
   const [frameSrc, setFrameSrc] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
+  const [pacing, setPacing] = useState<CursorPacing>("normal");
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(
     null,
   );
+
+  useEffect(() => {
+    if (!target || !hasTauriInternals()) return;
+    let active = true;
+    void invoke<string>("browser_agent_pacing_get")
+      .then((value) => {
+        if (active && (value === "normal" || value === "fast" || value === "instant")) {
+          setPacing(value);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [target]);
+
+  const cyclePacing = async () => {
+    const next = PACING_ORDER[(PACING_ORDER.indexOf(pacing) + 1) % PACING_ORDER.length];
+    try {
+      const applied = await invoke<string>("browser_agent_pacing_set", { pacing: next });
+      if (applied === "normal" || applied === "fast" || applied === "instant") {
+        setPacing(applied);
+      }
+      notify({ message: `Agent browser speed: ${applied}` });
+    } catch {
+      notify({ message: "Could not change agent browser speed." });
+    }
+  };
 
   const viewId = liveTab?.viewId ?? target?.viewId ?? "";
   const url = liveTab?.url ?? target?.url ?? "";
@@ -67,7 +109,10 @@ export function AgentBrowserPip() {
   };
 
   const focusFull = () => {
-    useSidePanel.getState().open("browser");
+    if (showsOnBrowserPage(target.conversationId)) {
+      showAgentPages(target.conversationId);
+      void navigate(globalPagePath("browser"));
+    } else useSidePanel.getState().open("browser");
     close();
   };
 
@@ -121,6 +166,9 @@ export function AgentBrowserPip() {
           {paused ? <Badge tone="amber">Paused</Badge> : null}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
+          <IconButton label={PACING_LABEL[pacing]} onClick={() => void cyclePacing()}>
+            {pacing === "instant" ? <Zap /> : <Gauge />}
+          </IconButton>
           {target.runId ? (
             <IconButton
               label={paused ? "Resume agent" : "Pause agent"}

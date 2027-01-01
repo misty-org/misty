@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { openOtRoom, type OtPeer, type OtRoomClient } from "@misty/runtime";
-import { roomTransport } from "@/features/spaces/rooms/roomTransport";
+import { openOtRoom, type OtPeer, type OtRoomClient } from "@misty/live";
+import { roomTransport } from "@features/spaces/rooms/roomTransport";
 
 export interface OfficeLiveOp {
   kind: "docs" | "sheets" | "slides";

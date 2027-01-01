@@ -5,6 +5,7 @@
 mod native;
 mod replay;
 mod runner;
+mod start;
 mod store;
 mod switching;
 mod ticket;
@@ -28,7 +29,7 @@ use tokio::sync::{mpsc, oneshot, Notify, Semaphore};
 use self::runner::Runner;
 pub(crate) use self::runner::RUNNER_CLIENT;
 use self::store::TicketStore;
-use self::ticket::{Prepared, Setup, State, Ticket, Work, WrittenBy};
+use self::ticket::{Setup, State, Ticket, Work, WrittenBy};
 use self::worker::{Tell, TurnNow};
 use crate::engine::harness::RequestAnswer;
 use crate::engine::items::Attachment;
@@ -55,8 +56,10 @@ pub(crate) struct Threads {
     workers: Arc<Semaphore>,
     /// Something changed in the queue.
     poked: Notify,
-    /// Tickets an open app makes the start for.
-    preparing: Mutex<HashMap<String, oneshot::Sender<Result<Box<Prepared>, String>>>>,
+    /// Tickets whose start is being made. A stop doesn't wait for it.
+    preparing: Mutex<HashMap<String, oneshot::Sender<()>>>,
+    /// Where the person was when they sent a message that hasn't started yet. It is private, so it is never saved.
+    on_pages: Mutex<HashMap<String, Value>>,
     /// The worker of each ticket that is being worked on.
     working: Mutex<HashMap<String, mpsc::UnboundedSender<Tell>>>,
     /// Tickets that were stopped while they were being started.
@@ -84,6 +87,7 @@ impl Threads {
             workers: Arc::new(Semaphore::new(WORKERS)),
             poked: Notify::new(),
             preparing: Mutex::default(),
+            on_pages: Mutex::default(),
             working: Mutex::default(),
             stopped: Mutex::default(),
             unseen: Mutex::default(),
@@ -103,6 +107,8 @@ impl Threads {
         let path = crate::recall::app_database()
             .filter(|path| misty_core::files::fs::exists(path))
             .ok_or_else(|| "Open Misty once on this computer first.".to_owned())?;
+        // What a start is made from is in the same place.
+        crate::starts::kept::open(&misty_core::storage::store::Store::at(&path));
         let store = Arc::new(TicketStore::at(path));
         *kept = Some(store.clone());
         Ok(store)
@@ -171,11 +177,6 @@ enum Ask {
         id: String,
         call: Value,
     },
-    /// The app made a ticket's start (`prepared`), or can't (`refused`).
-    Ready {
-        id: String,
-        answer: Value,
-    },
     /// The person changed how a thread's agent works. What goes on by itself goes by it too.
     Settings {
         thread: String,
@@ -214,6 +215,9 @@ struct Submit {
     run: AgentRun,
     #[serde(default)]
     request: Value,
+    /// The page that is open beside the chat.
+    #[serde(default)]
+    on_page: Value,
     #[serde(default)]
     needs: Vec<String>,
     #[serde(default)]
@@ -244,16 +248,6 @@ fn again(request: &Value, text: &str) -> Value {
         request["engine"]["fresh"] = json!(false);
     }
     request
-}
-
-/// What the app answered when it was asked to make a ticket's start.
-fn prepared_in(answer: &Value) -> Result<Box<Prepared>, String> {
-    if let Some(why) = answer["refused"].as_str() {
-        return Err(why.to_owned());
-    }
-    serde_json::from_value(answer["prepared"].clone())
-        .map(Box::new)
-        .map_err(|error| format!("Misty couldn't start this agent: {error}"))
 }
 
 fn is_id(id: &str) -> bool {
@@ -303,9 +297,6 @@ impl RemoteControl {
         Ok(match ask {
             Ask::Submit(submit) => self.submit(*submit)?.told(),
             Ask::Open { thread } => {
-                // An app is there now, so what waited for one goes on.
-                store.setups_can_be_made()?;
-                self.threads.poke();
                 let mut open = store.open(&account, thread.as_deref())?;
                 // A plan can wait for its answer after the turn, and work can go on in the background.
                 let worked_on: Vec<String> = lock(&self.threads.working).keys().cloned().collect();
@@ -350,6 +341,7 @@ impl RemoteControl {
                 let ticket = own(&id)?;
                 let gone = store.remove_waiting(&id)?;
                 if gone {
+                    lock(&self.threads.on_pages).remove(&id);
                     self.tell_threads(
                         json!({ "type": "removed", "ticket": id, "thread": ticket.thread }),
                     );
@@ -421,12 +413,6 @@ impl RemoteControl {
                 let key = own(&id)?.session_key();
                 self.threads.runner.call(&key, &call).await?
             }
-            Ask::Ready { id, answer } => {
-                if let Some(waits) = lock(&self.threads.preparing).remove(&id) {
-                    let _ = waits.send(prepared_in(&answer));
-                }
-                Value::Null
-            }
             Ask::Settings {
                 thread,
                 run,
@@ -489,7 +475,16 @@ impl RemoteControl {
         let store = self.threads.store()?;
         let open = store.open(&ticket.account, Some(&ticket.thread))?;
         let goes_on = !asked.held && open.iter().any(|other| other.held == "paused");
-        let added = self.add_ticket(ticket, &asked.needs, asked.in_front || goes_on)?;
+        // A worker can take the ticket as soon as it is saved.
+        let id = ticket.id.clone();
+        if asked.on_page.is_object() {
+            lock(&self.threads.on_pages).insert(id.clone(), asked.on_page);
+        }
+        let added = self
+            .add_ticket(ticket, &asked.needs, asked.in_front || goes_on)
+            .inspect_err(|_| {
+                lock(&self.threads.on_pages).remove(&id);
+            })?;
         if goes_on {
             store.hold(&added.account, &added.thread, "")?;
             self.tell_queue(&added.thread);
@@ -680,8 +675,8 @@ impl RemoteControl {
             .map_or(State::Unknown, |ticket| ticket.state);
         if matches!(state, State::Checking | State::Sending) {
             lock(&self.threads.stopped).insert(id.clone());
-            if let Some(waits) = lock(&self.threads.preparing).remove(&id) {
-                let _ = waits.send(Err(String::new()));
+            if let Some(stop) = lock(&self.threads.preparing).remove(&id) {
+                let _ = stop.send(());
             }
         }
         // One program does all of a thread's turns, so this one is stopped only while it works on this ticket.

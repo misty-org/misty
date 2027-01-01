@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { sessionDevices } from "@/features/environment";
-import { useSessionRegistry } from "@/features/sessions";
+import { sessionDevices } from "@features/settings/environment";
+import { useSessionRegistry } from "@features/agents/sessions";
 import { selectThreadDevice } from "./threadDeviceSelector";
 
 describe("thread_device_selector", () => {

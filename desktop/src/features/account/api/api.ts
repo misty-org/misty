@@ -1,16 +1,16 @@
-import { cachedRequest } from "@/api/cache/cachedRequest";
-import { httpRequest } from "@/api/client/http";
+import { cachedRequest } from "@api/cache/cachedRequest";
+import { httpRequest } from "@api/client/http";
 import {
   notifyAPISessionInvalid,
   readAPIAuthToken,
   readAPISessionGeneration,
-} from "@/api/client/session";
-import { resolveAPIBase } from "@/api/deployment/api";
-import { desktopOs } from "@/shared/platform/desktopOs";
-import { addRequestCorrelation } from "@/shared/platform/requestCorrelation";
-import type { OwnerCodeAccount, ServerCapabilities } from "@misty/work/account/serverInfo";
-import { readAvatarDecoration, type AvatarDecoration } from "@/shared/lib/avatarDecoration";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
+} from "@api/client/session";
+import { resolveAPIBase } from "@api/deployment/api";
+import { desktopOs } from "@shared/platform/desktopOs";
+import { addRequestCorrelation } from "@shared/platform/requestCorrelation";
+import type { OwnerCodeAccount, ServerCapabilities } from "@misty/core/account/serverInfo";
+import { readAvatarDecoration, type AvatarDecoration } from "@shared/lib/avatarDecoration";
+import { useUserStore } from "@features/account/sessions/useUserStore";
 import type {
   AccountDeviceRow,
   AccountMeResponse,

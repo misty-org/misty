@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { OFFERED_ENGINES, type EngineId } from "@/features/engine-config/channels";
+import { OFFERED_ENGINES, type EngineId } from "@features/agents/engine-config/channels";
 import { DisclosureButton, ListCard } from "@misty-ui/desktop";
 import { EngineSetupRow, type EngineSetupState } from "./EngineSetupRow";
 

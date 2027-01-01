@@ -4,10 +4,10 @@ import {
   sameWorkerSelection,
   selectedWorkerRef,
 } from "./orchestration/workerSelection";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
-import { invoke } from "@/native/invoke";
+import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
+import { invoke } from "@api/native/invoke";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 const scope = "device:agent-run-contexts";
 const entryLifetimeMs = 24 * 3_600_000;

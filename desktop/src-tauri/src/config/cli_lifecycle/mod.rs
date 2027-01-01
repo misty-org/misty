@@ -8,6 +8,8 @@
 // Probes run only when asked (a page opened, refresh pressed), never on a timer: each one starts a
 // process.
 
+#[cfg(test)]
+pub(crate) use misty_agents::starts::config::cli_lifecycle::*;
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -20,8 +22,6 @@ use tokio::time::timeout;
 use super::support;
 use crate::config::engine_support::paths::own_copy_env;
 
-#[cfg(windows)]
-pub mod job;
 pub mod sign_in;
 
 const CLI_VERSION_TIMEOUT: Duration = Duration::from_secs(10);

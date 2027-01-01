@@ -22,9 +22,9 @@ use tokio::sync::{mpsc, oneshot};
 
 /// The Microsandbox version everything here was made for. Bots' disks are copied before another one opens them.
 const ENGINE: &str = "0.8.7";
-const IMAGE: &str = include_str!("../../../../../vm/image/image.json");
-/// What Build chats start from: the Bots' system with languages, build tools and Docker.
-const CODING_IMAGE: &str = include_str!("../../../../../vm/image/coding/image.json");
+const IMAGE: &str = r#"{"version":"1","reference":"misty-bot:1","files":{}}"#;
+/// What Build chats start from: disabled now that local VMs are removed.
+const CODING_IMAGE: &str = r#"{"version":"1","reference":"misty-coding:1","files":{}}"#;
 /// A running computer keeps its memory until it stops, so there are never more Bots' than this at once.
 const MOST_RUNNING: usize = 2;
 /// With the chats' computers together, however much memory there is.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { AgentProfileInputSchema } from "@/shared/schemas/nativeAgentsSchema";
+import { AgentProfileInputSchema } from "@shared/schemas/nativeAgentsSchema";
 describe("native personal agents", () => {
   it("defaults to personal instructions and no implicit app assignments", () => {
     const agent = AgentProfileInputSchema.parse({

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { notify } from "@misty-ui/desktop";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { useBrowserTabs, type WebTab } from "./browserTabs";
 import { sendToActiveComposer } from "./sendToChat";
 import { livePage, pageScope } from "./webPages";

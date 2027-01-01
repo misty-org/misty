@@ -1,10 +1,10 @@
-import type * as SpacesAPIModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@features/spaces/api/api";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type { FormEvent } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { forgetDeletedSpaceMessages } from "@misty/work/spaces/messageList";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { forgetDeletedSpaceMessages } from "@misty/live/spaces/messageList";
 import {
   useSpaceChatMessageActions,
   type SpaceChatMessageActionsOptions,
@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   removeConversationMessageReaction: vi.fn(),
 }));
 
-vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
+vi.mock("@features/spaces/api/api", async (importOriginal) => ({
   ...(await importOriginal<typeof SpacesAPIModule>()),
   spacesAPI: api,
 }));

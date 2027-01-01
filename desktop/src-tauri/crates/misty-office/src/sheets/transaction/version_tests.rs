@@ -1,0 +1,631 @@
+use crate::sheets::formula::stored::Origin;
+use crate::sheets::model::{
+    Cell, CellRange, CellRef, CellValue, Id, RunFont, Sheet, SheetId, TextRun, Workbook,
+};
+
+use crate::sheets::transaction::{
+    restore,
+    version::{RetentionPolicy, VersionError, VersionKind, VersionStore},
+};
+
+fn book(namespace: u64) -> Workbook {
+    let mut workbook = Workbook::new(Id::from_parts(namespace, 1));
+    workbook
+        .sheets
+        .push(Sheet::new(SheetId(Id::from_parts(namespace, 2)), "Sheet1"));
+    workbook
+}
+
+fn number(workbook: &mut Workbook, row: u32, col: u32, value: f64) {
+    workbook.sheets[0].cells.set(
+        CellRef::new(row, col),
+        Cell::value(CellValue::Number(value)),
+    );
+}
+
+fn text(workbook: &mut Workbook, row: u32, col: u32, value: &str) {
+    let id = workbook.intern_string(value);
+    workbook.sheets[0].cells.set(
+        CellRef::new(row, col),
+        Cell::value(CellValue::SharedString(id)),
+    );
+}
+
+fn observe(workbook: &Workbook) -> String {
+    let mut out = Vec::new();
+    for (index, sheet) in workbook.sheets.iter().enumerate() {
+        let mut cells: Vec<String> = sheet
+            .cells
+            .iter()
+            .map(|(at, cell)| {
+                let value = match cell.value {
+                    CellValue::SharedString(id) | CellValue::InlineString(id) => format!(
+                        "{:?}/{:?}",
+                        workbook.strings.get(id),
+                        workbook.strings.runs(id)
+                    ),
+                    ref other => format!("{other:?}"),
+                };
+                let formula = cell
+                    .formula
+                    .and_then(|handle| workbook.formula(handle))
+                    .map_or_else(String::new, |expr| format!("={expr:?}"));
+                let style = cell
+                    .style
+                    .and_then(|id| workbook.styles.get(id))
+                    .map_or_else(String::new, |style| format!("#{style:?}"));
+                format!("{}:{}={value}{formula}{style}", at.row, at.col)
+            })
+            .collect();
+        cells.sort();
+        out.push(format!(
+            "[{index} {} {:?} merges{:?}] {}",
+            sheet.name,
+            sheet.tab_color,
+            sheet.merges,
+            cells.join(",")
+        ));
+    }
+    out.join(" | ")
+}
+
+fn restore_onto(live: &mut Workbook, snapshot: &Workbook) -> restore::RestoreReport {
+    let report = restore::plan(live, snapshot);
+    crate::sheets::transaction::apply(live, report.op.clone()).expect("the restore applies");
+    report
+}
+
+#[test]
+fn the_ring_takes_the_oldest_autosave_first() {
+    let mut store = VersionStore::with_policy(RetentionPolicy {
+        max_autosave: 3,
+        max_bytes: 50 << 20,
+    });
+    let mut workbook = book(1);
+    let mut ids = Vec::new();
+    for step in 0..5 {
+        number(&mut workbook, 0, 0, f64::from(step));
+        let captured = store
+            .capture(
+                &workbook,
+                VersionKind::Autosave,
+                None,
+                1_000 + i64::from(step),
+                0,
+            )
+            .expect("captures");
+        assert!(captured.stored, "step {step} changed the document");
+        ids.push(captured.id);
+    }
+    assert_eq!(store.len(), 3, "the ring holds its ceiling and no more");
+    let kept: Vec<_> = store.versions().map(|version| version.id).collect();
+    assert_eq!(
+        kept,
+        ids[2..],
+        "the three newest survived, oldest first out"
+    );
+}
+
+#[test]
+fn a_named_version_is_never_evicted_by_the_ring() {
+    let mut store = VersionStore::with_policy(RetentionPolicy {
+        max_autosave: 2,
+        max_bytes: 50 << 20,
+    });
+    let mut workbook = book(1);
+
+    number(&mut workbook, 0, 0, 1.0);
+    let named = store
+        .capture(
+            &workbook,
+            VersionKind::Autosave,
+            Some("before the rewrite".to_owned()),
+            1_000,
+            0,
+        )
+        .expect("captures")
+        .id;
+    for step in 0..6 {
+        number(&mut workbook, 0, 0, f64::from(step + 10));
+        store
+            .capture(&workbook, VersionKind::Autosave, None, 2_000, 0)
+            .expect("captures");
+    }
+
+    let kept: Vec<_> = store.versions().map(|version| version.id).collect();
+    assert!(
+        kept.contains(&named),
+        "six autosaves went by and the named version is still here: {kept:?}"
+    );
+    assert_eq!(
+        store.get(named).expect("still stored").version.kind,
+        VersionKind::Named,
+    );
+    assert_eq!(kept.len(), 3, "one named plus the two-autosave ceiling");
+}
+
+#[test]
+fn naming_a_version_takes_it_out_of_the_ring() {
+    let mut store = VersionStore::with_policy(RetentionPolicy {
+        max_autosave: 1,
+        max_bytes: 50 << 20,
+    });
+    let mut workbook = book(1);
+    number(&mut workbook, 0, 0, 1.0);
+    let first = store
+        .capture(&workbook, VersionKind::Autosave, None, 1_000, 0)
+        .expect("captures")
+        .id;
+    assert!(store.name(first, "keep me"));
+
+    number(&mut workbook, 0, 0, 2.0);
+    store
+        .capture(&workbook, VersionKind::Autosave, None, 2_000, 0)
+        .expect("captures");
+
+    assert!(
+        store.get(first).is_some(),
+        "naming it after the fact is what makes the ring leave it alone"
+    );
+}
+
+#[test]
+fn a_capture_that_cannot_fit_is_refused_and_evicts_nothing() {
+    let mut workbook = book(1);
+    for row in 0..40u32 {
+        text(
+            &mut workbook,
+            row,
+            0,
+            "a string long enough to take up room",
+        );
+    }
+
+    let mut store = VersionStore::new();
+    number(&mut workbook, 0, 5, 1.0);
+    let first = store
+        .capture(&workbook, VersionKind::Saved, None, 1_000, 0)
+        .expect("first fits")
+        .id;
+    number(&mut workbook, 0, 5, 2.0);
+    let second = store
+        .capture(&workbook, VersionKind::Saved, None, 2_000, 0)
+        .expect("second fits")
+        .id;
+    store.set_policy(RetentionPolicy {
+        max_autosave: 20,
+        max_bytes: store.total_bytes(),
+    });
+
+    number(&mut workbook, 0, 5, 3.0);
+    let refused = store.capture(&workbook, VersionKind::Autosave, None, 3_000, 0);
+    assert!(
+        matches!(refused, Err(VersionError::Full { .. })),
+        "refused loudly rather than dropping somebody's saved version: {refused:?}"
+    );
+    let kept: Vec<_> = store.versions().map(|version| version.id).collect();
+    assert_eq!(
+        kept,
+        vec![first, second],
+        "the failing capture destroyed nothing on its way to failing"
+    );
+}
+
+#[test]
+fn a_refused_capture_does_not_first_destroy_the_autosaves_it_could_have_evicted() {
+    let mut workbook = book(1);
+    for row in 0..40u32 {
+        text(
+            &mut workbook,
+            row,
+            0,
+            "a string long enough to take up room",
+        );
+    }
+
+    let mut store = VersionStore::new();
+    number(&mut workbook, 0, 5, 1.0);
+    store
+        .capture(
+            &workbook,
+            VersionKind::Named,
+            Some("the one that matters".to_owned()),
+            1_000,
+            0,
+        )
+        .expect("the named version fits");
+    let mut autosaves = Vec::new();
+    for step in 0..2 {
+        number(&mut workbook, 0, 5, f64::from(step + 2));
+        autosaves.push(
+            store
+                .capture(&workbook, VersionKind::Autosave, None, 2_000, 0)
+                .expect("the autosaves fit")
+                .id,
+        );
+    }
+
+    let named_bytes = store
+        .versions()
+        .find(|version| version.kind == VersionKind::Named)
+        .expect("it is here")
+        .byte_len as u64;
+    store.set_policy(RetentionPolicy {
+        max_autosave: 20,
+        max_bytes: named_bytes + 8,
+    });
+
+    number(&mut workbook, 0, 5, 99.0);
+    let refused = store.capture(&workbook, VersionKind::Autosave, None, 3_000, 0);
+    assert!(
+        matches!(refused, Err(VersionError::Full { .. })),
+        "there was never room, so it had to be refused: {refused:?}"
+    );
+    let kept: Vec<_> = store.versions().map(|version| version.id).collect();
+    for id in autosaves {
+        assert!(
+            kept.contains(&id),
+            "autosave {id} was evicted for a capture that then failed: {kept:?}"
+        );
+    }
+}
+
+#[test]
+fn one_snapshot_larger_than_the_whole_budget_is_refused_before_anything_moves() {
+    let mut store = VersionStore::with_policy(RetentionPolicy {
+        max_autosave: 20,
+        max_bytes: 8,
+    });
+    let mut workbook = book(1);
+    number(&mut workbook, 0, 0, 1.0);
+    let refused = store.capture(&workbook, VersionKind::Named, Some("big".to_owned()), 1, 0);
+    assert!(
+        matches!(refused, Err(VersionError::TooLarge { .. })),
+        "a ceiling that yields under pressure is not one: {refused:?}"
+    );
+    assert!(store.is_empty());
+}
+
+#[test]
+fn an_unchanged_document_does_not_add_a_version() {
+    let mut store = VersionStore::new();
+    let mut workbook = book(1);
+    number(&mut workbook, 0, 0, 1.0);
+
+    let first = store
+        .capture(&workbook, VersionKind::Autosave, None, 1_000, 0)
+        .expect("captures");
+    let again = store
+        .capture(&workbook, VersionKind::Autosave, None, 2_000, 0)
+        .expect("captures");
+
+    assert!(first.stored);
+    assert!(
+        !again.stored,
+        "an autosave on a quiet document must not push the versions that differ out of the ring"
+    );
+    assert_eq!(again.id, first.id);
+    assert_eq!(store.len(), 1);
+
+    let named = store
+        .capture(
+            &workbook,
+            VersionKind::Autosave,
+            Some("the same, on purpose".to_owned()),
+            3_000,
+            0,
+        )
+        .expect("captures");
+    assert!(named.stored);
+    assert_eq!(store.len(), 2);
+}
+
+#[test]
+fn hiding_a_version_keeps_its_bytes() {
+    let mut store = VersionStore::new();
+    let mut workbook = book(1);
+    number(&mut workbook, 0, 0, 1.0);
+    let id = store
+        .capture(&workbook, VersionKind::Saved, None, 1_000, 0)
+        .expect("captures")
+        .id;
+
+    assert!(store.hide(id));
+    assert_eq!(store.visible().count(), 0, "gone from the list");
+    assert!(
+        store.get(id).is_some(),
+        "and still here: deleting somebody else's copy is a promise this cannot keep"
+    );
+    assert!(store.unhide(id));
+    assert_eq!(store.visible().count(), 1);
+}
+
+#[test]
+fn a_restore_puts_back_what_changed_and_clears_what_arrived() {
+    let mut past = book(1);
+    number(&mut past, 0, 0, 1.0);
+    number(&mut past, 1, 0, 2.0);
+
+    let mut live = past.clone();
+    number(&mut live, 0, 0, 999.0);
+    number(&mut live, 5, 5, 42.0);
+
+    let report = restore_onto(&mut live, &past);
+    assert_eq!(observe(&live), observe(&past));
+    assert_eq!(report.cells_changed, 2, "one rewritten, one cleared");
+    assert!(
+        live.sheets[0].cells.get(CellRef::new(5, 5)).is_none(),
+        "a cell the snapshot never had is cleared, not left standing"
+    );
+}
+
+#[test]
+fn a_restore_does_not_rewrite_cells_that_already_match() {
+    let mut past = book(1);
+    let mut live = book(1);
+    live.sheets[0].id = past.sheets[0].id;
+    let _ = live.intern_string("interned here and nowhere else");
+    for row in 0..50u32 {
+        text(&mut past, row, 0, "shared");
+        text(&mut live, row, 0, "shared");
+    }
+    assert_ne!(
+        past.strings.get(crate::sheets::model::StringId::at(0)),
+        live.strings.get(crate::sheets::model::StringId::at(0)),
+        "the two tables really do number their strings differently"
+    );
+    text(&mut live, 7, 0, "changed");
+
+    let report = restore::plan(&mut live, &past);
+    assert_eq!(
+        report.cells_changed, 1,
+        "exactly the one cell that differs: {:?}",
+        report.op
+    );
+}
+
+#[test]
+fn a_restore_carries_a_formula_across_two_identifier_spaces() {
+    let mut past = book(1);
+    past.store_formula_at(
+        crate::sheets::formula::parse("1+1").expect("parses"),
+        Origin::at(0, 0),
+    );
+    past.store_formula_at(
+        crate::sheets::formula::parse("2+2").expect("parses"),
+        Origin::at(0, 0),
+    );
+    let handle = past.store_formula_at(
+        crate::sheets::formula::parse("A1*3").expect("parses"),
+        Origin::at(4, 1),
+    );
+    past.sheets[0].cells.set(
+        CellRef::new(4, 1),
+        Cell {
+            value: CellValue::Number(0.0),
+            formula: Some(handle),
+            ..Cell::default()
+        },
+    );
+
+    let mut live = book(1);
+    live.sheets[0].id = past.sheets[0].id;
+    number(&mut live, 4, 1, 7.0);
+
+    restore_onto(&mut live, &past);
+
+    let cell = live.sheets[0]
+        .cells
+        .get(CellRef::new(4, 1))
+        .expect("the cell survived")
+        .clone();
+    let restored = cell
+        .formula
+        .and_then(|handle| live.formula(handle))
+        .expect("the formula came across, and resolves here");
+    assert_eq!(
+        format!("{restored:?}"),
+        format!("{:?}", past.formula(handle).expect("in the snapshot")),
+        "the stored tree is relative to the cell, and the cell did not move"
+    );
+    assert_eq!(observe(&live), observe(&past));
+}
+
+#[test]
+fn a_restore_keeps_rich_text_runs() {
+    let mut past = book(1);
+    let id = past.intern_rich_text(vec![
+        TextRun {
+            text: "bold".to_owned(),
+            font: Some(RunFont {
+                bold: true,
+                ..RunFont::default()
+            }),
+        },
+        TextRun {
+            text: " plain".to_owned(),
+            font: None,
+        },
+    ]);
+    past.sheets[0]
+        .cells
+        .set(CellRef::new(0, 0), Cell::value(CellValue::SharedString(id)));
+
+    let mut live = book(1);
+    live.sheets[0].id = past.sheets[0].id;
+    text(&mut live, 0, 0, "flat");
+
+    restore_onto(&mut live, &past);
+
+    let cell = live.sheets[0]
+        .cells
+        .get(CellRef::new(0, 0))
+        .expect("the cell is here");
+    let CellValue::SharedString(restored) = cell.value else {
+        panic!("expected a shared string, got {:?}", cell.value);
+    };
+    assert_eq!(live.strings.get(restored), Some("bold plain"));
+    assert_eq!(
+        live.strings.runs(restored).map(<[TextRun]>::len),
+        Some(2),
+        "the formatting came back with the text, not only the characters"
+    );
+}
+
+#[test]
+fn a_restore_puts_back_a_deleted_sheet_and_removes_an_added_one() {
+    let mut past = book(1);
+    number(&mut past, 0, 0, 1.0);
+    let gone = SheetId(Id::from_parts(1, 7));
+    let mut second = Sheet::new(gone, "Gone");
+    second
+        .cells
+        .set(CellRef::new(2, 2), Cell::value(CellValue::Number(5.0)));
+    past.sheets.push(second);
+
+    let mut live = past.clone();
+    live.sheets.remove(1);
+    live.sheets
+        .push(Sheet::new(SheetId(Id::from_parts(1, 8)), "Added later"));
+
+    let report = restore_onto(&mut live, &past);
+    assert_eq!(report.sheets_added, 1);
+    assert_eq!(report.sheets_removed, 1);
+    assert_eq!(observe(&live), observe(&past));
+}
+
+#[test]
+fn a_restore_puts_the_tabs_back_in_order() {
+    let mut past = book(1);
+    for n in 1..4u64 {
+        past.sheets.push(Sheet::new(
+            SheetId(Id::from_parts(1, 10 + n)),
+            format!("S{n}"),
+        ));
+    }
+    let mut live = past.clone();
+    live.sheets.reverse();
+    live.sheets[0].name = "renamed".to_owned();
+
+    restore_onto(&mut live, &past);
+    let order: Vec<&str> = live.sheets.iter().map(|s| s.name.as_str()).collect();
+    let want: Vec<&str> = past.sheets.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(
+        order, want,
+        "every index an operation carried was the index it ran at"
+    );
+}
+
+#[test]
+fn a_restore_puts_back_sheet_metadata_and_a_tab_colour() {
+    let mut past = book(1);
+    past.sheets[0]
+        .merges
+        .push(CellRange::new(CellRef::new(0, 0), CellRef::new(0, 3)));
+    past.sheets[0].tab_color = Some("FF0000".to_owned());
+    past.sheets[0].hidden_rows.insert(4);
+
+    let mut live = past.clone();
+    live.sheets[0].merges.clear();
+    live.sheets[0].tab_color = None;
+    live.sheets[0].hidden_rows.clear();
+
+    restore_onto(&mut live, &past);
+    assert_eq!(observe(&live), observe(&past));
+    assert_eq!(live.sheets[0].hidden_rows, past.sheets[0].hidden_rows);
+}
+
+#[test]
+fn a_restore_counts_what_the_operation_set_cannot_carry() {
+    let mut past = book(1);
+    past.sheets[0].outline.summary_below = !past.sheets[0].outline.summary_below;
+    past.properties.title = "the title it had".to_owned();
+    past.theme_colors = vec!["112233".to_owned()];
+
+    let mut live = book(1);
+    live.sheets[0].id = past.sheets[0].id;
+
+    let report = restore::plan(&mut live, &past);
+    let named: Vec<&str> = report.unexpressed.iter().map(|entry| entry.field).collect();
+    assert!(named.contains(&"outline"), "{named:?}");
+    assert!(named.contains(&"properties"), "{named:?}");
+    assert!(named.contains(&"theme_colors"), "{named:?}");
+    assert_eq!(
+        report.unexpressed[0].sheet,
+        Some(0),
+        "a sheet field says which sheet"
+    );
+}
+
+#[test]
+fn a_restored_sheet_says_it_could_not_bring_its_charts_bytes_back() {
+    let mut past = book(1);
+    let gone = SheetId(Id::from_parts(1, 7));
+    let mut charted = Sheet::new(gone, "Charted");
+    let mut chart = crate::sheets::model::ChartView::new(
+        CellRange::new(CellRef::new(0, 0), CellRef::new(9, 4)),
+        crate::sheets::model::ChartKind::Column,
+    );
+    chart.part = Some("xl/charts/chart1.xml".to_owned());
+    charted.charts.push(chart);
+    past.sheets.push(charted);
+    past.retained_parts
+        .push(crate::sheets::model::RetainedPart {
+            path: "xl/charts/chart1.xml".to_owned(),
+            bytes: b"<chartSpace/>".to_vec(),
+            content_type: None,
+        });
+
+    let mut live = past.clone();
+    live.sheets.remove(1);
+    live.retained_parts.clear();
+
+    let report = restore::plan(&mut live, &past);
+    assert_eq!(report.sheets_added, 1);
+    let named: Vec<&str> = report.unexpressed.iter().map(|entry| entry.field).collect();
+    assert!(
+        named.contains(&"retained_parts"),
+        "the bytes the chart is drawn from did not come back, and nothing said so: {named:?}"
+    );
+}
+
+#[test]
+fn every_sheet_field_is_carried_by_an_operation_or_counted_as_unexpressed() {
+    let sheet = Sheet::new(SheetId(Id::from_parts(9, 1)), "S");
+    let Sheet {
+        id: _,
+        name: _,
+        cells: _,
+        attribution: _,
+        tab_color: _,
+        merges: _,
+        view: _,
+        columns: _,
+        rows: _,
+        hidden_rows: _,
+        hidden_cols: _,
+        row_outline_levels: _,
+        col_outline_levels: _,
+        collapsed_rows: _,
+        collapsed_cols: _,
+        validations: _,
+        conditional_formats: _,
+        comments: _,
+        hyperlinks: _,
+        print: _,
+        charts: _,
+        sort_state: _,
+        tables: _,
+        pivots: _,
+        auto_filter: _,
+        protection: _,
+        visibility: _,
+        filter_hidden: _,
+        outline: _,
+        images: _,
+        format_pr: _,
+        carried: _,
+        ext_lst: _,
+        retained_refs: _,
+    } = sheet;
+}

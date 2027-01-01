@@ -1,4 +1,4 @@
-import "@/setup/featureSeamsDesktop";
+import "@app/setup/featureSeamsDesktop";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -8,19 +8,19 @@ const mocks = vi.hoisted(() => ({
   suspend: vi.fn(),
   logout: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("@/features/app-windows/page-runtime/browserOverlayRuntime", async (importOriginal) => ({
+vi.mock("@app/windows/page-runtime/browserOverlayRuntime", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   setBrowserWebviewsSuspended: mocks.suspend,
 }));
-vi.mock("@/features/account/AuthContext", () => ({ useAuth: () => ({ logout: mocks.logout }) }));
-vi.mock("@/features/account/components/SignInForm", () => ({
+vi.mock("@features/account/AuthContext", () => ({ useAuth: () => ({ logout: mocks.logout }) }));
+vi.mock("@features/account/components/SignInForm", () => ({
   default: () => <form aria-label="Sign in form" />,
 }));
-vi.mock("@/features/account/components/RegisterForm", () => ({
+vi.mock("@features/account/components/RegisterForm", () => ({
   default: () => <form aria-label="Create account form" />,
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
-import { useServerChoice } from "@/api/deployment/serverChoice";
+import { useServerChoice } from "@api/deployment/serverChoice";
 import { SignInSheet as Sheet } from "./SignInSheet";
 import { openSignInSheet, useSignInSheetStore } from "./signInSheetStore";
 import { openSignOutSheet, SignOutSheet } from "./SignOutSheet";

@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 import { Settings } from "lucide-react";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
-import type { UnfinishedItem } from "@misty/work/progress/unfinished";
-import type { Failure } from "@misty/work/turns/turnItemTypes";
-import { endedWords } from "@misty/work/turns/turnBody";
-import { limitProviderForEngine } from "@misty/work/usage/providerUsage";
+import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type { UnfinishedItem } from "@misty/agent-kit/progress/unfinished";
+import type { Failure } from "@misty/agent-kit/turns/turnItemTypes";
+import { endedWords } from "@misty/agent-kit/turns/turnBody";
+import { limitProviderForEngine } from "@misty/agent-kit/usage/providerUsage";
 import { Button, Text } from "@misty-ui/desktop";
-import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
+import { StatusRow, StatusTable } from "@features/agents/progress/StatusTable";
 import {
   SwitchTargetMenu,
   WaitForResetControl,
@@ -15,9 +15,9 @@ import {
   formatWaitCapLabel,
   useAgentRoutingContext,
   useModelRoutingConfig,
-} from "@/features/agents/routing";
-import { useTurnItems } from "@/features/agents/turns/turnItemsStore";
-import { openSettings } from "@/features/settings";
+} from "@features/agents/routing";
+import { useTurnItems } from "@features/agents/turns/turnItemsStore";
+import { openSettings } from "@features/settings";
 
 export function AgentRunOutcome({
   compact,

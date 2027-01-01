@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Text, Textarea } from "@misty-ui/desktop";
-import type { UploadedTaskFile } from "@misty/work/tasks/taskWriting";
+import type { UploadedTaskFile } from "@misty/core/tasks/taskWriting";
 import { TaskTextEditor, type TaskEditorHandle } from "./TaskTextEditor";
 import type { KnownTask } from "./taskEditorExtensions";
 

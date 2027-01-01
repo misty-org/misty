@@ -17,7 +17,7 @@ import {
   tagToneName,
 } from "@misty-ui/desktop";
 import { tasksAPI } from "./tasksApi";
-import { type TaskLabel } from "@misty/work/tasks/taskTypes";
+import { type TaskLabel } from "@misty/core/tasks/taskTypes";
 
 const tagTones = [1, 2, 3, 4, 5, 6, 7];
 

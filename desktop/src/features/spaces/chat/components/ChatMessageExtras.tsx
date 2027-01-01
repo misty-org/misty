@@ -22,23 +22,23 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { extractMessageLinks } from "@misty/work/spaces/messageFormat";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { extractMessageLinks } from "@misty/live/spaces/messageFormat";
+import { spacesAPI } from "@features/spaces/api/api";
 import type {
   ForwardedMessage,
   MessageReference,
   ReactionUser,
   SpaceMessage,
-} from "@/features/spaces/api/dto/entities";
-import { readAPISessionGeneration } from "@/api/client/session";
-import { useSpaceConversationList } from "@/features/spaces/chat/spaceConversationsResource";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { conversationPath, spaceChatPath } from "@/features/spaces/chat/chatRoute";
-import { conversationName } from "@/features/spaces/chat/sidebar/conversationGroups";
+} from "@features/spaces/api/dto/entities";
+import { readAPISessionGeneration } from "@api/client/session";
+import { useSpaceConversationList } from "@features/spaces/chat/spaceConversationsResource";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { conversationPath, spaceChatPath } from "@features/spaces/chat/chatRoute";
+import { conversationName } from "@features/spaces/chat/sidebar/conversationGroups";
 import {
   useCustomEmojiImageUrl,
   useSpaceCustomEmoji,
-} from "@/features/spaces/chat/emoji/spaceExpressionStore";
+} from "@features/spaces/chat/emoji/spaceExpressionStore";
 import { spansToText } from "./messageText";
 
 const shortDateTime = new Intl.DateTimeFormat(undefined, {

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { readResourceSessions } from "@/features/agents";
-import type { PreviewTarget } from "@/features/work/previewTarget";
+import { readResourceSessions } from "@features/agents";
+import type { PreviewTarget } from "@features/agents/work/previewTarget";
 
 /** A dev server that a terminal of the open workspace says it runs. */
 export interface LivePreview {

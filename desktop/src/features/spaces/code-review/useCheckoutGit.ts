@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { notify, useConfirmDelete } from "@misty-ui/desktop";
-import { formatForgeError } from "@misty/work/git/forgeWords";
+import { formatForgeError } from "@misty/core/git/forgeWords";
 import {
   commitChoice,
   committedBeforePushFailed,
   discardWords,
   stagedLine,
-} from "@misty/work/git/workingTree";
-import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
-import { repositoryForgeAPI, type WorkingDiffScope } from "@/features/agents/projectRepository";
+} from "@misty/core/git/workingTree";
+import { checkoutChanged } from "@shared/lib/checkoutUpdates";
+import { repositoryForgeAPI, type WorkingDiffScope } from "@features/agents/projectRepository";
 import type { useWorkingTree } from "./useWorkingTree";
 
 /** Staging, discarding, committing and pushing in one checkout, one at a time. */

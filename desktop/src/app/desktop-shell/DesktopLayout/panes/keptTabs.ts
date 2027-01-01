@@ -1,0 +1,12 @@
+import { dockTreeViews } from "@app/windows";
+import type { WorkspaceDockNode, WorkspaceView } from "@app/windows";
+
+export function keepsLayoutWhileHidden(view: WorkspaceView): boolean {
+  if (view.placeholder) return false;
+  return view.surfaceId === "space" || view.surfaceId === "chats" || view.surfaceId === "work";
+}
+
+export function treeKeepsLayoutWhileHidden(root: WorkspaceDockNode): boolean {
+  const views = dockTreeViews(root);
+  return views.length > 0 && views.every(keepsLayoutWhileHidden);
+}

@@ -4,7 +4,7 @@ import {
   refreshSpaceResource,
   setSpaceResource,
   useSpaceResource,
-} from "@/features/spaces/api/spaceResource";
+} from "@features/spaces/api/spaceResource";
 import type {
   FavoriteKind,
   InboxItem,
@@ -13,7 +13,7 @@ import type {
   SavedViewChange,
   SpaceProject,
   TaskFavorite,
-} from "@misty/work/tasks/projectTypes";
+} from "@misty/core/tasks/projectTypes";
 import { failed } from "./taskErrors";
 import { tasksAPI } from "./tasksApi";
 import { useTaskEvents } from "./useTasks";

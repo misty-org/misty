@@ -1,7 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { pageJSON, rowsText } from "@misty-ui/desktop/page/engine";
 import * as Y from "yjs";
-import { loadPage, pageMeta } from "@/features/spaces/page/pageCodec";
+import { loadPage, pageMeta } from "@features/spaces/page/pageCodec";
 import type { Block } from "./artifactCovers";
 import { artifactDisplayTitle } from "./artifactKinds";
 

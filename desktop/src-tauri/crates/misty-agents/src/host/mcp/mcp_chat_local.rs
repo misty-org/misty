@@ -779,7 +779,6 @@ mod tests {
         server.configure_chat_run(tok, false, false, "spc_1".into());
 
         // 3. files.* works with window_open = false inside granted folder and refuses escapes.
-        // First call permissions_read({ page: "my_work" }) as required by read_first.
         let perm = server
             .call_tool(
                 tok,

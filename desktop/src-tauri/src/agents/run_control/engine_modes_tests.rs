@@ -1,5 +1,6 @@
 use super::*;
 use crate::engines::modes::{offered, ModeKind};
+use crate::engines::Engine;
 use crate::engines::{engine_by_id, SendRequest};
 use serde_json::json;
 

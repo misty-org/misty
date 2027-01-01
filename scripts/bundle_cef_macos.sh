@@ -11,11 +11,11 @@ PROFILE="${1:-debug}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CEF_DIR="${CEF_PATH:-$HOME/.local/share/cef}"
 TAURI_DIR="$ROOT_DIR/desktop/src-tauri"
-ENTITLEMENTS="$TAURI_DIR/packaging/Entitlements.plist"
-HELPER_ENTITLEMENTS="$TAURI_DIR/packaging/Entitlements.helper.plist"
+ENTITLEMENTS="$TAURI_DIR/../../packaging/desktop/Entitlements.plist"
+HELPER_ENTITLEMENTS="$TAURI_DIR/../../packaging/desktop/Entitlements.helper.plist"
 
 # Ensure the SHA-256-pinned proprietary-codec CEF build is present and up to date.
-CEF_PATH="$CEF_DIR" node "$ROOT_DIR/tasks/cefFetch.ts"
+CEF_PATH="$CEF_DIR" node "$ROOT_DIR/scripts/cefFetch.ts"
 
 CARGO_FLAGS=()
 if [[ "$PROFILE" == "release" ]]; then

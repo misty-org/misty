@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
-import { StreamReveal } from "@misty/work/markdown/streamReveal";
+import { StreamReveal } from "@misty/core/markdown/streamReveal";
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 

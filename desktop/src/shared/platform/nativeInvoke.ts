@@ -1,5 +1,5 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
-import { parseRemoteFolder, type RemoteFolder } from "@misty/work/project/remoteFolder";
+import { parseRemoteFolder, type RemoteFolder } from "@misty/core/project/remoteFolder";
 import { hasTauriInternals } from "./tauri";
 
 type Args = Record<string, unknown>;

@@ -3,7 +3,7 @@ import type {
   ConversationCollaboration,
   ConversationMode,
   PermissionMode,
-} from "@misty/work/plans/planTypes";
+} from "@misty/agent-kit/plans/planTypes";
 
 export const collaborationAPI = {
   get: (conversationId: string): Promise<ConversationCollaboration> =>

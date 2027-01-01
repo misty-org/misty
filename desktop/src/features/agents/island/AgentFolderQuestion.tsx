@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Button, notify } from "@misty-ui/desktop";
-import { messageOf } from "@/features/agents/grants/folderWords";
-import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
-import type { FolderAnswer, FolderQuestion } from "@/features/file-access";
-import { liveAgentName } from "@/shared/lib/liveAgentsPort";
+import { messageOf } from "@features/agents/grants/folderWords";
+import { StatusRow, StatusTable } from "@features/agents/progress/StatusTable";
+import type { FolderAnswer, FolderQuestion } from "@features/files/access";
+import { liveAgentName } from "@shared/lib/liveAgentsPort";
 import { answerFolderQuestion, folderQuestionText, useFolderQuestion } from "./folderQuestions";
 
 /** A second click meant for the last question must not answer the next one. */

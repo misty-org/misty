@@ -1,14 +1,14 @@
 import { useContext } from "react";
 import { MessagesSquare } from "lucide-react";
 import { Button, ToolBody, ToolList, ToolRow } from "@misty-ui/desktop";
-import { helperName, helperSteps, helperWords } from "@misty/work/turns/turnBody";
-import { helperEnded, itemList, type TurnHelper } from "@misty/work/turns/turnItems";
-import type { Item } from "@misty/work/turns/turnItemTypes";
-import { useChatId } from "@/features/agents/conversations/state/chatMessages";
-import { TaskParentContext } from "@/features/agents/conversations/view/openHelper";
-import { useTurnItemsStore } from "@/features/agents/turns/turnItemsStore";
-import { openHelperSideChat } from "../helperSideChat";
-import { useHasSideChat } from "../sideQuestionStore";
+import { helperName, helperSteps, helperWords } from "@misty/agent-kit/turns/turnBody";
+import { helperEnded, itemList, type TurnHelper } from "@misty/agent-kit/turns/turnItems";
+import type { Item } from "@misty/agent-kit/turns/turnItemTypes";
+import { useChatId } from "@features/agents/conversations/state/chatMessages";
+import { TaskParentContext } from "@features/agents/conversations/view/openHelper";
+import { useTurnItemsStore } from "@features/agents/turns/turnItemsStore";
+import { openHelperSideChat } from "@features/agents/conversations/view/helperSideChat";
+import { useHasSideChat } from "@features/agents/conversations/view/sideQuestionStore";
 
 const rowStates: Record<TurnHelper["state"], "running" | "done" | "failed" | "waiting"> = {
   working: "running",

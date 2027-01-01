@@ -4,34 +4,34 @@ import {
   apiRequest,
   assertStableAPISession,
   resolveRequiredAPIBase,
-} from "@/api/client";
-import { cachedRequest } from "@/api/cache/cachedRequest";
-import { accountLimitMessages } from "@/api/client/accountLimits";
-import { decodeAPIError } from "@/api/client/errors";
+} from "@api/client";
+import { cachedRequest } from "@api/cache/cachedRequest";
+import { accountLimitMessages } from "@api/client/accountLimits";
+import { decodeAPIError } from "@api/client/errors";
 import { isSpaceReferenceOnly, isSpaceWriteRequest, setSpaceReferenceOnly } from "./connectivity";
-import { createSpaceConversationsAPI } from "@misty/work/spaces/conversationMessagesApi";
-import { createSpaceChannelsAPI } from "@misty/work/spaces/channelsApi";
-import { createSpaceLifecycleAPI } from "@misty/work/spaces/spacesApi";
-import { createSpacePinsAPI } from "@misty/work/spaces/pinsApi";
+import { createSpaceConversationsAPI } from "@misty/live/spaces/conversationMessagesApi";
+import { createSpaceChannelsAPI } from "@misty/live/spaces/channelsApi";
+import { createSpaceLifecycleAPI } from "@misty/live/spaces/spacesApi";
+import { createSpacePinsAPI } from "@misty/live/spaces/pinsApi";
 import type {
   CreateSpaceRequest,
   CreateSpaceResult,
   SpaceConversation,
   SpacesSnapshot,
 } from "./dto/entities";
-import { createSpaceMembersAPI } from "@misty/work/spaces/membersApi";
-import { createSpaceRolesAPI } from "@misty/work/spaces/rolesApi";
-import { createSpaceChatAPI } from "@misty/work/spaces/chatApi";
-import { createSpaceDueJobsAPI } from "@misty/work/spaces/dueJobsApi";
-import { createSpaceModerationAPI } from "@misty/work/spaces/moderationApi";
-import { createSpaceOnboardingAPI } from "@misty/work/spaces/onboardingApi";
-import { createSpaceExpressionAPI } from "@misty/work/spaces/expressionApi";
-import { createSpacePollsAPI } from "@misty/work/spaces/pollsApi";
-import { createSpaceCommunityAPI } from "@misty/work/spaces/communityApi";
+import { createSpaceMembersAPI } from "@misty/live/spaces/membersApi";
+import { createSpaceRolesAPI } from "@misty/live/spaces/rolesApi";
+import { createSpaceChatAPI } from "@misty/live/spaces/chatApi";
+import { createSpaceDueJobsAPI } from "@misty/live/spaces/dueJobsApi";
+import { createSpaceModerationAPI } from "@misty/live/spaces/moderationApi";
+import { createSpaceOnboardingAPI } from "@misty/live/spaces/onboardingApi";
+import { createSpaceExpressionAPI } from "@misty/live/spaces/expressionApi";
+import { createSpacePollsAPI } from "@misty/live/spaces/pollsApi";
+import { createSpaceCommunityAPI } from "@misty/live/spaces/communityApi";
 import { spaceAttachmentsAPI } from "./attachments";
 import { fetchProtectedBlob } from "./protectedDownload";
 import type { SpaceRequestInit } from "./spaceRequestTypes";
-import { readAvatarDecoration, type AvatarDecoration } from "@/shared/lib/avatarDecoration";
+import { readAvatarDecoration, type AvatarDecoration } from "@shared/lib/avatarDecoration";
 
 export class SpaceRequestError extends APIRequestError {
   constructor(message: string, status: number, code?: string, responseText = "") {
@@ -202,7 +202,7 @@ export const spacesAPI = {
       { method: "PUT", body: JSON.stringify(decoration) },
     );
     const avatar_decoration = readAvatarDecoration(result?.avatar_decoration);
-    const { useSpacesStore } = await import("@/features/spaces/list/useSpacesStore");
+    const { useSpacesStore } = await import("@features/spaces/list/useSpacesStore");
     useSpacesStore.setState((state) => ({
       spaces: state.spaces.map((space) =>
         space.id === spaceId ? { ...space, avatar_decoration } : space,

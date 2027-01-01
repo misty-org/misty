@@ -3,17 +3,17 @@ import { Badge, Text } from "@misty-ui/desktop";
 import type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "@misty/work/conversation/conversationTypes";
-import { conversationTurns } from "@misty/work/conversation/conversationTurns";
+} from "@misty/live/conversation/conversationTypes";
+import { conversationTurns } from "@misty/live/conversation/conversationTurns";
 import { AgentMessage } from "./AgentMessage";
 import { AgentWelcome } from "./AgentWelcome";
-import type { AgentProfile } from "@/shared/schemas";
+import type { AgentProfile } from "@shared/schemas";
 import { NewMessagesDivider, SummarizedDivider } from "./AgentTranscriptParts";
 import { useOlderOutline, type OlderMessages } from "./olderOutline";
 import { useNewLine } from "./readPosition";
-import { waitingAgentsLabel } from "@/features/agents/runs/threads/waitingAgents";
-import { useTurnItemsStore } from "@/features/agents/turns/turnItemsStore";
-import { useChatFindStore } from "@/features/chat-find/findStore";
+import { waitingAgentsLabel } from "@features/agents/runs/threads/waitingAgents";
+import { useTurnItemsStore } from "@features/agents/turns/turnItemsStore";
+import { useChatFindStore } from "@features/agents/chat-find/findStore";
 import { AllStepsContext } from "./allSteps";
 import { buildMinimapItems, ChatTurnMinimap, MINIMAP_MIN_TURNS } from "./ChatTurnMinimap";
 import {

@@ -2,10 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty-ui/desktop";
 
-vi.mock("@/features/spaces/api/artifacts", () => ({ artifactsAPI: { list: vi.fn() } }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/spaces/api/artifacts", () => ({ artifactsAPI: { list: vi.fn() } }));
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
 
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
 import { ArtifactPickerDialog } from "./ArtifactPickerDialog";
 import type { Artifact } from "./artifactTypes";
 import { resetSpaceArtifacts } from "./useSpaceArtifacts";

@@ -1,1 +1,1 @@
-export * from "@misty/work/spaces/avatarDecoration";
+export * from "@misty/live/spaces/avatarDecoration";

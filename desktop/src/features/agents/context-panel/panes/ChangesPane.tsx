@@ -31,31 +31,31 @@ import {
   revertHunk,
   useConfirmDelete,
 } from "@misty-ui/desktop";
-import { useDiffDisplay } from "@/features/settings/diffDisplay";
-import { useCheckoutHistory } from "@/shared/lib/useCheckoutHistory";
-import { repositoryForgeAPI } from "@/features/agents/context-panel/repositoryForgeApi";
-import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkoutUpdates";
+import { useDiffDisplay } from "@features/settings/diffDisplay";
+import { useCheckoutHistory } from "@shared/lib/useCheckoutHistory";
+import { repositoryForgeAPI } from "@features/agents/context-panel/repositoryForgeApi";
+import { checkoutChanged, useCheckoutUpdates } from "@shared/lib/checkoutUpdates";
 import { ChangesCommits } from "./ChangesCommits";
 import { ChangesImageDiff } from "./ChangesImageDiff";
 import { ChangesPromptButtons } from "./ChangesPromptButtons";
 import { ChatCommitControls } from "./ChatCommitControls";
 import { DiffDisplayMenu } from "./DiffDisplayMenu";
-import { useChatMessages } from "@/features/agents/conversations/state/chatMessages";
-import { filesAPI } from "@/features/agents/context-panel/files/filesApi";
+import { useChatMessages } from "@features/agents/conversations/state/chatMessages";
+import { filesAPI } from "@features/agents/context-panel/files/filesApi";
 import {
   chatActivityAPI,
   chatChangesKey,
   useChatChanges,
   type ChatFileChange,
   type ChatPlaceChanges,
-} from "@/features/agents/context-panel/chatActivityApi";
-import { openInFilesPane, placeName } from "@/features/agents/context-panel/ChatActivity";
-import { OpenInEditorSubmenu } from "@/features/agents/context-panel/editor/FavoriteEditor";
+} from "@features/agents/context-panel/chatActivityApi";
+import { openInFilesPane, placeName } from "@features/agents/context-panel/ChatActivity";
+import { OpenInEditorSubmenu } from "@features/agents/context-panel/editor/FavoriteEditor";
 import { InlineDiffEditor } from "./InlineDiffEditor";
-import { isImageFilePath } from "@/features/file-access";
-import { refreshCachedResource } from "@/api/cache/cachedResource";
-import { commentDraftPort } from "@/shared/lib/commentDraftPort";
-import { wentOn } from "@misty/work/conversation/wentOn";
+import { isImageFilePath } from "@features/files/access";
+import { refreshCachedResource } from "@api/cache/cachedResource";
+import { commentDraftPort } from "@shared/lib/commentDraftPort";
+import { wentOn } from "@misty/live/conversation/wentOn";
 
 type Shown = { place: ChatPlaceChanges; file: ChatFileChange; key: string };
 

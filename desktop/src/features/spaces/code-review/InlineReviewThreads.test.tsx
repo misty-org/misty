@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { buildInlineReviewComments, matchingThread } from "@misty/work/git/inlineThreads";
+import { buildInlineReviewComments, matchingThread } from "@misty/core/git/inlineThreads";
 
 const api = vi.hoisted(() => ({
   session: 1,
@@ -14,13 +14,13 @@ const api = vi.hoisted(() => ({
   commentPullRequest: vi.fn(),
   lineComment: vi.fn(),
 }));
-vi.mock("@/api/client/session", async (load) => ({
+vi.mock("@api/client/session", async (load) => ({
   ...(await load<object>()),
   readAPISessionGeneration: () => api.session,
 }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents", () => ({ MistyMarkdown: () => null }));
 // Exercise the actual controls, parser and grouped line annotations without
 // a layout engine. Only the virtualized viewport is replaced for jsdom.
 vi.mock("@pierre/diffs/react", () => ({

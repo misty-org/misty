@@ -1,4 +1,4 @@
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 const normalize = (stored: unknown) => (typeof stored === "string" ? stored.trim() : "");
 

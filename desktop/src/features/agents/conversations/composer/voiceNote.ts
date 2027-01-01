@@ -1,4 +1,4 @@
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 /** Whether dictating into a message also attaches the recording. Off until the person turns it on. */
 export const useVoiceNoteSetting = createDeviceSetting<boolean>({

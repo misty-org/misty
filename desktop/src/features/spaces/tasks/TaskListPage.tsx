@@ -1,9 +1,9 @@
 import { useCallback, type ReactNode } from "react";
 import { Button, FramedPage, MenuItem, type FramedPageColumn } from "@misty-ui/desktop";
 import { Check, CopyCheck, RefreshCw, Settings2, X } from "lucide-react";
-import { isBuiltInView } from "@misty/work/tasks/taskDisplay";
-import { filterCount } from "@misty/work/tasks/taskView";
-import type { SpaceTask } from "@misty/work/tasks/taskTypes";
+import { isBuiltInView } from "@misty/core/tasks/taskDisplay";
+import { filterCount } from "@misty/core/tasks/taskView";
+import type { SpaceTask } from "@misty/core/tasks/taskTypes";
 import { TaskFilterBar } from "./TaskFilterBar";
 import type { TaskFilterProps } from "./TaskFilterMenu";
 import { TaskSelection } from "./TaskSelection";

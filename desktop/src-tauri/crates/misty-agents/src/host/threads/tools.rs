@@ -424,6 +424,7 @@ impl RemoteControl {
 
     /// A ticket is over. When another agent made it, that agent's thread gets the result, as a ticket of its own.
     pub(super) async fn ticket_over(self: &Arc<Self>, ticket: &Ticket, reply: &str) {
+        lock(&self.threads.on_pages).remove(&ticket.id);
         self.tell_queue(&ticket.thread);
         let Some(asker) = ticket
             .written_by

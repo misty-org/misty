@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { PageHost } from "@misty-ui/desktop/page";
-import { emojiCategories } from "@/features/spaces/chat/emoji/emojiCategories";
+import { emojiCategories } from "@features/spaces/chat/emoji/emojiCategories";
 import {
   emojiName,
   searchEmoji,
@@ -8,7 +8,7 @@ import {
   useFrequentEmoji,
   useSkinTone,
   withSkinTone,
-} from "@/features/spaces/chat/emoji/emojiData";
+} from "@features/spaces/chat/emoji/emojiData";
 
 export function usePageEmoji(): PageHost["emoji"] {
   const all = useEmojiData();

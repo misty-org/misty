@@ -1,3 +1,5 @@
+> **READ ONLY — do not edit unless explicitly asked.**
+
 # Working on Misty
 
 > **Priority:** Read [../ARCHITECTURE.md](../ARCHITECTURE.md) first. No new features until Discovery, Syncing, and Running are cleaned up.

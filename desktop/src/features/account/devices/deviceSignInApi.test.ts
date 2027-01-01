@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   apiResponse: vi.fn(),
 }));
 
-vi.mock("@/api/client/request", () => ({
+vi.mock("@api/client/request", () => ({
   apiRequest: mocks.apiRequest,
   apiResponse: mocks.apiResponse,
 }));

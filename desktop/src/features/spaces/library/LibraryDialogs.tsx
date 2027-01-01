@@ -9,10 +9,10 @@ import {
   AlertDialogTitle,
   RenameItemDialog,
 } from "@misty-ui/desktop";
-import { askAccess } from "@misty/work/files/libraryAccess";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifactEvents";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { askAccess } from "@misty/core/files/libraryAccess";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { announceArtifact } from "@features/spaces/artifacts/artifactEvents";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 import { useLibrary } from "./LibraryProvider";
 import { announceRenamed, fileNameFor } from "./libraryNames";
 import { kindName, titleOf } from "./libraryShelf";

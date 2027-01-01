@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { useSettingsStore } from "@/features/settings/preferences/useSettingsStore";
+import { useSettingsStore } from "@features/settings/preferences/useSettingsStore";
 import { registerPreferenceWriter } from "./bridge";
 import {
   effectiveValues,

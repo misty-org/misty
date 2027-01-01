@@ -1,4 +1,4 @@
-import { accountAPI, isAccountUnauthorizedError } from "@/features/account/api/api";
+import { accountAPI, isAccountUnauthorizedError } from "@features/account/api/api";
 import { forgetPasswordReset, passwordResetToken } from "./passwordReset";
 import { passwordProblem } from "./passwordRules";
 

@@ -1,5 +1,5 @@
 import type { CalendarTone } from "@misty-ui/desktop";
-import type { CalendarItemKind } from "@misty/work/calendar/calendarTypes";
+import type { CalendarItemKind } from "@misty/core/calendar/calendarTypes";
 
 export type CalendarKindId = "events" | "sessions" | "bots" | "due" | "tasks" | "others";
 

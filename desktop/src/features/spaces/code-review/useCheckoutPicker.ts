@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { notify } from "@misty-ui/desktop";
-import { pickPaths } from "@/shared/lib/filePick";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import { pickPaths } from "@shared/lib/filePick";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import { useProjectRepositoryStore } from "./projectRepositoryStore";
 
 type Clone = (url: string, parent: string) => Promise<string>;

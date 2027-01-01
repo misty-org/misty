@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
-import { deviceCheckCode } from "@misty/work/devices/checkCode";
+import { deviceCheckCode } from "@misty/core/devices/checkCode";
 import type {
   AccountBotControls,
   DeviceConfirmationRequest,
-} from "@misty/work/devices/deviceTrustTypes";
+} from "@misty/core/devices/deviceTrustTypes";
 import { Badge, Button, FieldError, PaneLoading, Text, notify } from "@misty-ui/desktop";
-import { DesktopSettingsRow as Row } from "@/features/settings";
+import { DesktopSettingsRow as Row } from "@features/settings";
 import {
   deviceTrustAPI,
   isDeviceConfirmationRequiredError,
   type CurrentDeviceConfirmationResponse,
-} from "@/features/account/api/deviceTrust";
-import type { AccountDeviceRow } from "@/features/account/api/accountTypes";
-import { readTrustedDevices } from "@/features/account/devices/hostRemoteControl";
-import { useHostsStore } from "@/features/account/devices/remoteControl";
-import { useAuth } from "@/features/account/sessions/authState";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
-import { readLocalDeviceKeys, stopAllBotsLocal } from "@/shared/lib/agentControlPort";
-import { errorText } from "@/shared/lib/format";
+} from "@features/account/api/deviceTrust";
+import type { AccountDeviceRow } from "@features/account/api/accountTypes";
+import { readTrustedDevices } from "@features/account/devices/hostRemoteControl";
+import { useHostsStore } from "@features/account/devices/remoteControl";
+import { useAuth } from "@features/account/sessions/authState";
+import { useUserStore } from "@features/account/sessions/useUserStore";
+import { readLocalDeviceKeys, stopAllBotsLocal } from "@shared/lib/agentControlPort";
+import { errorText } from "@shared/lib/format";
 import { DeviceConfirmationDialog, UnconfirmedDeviceBanner } from "./DeviceConfirmationDialog";
 import { TrustDeviceDialog } from "./TrustDeviceDialog";
 import { RemoveDeviceDialog, type RemovableDeviceTarget } from "./RemoveDeviceDialog";

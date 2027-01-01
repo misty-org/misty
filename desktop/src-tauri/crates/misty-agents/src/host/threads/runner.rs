@@ -3,13 +3,13 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use misty_core::protocol::{HostError, HostEvent, Reply};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use super::ticket::{Prepared, Ticket};
+use super::ticket::{Prepared, Staged, Ticket};
 use crate::engine::harness::{RequestAnswer, TurnInput};
 use crate::engine::items::InputIntent;
 use crate::engine::output::EngineOutput;
@@ -21,7 +21,9 @@ use crate::host::runs::engines::{Engines, OpenRequest};
 /// The runner's own name among those the engine sessions report to. No window ever has it.
 pub(crate) const RUNNER_CLIENT: u64 = 1 << 61;
 /// How long a program stays open after its last turn, so the next message starts at once.
-const KEEP_OPEN: Duration = Duration::from_secs(10 * 60);
+const KEEP_OPEN: Duration = Duration::from_secs(30 * 60);
+/// How many programs stay open with nothing to do. Each takes memory, so the one that waited longest closes first.
+const MOST_IDLE: usize = 6;
 
 /// What an agent's program said, in the order it said it.
 #[derive(Debug)]
@@ -47,8 +49,12 @@ struct Open {
     hears: mpsc::UnboundedSender<Heard>,
     /// Goes up with every turn, so an old timer never closes a program that works again.
     turn: u64,
+    /// When it got its last turn or ended one.
+    used: Instant,
     /// The agent waits for an answer to its plan after its turn, or has work going in the background.
     keep: bool,
+    /// What the program was started with. The files go with it.
+    staged: Staged,
 }
 
 pub(crate) struct Runner {
@@ -181,7 +187,7 @@ impl Runner {
     pub(crate) async fn open(
         self: &Arc<Self>,
         ticket: &Ticket,
-        prepared: &Prepared,
+        prepared: &mut Prepared,
     ) -> Result<mpsc::UnboundedReceiver<Heard>, NotSent> {
         let key = ticket.session_key();
         let (hears, heard) = mpsc::unbounded_channel();
@@ -189,7 +195,9 @@ impl Runner {
             if let Some(open) = lock(&self.open).get_mut(&key) {
                 open.hears = hears;
                 open.turn += 1;
+                open.used = Instant::now();
                 open.keep = false;
+                open.staged.add(std::mem::take(&mut prepared.staged));
                 return Ok(heard);
             }
         }
@@ -205,7 +213,9 @@ impl Runner {
                 fingerprint: prepared.fingerprint.clone(),
                 hears,
                 turn: 1,
+                used: Instant::now(),
                 keep: false,
+                staged: std::mem::take(&mut prepared.staged),
             },
         );
         let opened = self.engines.open(
@@ -350,16 +360,19 @@ impl Runner {
         {
             let mut open = lock(&self.open);
             let turn = open.get(&key).map_or(1, |known| known.turn + 1);
-            let fingerprint = open
-                .get(&key)
-                .map_or_else(|| fingerprint.to_owned(), |known| known.fingerprint.clone());
+            let (fingerprint, staged) = open.remove(&key).map_or_else(
+                || (fingerprint.to_owned(), Staged::default()),
+                |known| (known.fingerprint, known.staged),
+            );
             open.insert(
                 key.clone(),
                 Open {
                     fingerprint,
                     hears,
                     turn,
+                    used: Instant::now(),
                     keep: false,
+                    staged,
                 },
             );
         }
@@ -378,11 +391,38 @@ impl Runner {
         lock(&self.open).get(key).is_some_and(|open| open.keep)
     }
 
+    /// Keeps only so many programs open that do nothing.
+    fn close_the_oldest(self: &Arc<Self>) {
+        let mut idle: Vec<(Instant, u64, String)> = lock(&self.open)
+            .iter()
+            .filter(|(_, open)| !open.keep)
+            .map(|(key, open)| (open.used, open.turn, key.clone()))
+            .collect();
+        idle.retain(|(_, _, key)| self.is_free(key));
+        idle.sort_unstable();
+        let too_many = idle.len().saturating_sub(MOST_IDLE);
+        for (_, turn, key) in idle.into_iter().take(too_many) {
+            let runner = Arc::clone(self);
+            self.runtime.spawn(async move {
+                let same = lock(&runner.open)
+                    .get(&key)
+                    .is_some_and(|open| open.turn == turn && !open.keep);
+                if same && runner.is_free(&key) {
+                    runner.close(&key).await;
+                }
+            });
+        }
+    }
+
     /// Closes the program later, unless it gets something to do before that.
     pub(crate) fn close_when_idle(self: &Arc<Self>, key: &str) {
-        let Some(turn) = lock(&self.open).get(key).map(|open| open.turn) else {
+        let Some(turn) = lock(&self.open).get_mut(key).map(|open| {
+            open.used = Instant::now();
+            open.turn
+        }) else {
             return;
         };
+        self.close_the_oldest();
         let (runner, key) = (Arc::downgrade(self), key.to_owned());
         self.runtime.spawn(async move {
             loop {

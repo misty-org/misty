@@ -12,18 +12,18 @@ const env = vi.hoisted(() => ({
   opened: [] as string[],
 }));
 
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/features/settings", () => ({
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@features/settings", () => ({
   openSettings: (page: string) => env.opened.push(page),
 }));
-vi.mock("@/native/invoke", () => ({
+vi.mock("@api/native/invoke", () => ({
   invoke: vi.fn(async (command: string) => {
     if (command === "engine_proxy_status") return env.status;
     return undefined;
   }),
 }));
 
-import { resetProxyStatusForTests } from "@/features/engine-config/network/useProxyStatus";
+import { resetProxyStatusForTests } from "@features/agents/engine-config/network/useProxyStatus";
 import { LiveStatus } from "./LiveStatus";
 
 beforeEach(() => {

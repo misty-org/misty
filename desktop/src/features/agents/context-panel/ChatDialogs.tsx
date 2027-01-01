@@ -1,6 +1,6 @@
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@misty-ui/desktop";
-import type { AgentProfile } from "@/shared/schemas";
-import { FileVersions } from "@/features/agents/grants/FileVersions";
+import type { AgentProfile } from "@shared/schemas";
+import { FileVersions } from "@features/agents/grants/FileVersions";
 import { useFilesStore } from "./files/filesStore";
 import { nameOf } from "./ChatActivity";
 import { MemoryDialog } from "./MemoryDialog";

@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { Hash, ListChecks } from "lucide-react";
 import { notify, type ActionBarItem } from "@misty-ui/desktop";
-import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
+import { useShortcutHandler, useShortcutLabel } from "@features/settings/shortcuts";
 
 export function usePullRequestNumber(number: number, loading: boolean, hasChecks = false) {
   const root = useRef<HTMLDivElement>(null);

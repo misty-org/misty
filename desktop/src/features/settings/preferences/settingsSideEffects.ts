@@ -1,4 +1,4 @@
-import type { ShortcutsSnapshot } from "@/native/ipc";
+import type { ShortcutsSnapshot } from "@api/native/ipc";
 
 type SettingsEffect = (document: Record<string, unknown>, applyPortableLayout: boolean) => void;
 

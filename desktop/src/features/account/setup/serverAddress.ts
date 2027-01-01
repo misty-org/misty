@@ -1,4 +1,4 @@
-import { isAllowedServerUrl } from "@/api/client/baseUrl";
+import { isAllowedServerUrl } from "@api/client/baseUrl";
 
 interface ServerAddress {
   origin: string;

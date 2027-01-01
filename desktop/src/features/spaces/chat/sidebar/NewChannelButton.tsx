@@ -1,5 +1,5 @@
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
 
 export function useCanManageChannels(spaceId: string) {
   const space = useSpacesStore((state) => state.spaces.find((item) => item.id === spaceId));

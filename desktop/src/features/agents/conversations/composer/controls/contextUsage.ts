@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { watchAllRunEvents } from "@/features/agents/runs/local-run/localRunEvents";
+import { watchAllRunEvents } from "@features/agents/runs/local-run/localRunEvents";
 
 export interface ContextUsage {
   used?: number;

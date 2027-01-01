@@ -1,6 +1,6 @@
-import type { CalendarRecurrence } from "@misty/work/calendar/calendarTypes";
-import { wallTimeToIso } from "@misty/work/calendar/weekLayout";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import type { CalendarRecurrence } from "@misty/core/calendar/calendarTypes";
+import { wallTimeToIso } from "@misty/core/calendar/weekLayout";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 export interface ParsedIcsEvent {
   uid: string;

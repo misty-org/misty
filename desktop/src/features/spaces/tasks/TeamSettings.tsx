@@ -37,27 +37,27 @@ import {
   type SpaceTask,
   type TaskLabel,
   type TaskTemplate,
-} from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskTypes";
 import { exportTasks, importTasks } from "./teamTransfer";
 import { failed } from "./taskErrors";
-import { withSaved } from "@misty/work/tasks/teamSetup";
-import { typedTeamKey } from "@misty/work/tasks/teamSource";
-import { fieldKindNames, orderedFields } from "@misty/work/tasks/taskFields";
+import { withSaved } from "@misty/core/tasks/teamSetup";
+import { typedTeamKey } from "@misty/core/tasks/teamSource";
+import { fieldKindNames, orderedFields } from "@misty/core/tasks/taskFields";
 import { FieldDialog } from "./TeamFieldDialog";
 import { TeamColumnsSection } from "./TeamColumnsSection";
 import { TeamMembersSection } from "./TeamMembersSection";
-import { ProjectRepositorySection } from "@/features/spaces/code-review/ProjectRepositorySection";
+import { ProjectRepositorySection } from "@features/spaces/code-review/ProjectRepositorySection";
 import { TemplateDialog } from "./TeamTemplateDialog";
-import { LabelsList } from "@/features/spaces/code-review/LabelsList";
+import { LabelsList } from "@features/spaces/code-review/LabelsList";
 import { TeamPlanningSection } from "./TeamPlanningSection";
 import { ToneIconPicker } from "./ToneIconPicker";
 import { TeamMark } from "./ToneIcon";
 import {
   useSettingsDraft,
   useSettingsDraftsHost,
-} from "@/features/spaces/components/SettingsDrafts";
-import { PlaceRules } from "@/features/permissions";
-import { DesktopSettingsFrame } from "@/features/settings";
+} from "@features/spaces/components/SettingsDrafts";
+import { PlaceRules } from "@features/spaces/permissions";
+import { DesktopSettingsFrame } from "@features/settings";
 
 type TeamPage = "general" | "people" | "planning" | "workflow" | "labels";
 

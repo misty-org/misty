@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSpacesAccountState, useSpacesStore } from "./useSpacesStore";
-import { SpaceRequestError } from "@/features/spaces/api/api";
-import type { Space, SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { SpaceRequestError } from "@features/spaces/api/api";
+import type { Space, SpaceMessage } from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   create: vi.fn(),
@@ -24,7 +24,7 @@ const api = vi.hoisted(() => ({
   realtimeTicket: vi.fn(),
 }));
 
-vi.mock("@/features/spaces/api/api", () => ({
+vi.mock("@features/spaces/api/api", () => ({
   resolveSpacesAPIBase: vi.fn(async () => "https://spaces.test"),
   spaceRequest: vi.fn(),
   SpaceRequestError: class SpaceRequestError extends Error {
@@ -39,10 +39,10 @@ vi.mock("@/features/spaces/api/api", () => ({
 }));
 
 const opened = vi.hoisted(() => vi.fn(async () => undefined));
-vi.mock("@/shared/platform/openExternalLink", () => ({ openExternalLink: opened }));
+vi.mock("@shared/platform/openExternalLink", () => ({ openExternalLink: opened }));
 
 const session = vi.hoisted(() => vi.fn());
-vi.mock("@/api/client/session", async (load) => ({
+vi.mock("@api/client/session", async (load) => ({
   ...(await load<object>()),
   notifyAPISessionInvalid: session,
 }));

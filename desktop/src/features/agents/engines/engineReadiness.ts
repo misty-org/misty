@@ -1,5 +1,5 @@
-import { supportedGemini } from "@/features/engine-config/gemini";
-import { useCliVersionStatus } from "@/features/engine-config/clis";
+import { supportedGemini } from "@features/agents/engine-config/gemini";
+import { useCliVersionStatus } from "@features/agents/engine-config/clis";
 
 export type EngineSetupState = "checking" | "failed" | "get" | "sign-in" | "ready";
 

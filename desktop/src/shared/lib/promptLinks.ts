@@ -1,4 +1,4 @@
-import { PROMPT_LINK_MAX_PROMPT_LENGTH } from "@misty/work/conversation/promptLink";
+import { PROMPT_LINK_MAX_PROMPT_LENGTH } from "@misty/live/conversation/promptLink";
 
 const SLASH_COMMAND_PATTERN = /^\/[^\s/]+(?:\s|$)/u;
 

@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   gitlabLineComment: vi.fn(),
 }));
 
-vi.mock("@/features/agents/projectRepository", () => ({
+vi.mock("@features/agents/projectRepository", () => ({
   repositoryForgeAPI: {
     gitlabReviewFiles: mocks.gitlabReviewFiles,
     gitlabLineComment: mocks.gitlabLineComment,

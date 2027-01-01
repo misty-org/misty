@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("@/api/client/request", () => ({ apiRequest: mocks.request }));
+vi.mock("@api/client/request", () => ({ apiRequest: mocks.request }));
 vi.mock("@tauri-apps/api/window", () => ({
   UserAttentionType: { Critical: 1 },
   getCurrentWindow: () => ({
@@ -22,11 +22,11 @@ vi.mock("@tauri-apps/api/window", () => ({
     requestUserAttention: mocks.attention,
   }),
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/features/agents/grants/localSiteGrants", () => ({
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@features/agents/grants/localSiteGrants", () => ({
   rememberSiteGrant: mocks.remember,
 }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({
+vi.mock("@features/agents/personal/agentAccount", () => ({
   startTellingNativeTheAccount: mocks.tell,
 }));
 

@@ -14,8 +14,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::tools::{
-    evaluate_call, BotCardScope, CallerKind, DocumentDecision, GateDecision, GateInput,
-    PermissionMode, TaintState,
+    evaluate_call, BotCardScope, CallerKind, GateDecision, GateInput, PermissionMode,
+    PermitDecision, TaintState,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -385,13 +385,13 @@ impl BotExchangeCoordinator {
     /// - Persists parent link to SQLite so Stop cancels child delegations even after restart!
     ///
     /// `owner_approved_escalation = true` when the owner has already signed an explicit
-    /// `DOMAIN_APPROVAL_ANSWER` for this call in `HostMcpServer`, and `document` carrying
+    /// `DOMAIN_APPROVAL_ANSWER` for this call in `HostMcpServer`, and `permit` carrying
     /// the evaluated `Page::Bots` permission decision.
     pub fn plan_delegate_with_approval(
         &self,
         req: &DelegateRequest,
         owner_approved_escalation: bool,
-        document: Option<&DocumentDecision>,
+        permit: Option<&PermitDecision>,
     ) -> Result<DelegatePlan, ExchangeError> {
         if req.from_bot_id == req.to_bot_id {
             return Err(ExchangeError::SameBot);
@@ -432,7 +432,7 @@ impl BotExchangeCoordinator {
             target_bot_card: Some(&req.to_card),
             involved_teams: None,
             script_is_approved: false,
-            document,
+            permit,
             tab_url: None,
         };
         match evaluate_call(&gate_input) {
@@ -444,7 +444,6 @@ impl BotExchangeCoordinator {
             GateDecision::Deny { reason } | GateDecision::LimitReached { reason } => {
                 return Err(ExchangeError::Denied(reason));
             }
-            GateDecision::ReadFirst { reason, .. } => return Err(ExchangeError::Denied(reason)),
         }
 
         let effective_mode = req.from_mode.stricter(req.to_mode);
@@ -677,7 +676,7 @@ mod tests {
             has_command_line: true,
             ..BotCardScope::default()
         };
-        let bots_yes = DocumentDecision {
+        let bots_yes = PermitDecision {
             page: Page::Bots,
             rule: "ask_bots".into(),
             space_id: String::new(),
@@ -690,7 +689,7 @@ mod tests {
         };
 
         // Tainted (`from_outside`) delegating to a more powerful Bot asks for approval even when
-        // the Bots permissions document allows delegation!
+        // the Bots permit allows delegation!
         let mut outside_taint = TaintState::default();
         outside_taint.read_outside("browser.read");
         let escalated = DelegateRequest {
@@ -720,7 +719,7 @@ mod tests {
             other => panic!("expected outside-text approval prompt, got {other:?}"),
         }
 
-        // Without an evaluated Bots permissions document, even a clean delegation fails closed.
+        // Without an evaluated Bots permit, even a clean delegation fails closed.
         let mut clean = escalated.clone();
         clean.from_taint = TaintState::default();
         assert!(matches!(
@@ -728,7 +727,7 @@ mod tests {
             Err(ExchangeError::ApprovalRequired(_))
         ));
 
-        // Clean delegation at depth 1 succeeds with an allowing Bots document, intersects stricter
+        // Clean delegation at depth 1 succeeds with an allowing Bots permit, intersects stricter
         // mode, releases sender queue lock, and cancels on parent stop.
         let plan = coord
             .plan_delegate_with_approval(&clean, false, Some(&bots_yes))
@@ -769,7 +768,7 @@ mod tests {
     fn persisted_parent_links_survive_restart_for_stop() {
         use crate::tools::{Page, Verdict};
         let dir = tempfile::tempdir().unwrap();
-        let bots_yes = DocumentDecision {
+        let bots_yes = PermitDecision {
             page: Page::Bots,
             rule: "ask_bots".into(),
             space_id: String::new(),

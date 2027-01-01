@@ -8,15 +8,15 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
 }));
 
-vi.mock("@/native/sandbox", () => ({
+vi.mock("@api/native/sandbox", () => ({
   downloadsGrantId: "grant-downloads",
   sandboxPermissionsList: mocks.list,
   sandboxPermissionSet: mocks.set,
 }));
-vi.mock("@/shared/lib/confirmAction", () => ({ confirmAction: mocks.confirm }));
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@shared/lib/confirmAction", () => ({ confirmAction: mocks.confirm }));
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
 
-import { clearCachedResources } from "@/api/cache/cachedResource";
+import { clearCachedResources } from "@api/cache/cachedResource";
 import { SandboxPermissionsSection } from "./SandboxPermissionsSection";
 
 const rows = (downloads: boolean) => [

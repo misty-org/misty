@@ -1,6 +1,6 @@
 import { Button, cn, notify, Surface, Text } from "@misty-ui/desktop";
 import { useEffect, useState } from "react";
-import { useDevicePreferences } from "@/features/settings/device-preferences/store";
+import { useDevicePreferences } from "@features/settings/device-preferences/store";
 
 export function SettingsSaveBar() {
   const dirty = useDevicePreferences((s) => s.dirty);

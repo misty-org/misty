@@ -11,8 +11,8 @@ import {
   ListRow,
   PaneLoading,
 } from "@misty-ui/desktop";
-import { who } from "@misty/work/tasks/taskActivity";
-import type { TaskText } from "@misty/work/tasks/taskTypes";
+import { who } from "@misty/core/tasks/taskActivity";
+import type { TaskText } from "@misty/core/tasks/taskTypes";
 import { timeFormat } from "./TaskComments";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { TaskTextEditor } from "./TaskTextEditor";

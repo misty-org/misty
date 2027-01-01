@@ -12,7 +12,7 @@ import {
   Tooltip,
   type MenuIcon,
 } from "@misty-ui/desktop";
-import { chatSectionClass, sidebarMarkSlotClass } from "@/features/spaces/sidebar";
+import { chatSectionClass, sidebarMarkSlotClass } from "@features/spaces/sidebar";
 import { sidebarParts } from "./tasksSidebarHelpers";
 
 /** A place in the sidebar, as a channel stands in the Chats page's. */

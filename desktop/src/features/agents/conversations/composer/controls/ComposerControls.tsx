@@ -1,4 +1,4 @@
-import { registerModelShortcuts } from "@/features/shortcuts";
+import { registerModelShortcuts } from "@features/settings/shortcuts";
 import {
   ClipboardList,
   Scale,
@@ -24,8 +24,8 @@ import {
   type ActionBarMode,
   type ModelPickerSpeed,
 } from "@misty-ui/desktop";
-import { chooseMode } from "@/features/agents/plans/permissionMode";
-import type { EngineModeKind, EngineModeOption } from "@misty/work/engines/engineModes";
+import { chooseMode } from "@features/agents/plans/permissionMode";
+import type { EngineModeKind, EngineModeOption } from "@misty/agent-kit/engines/engineModes";
 import {
   effortLabel,
   effortNote,
@@ -34,8 +34,8 @@ import {
   shownModel,
   usablePick,
   type EngineModel,
-} from "@misty/work/engines/engineModels";
-import { engineModels } from "@/features/agents/engines/enginesApi";
+} from "@misty/agent-kit/engines/engineModels";
+import { engineModels } from "@features/agents/engines/enginesApi";
 import {
   useComposerChoices,
   useEngineLastModels,

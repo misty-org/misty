@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { EmptyState, ToolSuspense, notify } from "@misty-ui/desktop";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 import { projectRepositoryPort } from "./projectPorts";
 import { repoWebUrl, shortRepoName } from "./projectRepositoryStore";
 import type { ProjectRepositoryViews, ProjectRepoSurface } from "./ProjectRepositoryViews";

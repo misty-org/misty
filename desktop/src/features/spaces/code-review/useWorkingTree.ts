@@ -8,8 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { formatForgeError } from "@misty/work/git/forgeWords";
-import { useCheckoutUpdates, useLiveCheckout } from "@/shared/lib/checkoutUpdates";
+import { formatForgeError } from "@misty/core/git/forgeWords";
+import { useCheckoutUpdates, useLiveCheckout } from "@shared/lib/checkoutUpdates";
 import {
   bothSidesChanged,
   stillChanged,
@@ -17,8 +17,8 @@ import {
   type ChangeSelection,
   type WorkingTreeArea,
   type WorkingTreeSnapshot as Snapshot,
-} from "@misty/work/git/workingTree";
-import { repositoryForgeAPI, type WorkingDiffScope } from "@/features/agents/projectRepository";
+} from "@misty/core/git/workingTree";
+import { repositoryForgeAPI, type WorkingDiffScope } from "@features/agents/projectRepository";
 
 const MAX_CACHED_SNAPSHOTS = 12;
 const snapshotCache = new Map<string, Snapshot>();

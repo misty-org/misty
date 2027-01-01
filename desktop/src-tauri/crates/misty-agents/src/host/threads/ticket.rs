@@ -11,6 +11,7 @@ use crate::engine::hosted::HostedSpec;
 use crate::engine::items::Attachment;
 use crate::engine::turn_runner::Caps;
 use crate::host::runs::wakes::WakeSources;
+use crate::tools::TaintState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -132,19 +133,17 @@ pub(crate) struct Work {
     pub own_family: String,
 }
 
-/// What is kept about starting the agent's program. No key is ever in it: an open app fills in the rest when the ticket's
-/// turn comes (`Prepared`), and without one the program starts with the person's own settings.
+/// What is kept about starting the agent's program. No key is ever in it: the rest is filled in when the
+/// ticket's turn comes (`Prepared`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct Setup {
     /// What the permission wall and the agent's tools go by.
     pub run: AgentRun,
-    /// What the window asked for, which the app makes the start from.
+    /// What the window asked for, which the start is made from.
     pub request: Value,
     /// Where the program keeps its settings and sign-in, when that isn't its usual place.
     pub env: Vec<(String, String)>,
-    /// The program needs a key that only the app has.
-    pub needs_app: bool,
     pub after_limit: Option<AfterLimit>,
     pub caps: Caps,
     /// Misty's own limits for an agent that another agent started.
@@ -159,39 +158,46 @@ pub(crate) struct AfterLimit {
     pub text: String,
 }
 
-/// What an open app makes for a ticket whose turn has come. It can hold keys, so it is never saved.
-#[derive(Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// Files a program is started with. They go when it is closed, or when it never started.
+#[derive(Default)]
+pub(crate) struct Staged(pub Vec<PathBuf>);
+
+impl Staged {
+    pub(crate) fn add(&mut self, mut more: Self) {
+        self.0.append(&mut more.0);
+    }
+}
+
+impl Drop for Staged {
+    fn drop(&mut self) {
+        crate::starts::reader::cleanup_staged_files(&self.0);
+    }
+}
+
+/// What a ticket whose turn has come is started with. It can hold keys, so it is never saved.
 pub(crate) struct Prepared {
     pub spec: HostedSpec,
     /// A program that is still open is used again only when it was started with the same.
-    #[serde(default)]
     pub fingerprint: String,
     /// What the agent reads, with where the person is and the files they added.
     pub text: String,
-    #[serde(default)]
     pub attachments: Vec<Attachment>,
-    #[serde(default)]
     pub skills: Vec<(String, String)>,
-    #[serde(default)]
     pub grants: Vec<(PathBuf, bool)>,
     pub run: AgentRun,
+    /// What its first words hold of the person's own and of others, for the rules on what may leave the run.
+    pub read: TaintState,
     /// Read only by a new session of the agent: its memory of the project.
-    #[serde(default)]
     pub first: String,
     /// What was said on another device before this one had the thread.
-    #[serde(default)]
     pub history: String,
     /// Forget the agent's own session and begin a new one.
-    #[serde(default)]
     pub fresh: bool,
     /// Go on from a certain session, such as a copy or one that was set back.
-    #[serde(default)]
     pub resume: Option<NativeSession>,
-    #[serde(default)]
     pub rollback_before_turn: Option<String>,
-    #[serde(default)]
     pub after_limit: Option<AfterLimit>,
+    pub staged: Staged,
 }
 
 impl std::fmt::Debug for Prepared {
@@ -208,15 +214,8 @@ fn is_place(name: &str) -> bool {
     name.ends_with("_HOME") || name.ends_with("_CONFIG_DIR")
 }
 
-/// Variables that name a key, by the words programs use for them.
-fn is_key(name: &str) -> bool {
-    ["KEY", "TOKEN", "SECRET", "PASSWORD"]
-        .iter()
-        .any(|word| name.contains(word))
-}
-
 impl Setup {
-    /// Remembers how an app started the program, for the times no app is open. Keys stay out, and are only noted.
+    /// Remembers how the program was started, for what goes on by itself later. Keys stay out.
     pub(crate) fn remember(&mut self, prepared: &Prepared, usual: &[(String, String)]) {
         let own: Vec<&(String, String)> = prepared
             .spec
@@ -229,7 +228,6 @@ impl Setup {
             .filter(|(name, _)| is_place(name))
             .map(|pair| (*pair).clone())
             .collect();
-        self.needs_app = own.iter().any(|(name, _)| is_key(name));
         self.run = prepared.run.clone();
         self.after_limit.clone_from(&prepared.after_limit);
         self.caps = prepared.spec.caps;
@@ -267,6 +265,14 @@ impl Ticket {
     /// The name of the agent's open program. All of the thread's tickets for one agent share it.
     pub(crate) fn session_key(&self) -> String {
         session_key(&self.account, &self.thread, &self.engine)
+    }
+
+    /// Whether it is from a chat with Buddy. The app names those after no folder or workspace (`buddyWorkspaceId`).
+    pub(crate) fn is_buddys(&self) -> bool {
+        self.setup.run.buddy
+            || self.setup.request["agent_id"]
+                .as_str()
+                .is_some_and(|agent| agent.starts_with("workspace-agent:page:global:"))
     }
 
     /// Everything a window needs to show it. How the agent is started stays here.

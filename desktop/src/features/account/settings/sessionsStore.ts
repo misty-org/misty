@@ -1,8 +1,8 @@
 import { create } from "zustand";
-import { accountAPI } from "@/features/account/api/api";
-import type { AccountSessionRow } from "@/features/account/api/accountTypes";
-import { errorText } from "@/shared/lib/format";
-import { accountResets } from "@/features/account/accountSeams";
+import { accountAPI } from "@features/account/api/api";
+import type { AccountSessionRow } from "@features/account/api/accountTypes";
+import { errorText } from "@shared/lib/format";
+import { accountResets } from "@features/account/accountSeams";
 
 interface SessionsState {
   sessions: AccountSessionRow[] | null;

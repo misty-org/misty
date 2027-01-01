@@ -31,9 +31,9 @@ import {
   type IssueSearch,
   type IssueSort,
   type IssueStateFilter,
-} from "@misty/work/git/issueList";
-import { forgeLabelName, relativeTime } from "@misty/work/git/forgeWords";
-import type { ForgeIssue } from "@/features/agents/projectRepository";
+} from "@misty/core/git/issueList";
+import { forgeLabelName, relativeTime } from "@misty/core/git/forgeWords";
+import type { ForgeIssue } from "@features/agents/projectRepository";
 import { ForgeLabelBadge, ForgeUserAvatar, IssueStateIcon } from "./ForgeVisuals";
 
 function menuAction<T extends string>(

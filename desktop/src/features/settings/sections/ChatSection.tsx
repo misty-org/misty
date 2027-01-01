@@ -1,9 +1,9 @@
-import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
-import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
-import { readSideThreadOpenTarget } from "@/features/settings/chatOptions";
-import type { SettingsContentProps } from "@/features/settings/settingsTypes";
-import { stringSetting } from "@/features/settings/settingsValues";
-import { useSensitiveImageBlur } from "@/shared/lib/sensitiveImageFilter";
+import { DesktopSettingsRow as SettingsRow } from "@features/settings/components/DesktopSettingsUI";
+import { DropdownControl, SwitchControl } from "@features/settings/SettingsControls";
+import { readSideThreadOpenTarget } from "@features/settings/chatOptions";
+import type { SettingsContentProps } from "@features/settings/settingsTypes";
+import { stringSetting } from "@features/settings/settingsValues";
+import { useSensitiveImageBlur } from "@shared/lib/sensitiveImageFilter";
 
 export function ChatSection({
   document,

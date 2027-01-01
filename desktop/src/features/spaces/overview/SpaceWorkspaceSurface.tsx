@@ -1,17 +1,17 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "@/features/account";
-import { useWorkspaceViewFocused } from "@/features/app-windows";
-import type { WorkspaceView } from "@/features/app-windows/core";
+import { useAuth } from "@features/account";
+import { useWorkspaceViewFocused } from "@app/windows";
+import type { WorkspaceView } from "@app/windows/core";
 import { EmptyState, ErrorState, PaneLoading, Surface } from "@misty-ui/desktop";
-import { NoSpaces } from "@/features/spaces/create/NoSpaces";
+import { NoSpaces } from "@features/spaces/create/NoSpaces";
 import { SpaceSectionView } from "./SpaceSectionView";
-import { windowSpace } from "@/features/app-windows";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { defaultSpaceRoute } from "@/features/spaces/routes/defaultSpaceRoute";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { useSpaceRoute } from "@/features/spaces/routes/spaceRoute";
-import { SpacePageShortcuts } from "@/features/spaces/components/SpacePageShortcuts";
+import { windowSpace } from "@app/windows";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { defaultSpaceRoute } from "@features/spaces/routes/defaultSpaceRoute";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { useSpaceRoute } from "@features/spaces/routes/spaceRoute";
+import { SpacePageShortcuts } from "@features/spaces/components/SpacePageShortcuts";
 export function SpaceWorkspaceSurface({ tab }: { tab: WorkspaceView }) {
   const { user } = useAuth();
   const navigate = useNavigate();

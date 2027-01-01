@@ -1,7 +1,7 @@
 import { notify } from "@misty-ui/desktop";
-import { importTasksFile, tasksFile } from "@misty/work/tasks/teamTransfer";
-import type { SpaceTeam, SpaceTask, TaskLabel } from "@misty/work/tasks/taskTypes";
-import { pickFile } from "@/shared/lib/filePick";
+import { importTasksFile, tasksFile } from "@misty/core/tasks/teamTransfer";
+import type { SpaceTeam, SpaceTask, TaskLabel } from "@misty/core/tasks/taskTypes";
+import { pickFile } from "@shared/lib/filePick";
 import { tasksAPI } from "./tasksApi";
 import { failed } from "./taskErrors";
 

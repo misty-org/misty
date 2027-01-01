@@ -3,17 +3,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createSharedWorkspaceAccessApi,
   type SharedWorkspaceInvite,
-} from "@misty/work/spaces/sharedWorkspaceAccess";
-import { subscribeAccountEvents } from "@/api/accountEvents";
-import { apiRequest } from "@/api/client/request";
-import { shellSwitchSpace } from "@/shell/shellNavigationPort";
-import { useUserStore } from "@/features/account";
+} from "@misty/live/spaces/sharedWorkspaceAccess";
+import { subscribeAccountEvents } from "@api/accountEvents";
+import { apiRequest } from "@api/client/request";
+import { shellSwitchSpace } from "@app/shell/shellNavigationPort";
+import { useUserStore } from "@features/account";
 import {
   blockedBySecondFactor,
   notifyJoinPending,
   notifySecondFactorNeeded,
   useSpacesStore,
-} from "@/features/spaces";
+} from "@features/spaces";
 import { IconButton, ListRow, NavGroupHeading, notify } from "@misty-ui/desktop";
 
 export function SpaceInvitations() {

@@ -11,9 +11,9 @@ import {
   serverNow,
   type DayString,
 } from "@misty-ui/desktop";
-import type { CalendarEventRecord } from "@misty/work/calendar/calendarTypes";
-import { expandRecurrences, wallTimeOf } from "@misty/work/calendar/weekLayout";
-import { errorText } from "@/shared/lib/format";
+import type { CalendarEventRecord } from "@misty/core/calendar/calendarTypes";
+import { expandRecurrences, wallTimeOf } from "@misty/core/calendar/weekLayout";
+import { errorText } from "@shared/lib/format";
 import { calendarAPI } from "./api/calendarApi";
 import { calendarKinds, kindOf } from "./calendarKinds";
 import { minutesOf } from "./calendarItemFields";

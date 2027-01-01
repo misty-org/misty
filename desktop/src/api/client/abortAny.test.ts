@@ -1,4 +1,4 @@
-import { abortAny } from "@/api/client/abortAny";
+import { abortAny } from "@api/client/abortAny";
 import { describe, expect, it } from "vitest";
 
 describe("abortAny without AbortSignal.any", () => {

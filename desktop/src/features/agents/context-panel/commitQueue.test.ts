@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./repositoryForgeApi", () => ({
   repositoryForgeAPI: { commitAndPush: mocks.commitAndPush },
 }));
-vi.mock("@/shared/lib/checkoutUpdates", () => ({
+vi.mock("@shared/lib/checkoutUpdates", () => ({
   checkoutChanged: mocks.checkoutChanged,
 }));
 

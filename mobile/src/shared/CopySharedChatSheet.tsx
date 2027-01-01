@@ -1,14 +1,14 @@
-import { putTurns, saveConversation } from "@misty/work/conversation/conversationsApi";
+import { putTurns, saveConversation } from "@misty/live/conversation/conversationsApi";
 import {
   compactTurn,
   turnIsOver,
   turnStartedAt,
   type ConversationTurn,
   type TurnStatus,
-} from "@misty/work/conversation/savedTurns";
-import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/work/engines/engineNames";
-import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
-import { itemEvent } from "@misty/work/turns/recordedItems";
+} from "@misty/live/conversation/savedTurns";
+import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/agent-kit/engines/engineNames";
+import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import { itemEvent } from "@misty/agent-kit/turns/recordedItems";
 import {
   AgentLogo,
   BottomSheet,
@@ -23,15 +23,15 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
-import { useAgents } from "@/model/agentStore";
-import { useDoing } from "@/model/asked";
-import { me } from "@/model/chatStore";
-import { server } from "@/model/server";
-import { chatOrder, turnOfShared } from "@/model/sharedTurns";
-import { blankConversation, useStore } from "@/model/store";
-import { newId } from "@/model/turnEvents";
-import type { Conversation } from "@/model/types";
-import type { PagesNavigation } from "@/shell/pages";
+import { useAgents } from "@/state/agentStore";
+import { useDoing } from "@/state/asked";
+import { me } from "@/state/chatStore";
+import { server } from "@/state/server";
+import { chatOrder, turnOfShared } from "@/state/sharedTurns";
+import { blankConversation, useStore } from "@/state/store";
+import { newId } from "@/state/turnEvents";
+import type { Conversation } from "@/state/types";
+import type { PagesNavigation } from "@/app/shell/pages";
 import { usePersonOf } from "./people";
 
 function defaultCopyTitle(chat: SharedChat | undefined, workspace: SharedWorkspace): string {

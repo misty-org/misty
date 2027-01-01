@@ -2,17 +2,17 @@ import { StrictMode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TrackerPage } from "@misty-ui/desktop";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import { WorkbenchTrackerInbox } from "./TrackerInbox";
 import {
   followProjectCheckouts,
   useProjectRepositoryStore,
-} from "@/features/spaces/code-review/projectRepositoryStore";
+} from "@features/spaces/code-review/projectRepositoryStore";
 
 const api = vi.hoisted(() => ({ trackerList: vi.fn(), retry: vi.fn(), external: vi.fn() }));
-vi.mock("@/shared/platform/openExternalLink", () => ({ openSystemExternalLink: api.external }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/agents", () => ({ useAgentAccountId: () => "person" }));
+vi.mock("@shared/platform/openExternalLink", () => ({ openSystemExternalLink: api.external }));
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@features/agents", () => ({ useAgentAccountId: () => "person" }));
 
 const teams = ["alpha", "beta", "missing", "elsewhere", "archived"].map((id) => ({
   id,

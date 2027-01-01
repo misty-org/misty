@@ -2,13 +2,13 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", async () => {
   const { fakeInvoke } =
-    await import("@/features/agents/tools/run-state/fakeMistyDb.testSupport");
+    await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
   return { invoke: fakeInvoke };
 });
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
 
-import { rows, settings } from "@/features/agents/tools/run-state/fakeMistyDb.testSupport";
-import { settleDeviceSettings } from "@/tests/fakeDeviceSettings";
+import { rows, settings } from "@features/agents/tools/run-state/fakeMistyDb.testSupport";
+import { settleDeviceSettings } from "@/tests/mocks/fakeDeviceSettings";
 import { rememberedEffort, useComposerChoices, useModelEfforts } from "./composerChoices";
 
 beforeEach(() => {

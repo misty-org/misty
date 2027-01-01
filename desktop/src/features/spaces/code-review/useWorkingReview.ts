@@ -4,9 +4,9 @@ import {
   keepWorkingComment,
   workingCommentsPrompt,
   type WorkingComment,
-} from "@misty/work/git/privateNotes";
-import type { GitPatchDiff, WorkingDiffScope } from "@/features/agents/projectRepository";
-import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+} from "@misty/core/git/privateNotes";
+import type { GitPatchDiff, WorkingDiffScope } from "@features/agents/projectRepository";
+import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 import { patchHint } from "./reviewViewKey";
 
 /** Remembered with the patch it was written on, so it is drawn only on those lines. */

@@ -1,4 +1,4 @@
-import type { FileTrigger } from "@misty/work/composer/fileReferences";
+import type { FileTrigger } from "@misty/agent-kit/composer/fileReferences";
 
 export type AtMentionCategory =
   "file" | "git" | "forge" | "chat" | "terminal" | "browser" | "artifact";

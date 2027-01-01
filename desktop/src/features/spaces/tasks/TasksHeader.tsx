@@ -10,10 +10,10 @@ import {
   PathLine,
   type PathLineSegment,
 } from "@misty-ui/desktop";
-import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflowSkills";
-import { cycleDays, cycleName } from "@misty/work/tasks/cycles";
-import type { FavoriteKind } from "@misty/work/tasks/projectTypes";
-import { useReviewDraftController } from "@/features/spaces/code-review/ReviewDraftButtons";
+import { WORKFLOW_SKILL_MAP } from "@misty/agent-kit/composer/workflowSkills";
+import { cycleDays, cycleName } from "@misty/core/tasks/cycles";
+import type { FavoriteKind } from "@misty/core/tasks/projectTypes";
+import { useReviewDraftController } from "@features/spaces/code-review/ReviewDraftButtons";
 import { placeNames } from "./TasksSidebar";
 import { teamPlaceNames } from "./TasksSidebarTeams";
 import { CycleIcon, ProjectMark, TeamMark, ViewMark } from "./ToneIcon";

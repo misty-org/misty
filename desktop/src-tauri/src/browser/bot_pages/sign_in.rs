@@ -66,12 +66,15 @@ pub(in crate::browser) async fn asks(view: &AgentPage, url: &Url) -> Result<bool
     if shows_secret_field(view).await.map_err(unsure)? {
         return Ok(true);
     }
-    // The page runtime also knows the step that asks for only an email address first.
-    let found = call(view, "signIn", json!({})).await.map_err(unsure)?;
-    if found["ok"] != true {
-        return Err(unsure(String::new()));
-    }
-    Ok(!found["signIn"].is_null())
+    // Direct CDP check for password/OTP/sign-in forms without the removed page runtime.
+    let found = view
+        .evaluate(
+            "(() => ({ hasPass: Boolean(document.querySelector('input[type=\"password\"], input[autocomplete=\"current-password\"], input[autocomplete=\"one-time-code\"]')) }))()"
+                .to_owned(),
+        )
+        .await
+        .map_err(unsure)?;
+    Ok(found["hasPass"] == true)
 }
 
 /// Whether the address alone is a sign-in page's: a sign-in service, or a path that ends in one.

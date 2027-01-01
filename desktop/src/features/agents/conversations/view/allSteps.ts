@@ -1,5 +1,5 @@
 import { createContext, useContext, useState } from "react";
-import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 
 const allSteps = createDeviceSettingMap<true>({
   scope: "agents.show-all-steps.v1",

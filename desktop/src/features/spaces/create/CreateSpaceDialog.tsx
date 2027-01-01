@@ -14,9 +14,9 @@ import {
   Text,
   cn,
 } from "@misty-ui/desktop";
-import type { SpaceTemplateId } from "@/features/spaces/api/dto/entities";
-import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatarPalette";
-import { spaceInitials } from "@/features/spaces/components/SpaceAvatar";
+import type { SpaceTemplateId } from "@features/spaces/api/dto/entities";
+import { avatarColorClass, avatarInkClass } from "@shared/lib/avatarPalette";
+import { spaceInitials } from "@features/spaces/components/SpaceAvatar";
 import { JoinWithInvite } from "./JoinWithInvite";
 import { CreateSpaceInvitePeople } from "./CreateSpaceInvitePeople";
 import type { useCreateSpaceDialog } from "./useCreateSpaceDialog";

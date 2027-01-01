@@ -1,4 +1,4 @@
-import "@/setup/settingsEffects";
+import "@app/setup/settingsEffects";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const native = vi.hoisted(() => ({
   save: vi.fn(async ({ document }: { document: Record<string, unknown> }) => ({
@@ -14,19 +14,19 @@ const native = vi.hoisted(() => ({
   shortcuts: vi.fn(async (overrides: unknown[]) => ({ overrides })),
   writer: vi.fn(async () => {}),
 }));
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
-vi.mock("@/native", () => ({
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@api/native", () => ({
   settingsSave: native.save,
   settingsApplyLaunchOnLogin: native.login,
   shortcutsReplace: native.shortcuts,
 }));
-vi.mock("@/shell", async (importOriginal) => ({
+vi.mock("@app/shell", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readNavigatorLayout: () => ({ autoHide: false }),
   publishNavigatorLayout: vi.fn(),
   configureStartupPreference: vi.fn(),
 }));
-import { registerPreferenceWriter } from "@/features/settings/device-preferences/bridge";
+import { registerPreferenceWriter } from "@features/settings/device-preferences/bridge";
 import { useSettingsStore as store } from "./useSettingsStore";
 beforeEach(() => {
   vi.clearAllMocks();

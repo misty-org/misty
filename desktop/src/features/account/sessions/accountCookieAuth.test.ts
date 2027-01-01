@@ -6,20 +6,20 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn<(command: string, args?: unknown) => Promise<string>>(async () => "account-a"),
   nativeFetch: vi.fn<typeof fetch>(),
 }));
-vi.mock("@/api/client/nativeAccountFetch", () => ({ nativeAccountFetch: mocks.nativeFetch }));
+vi.mock("@api/client/nativeAccountFetch", () => ({ nativeAccountFetch: mocks.nativeFetch }));
 vi.mock("./useAuthTokenStore", () => ({ saveAccountAuthToken: mocks.saveAccountAuthToken }));
-vi.mock("@/api/client/session", () => ({
+vi.mock("@api/client/session", () => ({
   readAPIAuthToken: async () => null,
   readAPISessionGeneration: () => 0,
   notifyAPISessionInvalid: mocks.notifyAPISessionInvalid,
   isAPISignedOut: () => false,
 }));
-vi.mock("@/api/deployment/api", () => ({
+vi.mock("@api/deployment/api", () => ({
   resolveAPIBase: async () => "https://misty.example/v1",
   resolveHostedAPIBase: () => "https://misty.example/v1",
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
 
 describe("server JWT cookie account contract", () => {
   beforeEach(() => {

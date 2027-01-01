@@ -1,5 +1,5 @@
-import { readAPISessionGeneration } from "@/api/client/session";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { readAPISessionGeneration } from "@api/client/session";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import { useCallback, useState } from "react";
 
 export function useMessageDeleteTarget(chatKey: ReadonlyArray<string | undefined>) {

@@ -1,15 +1,15 @@
 import { create } from "zustand";
-import { buildStructuredTranscript } from "@misty/work/bots/structuredTranscript";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
-import { turnIsOver, type ConversationTurn } from "@misty/work/conversation/savedTurns";
-import { mistyEngine } from "@misty/work/engines/engineModels";
-import { parseRemoteFolder, type RemoteFolder } from "@misty/work/project/remoteFolder";
-import { defaultEngineId, followEngineRun } from "@/features/agents/engines/engineRun";
-import { agentAccountId } from "@/features/agents/personal/agentAccount";
-import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
-import { conversationIdFor } from "@/features/agents/runs/local-run/runIdentity";
-import { threadForkPrepare } from "@/native/threadFork";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { buildStructuredTranscript } from "@misty/agent-kit/bots/structuredTranscript";
+import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import { turnIsOver, type ConversationTurn } from "@misty/live/conversation/savedTurns";
+import { mistyEngine } from "@misty/agent-kit/engines/engineModels";
+import { parseRemoteFolder, type RemoteFolder } from "@misty/core/project/remoteFolder";
+import { defaultEngineId, followEngineRun } from "@features/agents/engines/engineRun";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
+import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
+import { conversationIdFor } from "@features/agents/runs/local-run/runIdentity";
+import { threadForkPrepare } from "@api/native/threadFork";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { sliceTurnsUpToMessage } from "./forkTurns";
 
 export interface SideQuestionCommand {

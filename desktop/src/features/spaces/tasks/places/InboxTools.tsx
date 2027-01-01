@@ -31,12 +31,12 @@ import {
   type InboxFrom,
   type InboxLook,
   type InboxSubject,
-} from "@misty/work/tasks/inboxLook";
-import { who } from "@misty/work/tasks/taskActivity";
-import type { TaskPriority, TaskStatus } from "@misty/work/tasks/taskTypes";
-import { TaskPersonFace } from "@/features/spaces/tasks/TaskFace";
-import { ProjectMark } from "@/features/spaces/tasks/ToneIcon";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
+} from "@misty/core/tasks/inboxLook";
+import { who } from "@misty/core/tasks/taskActivity";
+import type { TaskPriority, TaskStatus } from "@misty/core/tasks/taskTypes";
+import { TaskPersonFace } from "@features/spaces/tasks/TaskFace";
+import { ProjectMark } from "@features/spaces/tasks/ToneIcon";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
 
 const subjectIcons: Record<InboxSubject, LucideIcon> = {
   kind: Activity,

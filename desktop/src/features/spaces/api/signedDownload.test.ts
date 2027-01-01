@@ -4,7 +4,7 @@ import {
   SIGNED_DOWNLOAD_HEADER,
   parseSignedDownload,
   readDownloadBlob,
-} from "@/features/spaces/api/signedDownload";
+} from "@features/spaces/api/signedDownload";
 
 function signedResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {

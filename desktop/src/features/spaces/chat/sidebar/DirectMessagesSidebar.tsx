@@ -12,7 +12,7 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { useAuth } from "@/features/account";
+import { useAuth } from "@features/account";
 
 import {
   channelAudience,
@@ -23,15 +23,15 @@ import {
   useSpaceConversations,
   useSpacesStore,
   type SpaceConversation,
-} from "@/features/spaces";
-import { noticesMuted, useMessageNotices } from "@/shared/lib/messageNotices";
+} from "@features/spaces";
+import { noticesMuted, useMessageNotices } from "@shared/lib/messageNotices";
 import { directConversations } from "./directConversations";
 import type { ChatPerson } from "./PersonFace";
 import { SidebarDirectChannel } from "./SidebarDirectChannel";
 import { StartGroup } from "./StartGroup";
 import { useGroupPicture } from "./GroupSettingsDialog";
 import { useSpaceSidebarPrefs } from "./useSidebarPrefs";
-import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
+import { ChatAvatar } from "@features/spaces/chat/components/ChatAvatar";
 
 import { SpaceSidebarLayout } from "./SpaceSidebarLayout";
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { PaneLoading } from "@misty-ui/desktop";
-import type { Space } from "@/features/spaces/api/dto/core";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
+import type { Space } from "@features/spaces/api/dto/core";
+import { requestOpenRoute } from "@shared/lib/openRoute";
 import { TaskPanel } from "./TaskPanel";
 import { taskViews } from "./TaskViewSetup";
 import { TasksDialogs } from "./TasksDialogs";

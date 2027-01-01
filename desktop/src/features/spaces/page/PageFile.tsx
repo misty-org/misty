@@ -1,10 +1,10 @@
 import { RotateCcw } from "lucide-react";
 import { Button, LibraryFileBlock, OnlyYouMark, Text } from "@misty-ui/desktop";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { ItemIcon } from "@/features/spaces/library/LibraryMenus";
-import { useLibrary } from "@/features/spaces/library/LibraryProvider";
-import { isShared, titleOf } from "@/features/spaces/library/libraryShelf";
-import { prefetchLibraryArtifact } from "@/features/spaces/library/libraryWarmup";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { ItemIcon } from "@features/spaces/library/LibraryMenus";
+import { useLibrary } from "@features/spaces/library/LibraryProvider";
+import { isShared, titleOf } from "@features/spaces/library/libraryShelf";
+import { prefetchLibraryArtifact } from "@features/spaces/library/libraryWarmup";
 import { useFate } from "./pageMissing";
 import { usePicture } from "./pagePictures";
 

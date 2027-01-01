@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Calendar, Check, HelpCircle, MapPin, Trash2, X } from "lucide-react";
 import { Badge, Button, ConfirmDeleteDialog, Surface, Text, notify } from "@misty-ui/desktop";
-import type { SpaceCalendarEvent } from "@misty/work/spaces/messageTypes";
-import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceCalendarEvent } from "@misty/live/spaces/messageTypes";
+import { spacesAPI } from "@features/spaces/api/api";
 
 const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
   weekday: "short",

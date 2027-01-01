@@ -1,7 +1,7 @@
-import { browserAvailable } from "@/shared/platform/os";
-import { sideThreadOpenTarget } from "@/features/settings/chatOptions";
+import { browserAvailable } from "@shared/platform/os";
+import { sideThreadOpenTarget } from "@features/settings/chatOptions";
 import { create } from "zustand";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 export const chatPanes = [
   "changes",

@@ -18,23 +18,23 @@ const app = vi.hoisted(() => ({
   cursor: vi.fn(),
   navigate: vi.fn(),
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   useWorkspaceViewFocused: () => true,
   useWorkspaceViewId: () => "pane",
   useSpaceWindowStore: () => "space",
 }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({ useAgentAccountId: () => "person" }));
-vi.mock("@/features/agents/context-panel/files/filesStore", () => ({
+vi.mock("@features/agents/personal/agentAccount", () => ({ useAgentAccountId: () => "person" }));
+vi.mock("@features/agents/context-panel/files/filesStore", () => ({
   fileName: (file: string) => file.split("/").pop(),
   useFilesStore: (pick: (input: unknown) => unknown) =>
     pick({ saveFile: app.chatSave, setFileDirty: app.chatDirty }),
 }));
-vi.mock("@/features/agents/context-panel/projectApi", () => ({ errorText: String }));
+vi.mock("@features/agents/context-panel/projectApi", () => ({ errorText: String }));
 vi.mock("./HtmlPreview", () => ({ HtmlPreview: () => null }));
 vi.mock("./FilePreviewPane", () => ({ FilePreviewPane: () => null }));
 vi.mock("./MarkdownPreview", () => ({ MarkdownPreview: () => null }));
 vi.mock("./editorSettings", () => ({ useEditorWordWrap: () => false }));
-vi.mock("@/features/shortcuts", () => ({ claimShortcuts: app.claim }));
+vi.mock("@features/settings/shortcuts", () => ({ claimShortcuts: app.claim }));
 
 const originalText = "red blue red\ngreen\nend";
 function Harness({

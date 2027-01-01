@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { dispatchRealtimeExtra, setRealtimeSender } from "@/api/realtime/realtimeExtras";
+import { dispatchRealtimeExtra, setRealtimeSender } from "@api/realtime/realtimeExtras";
 import { hostAnswerApproval, hostRemoteTurnAnswer, normalizeRequestAnswer } from "./hostTransport";
-import type { RequestAnswer } from "@misty/work/host/hostTypes";
-import { canonicalJsonStringify } from "@misty/work/host/canonicalJson";
+import type { RequestAnswer } from "@misty/agent-kit/host/hostTypes";
+import { canonicalJsonStringify } from "@misty/agent-kit/host/canonicalJson";
 import { computerDevicesOf, isComputer, sendHostRequest } from "./remoteControl";
 
 const invokeMock = vi.fn();
@@ -11,7 +11,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => invokeMock(...args),
 }));
 
-vi.mock("@/api/deployment/api", () => ({
+vi.mock("@api/deployment/api", () => ({
   resolveAPIBase: async () => "https://api.misty.test/v1",
 }));
 

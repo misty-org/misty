@@ -1,10 +1,10 @@
 import {
   sharedBuildTurnsAsSharedTurns,
   type SharedBuildChatSummary,
-} from "@misty/work/spaces/sharedBuildChats";
-import { withSenders } from "@misty/work/spaces/sharedBuildWork";
-import type { SharedChat, SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
-import { engineName } from "@misty/work/engines/engineNames";
+} from "@misty/live/spaces/sharedBuildChats";
+import { withSenders } from "@misty/live/spaces/sharedBuildWork";
+import type { SharedChat, SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import { engineName } from "@misty/agent-kit/engines/engineNames";
 import {
   Badge,
   Button,
@@ -21,15 +21,15 @@ import { CopyPlus } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { me } from "@/model/chatStore";
-import { useOnScreen } from "@/model/onScreen";
-import { useSharedBuildChats } from "@/model/sharedBuildChatsStore";
-import { useTogether } from "@/model/sharedBuildWork";
-import { turnOfShared } from "@/model/sharedTurns";
-import type { Pages } from "@/shell/pages";
-import { Closed } from "@/work/Closed";
-import { Turn } from "@/work/Turn";
-import { useFollowing } from "@/work/useFollowing";
+import { me } from "@/state/chatStore";
+import { useOnScreen } from "@/state/onScreen";
+import { useSharedBuildChats } from "@/state/sharedBuildChatsStore";
+import { useTogether } from "@/state/sharedBuildWork";
+import { turnOfShared } from "@/state/sharedTurns";
+import type { Pages } from "@/app/shell/pages";
+import { Closed } from "@/features/build/Closed";
+import { Turn } from "@/features/build/Turn";
+import { useFollowing } from "@/features/build/useFollowing";
 import { CopySharedChatSheet } from "./CopySharedChatSheet";
 import { SharedBuildFoot, SharedBuildHistory } from "./SharedBuildFoot";
 

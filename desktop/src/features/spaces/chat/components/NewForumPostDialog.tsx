@@ -16,9 +16,9 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceConversation, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useSpaceChatDraft } from "@/features/spaces/chat/composer/useSpaceChatDraft";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceConversation, SpaceMessage } from "@features/spaces/api/dto/entities";
+import { useSpaceChatDraft } from "@features/spaces/chat/composer/useSpaceChatDraft";
 
 export function NewForumPostDialog({
   spaceId,

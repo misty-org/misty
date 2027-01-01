@@ -2,7 +2,7 @@
 // parent's grants.
 import type { Command } from "./contract";
 import type { Run, Dispatch } from "./state";
-import { clip, invalid } from "@/features/agents/tools/delegationTools";
+import { clip, invalid } from "@features/agents/tools/delegationTools";
 import { resolveWorkerLineageFacts, selectWorkerFollowUpPlan } from "./workerFollowUpPlan";
 
 type Send = Extract<Command, { action: "send" }>;

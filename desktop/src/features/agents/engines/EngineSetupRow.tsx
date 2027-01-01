@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { useEffect } from "react";
-import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
+import { ENGINE_NAMES, type EngineId } from "@features/agents/engine-config/channels";
 import { AgentLogo, glyphSize, PaneLoading, Surface, Text } from "@misty-ui/desktop";
 import { useEngineReadiness } from "./engineReadiness";
 import { EngineNextStep } from "./EngineNextStep";

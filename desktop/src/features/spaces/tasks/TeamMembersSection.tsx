@@ -3,7 +3,7 @@ import { UserMinus } from "lucide-react";
 import { IconButton, OptionSelect, SettingsRow, SettingsSection, notify } from "@misty-ui/desktop";
 import { tasksAPI } from "./tasksApi";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
-import type { TeamMember, TeamRole, SpaceTeam } from "@misty/work/tasks/taskTypes";
+import type { TeamMember, TeamRole, SpaceTeam } from "@misty/core/tasks/taskTypes";
 
 const roleOptions = [
   { value: "admin", label: "Admin" },

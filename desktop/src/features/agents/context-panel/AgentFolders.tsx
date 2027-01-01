@@ -1,9 +1,9 @@
 import { CircleSlash } from "lucide-react";
 import { MenuCheckItem, MenuItem, notify } from "@misty-ui/desktop";
-import { useCachedResource, refreshWatchedCachedResources } from "@/api/cache/cachedResource";
-import { pickPaths } from "@/shared/lib/filePick";
-import { disk, type FolderGrant } from "@/features/file-access";
-import { giveFolderTo } from "@/features/agents/grants/GiveFolderDialog";
+import { useCachedResource, refreshWatchedCachedResources } from "@api/cache/cachedResource";
+import { pickPaths } from "@shared/lib/filePick";
+import { disk, type FolderGrant } from "@features/files/access";
+import { giveFolderTo } from "@features/agents/grants/GiveFolderDialog";
 export const folderGrantsKey = (agentId: string) => `agents/folder-grants:${agentId}`;
 
 export function useFolderGrants(agentId: string) {

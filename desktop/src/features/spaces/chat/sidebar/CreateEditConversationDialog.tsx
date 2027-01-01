@@ -20,20 +20,20 @@ import {
   spaceIcons,
   type ChoiceGroupOption,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { channelAudience } from "@misty/work/spaces/channelAudience";
-import { SystemErrorNotice } from "@/shared/platform/systemErrors";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
-import { useAuth } from "@/features/account";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { loadSpaceMembers } from "@/features/spaces/chat/loadSpaceMembers";
-import { useBlockedIds } from "@/features/spaces/members/blocks";
+import { spacesAPI } from "@features/spaces/api/api";
+import { channelAudience } from "@misty/live/spaces/channelAudience";
+import { SystemErrorNotice } from "@shared/platform/systemErrors";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
+import { useSpaceRoles } from "@features/spaces/roles/useSpaceRoles";
+import { useAuth } from "@features/account";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { loadSpaceMembers } from "@features/spaces/chat/loadSpaceMembers";
+import { useBlockedIds } from "@features/spaces/members/blocks";
 import { useSpaceConversations } from "./useSpaceConversations";
 import { useChannelCreation } from "./NewChannelButton";
 import { ChannelAccessRows } from "./ChannelAccessRows";
 import { DirectPersonField } from "./DirectPersonField";
-import { readAllowedRoles, type RoleAccess } from "@misty/work/spaces/channelRoleAccess";
+import { readAllowedRoles, type RoleAccess } from "@misty/live/spaces/channelRoleAccess";
 import {
   allowedModes,
   channelNameLimit,
@@ -41,7 +41,7 @@ import {
   saveChannel,
   type ChannelDraft,
   type ChannelMode,
-} from "@misty/work/spaces/saveChannel";
+} from "@misty/live/spaces/saveChannel";
 
 type Kind = "text" | "forum" | "voice";
 type Mode = ChannelMode;

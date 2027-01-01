@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import { notify } from "@misty-ui/desktop";
-import { subscribeAccountEvents } from "@/api/accountEvents";
-import type { AccountEvent } from "@/api/accountEventModel";
-import { isLinkTargetWindow } from "@/features/app-windows";
-import { openSettings } from "@/features/settings";
-import { openDevicesDialog } from "@/shared/lib/devicesDialog";
+import { subscribeAccountEvents } from "@api/accountEvents";
+import type { AccountEvent } from "@api/accountEventModel";
+import { isLinkTargetWindow } from "@app/windows";
+import { openSettings } from "@features/settings";
+import { openDevicesDialog } from "@shared/lib/devicesDialog";
 import { deviceTrustAPI } from "./api/deviceTrust";
 import { DeviceNotConfirmedError, registerThisDevice } from "./devices/confirmThisDevice";
 import { useAuth } from "./sessions/authState";

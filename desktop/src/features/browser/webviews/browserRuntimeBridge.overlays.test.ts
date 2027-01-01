@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { browserNoticeShown } from "@/features/app-windows/page-runtime/browserBlockingOverlay";
+import { browserNoticeShown } from "@app/windows/page-runtime/browserBlockingOverlay";
 import { browserBlockingOverlayOpen } from "./BrowserRuntimeBridge";
 
 it("keeps navigation hints above native pages until dismissed", () => {

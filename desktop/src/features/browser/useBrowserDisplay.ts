@@ -2,7 +2,7 @@
 // lifetime and never put URLs in preferences or IPC.
 import { useMemo, useState } from "react";
 import type { BrowserDisplayActionsProps } from "@misty-ui/desktop";
-import { openSettings, useSettingsStore } from "@/features/settings";
+import { openSettings, useSettingsStore } from "@features/settings";
 import {
   appearanceOptions,
   defaultDisplay,

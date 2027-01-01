@@ -78,14 +78,8 @@ enum Card {
 
 #[derive(Clone, Debug)]
 enum Pending {
-    Approval {
-        native: String,
-        card: Card,
-    },
-    Question {
-        asked: wire::UserInput,
-        card: Card,
-    },
+    Approval { native: String, card: Card },
+    Question { asked: wire::UserInput, card: Card },
 }
 
 impl Pending {
@@ -185,10 +179,7 @@ fn outs(outputs: Vec<EngineOutput>) -> Vec<Effect> {
 }
 
 fn add_usage(sum: &mut Option<TokenUsage>, used: &Value) {
-    let cached = token_count(
-        used.get("cacheReadTokens")
-            .unwrap_or(&used["cachedTokens"]),
-    );
+    let cached = token_count(used.get("cacheReadTokens").unwrap_or(&used["cachedTokens"]));
     let written = token_count(&used["cacheWriteTokens"]);
     // Muse counts what came from the cache as input too.
     let call = TokenUsage::from_buckets(
@@ -555,9 +546,7 @@ impl State {
             "session/tokenUsage" => outs(self.on_tokens(params, now)),
             "session/contextUsage" => outs(self.on_context(params)),
             "session/todoListChanged" => outs(self.on_todos(params, now)),
-            "turn/retryScheduled" | "turn/modelRetryScheduled" => {
-                outs(self.on_retry(params, now))
-            }
+            "turn/retryScheduled" | "turn/modelRetryScheduled" => outs(self.on_retry(params, now)),
             "approval/requested" => match wire::read::<wire::Approval>(params) {
                 Some(told) => self.on_approval(told, now),
                 None => self.lost_track(),

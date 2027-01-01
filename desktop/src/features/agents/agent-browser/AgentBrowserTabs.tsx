@@ -1,9 +1,9 @@
 import { Copy, ExternalLink, Globe, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { MenuItem, notify, Spinner, Text, type TabStripTab } from "@misty-ui/desktop";
-import { SiteIcon } from "@/features/browser";
-import { agentTab, closeAgentTab } from "@/features/agents/tabs/agentTabs";
-import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
+import { SiteIcon } from "@features/browser";
+import { agentTab, closeAgentTab } from "@features/agents/tabs/agentTabs";
+import { openSystemExternalLink } from "@shared/platform/openExternalLink";
 import {
   isBrowserOpen,
   setBrowserExpanded,
@@ -25,7 +25,7 @@ export const agentTabLabel = (tab: AgentBrowserTab | undefined) => {
   }
 };
 
-function AgentTabIcon({ tab }: { tab: AgentBrowserTab | undefined }) {
+export function AgentTabIcon({ tab }: { tab: AgentBrowserTab | undefined }) {
   const page = tab?.url && /^https?:\/\//i.test(tab.url) ? tab.url : null;
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [page, tab?.faviconUrl]);

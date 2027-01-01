@@ -1,15 +1,17 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { setBrowserRuntimeKeepLive } from "@/features/app-windows";
+import { setBrowserRuntimeKeepLive } from "@app/windows";
 import {
   browserTabActed,
   updateBrowserTab,
   useAgentBrowser,
   viewOfTab,
-} from "@/features/agents/agent-browser/agentBrowserStore";
-import { chatKey } from "@/features/agents/conversations/state/draftChat";
-import { watchAllRunEvents } from "@/features/agents/runs/local-run/localRunEvents";
-import { useSessionRegistry } from "@/features/sessions";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+} from "@features/agents/agent-browser/agentBrowserStore";
+import { useAgentBrowserPip } from "@features/agents/agent-browser/agentBrowserPipStore";
+import { revealAgentPage } from "@features/agents/agent-browser/revealAgentPage";
+import { chatKey } from "@features/agents/conversations/state/draftChat";
+import { watchAllRunEvents } from "@features/agents/runs/local-run/localRunEvents";
+import { useSessionRegistry } from "@features/agents/sessions";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { isChatPage } from "./agentTabRecords";
 import {
   agentTab,
@@ -37,8 +39,18 @@ export type ChatPageChange =
 const taskOf = (conversationId: string) => `chat:${conversationId}`;
 
 export function noteChatPage(page: ChatPageChange) {
-  if (page.change === "closed") return forgetAgentTab(page.tabId);
+  if (page.change === "closed") {
+    const pip = useAgentBrowserPip.getState();
+    if (pip.target?.scope === page.tabId) pip.close();
+    return forgetAgentTab(page.tabId);
+  }
   if (page.change === "acting") return noteAgentTabJob(page.tabId, page.runId, page.busy);
+  noteOpened(page);
+  const { tabId: scope, viewId, runId, url, conversationId } = page;
+  revealAgentPage({ conversationId: chatKey(conversationId), scope, viewId, url, runId });
+}
+
+function noteOpened(page: Extract<ChatPageChange, { change: "opened" }>) {
   const { tabId: scopeId, viewId, runId, url } = page;
   const known = agentTab(scopeId);
   if (!known || !viewOfTab(scopeId)) {

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { canInvokeShortcutCommand, invokeShortcutCommand } from "@/features/shortcuts";
+import { canInvokeShortcutCommand, invokeShortcutCommand } from "@features/settings/shortcuts";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { workDraftPort } from "@/shared/lib/workDraftPort";
+import { workDraftPort } from "@shared/lib/workDraftPort";
 
 const api = vi.hoisted(() => ({
   profile: "work",
@@ -18,12 +18,12 @@ const api = vi.hoisted(() => ({
   open: vi.fn(),
   copy: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents", () => ({
   MistyMarkdown: () => null,
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   currentProfile: () => ({ id: api.profile }),
   useProfileWindowStore: (read: (s: unknown) => unknown) =>
     read({ profile: { id: api.profile }, windowId: "one" }),
@@ -34,7 +34,7 @@ vi.mock("@/features/app-windows", () => ({
   spaceWindow: () => ({ spaceId: api.space }),
   onSpaceWindowSwitch: () => () => {},
 }));
-vi.mock("@/api/client/session", async (importOriginal) => ({
+vi.mock("@api/client/session", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readAPIAccountId: () => "alex",
   readAPISessionGeneration: () => api.generation,

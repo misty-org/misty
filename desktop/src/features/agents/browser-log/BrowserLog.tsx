@@ -9,7 +9,7 @@ import {
   Text,
   rowShapeTwoLine,
 } from "@misty-ui/desktop";
-import { offsetLabel } from "@/features/agents/activity/stepSentences";
+import { offsetLabel } from "@features/agents/activity/stepSentences";
 import { browserLogAPI, type BrowserLogRow } from "./browserLogApi";
 import { actionIcon, actionSentence, siteOf, verdictWords } from "./browserLogSentences";
 

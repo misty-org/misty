@@ -1,27 +1,27 @@
-import { useAuth } from "@/features/account";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
+import { useAuth } from "@features/account";
+import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
 import { EmptyState, ErrorState, PaneLoading, ToolSuspense, lazyTool } from "@misty-ui/desktop";
 import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { voiceChannelPage } from "@/features/spaces/callsPort";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { voiceChannelPage } from "@features/spaces/callsPort";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import {
   nativeEditorsPort,
   type NativeEditorsBundle,
-} from "@/features/spaces/overview/sectionPorts";
+} from "@features/spaces/overview/sectionPorts";
 
 async function loadChat() {
-  const { SpaceChatEntry } = await import("@/features/spaces/chat/SpaceChatEntry");
+  const { SpaceChatEntry } = await import("@features/spaces/chat/SpaceChatEntry");
   return { default: SpaceChatEntry };
 }
 const Chat = lazyTool(loadChat);
 async function loadTasks() {
-  const { TasksPage } = await import("@/features/spaces/tasks/TasksPage");
+  const { TasksPage } = await import("@features/spaces/tasks/TasksPage");
   return { default: TasksPage };
 }
 const Tasks = lazyTool(loadTasks);
 async function loadLibrary() {
-  const { LibraryPage } = await import("@/features/spaces/library/LibraryPage");
+  const { LibraryPage } = await import("@features/spaces/library/LibraryPage");
   return { default: LibraryPage };
 }
 const Library = lazyTool(loadLibrary);

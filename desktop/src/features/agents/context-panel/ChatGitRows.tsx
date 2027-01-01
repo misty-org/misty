@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileDiff, GitBranch, Link2 } from "lucide-react";
 import { ActivityRow, ToolLines, Tooltip } from "@misty-ui/desktop";
-import { useSessionRegistry } from "@/features/sessions";
+import { useSessionRegistry } from "@features/agents/sessions";
 import { useChatChanges } from "./chatActivityApi";
 import { useOverviewRead } from "./OverviewReads";
 import { repositoryForgeAPI, type GitRepoStatus } from "./repositoryForgeApi";
-import { openTool } from "@/features/agents/toolHost";
+import { openTool } from "@features/agents/toolHost";
 
 function useEnvironmentGitStatus(folder?: string | null) {
   const [status, setStatus] = useState<{ folder: string; data: GitRepoStatus } | null>(null);

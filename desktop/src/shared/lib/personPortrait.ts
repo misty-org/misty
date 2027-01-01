@@ -1,4 +1,4 @@
-import { portraitOf, portraits } from "@misty/work/people/portraits";
+import { portraitOf, portraits } from "@misty/live/people/portraits";
 
 export const personPortraits = portraits.map(
   (svg) => `data:image/svg+xml,${encodeURIComponent(svg)}`,

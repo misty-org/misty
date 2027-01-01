@@ -1,32 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, MessageSquare, Replace, Search } from "lucide-react";
 import { EmptyState, IconButton, MenuItem, MenuSeparator, PaneLoading } from "@misty-ui/desktop";
-import { useWorkspaceViewTitle } from "@/features/app-windows";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import type { ArtifactVersion } from "@/features/spaces/artifacts/artifactTypes";
+import { useWorkspaceViewTitle } from "@app/windows";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import type { ArtifactVersion } from "@features/spaces/artifacts/artifactTypes";
 import {
   ArtifactContentPreview,
   previewKinds,
   type HtmlCommentOverlayControls,
-} from "@/features/spaces/artifacts/ArtifactContentPreview";
-import { openArtifactTextFind } from "@/features/spaces/artifacts/artifactTextFindStore";
-import { useArtifactReviewDraft } from "@/features/spaces/artifacts/ArtifactReviewActions";
+} from "@features/spaces/artifacts/ArtifactContentPreview";
+import { openArtifactTextFind } from "@features/spaces/artifacts/artifactTextFindStore";
+import { useArtifactReviewDraft } from "@features/spaces/artifacts/ArtifactReviewActions";
 import {
   artifactKind,
   artifactTypeLabel,
   htmlArtifact,
-} from "@/features/spaces/artifacts/artifactKinds";
+} from "@features/spaces/artifacts/artifactKinds";
 import {
   ArtifactCommentsDrawer,
   ArtifactCommentsTrigger,
   useArtifactComments,
   type ArtifactCommentAnchor,
   type ArtifactCommentThread,
-} from "@/features/spaces/comments";
-import { useSpaceCan } from "@/features/spaces/roles/useSpaceRoles";
-import { useLibrary } from "@/features/spaces/library/LibraryProvider";
-import { titleOf } from "@/features/spaces/library/libraryShelf";
-import { RoomFrame, useRoomPanel, type RoomSide } from "@/features/spaces/rooms/RoomBar";
+} from "@features/spaces/comments";
+import { useSpaceCan } from "@features/spaces/roles/useSpaceRoles";
+import { useLibrary } from "@features/spaces/library/LibraryProvider";
+import { titleOf } from "@features/spaces/library/libraryShelf";
+import { RoomFrame, useRoomPanel, type RoomSide } from "@features/spaces/rooms/RoomBar";
 import { PdfView } from "./PdfView";
 
 const centered = new Set(["image", "video", "audio"]);

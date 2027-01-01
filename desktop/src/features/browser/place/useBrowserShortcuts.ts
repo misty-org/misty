@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { registerShortcutHandler, type ShortcutInvocation } from "@/features/shortcuts";
+import { registerShortcutHandler, type ShortcutInvocation } from "@features/settings/shortcuts";
+import { useAgentPages } from "./agentPages";
 import { editAddress, newTab } from "./browserActions";
 import { moveTab, neighborTab, reopenTab, showTab, useBrowserTabs } from "./browserTabs";
 import {
@@ -13,6 +14,12 @@ import {
 } from "./webPages";
 
 const state = useBrowserTabs.getState;
+/** The person's tab on screen. Nothing while an agent's page shows in its place. */
+const shownTab = () => (useAgentPages.getState().chat ? null : state().active);
+const shownView = () => {
+  const agents = useAgentPages.getState();
+  return agents.chat ? agents.open?.view : livePage(state().active)?.view;
+};
 
 function slide(direction: 1 | -1) {
   const { tabs, active } = state();
@@ -30,21 +37,21 @@ function slide(direction: 1 | -1) {
 /** Tab and page shortcuts, while the keyboard is in the browser, on its tabs or on its page. */
 export function useBrowserShortcuts(
   root: RefObject<HTMLElement | null>,
-  open: { find(): void; history(): void },
+  open: { find(): void; history(): void; closeAgentPage(): void },
 ) {
   const latest = useRef(open);
   latest.current = open;
   useEffect(() => {
     const inside = ({ event, browserPageId }: Omit<ShortcutInvocation, "command" | "scope">) =>
       browserPageId
-        ? browserPageId === livePage(state().active)?.view
+        ? browserPageId === shownView()
         : event.target instanceof Element &&
           Boolean(
             root.current?.contains(event.target) ||
             event.target.closest('[data-tab-id^="web-"], [data-browser-sidebar]'),
           );
     const onActive = (run: (id: string) => void) => () => {
-      const { active } = state();
+      const active = shownTab();
       if (active) run(active);
       return true;
     };
@@ -59,7 +66,12 @@ export function useBrowserShortcuts(
     };
     const handlers: [string, (event: ShortcutInvocation) => boolean][] = [
       ["workspace.new_tab", once(() => newTab())],
-      ["workspace.close_tab", once(() => onActive(closeTab)())],
+      [
+        "workspace.close_tab",
+        once(() =>
+          useAgentPages.getState().chat ? latest.current.closeAgentPage() : onActive(closeTab)(),
+        ),
+      ],
       ["workspace.reopen_tab", once(() => void reopenTab())],
       ["workspace.next_tab", step(1)],
       ["workspace.previous_tab", step(-1)],
@@ -87,7 +99,7 @@ export function useBrowserShortcuts(
       ["navigation.refresh", once(() => onActive(reloadPage)())],
       ["browser.hard_reload", once(() => onActive(hardReload)())],
       ["browser.focus_address", once(editAddress)],
-      ["browser.find_in_page", once(() => latest.current.find())],
+      ["browser.find_in_page", once(() => shownTab() && latest.current.find())],
       ["browser.history", once(() => latest.current.history())],
       ["browser.devtools", once(() => onActive(toggleDevTools)())],
       ...Array.from({ length: 9 }, (_, index): [string, () => boolean] => [
@@ -120,7 +132,7 @@ export function useBrowserShortcuts(
       ) {
         return;
       }
-      const { active } = state();
+      const active = shownTab();
       if (!active) return;
       event.preventDefault();
       toggleDevTools(active);

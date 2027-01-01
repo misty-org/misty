@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { MessageAttachment, SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { MessageAttachment, SpaceMessage } from "@features/spaces/api/dto/entities";
 import {
   AttachmentDetailsPopover,
   Button,
@@ -19,13 +19,13 @@ import {
   attachmentExtension,
   classifyAttachment,
   formatAttachmentSize,
-} from "@misty/work/spaces/attachmentKinds";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
-import { FileNameIcon } from "@/features/file-access";
-import { spaceArtifactsPath } from "@/features/spaces/artifacts/artifactsRoute";
-import { useSpaceArtifacts } from "@/features/spaces/artifacts/useSpaceArtifacts";
+} from "@misty/live/spaces/attachmentKinds";
+import { requestOpenRoute } from "@shared/lib/openRoute";
+import { FileNameIcon } from "@features/files/access";
+import { spaceArtifactsPath } from "@features/spaces/artifacts/artifactsRoute";
+import { useSpaceArtifacts } from "@features/spaces/artifacts/useSpaceArtifacts";
 import { loadAttachmentBlob, useAttachmentBlob } from "./attachmentBlobCache";
-import { analyzeSensitiveImage, useSensitiveImageBlur } from "@/shared/lib/sensitiveImageFilter";
+import { analyzeSensitiveImage, useSensitiveImageBlur } from "@shared/lib/sensitiveImageFilter";
 import { VoiceMessagePlayer } from "./VoiceMessagePlayer";
 import { useAttachmentEdits } from "./useAttachmentEdits";
 

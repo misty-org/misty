@@ -1,6 +1,6 @@
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 
 const api = vi.hoisted(() => ({ saveVersion: vi.fn(), bytes: vi.fn() }));
 const notify = vi.hoisted(() => vi.fn());
@@ -8,7 +8,7 @@ const live = vi.hoisted(() => ({
   broadcast: vi.fn(),
   remote: undefined as undefined | ((bytes: Uint8Array, version?: number) => void),
 }));
-vi.mock("@/features/spaces/api/artifacts", () => ({ artifactsAPI: api }));
+vi.mock("@features/spaces/api/artifacts", () => ({ artifactsAPI: api }));
 vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   notify,
@@ -26,10 +26,10 @@ vi.mock("@misty-ui/desktop/docs", () => ({ DocsEditor: Editor }));
 vi.mock("@misty-ui/desktop/sheets", () => ({ SheetsEditor: Editor }));
 vi.mock("@misty-ui/desktop/slides", () => ({ SlidesEditor: Editor }));
 
-import { spaceArtifactEvent } from "@/features/spaces/artifacts/artifactEvents";
-import { DocsEditorView } from "@/features/spaces/docs/DocsEditorView";
-import { SheetsEditorView } from "@/features/spaces/sheets/SheetsEditorView";
-import { SlidesEditorView } from "@/features/spaces/slides/SlidesEditorView";
+import { spaceArtifactEvent } from "@features/spaces/artifacts/artifactEvents";
+import { DocsEditorView } from "@features/spaces/docs/DocsEditorView";
+import { SheetsEditorView } from "@features/spaces/sheets/SheetsEditorView";
+import { SlidesEditorView } from "@features/spaces/slides/SlidesEditorView";
 import { useOfficeFile } from "./useOfficeFile";
 
 const FIRST = new Uint8Array([1]);

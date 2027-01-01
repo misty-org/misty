@@ -4,8 +4,8 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(async (value: boolean) => ({ settings: { keep_awake_for_agents: value } })),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
-vi.mock("@/features/agents/runs/invocations/api", () => ({
+vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: { updateKeepAwake: mocks.save },
 }));
 import { changeAwakeMode } from "./keepAwake";

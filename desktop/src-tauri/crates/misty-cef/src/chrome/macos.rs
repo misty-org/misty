@@ -17,6 +17,7 @@ use cef::*;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
 use objc2::{class, msg_send, sel};
+use objc2_app_kit::NSEventTrackingRunLoopMode;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -1772,6 +1773,10 @@ pub fn close_small_windows_on_ui_thread(tabs: &[String]) {
 }
 
 /// Closes every page and waits for Chromium to let go. Quitting with one open crashes it.
+///
+/// Misty quits from inside one of the window library's events. That library keeps the events that come meanwhile for the
+/// default mode of the run loop and panics if one arrives before the first is done, so the wait uses another mode.
+/// Chromium works in all of them.
 pub(crate) fn close_all() -> bool {
     let ids: Vec<String> = PAGES.with(|pages| pages.borrow().keys().cloned().collect());
     for id in ids {
@@ -1788,7 +1793,7 @@ pub(crate) fn close_all() -> bool {
             do_message_loop_work();
             let run: Id = msg_send![class!(NSRunLoop), currentRunLoop];
             let soon: Id = msg_send![class!(NSDate), dateWithTimeIntervalSinceNow: 0.01f64];
-            let _: () = msg_send![run, runUntilDate: soon];
+            let _: bool = msg_send![run, runMode: NSEventTrackingRunLoopMode, beforeDate: soon];
         });
     }
     let _popup = POPUP.with(|popup| popup.borrow_mut().take());

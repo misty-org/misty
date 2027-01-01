@@ -1,18 +1,18 @@
-import { isMistyCloud, mistyWebsite, useServerChoice } from "@/api/deployment/serverChoice";
+import { isMistyCloud, mistyWebsite, useServerChoice } from "@api/deployment/serverChoice";
 import { Button, ButtonStack, Field, InlineLink, Input, Text, notify } from "@misty-ui/desktop";
-import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { openSystemExternalLink } from "@shared/platform/openExternalLink";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
-import { useAuth } from "@/features/account/AuthContext";
-import { accountAPI, AccountAPIError, SecondFactorRequired } from "@/features/account/api/api";
-import { deliverGoogleSignInCode } from "@/features/account/google/googleSignInCode";
+import { useAuth } from "@features/account/AuthContext";
+import { accountAPI, AccountAPIError, SecondFactorRequired } from "@features/account/api/api";
+import { deliverGoogleSignInCode } from "@features/account/google/googleSignInCode";
 import {
   accountAnswerSecondFactor,
   accountEmailCodeSignIn,
   accountOAuthSignIn,
   accountSignIn,
-} from "@/features/account/sessions/useAccountStore";
+} from "@features/account/sessions/useAccountStore";
 import AuthField from "./AuthField";
 import AuthSubmitButton from "./AuthSubmitButton";
 import GoogleSignInButton from "./GoogleSignInButton";

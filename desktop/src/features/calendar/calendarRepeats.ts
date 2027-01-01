@@ -1,6 +1,6 @@
 import type { DayString } from "@misty-ui/desktop";
-import type { CalendarEventRecord, CalendarRecurrence } from "@misty/work/calendar/calendarTypes";
-import { wallTimeOf, wallTimeToIso } from "@misty/work/calendar/weekLayout";
+import type { CalendarEventRecord, CalendarRecurrence } from "@misty/core/calendar/calendarTypes";
+import { wallTimeOf, wallTimeToIso } from "@misty/core/calendar/weekLayout";
 import { shiftDayString } from "./calendarGridAdapter";
 import { daysBetween, fieldsOf, type CalendarItemFields } from "./calendarItemFields";
 

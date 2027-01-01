@@ -1,7 +1,7 @@
 use super::*;
 use crate::browser::agent_pages::action_confirm as confirm;
 use crate::browser::agent_pages::page::{dialogs_held, input};
-use misty_page_runtime::{Approval, PageHost};
+const DIALOG_HELD: &str = "dialog_held";
 
 pub(crate) const CURSOR_GLIDE_MS: u64 = 320;
 
@@ -19,13 +19,13 @@ fn cursor_script(prepared: &Value) -> Option<String> {
     );
     Some(format!(
         "{}\nwindow[Symbol.for('misty.browser.agent.cursor')]?.move({:.4}*innerWidth,{:.4}*innerHeight,{{hold:true}});",
-        misty_page_runtime::browser::AGENT_CURSOR,
+        crate::browser::agent_pages::cursor::CURSOR_SCRIPT,
         x,
         y
     ))
 }
 
-impl PageHost for TabHost<'_> {
+impl TabHost<'_> {
     async fn call(
         &self,
         frame: Option<u64>,
@@ -34,7 +34,7 @@ impl PageHost for TabHost<'_> {
     ) -> Result<Value, String> {
         let mut held = dialogs_held().subscribe();
         if self.held_dialog().await.is_some() {
-            return Err(misty_page_runtime::DIALOG_HELD.to_owned());
+            return Err(DIALOG_HELD.to_owned());
         }
         let call = call_at(self.view, frame, operation, args);
         tokio::pin!(call);
@@ -46,7 +46,7 @@ impl PageHost for TabHost<'_> {
                         return call.await;
                     }
                     if self.held_dialog().await.is_some() {
-                        return Err(misty_page_runtime::DIALOG_HELD.to_owned());
+                        return Err(DIALOG_HELD.to_owned());
                     }
                 }
             }
@@ -89,20 +89,16 @@ impl PageHost for TabHost<'_> {
         .map(Some)
     }
 
-    async fn approve(&self, kind: &str, control: &str, reason: &str) -> Approval {
+    async fn approve(&self, kind: &str, control: &str, reason: &str) -> confirm::Answer {
         let origin = confirm::page_origin(self.view);
         let rest = kind.is_empty() && !reason.is_empty() && self.request.policy.ask_rest;
         let kind = if rest { confirm::OTHER_KIND } else { kind };
         if !rest
             && (!confirm::asks(self.request, kind) || confirm::covered(self.request, &origin, kind))
         {
-            return Approval::Unasked;
+            return confirm::Answer::Allowed;
         }
-        match confirm::ask(self.app, self.view, self.request, kind, control, reason).await {
-            confirm::Answer::Allowed => Approval::Allowed,
-            confirm::Answer::Refused => Approval::Refused,
-            confirm::Answer::Unanswered => Approval::Unanswered,
-        }
+        confirm::ask(self.app, self.view, self.request, kind, control, reason).await
     }
 
     fn authorize(&self) -> Result<(), String> {
@@ -175,15 +171,9 @@ impl PageHost for TabHost<'_> {
         self.view.url().ok().map(|url| url.to_string())
     }
 
-    fn go(&self, to: misty_page_runtime::Go<'_>) -> Result<(), String> {
-        match to {
-            misty_page_runtime::Go::Address(address) => self
-                .view
-                .navigate(&url::Url::parse(address).map_err(|error| error.to_string())?),
-            misty_page_runtime::Go::Back => self.view.back(),
-            misty_page_runtime::Go::Forward => self.view.forward(),
-            misty_page_runtime::Go::Reload => self.view.reload(),
-        }
+    fn go(&self, address: &str) -> Result<(), String> {
+        self.view
+            .navigate(&url::Url::parse(address).map_err(|error| error.to_string())?);
         Ok(())
     }
 

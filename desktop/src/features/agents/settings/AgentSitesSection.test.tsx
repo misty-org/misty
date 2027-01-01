@@ -4,10 +4,10 @@ import { NoticeViewport } from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({ settings: vi.fn(), update: vi.fn() }));
 
-vi.mock("@/features/agents/runs/invocations/api", () => ({
+vi.mock("@features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: { settings: mocks.settings, updateAgentSites: mocks.update },
 }));
-vi.mock("@/features/settings", () => ({
+vi.mock("@features/settings", () => ({
   DesktopSettingsRow: (props: { label: string; children: React.ReactNode }) => (
     <section aria-label={props.label}>{props.children}</section>
   ),

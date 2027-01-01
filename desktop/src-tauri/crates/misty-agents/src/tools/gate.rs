@@ -7,10 +7,10 @@ use crate::tools::catalog::{
     lookup, valid_desktop_pages, writable_setting_allowlist, ActionCallers, ActionSafety,
     ActionSpec, FixedLimit, ResultAudience,
 };
-use crate::tools::documents::{
-    carries, need_of, DocumentDecision, Page, ReadSource, RuleValue, Verdict,
-};
 use crate::tools::input::check_input;
+use crate::tools::permits::{
+    carries, need_of, Page, PermitDecision, ReadSource, RuleValue, Verdict,
+};
 use crate::tools::team_limits::{check_team_limits, TeamLimit};
 
 pub const DEFAULT_PROTECTED_BRANCHES: &[&str] = &["main", "master"];
@@ -160,8 +160,8 @@ pub struct GateInput<'a> {
     /// looks them up first. None when it didn't.
     pub involved_teams: Option<&'a [String]>,
     pub script_is_approved: bool,
-    /// What the permissions documents say. None for a tool without one, or when nobody could be asked.
-    pub document: Option<&'a DocumentDecision>,
+    /// What the permits say. None for a tool without one, or when nobody could be asked.
+    pub permit: Option<&'a PermitDecision>,
     /// The address of the page a browser tool works on, when the host knows it.
     pub tab_url: Option<&'a str>,
 }
@@ -177,12 +177,6 @@ pub enum GateDecision {
         add: Option<CardAddition>,
     },
     Deny {
-        reason: String,
-    },
-    /// The page's permissions have to be read before the tool is used.
-    ReadFirst {
-        page: Page,
-        space_id: String,
         reason: String,
     },
     LimitReached {
@@ -229,6 +223,66 @@ pub fn audience_of(
     } else {
         ResultAudience::External
     }
+}
+
+/// Whether a part of an address is long enough to hold something an agent read.
+pub fn could_hold_text(part: &str) -> bool {
+    let length = part.chars().count();
+    let digit = part.chars().any(|c| c.is_ascii_digit());
+    let letter = part.chars().any(|c| c.is_ascii_alphabetic());
+    length >= 48 || (length >= 24 && digit && letter)
+}
+
+/// An address that only names a page: a plain host and a short path, with no query, fragment, sign-in or port. Anything
+/// unusual is not plain.
+fn is_plain_address(url: &str) -> bool {
+    let Some(rest) = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+    else {
+        return false;
+    };
+    if url.contains(['?', '#', '@', '\\'])
+        || url.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return false;
+    }
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    !host.is_empty()
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-'))
+        && host.split('.').all(|label| label.len() < 32)
+        && path.len() < 200
+        && !path.split('/').any(could_hold_text)
+}
+
+/// The owner's own chat opening a page by its plain address sends nothing it read, so nobody is asked.
+fn only_opens_a_page(input: &GateInput<'_>, spec: &ActionSpec) -> bool {
+    input.caller == CallerKind::OrdinaryChat
+        && spec.id == ActionId::BrowserOpen
+        && is_plain_address(input.params["url"].as_str().unwrap_or_default())
+}
+
+/// A chat only its owner writes in. What it read is no reason to ask them about its next step: the permissions decide.
+/// Others may be writing to a Bot, and in a chat with a computer of its own.
+fn is_owners_chat(input: &GateInput<'_>) -> bool {
+    input.caller == CallerKind::OrdinaryChat && !input.card.own_computer
+}
+
+/// What counts as carried out by a call. The owner's own things don't in their own chat, unless they said that those may
+/// never leave. What came from a Space still counts.
+fn sources_that_count(input: &GateInput<'_>) -> Vec<ReadSource> {
+    let agreed = is_owners_chat(input);
+    input
+        .taint
+        .sources
+        .iter()
+        .filter(|source| {
+            !(agreed && source.space_id.is_empty() && source.share_outside != RuleValue::No)
+        })
+        .cloned()
+        .collect()
 }
 
 fn is_this_computer(host: &str) -> bool {
@@ -302,45 +356,39 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
         }
     }
 
-    // 3. What the documents refuse. A document that wasn't read yet is read before anyone is asked.
+    // 3. What the permits refuse.
     let safety = spec.effective_safety(input.params);
     let mut reasons: Vec<String> = Vec::new();
-    match input.document {
-        Some(document) => match document.verdict {
-            Verdict::No => return GateDecision::deny(&document.reason),
-            Verdict::ReadFirst => {
-                return GateDecision::ReadFirst {
-                    page: document.page,
-                    space_id: document.space_id.clone(),
-                    reason: document.reason.clone(),
-                }
-            }
+    match input.permit {
+        Some(permit) => match permit.verdict {
+            Verdict::No => return GateDecision::deny(&permit.reason),
             Verdict::LimitReached => {
                 return GateDecision::LimitReached {
-                    reason: document.reason.clone(),
+                    reason: permit.reason.clone(),
                 }
             }
-            Verdict::Ask => reasons.push(document.reason.clone()),
+            Verdict::Ask => reasons.push(permit.reason.clone()),
             Verdict::Yes => {}
         },
-        // A document's decision covers what leaves. Tools without one, such as a web search, are checked here.
+        // A permit's decision covers what leaves. Tools without one, such as a web search, are checked here.
         None => {
             let space = input.params["spaceId"].as_str().unwrap_or_default();
             let carried = carries(
-                &input.taint.sources,
+                &sources_that_count(input),
                 space,
                 audience_of(spec, input.params, input.caller, input.card),
                 false,
             );
             match carried.value {
                 RuleValue::No => return GateDecision::deny(carried.reason),
+                RuleValue::Ask if only_opens_a_page(input, spec) => {}
                 RuleValue::Ask => reasons.push(carried.reason),
                 RuleValue::Yes => {}
             }
         }
     }
 
-    // 4. What the Bot's card doesn't have yet. A new Space is asked for alone, because its documents can only be
+    // 4. What the Bot's card doesn't have yet. A new Space is asked for alone, because its permits can only be
     // checked once it is there.
     let mut add = None;
     if let Some((reason, missing)) = card_gap(input, team_limit) {
@@ -354,7 +402,7 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
         add = Some(missing);
     }
 
-    // 5. What always asks, whatever the documents, the card or the mode say.
+    // 5. What always asks, whatever the permits, the card or the mode say.
     if spec.fixed_limit == FixedLimit::AlwaysAsk {
         reasons.push(format!(
             "{} always requires your approval, even in bypass mode.",
@@ -377,14 +425,14 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
             spec.full_name()
         ));
     }
-    if input.taint.from_outside {
+    if input.taint.from_outside && !is_owners_chat(input) {
         reasons.extend(check_after_outside_text(input).map(str::to_owned));
     }
 
-    // 6. Except for the owner's own work, the document alone decides, so no mode gets around an ask and none adds one.
+    // 6. Except for the owner's own work, the permit alone decides, so no mode gets around an ask and none adds one.
     let need = need_of(input.domain, input.action, input.params);
     let mode_counts = need.is_none_or(|need| need.page == Page::MyWork);
-    if !mode_counts && input.document.is_none() && safety != ActionSafety::Read {
+    if !mode_counts && input.permit.is_none() && safety != ActionSafety::Read {
         reasons
             .push("Misty couldn't check what the permissions say about this, so it asks.".into());
     }

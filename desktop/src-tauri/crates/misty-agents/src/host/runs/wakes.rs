@@ -3916,7 +3916,7 @@ mod tests {
             target_bot_card: None,
             involved_teams: None,
             script_is_approved: false,
-            document: None,
+            permit: None,
             tab_url: None,
         });
         assert!(matches!(decision, GateDecision::Deny { .. }));

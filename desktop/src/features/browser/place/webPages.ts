@@ -1,11 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
-import { setBrowserRuntimeKeepLive } from "@/features/app-windows";
-import { shownPageBox } from "@/features/browser/webviews/pagePrewarm";
-import { useSettingsStore } from "@/features/settings";
-import { booleanSetting } from "@/features/settings/settingsValues";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { setBrowserRuntimeKeepLive } from "@app/windows";
+import { shownPageBox } from "@features/browser/webviews/pagePrewarm";
+import { useSettingsStore } from "@features/settings";
+import { booleanSetting } from "@features/settings/settingsValues";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import {
   addTab,
   browserStore,

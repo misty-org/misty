@@ -9,14 +9,14 @@ import {
   type ReactNode,
 } from "react";
 import { notify } from "@misty-ui/desktop";
-import type { ConversationTurn } from "@misty/work/conversation/savedTurns";
-import { engineName } from "@misty/work/engines/engineNames";
-import type { ProviderLimits } from "@misty/work/usage/providerUsage";
-import type { TerminalAgentId } from "@/features/agents";
+import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import { engineName } from "@misty/agent-kit/engines/engineNames";
+import type { ProviderLimits } from "@misty/agent-kit/usage/providerUsage";
+import type { TerminalAgentId } from "@features/agents";
 import {
   profileIdForEngine,
   useChatChoices,
-} from "@/features/agents/conversations/composer/controls/composerChoices";
+} from "@features/agents/conversations/composer/controls/composerChoices";
 import {
   cancelLimitWait,
   consumeLimitWait,

@@ -4,9 +4,9 @@ import type {
   SpaceConversation,
   SpaceMember,
   SpaceMessage,
-} from "@/features/spaces/api/dto/entities";
-import type { MentionableAgent } from "@misty/work/spaces/messageList";
-import { withoutBlocked } from "@/features/spaces/members/blocks";
+} from "@features/spaces/api/dto/entities";
+import type { MentionableAgent } from "@misty/live/spaces/messageList";
+import { withoutBlocked } from "@features/spaces/members/blocks";
 import { ChatThreadColumn, ChatThreadHeader } from "./components/ChatThreadColumn";
 import { ChatThreadMembersPopover } from "./components/ChatThreadMembersPopover";
 import { ChatThreadsListHeader, ChatThreadsListPanel } from "./components/ChatThreadsListPanel";

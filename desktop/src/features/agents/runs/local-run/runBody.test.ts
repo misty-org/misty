@@ -11,44 +11,44 @@ const host = vi.hoisted(() => ({
   choices: { model: "", effort: "" },
 }));
 
-vi.mock("@/features/app-windows", () => ({ currentProfile: () => ({ timezone: "UTC" }) }));
-vi.mock("@/features/agents/engines/enginesApi", () => ({
+vi.mock("@app/windows", () => ({ currentProfile: () => ({ timezone: "UTC" }) }));
+vi.mock("@features/agents/engines/enginesApi", () => ({
   engineModels: vi.fn(async () => [{ id: "opus", default: true }, { id: "sonnet" }]),
 }));
-vi.mock("@/features/agents/conversations/composer/controls/engineOptions", () => ({
+vi.mock("@features/agents/conversations/composer/controls/engineOptions", () => ({
   chatEffort: (input: { chosen: string }) => input.chosen || "",
 }));
-vi.mock("@/features/agents/engines/engineRun", () => ({
+vi.mock("@features/agents/engines/engineRun", () => ({
   defaultEngineId: vi.fn(async () => {
     if (host.defaultEngine instanceof Error) throw host.defaultEngine;
     return host.defaultEngine;
   }),
 }));
-vi.mock("@/features/agents/engines/engineModes", () => ({
+vi.mock("@features/agents/engines/engineModes", () => ({
   engineModesFor: vi.fn(async () => host.modes),
 }));
-vi.mock("@misty/work/engines/engineModes", () => ({ resolveEngineMode: () => host.mode }));
-vi.mock("@/features/agents/plans/permissionMode", () => ({ DEFAULT_PERMISSION_MODE: "default" }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({
+vi.mock("@misty/agent-kit/engines/engineModes", () => ({ resolveEngineMode: () => host.mode }));
+vi.mock("@features/agents/plans/permissionMode", () => ({ DEFAULT_PERMISSION_MODE: "default" }));
+vi.mock("@features/agents/personal/agentAccount", () => ({
   agentAccountId: () => "acct",
   isSignedIn: () => host.signedIn,
 }));
-vi.mock("@/features/agents/localRun", () => ({
+vi.mock("@features/agents/localRun", () => ({
   blankConversationState: () => ({ permissionMode: "", mode: undefined }),
   collaborationOf: () => ({ mode: "act" }),
   readConversationState: vi.fn(async () => host.state),
 }));
-vi.mock("@/native/invoke", () => ({
+vi.mock("@api/native/invoke", () => ({
   invoke: vi.fn(async (command: string, args: unknown) => {
     host.invoked.push([command, args]);
     if (command === "direct_apps_list") return host.apps;
     return undefined;
   }),
 }));
-vi.mock("@/features/agents/conversations/composer/localAttachments", () => ({
+vi.mock("@features/agents/conversations/composer/localAttachments", () => ({
   localAttachmentsForRun: vi.fn(async () => [{ name: "notes.txt" }]),
 }));
-vi.mock("@/features/agents/conversations/composer/controls/composerChoices", async (original) => ({
+vi.mock("@features/agents/conversations/composer/controls/composerChoices", async (original) => ({
   ...(await original<object>()),
   choicesForTurn: vi.fn(async () => host.choices),
 }));
@@ -146,6 +146,18 @@ describe("buildRunBody", () => {
         { name: "image-1", mime_type: "image/png", data_url: "data:x" },
       ],
     });
+  });
+
+  it("gives Buddy's chats Full access, whatever mode was saved", async () => {
+    const full = { id: "full-access", native: "bypass", kind: "no_asking" };
+    host.modes = [{ id: "supervised", native: "ask", kind: "asks" }, full] as never;
+    host.mode = { id: "supervised", native: "ask", kind: "asks" };
+    host.state = { permissionMode: "supervised", mode: "plan" };
+    const { body } = await buildRunBody(input({ buddyChat: true }), "run-1", "conv");
+    expect(body).toMatchObject({ permission_mode: "full-access", collaboration_mode: "act" });
+    const other = await buildRunBody(input(), "run-1", "conv");
+    expect(other.permissionMode).toBe("supervised");
+    host.modes = [] as never;
   });
 
   it("runs on the default engine when none is named, and takes the person's model choice", async () => {

@@ -5,13 +5,13 @@ const mocks = vi.hoisted(() => ({
   cachedRequest: vi.fn(),
 }));
 
-vi.mock("@/api/client", async (original) => ({
+vi.mock("@api/client", async (original) => ({
   ...(await original<object>()),
   apiRequest: mocks.apiRequest,
 }));
-vi.mock("@/api/cache/cachedRequest", () => ({ cachedRequest: mocks.cachedRequest }));
+vi.mock("@api/cache/cachedRequest", () => ({ cachedRequest: mocks.cachedRequest }));
 
-import { APIRequestError, HttpRequestError } from "@/api/client";
+import { APIRequestError, HttpRequestError } from "@api/client";
 import { SpaceRequestError, spaceRequest, spacesAPI } from "./api";
 import { isInaccessibleSpaceError } from "./accessErrors";
 import { isSpaceReferenceOnly, setSpaceReferenceOnly } from "./connectivity";

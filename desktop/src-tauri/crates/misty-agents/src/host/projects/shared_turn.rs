@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use crate::engine::harness::{RequestAnswer, RuntimePolicy, Selection, TurnInput};
@@ -100,7 +100,7 @@ impl Ended {
     }
 }
 
-/// Effective `work` permission document rules for one shared workspace turn.
+/// Effective `work` permit rules for one shared workspace turn.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct WorkPolicy {
     run: RuleValue,
@@ -527,11 +527,11 @@ impl RemoteControl {
         ended
     }
 
-    /// Loads and combines Space + locally verified owner `Page::Work` permission documents.
+    /// Loads and combines Space + locally verified owner `Page::Work` permits.
     async fn load_work_policy(&self, known: &Known) -> Result<WorkPolicy, Ended> {
         let space = match self
-            .permission_docs
-            .space_doc(&self.realtime, &known.space_id, Page::Work)
+            .permits
+            .space_rules(&self.realtime, &known.space_id, Page::Work)
             .await
         {
             Ok(Some(rules)) => rules,
@@ -544,8 +544,8 @@ impl RemoteControl {
             }
         };
         let own_doc = self
-            .permission_docs
-            .own_doc(&self.realtime, &self.device_trust, Page::Work)
+            .permits
+            .own(&self.realtime, &self.device_trust, Page::Work)
             .await;
         Ok(effective_work_policy(&space, &own_doc.rules, &known.id))
     }
@@ -603,6 +603,7 @@ impl RemoteControl {
         policy: &WorkPolicy,
     ) -> (Option<String>, Value, bool) {
         let session = turn_session(&turn.id);
+        let asked_at = self.permits.changes_so_far();
         let resp = match self
             .realtime
             .call(
@@ -659,6 +660,10 @@ impl RemoteControl {
             depth: 0,
             inside_ask_turn: false,
         });
+        let permit = self
+            .permits
+            .read(&self.device_trust, &resp["permit"], asked_at);
+        self.mcp_server.carry_permit(&token, permit.map(Arc::new));
         // Teammates' chat messages and shared branch files are outside text.
         self.mcp_server
             .record_outside_read(&token, &format!("shared workspace {}", workspace.name));

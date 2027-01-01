@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { AccountMeResponse } from "@/features/account/api/accountTypes";
+import type { AccountMeResponse } from "@features/account/api/accountTypes";
 
 export const useUserStore = create<UserStore>((set) => ({
   me: null,

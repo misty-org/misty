@@ -8,10 +8,10 @@ import {
 } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { cn, Pressable, Spinner, Surface, Text } from "@misty-ui/desktop";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
-import { visibleConversationContent } from "@misty/work/conversation/conversationTurns";
-import { splitReplyQuote } from "@misty/work/conversation/replyQuote";
-import { firstMarkdownPlainLine } from "@/features/agents/tools/orchestration/markdownPlainLine";
+import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import { visibleConversationContent } from "@misty/live/conversation/conversationTurns";
+import { splitReplyQuote } from "@misty/live/conversation/replyQuote";
+import { firstMarkdownPlainLine } from "@features/agents/tools/orchestration/markdownPlainLine";
 
 /** Minimum turns before the subtle left-edge jump strip appears (zero clutter on short chats). */
 export const MINIMAP_MIN_TURNS = 4;

@@ -1,8 +1,8 @@
 import { useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { useDiffDisplay } from "@/features/settings/diffDisplay";
+import { useDiffDisplay } from "@features/settings/diffDisplay";
 import { useTurnWorkingFile } from "./useTurnWorkingFile";
 import { ReviewDraftContext } from "./turnReviewContext";
-import { turnReviewFiles } from "@misty/work/turns/turnReview";
+import { turnReviewFiles } from "@misty/agent-kit/turns/turnReview";
 import {
   Badge,
   Button,
@@ -12,26 +12,26 @@ import {
   TurnReviewDialog,
   notify,
 } from "@misty-ui/desktop";
-import { workDraftPort } from "@/shared/lib/workDraftPort";
-import { parseRemoteFolder } from "@misty/work/project/remoteFolder";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { turnUndoPreview, type TurnUndoPreview } from "@/native/turnUndo";
+import { workDraftPort } from "@shared/lib/workDraftPort";
+import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { turnUndoPreview, type TurnUndoPreview } from "@api/native/turnUndo";
 import { TurnUndoDialog } from "./TurnUndoDialog";
 import { useTurnUndoStatus } from "./turnUndoStore";
-import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
-import { ProjectFolder } from "@/features/agents/progress/projectFolder";
-import { projectPath } from "@misty/work/progress/toolWords";
-import { turnPhrase } from "@misty/work/progress/turnModel";
-import { EngineThinking } from "@/features/agents/conversations/view/engine/EngineThinking";
-import { EngineTasks } from "@/features/agents/conversations/view/engine/EngineTodos";
-import { LiveStatus } from "@/features/agents/conversations/view/status/LiveStatus";
-import { openTool } from "@/features/agents/toolHost";
-import { EngineMcpAppView } from "@/features/agents/connected-apps/EngineMcpAppView";
-import type { Item, ItemOf } from "@misty/work/turns/turnItemTypes";
-import { cardLine, turnBody, type CardItem, type TurnBody } from "@misty/work/turns/turnBody";
+import { MistyMarkdown } from "@features/agents/runs/markdown/MistyMarkdown";
+import { AgentProgress, runningOutput } from "@features/agents/progress/AgentProgress";
+import { ProjectFolder } from "@features/agents/progress/projectFolder";
+import { projectPath } from "@misty/agent-kit/progress/toolWords";
+import { turnPhrase } from "@misty/agent-kit/progress/turnModel";
+import { EngineThinking } from "@features/agents/conversations/view/engine/EngineThinking";
+import { EngineTasks } from "@features/agents/conversations/view/engine/EngineTodos";
+import { LiveStatus } from "@features/agents/conversations/view/status/LiveStatus";
+import { openTool } from "@features/agents/toolHost";
+import { EngineMcpAppView } from "@features/agents/connected-apps/EngineMcpAppView";
+import type { Item, ItemOf } from "@misty/agent-kit/turns/turnItemTypes";
+import { cardLine, turnBody, type CardItem, type TurnBody } from "@misty/agent-kit/turns/turnBody";
 import { TurnApprovalCard } from "./TurnApprovalCard";
-import type { TurnView } from "@misty/work/turns/turnView";
+import type { TurnView } from "@misty/agent-kit/turns/turnView";
 
 export const useTurnItemsView = (items: readonly Item[]) => useMemo(() => turnBody(items), [items]);
 

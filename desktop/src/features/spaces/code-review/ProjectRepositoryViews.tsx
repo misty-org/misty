@@ -1,12 +1,12 @@
-import { issueTask } from "@misty/work/git/issueDraft";
+import { issueTask } from "@misty/core/git/issueDraft";
 import { GithubProjectButton } from "./GithubProjectButton";
 import { useState } from "react";
-import { formatForgeError } from "@misty/work/git/forgeWords";
-import { useUserStore } from "@/features/account/core";
-import { useProfileWindowStore } from "@/features/app-windows";
-import type { LocalTrackerTarget as TrackerTarget } from "@misty/work/git/trackerPages";
-import { trackerProvider } from "@misty/work/tasks/teamSource";
-import { WorkbenchTrackerInbox } from "@/features/spaces/tasks/trackers/TrackerInbox";
+import { formatForgeError } from "@misty/core/git/forgeWords";
+import { useUserStore } from "@features/account/core";
+import { useProfileWindowStore } from "@app/windows";
+import type { LocalTrackerTarget as TrackerTarget } from "@misty/core/git/trackerPages";
+import { trackerProvider } from "@misty/core/tasks/teamSource";
+import { WorkbenchTrackerInbox } from "@features/spaces/tasks/trackers/TrackerInbox";
 import { ExternalLink, GitBranch } from "lucide-react";
 import {
   Button,
@@ -18,12 +18,12 @@ import {
   notify,
 } from "@misty-ui/desktop";
 import { useCheckoutPicker, useRepositoryKey } from "./useCheckoutPicker";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
-import { repositoryForgeAPI, type ForgeIssue } from "@/features/agents/projectRepository";
-import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
+import { openExternalLink } from "@shared/platform/openExternalLink";
+import { repositoryForgeAPI, type ForgeIssue } from "@features/agents/projectRepository";
+import { tasksAPI } from "@features/spaces/tasks/tasksApi";
 import { ProjectIssuesView } from "./ProjectIssuesView";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { type SpaceTeam } from "@misty/work/tasks/taskTypes";
+import { type SpaceTeam } from "@misty/core/tasks/taskTypes";
 import {
   shortRepoName,
   repoWebUrl,

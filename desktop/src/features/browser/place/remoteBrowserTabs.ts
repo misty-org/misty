@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { create } from "zustand";
-import { useHostsStore, hostTransportPort, relayHostTransport } from "@/features/account";
-import { useCurrentDeviceId } from "@/features/account/remoteDevices";
+import { useHostsStore, hostTransportPort, relayHostTransport } from "@features/account";
+import { useCurrentDeviceId } from "@features/account/remoteDevices";
 import { useBrowserTabs } from "./browserTabs";
 
 export interface RemoteBrowserTabRecord {

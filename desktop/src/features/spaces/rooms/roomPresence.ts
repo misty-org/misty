@@ -1,4 +1,4 @@
-import { roomPeople, sameRoomPeople, type RoomPerson } from "@misty/work/realtime/roomPeople";
+import { roomPeople, sameRoomPeople, type RoomPerson } from "@misty/live/realtime/roomPeople";
 import { useEffect, useState } from "react";
 import type { Awareness } from "y-protocols/awareness";
 

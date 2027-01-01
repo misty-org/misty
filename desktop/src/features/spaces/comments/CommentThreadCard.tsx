@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Check, RotateCcw, Send, Trash2 } from "lucide-react";
 import { Badge, IconButton, Pressable, RowTools, Surface, Text } from "@misty-ui/desktop";
-import { TaskPersonFace, type TaskPeople } from "@/features/spaces/tasks/TaskFace";
+import { TaskPersonFace, type TaskPeople } from "@features/spaces/tasks/TaskFace";
 import {
   describeAnchor,
   splitCommentMentions,

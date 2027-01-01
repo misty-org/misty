@@ -1,0 +1,31 @@
+import { Notice } from "@misty-ui/mobile";
+import { useDoing } from "@/state/asked";
+import { useCurrentSpace } from "@/state/chatStore";
+import { bringHere } from "@/state/workspaceStore";
+import type { Workspace } from "@/state/types";
+
+/** Stands where a workspace is worked in, while it is only kept from a Space the person left. */
+export function KeptWorkspace({
+  workspace,
+  className,
+}: {
+  workspace: Workspace;
+  className?: string;
+}) {
+  const space = useCurrentSpace();
+  const { doing, problem, run } = useDoing();
+  return (
+    <Notice
+      tone={problem ? "error" : "default"}
+      message={
+        problem ??
+        `This workspace was in ${workspace.leftSpace}. You can read it, or bring it into ${space?.name ?? "this Space"}.`
+      }
+      action={{
+        label: doing ? "Restoring" : "Restore",
+        onPress: () => void (doing ? undefined : run("restore", () => bringHere(workspace))),
+      }}
+      className={className}
+    />
+  );
+}

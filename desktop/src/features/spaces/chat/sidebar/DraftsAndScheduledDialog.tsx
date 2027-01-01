@@ -19,21 +19,21 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import type { MessageReminder, ScheduledMessage } from "@misty/work/spaces/dueJobsApi";
-import { spaceReadEvent, spacesResyncEvent } from "@/features/spaces/list/spacesResync";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
+import type { MessageReminder, ScheduledMessage } from "@misty/live/spaces/dueJobsApi";
+import { spaceReadEvent, spacesResyncEvent } from "@features/spaces/list/spacesResync";
 import {
   clearSpaceChatDraft,
   restoreSpaceChatDraft,
   useSpaceChatDraftList,
-} from "@/features/spaces/chat/composer/useSpaceChatDraft";
+} from "@features/spaces/chat/composer/useSpaceChatDraft";
 import {
   conversationPath,
   spaceChatPath,
   spaceThreadPath,
-} from "@/features/spaces/chat/chatRoute";
-import { spansToText } from "@/features/spaces/chat/components/messageText";
+} from "@features/spaces/chat/chatRoute";
+import { spansToText } from "@features/spaces/chat/components/messageText";
 import { conversationName } from "./conversationGroups";
 
 const dateTimeFmt = new Intl.DateTimeFormat(undefined, {

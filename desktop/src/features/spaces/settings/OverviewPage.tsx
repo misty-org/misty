@@ -11,14 +11,14 @@ import {
   SettingsSection,
   notify,
 } from "@misty-ui/desktop";
-import type { Space } from "@/features/spaces/api/dto/entities";
-import { useSettingsDraft } from "@/features/spaces/components/SettingsDrafts";
-import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
-import { DeleteSpaceDialog } from "@/features/spaces/components/SpaceLifecycleDialogs";
-import { useSpaceLifecycleActions } from "@/features/spaces/components/useSpaceLifecycleActions";
-import { useSpacePictureEditor } from "@/features/spaces/components/UseSpacePictureEditor";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { canDeleteSpace, canEditSpace } from "@misty/work/spaces/spaceSettingsPages";
+import type { Space } from "@features/spaces/api/dto/entities";
+import { useSettingsDraft } from "@features/spaces/components/SettingsDrafts";
+import { SpaceAvatar } from "@features/spaces/components/SpaceAvatar";
+import { DeleteSpaceDialog } from "@features/spaces/components/SpaceLifecycleDialogs";
+import { useSpaceLifecycleActions } from "@features/spaces/components/useSpaceLifecycleActions";
+import { useSpacePictureEditor } from "@features/spaces/components/UseSpacePictureEditor";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { canDeleteSpace, canEditSpace } from "@misty/live/spaces/spaceSettingsPages";
 
 export function SpaceGeneralSection({ space }: { space: Space }) {
   if (!canEditSpace(space)) return null;

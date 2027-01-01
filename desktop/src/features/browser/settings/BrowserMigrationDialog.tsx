@@ -24,11 +24,11 @@ import {
   recordMigrationBatch,
   registerMigrationUndoHandler,
   useMigrationModalStore,
-} from "@/features/migrations";
-import { changeLibrary } from "@/features/browser/place/browserTabs";
-import { invoke } from "@/native/invoke";
-import { errorText } from "@/shared/lib/format";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+} from "@features/account/migrations";
+import { changeLibrary } from "@features/browser/place/browserTabs";
+import { invoke } from "@api/native/invoke";
+import { errorText } from "@shared/lib/format";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import {
   discoverBrowserProfiles,
   parseNetscapeBookmarksHtml,

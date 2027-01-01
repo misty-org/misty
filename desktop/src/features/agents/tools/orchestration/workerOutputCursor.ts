@@ -1,5 +1,5 @@
 // WebKit uses Web Crypto and base64url without Node buffers.
-import { LocalToolRejected } from "@/features/agents/tools/host";
+import { LocalToolRejected } from "@features/agents/tools/host";
 
 function base64url(bytes: Uint8Array) {
   return btoa(String.fromCharCode(...bytes))

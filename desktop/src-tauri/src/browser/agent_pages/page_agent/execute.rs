@@ -22,22 +22,8 @@ pub(in crate::browser) async fn execute(
         let session = sessions.get(id).ok_or("Browser tab is not running.")?;
         browser_target_observation(session, &observed_url)
     };
-    let input = &request.input;
-    let steps = match misty_page_runtime::parse_steps(input) {
-        Ok(steps) => steps,
-        Err(error) => return Ok(rejected("browser_step_invalid", error)),
-    };
-    let mut result = misty_page_runtime::run_steps(&host, input, &steps).await?;
-    if result["heldDialog"].is_object() {
-        dismiss_later(view.clone());
-        return Ok(result);
-    }
-    result["contentTrust"] = json!("untrusted-web-page");
-    result["target"] = target;
-    if let Some(object) = result.as_object_mut() {
-        object.remove("ok");
-    }
-    Ok(result)
+    let _ = (&host, &target, &request.input);
+    Err("Page runtime removed; migrate browser actions to CDP browser-harness.".to_owned())
 }
 
 fn dismiss_later(view: AgentPage) {

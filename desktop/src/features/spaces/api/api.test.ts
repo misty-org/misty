@@ -1,23 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type * as Backend from "@/native";
+import type * as Backend from "@api/native";
 
 const accountSession = vi.hoisted(() => ({ transitioning: false, generation: 0 }));
 
-vi.mock("@/features/account", () => ({
+vi.mock("@features/account", () => ({
   isAccountSessionTransitioning: () => accountSession.transitioning,
   readAccountSessionGeneration: () => accountSession.generation,
   readAccountAuthToken: vi.fn().mockResolvedValue("signed-in-token"),
 }));
 
-vi.mock("@/native", async (importOriginal) => ({
+vi.mock("@api/native", async (importOriginal) => ({
   ...(await importOriginal<typeof Backend>()),
   appSnapshot: vi.fn().mockRejectedValue(new Error("not running in Tauri")),
 }));
 
-import { spaceErrorMessage, spaceRequest, spacesAPI } from "@/features/spaces/api/api";
-import { configureAPISession } from "@/api/client/session";
-import { isSpaceReferenceOnly, setSpaceReferenceOnly } from "@/features/spaces/api/connectivity";
-import { fileNameFromPath, maxWebviewUploadBytes } from "@/features/spaces/api/libraryUpload";
+import { spaceErrorMessage, spaceRequest, spacesAPI } from "@features/spaces/api/api";
+import { configureAPISession } from "@api/client/session";
+import { isSpaceReferenceOnly, setSpaceReferenceOnly } from "@features/spaces/api/connectivity";
+import { fileNameFromPath, maxWebviewUploadBytes } from "@features/spaces/api/libraryUpload";
 
 beforeEach(() => {
   accountSession.transitioning = false;

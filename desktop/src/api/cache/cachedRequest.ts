@@ -1,5 +1,5 @@
-import { apiRequest } from "@/api/client";
-import { readAPIAccountId, readAPISessionGeneration } from "@/api/client/session";
+import { apiRequest } from "@api/client";
+import { readAPIAccountId, readAPISessionGeneration } from "@api/client/session";
 import { readAPICache, writeAPICache } from "./apiCache";
 
 interface CachedRequestOptions<T> {

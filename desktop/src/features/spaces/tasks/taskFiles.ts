@@ -1,7 +1,7 @@
 import { notify } from "@misty-ui/desktop";
-import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
+import { spaceAttachmentsAPI } from "@features/spaces/api/attachments";
 import { tasksAPI } from "./tasksApi";
-import { isImageType, type UploadedTaskFile } from "@misty/work/tasks/taskWriting";
+import { isImageType, type UploadedTaskFile } from "@misty/core/tasks/taskWriting";
 
 export async function uploadTaskFiles(
   spaceId: string,

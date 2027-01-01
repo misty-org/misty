@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { BrowserFind, Button, ErrorState, FramedBar, PageStage, Text } from "@misty-ui/desktop";
-import { useBrowserRuntimeStore } from "@/features/app-windows";
-import { useBrowserFind } from "@/features/browser/useBrowserFind";
-import { usePresentedPageHost } from "@/features/browser/webviews/presentedPageHost";
+import { useBrowserRuntimeStore } from "@app/windows";
+import { useBrowserFind } from "@features/browser/useBrowserFind";
+import { usePresentedPageHost } from "@features/browser/webviews/presentedPageHost";
 import { useBrowserTabs } from "./browserTabs";
 import { BrowserViewportBar } from "./BrowserViewportBar";
 import { useFindRequest } from "./findRequest";

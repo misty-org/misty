@@ -7,8 +7,8 @@ const api = vi.hoisted(() => ({
   uploadLibraryBlob: vi.fn(),
   discardUnsentAttachment: vi.fn(async () => undefined),
 }));
-vi.mock("@/features/spaces/api/api", () => ({ spacesAPI: api }));
-vi.mock("@/api/client/session", () => ({ readAPISessionGeneration: () => api.session }));
+vi.mock("@features/spaces/api/api", () => ({ spacesAPI: api }));
+vi.mock("@api/client/session", () => ({ readAPISessionGeneration: () => api.session }));
 
 import { useSpaceChatDraft } from "./useSpaceChatDraft";
 

@@ -1,10 +1,10 @@
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import {
   isLocalGrant,
   localAppsAPI,
   localGrantHolder,
-} from "@/features/agents/connected-apps/localApi";
-import { liveAgents } from "@/shared/lib/liveAgentsPort";
+} from "@features/agents/connected-apps/localApi";
+import { liveAgents } from "@shared/lib/liveAgentsPort";
 import {
   localSiteGrants,
   namedGrants,

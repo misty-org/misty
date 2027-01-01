@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "@/features/spaces/api/dto/entities";
+import type { Space } from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   removeSpacePicture: vi.fn(),
@@ -20,7 +20,7 @@ const editor = vi.hoisted(() => ({
   open: vi.fn(),
 }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
@@ -28,7 +28,7 @@ vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: notices.notify,
 }));
-vi.mock("@/shared/hooks/UsePictureEditor", () => ({
+vi.mock("@shared/hooks/UsePictureEditor", () => ({
   usePictureEditor: (options: typeof editor.options) => {
     editor.options = options;
     return { open: editor.open, dialog: null };
@@ -36,11 +36,11 @@ vi.mock("@/shared/hooks/UsePictureEditor", () => ({
 }));
 
 import { TooltipProvider } from "@misty-ui/desktop";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { IconButton } from "@misty-ui/desktop";
-import { useSettingsDraftsHost } from "@/features/spaces/components/SettingsDrafts";
+import { useSettingsDraftsHost } from "@features/spaces/components/SettingsDrafts";
 import { SpaceDangerSection, SpaceGeneralSection } from "./OverviewPage";
 
 const team: Space = {

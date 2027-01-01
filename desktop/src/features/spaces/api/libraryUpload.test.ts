@@ -13,14 +13,14 @@ vi.mock("./api", async (original) => ({
   ...(await original<object>()),
   spaceRequest: mocks.spaceRequest,
 }));
-vi.mock("@/api/client/session", async (original) => ({
+vi.mock("@api/client/session", async (original) => ({
   ...(await original<object>()),
   readAPISessionGeneration: () => mocks.generation,
   isAPISessionTransitioning: () => mocks.transitioning,
   readAPIAuthToken: async () => mocks.token,
 }));
-vi.mock("@/api/client/http", () => ({ httpRequest: mocks.httpRequest }));
-vi.mock("@/shared/platform/tauri", () => ({
+vi.mock("@api/client/http", () => ({ httpRequest: mocks.httpRequest }));
+vi.mock("@shared/platform/tauri", () => ({
   hasTauriInternals: () => true,
   safeTauriAssetUrl: (path: string) => `asset://${path}`,
 }));

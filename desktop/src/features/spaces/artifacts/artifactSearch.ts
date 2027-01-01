@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { useSpaceTeams } from "@/features/spaces/tasks/useTasks";
-import { libraryItemPath } from "@/features/spaces/rooms/roomKinds";
+import { useSpaceTeams } from "@features/spaces/tasks/useTasks";
+import { libraryItemPath } from "@features/spaces/rooms/roomKinds";
 import { artifactTypeLabel, formatArtifactBytes } from "./artifactKinds";
 import type { Artifact } from "./artifactTypes";
 import { useSpaceArtifacts } from "./useSpaceArtifacts";

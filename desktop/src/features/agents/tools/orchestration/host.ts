@@ -1,14 +1,14 @@
 // Misty binds to the local conversation instead of an Electron pane.
-import { itemsOfEvents } from "@misty/work/turns/runItems";
-import { turnView } from "@misty/work/turns/turnView";
-import { invoke } from "@/native/invoke";
-import { localDocuments } from "@/features/agents/conversations/state/localChats";
-import { assertDelegationScope } from "@/features/agents/runs/local-run/delegationTarget";
-import { readRunFollow } from "@/features/agents/runs/invocations/invocationSubscription";
-import { loadRunEntry, recordedRuns, type RunEntry } from "@/features/agents/tools/runContexts";
-import { LocalToolRejected, type LocalToolRequest } from "@/features/agents/tools/host";
-import { childrenOf, clip, type Child } from "@/features/agents/tools/delegationTools";
-import { delegatedWorker, launchDelegation } from "@/features/agents/tools/delegationRuns";
+import { itemsOfEvents } from "@misty/agent-kit/turns/runItems";
+import { turnView } from "@misty/agent-kit/turns/turnView";
+import { invoke } from "@api/native/invoke";
+import { localDocuments } from "@features/agents/conversations/state/localChats";
+import { assertDelegationScope } from "@features/agents/runs/local-run/delegationTarget";
+import { readRunFollow } from "@features/agents/runs/invocations/invocationSubscription";
+import { loadRunEntry, recordedRuns, type RunEntry } from "@features/agents/tools/runContexts";
+import { LocalToolRejected, type LocalToolRequest } from "@features/agents/tools/host";
+import { childrenOf, clip, type Child } from "@features/agents/tools/delegationTools";
+import { delegatedWorker, launchDelegation } from "@features/agents/tools/delegationRuns";
 import { archiveMessages, archiveBudget, pageMessages } from "./workerOutput";
 import { assignment, callFor, matchesPlacement, recoverChild } from "./dispatchRecovery";
 import {

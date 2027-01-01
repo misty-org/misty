@@ -6,12 +6,12 @@ import { WorkbenchTrackerInbox } from "./TrackerInbox";
 import {
   followProjectCheckouts,
   useProjectRepositoryStore,
-} from "@/features/spaces/code-review/projectRepositoryStore";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+} from "@features/spaces/code-review/projectRepositoryStore";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 
 const trackerList = vi.hoisted(() => vi.fn());
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: { trackerList } }));
-vi.mock("@/features/agents", () => ({ useAgentAccountId: () => "person" }));
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: { trackerList } }));
+vi.mock("@features/agents", () => ({ useAgentAccountId: () => "person" }));
 
 let binding: ReturnType<typeof followProjectCheckouts>;
 let profile = "work";

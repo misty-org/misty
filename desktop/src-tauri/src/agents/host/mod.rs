@@ -1,0 +1,906 @@
+#![cfg_attr(test, allow(dead_code))]
+
+pub(crate) mod adopt;
+mod app_calls;
+pub(crate) mod bot_computer;
+pub(crate) mod build;
+pub(crate) mod calendar_import;
+pub(crate) mod commands;
+pub(crate) mod git_commands;
+pub(crate) mod local_schedules;
+mod start;
+pub(crate) mod workflows;
+
+use std::collections::HashMap;
+#[cfg(unix)]
+use std::path::Path;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::Duration;
+
+use misty_core::protocol::endpoint::Connect;
+use misty_core::protocol::hub::{Hub, Notice};
+use misty_core::protocol::{
+    ClientKind, ClientMessage, HostClient, HostError, HostEvent, HostSessionRequest, Reply,
+    SessionPaths, StopRuns,
+};
+use tauri::Emitter as _;
+
+use start::{restart_platform, socket_appears, start};
+
+const START_WAIT: Duration = Duration::from_secs(5);
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+fn hubs() -> &'static Mutex<HashMap<String, Arc<Hub>>> {
+    static HUBS: OnceLock<Mutex<HashMap<String, Arc<Hub>>>> = OnceLock::new();
+    HUBS.get_or_init(Default::default)
+}
+
+fn signing_out() -> &'static tokio::sync::Mutex<()> {
+    static SIGNING_OUT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    &SIGNING_OUT
+}
+
+fn current_slot() -> &'static Mutex<Option<Arc<Hub>>> {
+    static CURRENT: Mutex<Option<Arc<Hub>>> = Mutex::new(None);
+    &CURRENT
+}
+
+struct Signed {
+    api_base: url::Url,
+    account: String,
+    paths: SessionPaths,
+}
+
+fn signed_slot() -> &'static Mutex<Option<Signed>> {
+    static SIGNED: Mutex<Option<Signed>> = Mutex::new(None);
+    &SIGNED
+}
+
+fn signed() -> Option<(url::Url, String)> {
+    signed_slot()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_ref()
+        .map(|signed| (signed.api_base.clone(), signed.account.clone()))
+}
+
+pub(crate) fn signed_account() -> Option<String> {
+    signed().map(|(_, account)| account)
+}
+
+fn in_background<F>(work: F)
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    tauri::async_runtime::spawn(work);
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Going {
+    pub runs: u32,
+    pub terminals: u32,
+    pub unsure: bool,
+}
+
+pub(crate) fn going() -> Going {
+    let Ok(hub) = current() else {
+        return Going::default();
+    };
+    let asked = tauri::async_runtime::block_on(async move {
+        tokio::time::timeout(Duration::from_secs(1), hub.request(ClientMessage::Info)).await
+    });
+    match asked {
+        Ok(Ok(Reply::Info(info))) => Going {
+            runs: info.running + info.waiting,
+            terminals: info.terminals,
+            unsure: false,
+        },
+        _ => Going {
+            unsure: true,
+            ..Going::default()
+        },
+    }
+}
+
+const STABLE_CONNECTION: Duration = Duration::from_secs(5);
+
+#[derive(Debug, Default)]
+struct HostLifecycle {
+    last_pid: Option<u32>,
+    consecutive_failures: u32,
+    healing: bool,
+}
+
+fn lifecycle_slot() -> &'static Mutex<HostLifecycle> {
+    static LIFECYCLE: OnceLock<Mutex<HostLifecycle>> = OnceLock::new();
+    LIFECYCLE.get_or_init(Default::default)
+}
+
+fn intentional_stop() -> &'static std::sync::atomic::AtomicBool {
+    static STOPPING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    &STOPPING
+}
+
+fn watchdog_started() -> &'static std::sync::atomic::AtomicBool {
+    static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    &STARTED
+}
+
+fn backoff_for_failure(failures: u32) -> Duration {
+    match failures {
+        0 => Duration::ZERO,
+        1 => Duration::from_millis(500),
+        2 => Duration::from_secs(2),
+        3 => Duration::from_secs(5),
+        _ => Duration::from_secs(15),
+    }
+}
+
+#[cfg(unix)]
+fn is_pid_alive(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
+    // SAFETY: kill(pid, 0) sends no signal and only probes process existence.
+    let rc = unsafe { libc::kill(pid as i32, 0) };
+    if rc == 0 {
+        return true;
+    }
+    std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+}
+
+#[cfg(unix)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "checks the host's own lock file under ~/.misty/shared/host, which no grant covers"
+)]
+fn host_lock_held(paths: &SessionPaths) -> bool {
+    let Ok(file) = std::fs::File::options().write(true).open(&paths.lock) else {
+        return false;
+    };
+    matches!(file.try_lock(), Err(std::fs::TryLockError::WouldBlock))
+}
+
+#[cfg(not(unix))]
+fn host_lock_held(_paths: &SessionPaths) -> bool {
+    false
+}
+
+#[cfg(not(unix))]
+fn is_pid_alive(_pid: u32) -> bool {
+    false
+}
+
+fn note_host_connected(pid: u32) {
+    let mut state = lifecycle_slot()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    state.last_pid = Some(pid);
+}
+
+fn note_connection_ended(uptime: Duration) {
+    if uptime >= STABLE_CONNECTION {
+        let mut state = lifecycle_slot()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        state.consecutive_failures = 0;
+    }
+}
+
+/// Immediately watches a connected `HostClient`'s `closed()` future so any crash
+/// or unexpected exit triggers zero-latency self-healing without user intervention.
+fn watch_client_lifecycle(client: Arc<HostClient>) {
+    let pid = client.welcome().pid;
+    let connected_at = std::time::Instant::now();
+    note_host_connected(pid);
+    in_background(async move {
+        client.closed().await;
+        if intentional_stop().load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        if signed().is_none() {
+            return;
+        }
+        note_connection_ended(connected_at.elapsed());
+        if is_pid_alive(pid) {
+            eprintln!(
+                "[host-supervisor] lost connection to misty-agents host (pid {pid} still alive); self-healing"
+            );
+        } else {
+            eprintln!(
+                "[host-supervisor] misty-agents host (pid {pid}) exited unexpectedly; self-healing"
+            );
+        }
+        self_heal_now().await;
+    });
+}
+
+/// Transparently repairs and restarts `misty-agents host` on crash, stale socket,
+/// updated binary, or wedged launchd job. Deduplicated so concurrent triggers coalesce.
+async fn self_heal_now() {
+    let (attempt, last_pid) = {
+        let mut state = lifecycle_slot()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if state.healing {
+            return;
+        }
+        state.healing = true;
+        let attempt = state.consecutive_failures;
+        state.consecutive_failures = state.consecutive_failures.saturating_add(1);
+        (attempt, state.last_pid)
+    };
+
+    let delay = backoff_for_failure(attempt);
+    if !delay.is_zero() {
+        tokio::time::sleep(delay).await;
+    }
+
+    let result = async {
+        if intentional_stop().load(std::sync::atomic::Ordering::SeqCst) {
+            return Ok(());
+        }
+        let Some((paths, origin, account)) = ({
+            let guard = signed_slot().lock().unwrap_or_else(PoisonError::into_inner);
+            guard.as_ref().map(|s| {
+                (
+                    s.paths.clone(),
+                    s.api_base.origin().ascii_serialization(),
+                    s.account.clone(),
+                )
+            })
+        }) else {
+            return Ok(());
+        };
+
+        let lock_held = host_lock_held(&paths);
+        let pid_alive = lock_held || last_pid.is_some_and(is_pid_alive);
+
+        // 1. Clean up stale dead Unix socket only when no live host owns host.lock
+        #[cfg(unix)]
+        if !pid_alive && paths.client_socket.exists() {
+            let _ = std::fs::remove_file(&paths.client_socket);
+        }
+
+        // 2. Re-install latest binary plist and restart cleanly if host died or previous attempt failed
+        //    A program from another build that still has an agent at work keeps going until that is done.
+        if !pid_alive
+            || (attempt > 0 && !old_host_works().load(std::sync::atomic::Ordering::SeqCst))
+        {
+            if let Ok(program) = crate::app::workers::program() {
+                let ready = socket_appears(&paths.client_socket);
+                let started = if attempt == 0 {
+                    start(&paths, &program).or_else(|_| restart_platform(&paths, &program))
+                } else {
+                    restart_platform(&paths, &program)
+                };
+                if let Err(err) = started {
+                    return Err(err.to_string());
+                }
+                let _ = tokio::time::timeout(START_WAIT * 2, ready).await;
+            }
+        }
+
+        // 3. Reconnect Hub (triggers Notice::Connected -> after_connect() -> re-adoption)
+        ensure_running(&origin, &account).await.map(|_| ())
+    }
+    .await;
+
+    {
+        let mut state = lifecycle_slot()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        state.healing = false;
+    }
+
+    if let Err(err) = result {
+        eprintln!(
+            "[host-supervisor] self-heal attempt {} failed: {err}",
+            attempt + 1
+        );
+    }
+}
+
+/// Secondary background safety net: pings every 15s while signed in in case the
+/// host failed before an initial `HostClient` connection was ever established.
+fn start_watchdog() {
+    if watchdog_started().swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    in_background(async {
+        loop {
+            tokio::time::sleep(Duration::from_secs(15)).await;
+            if intentional_stop().load(std::sync::atomic::Ordering::SeqCst) || signed().is_none() {
+                continue;
+            }
+            // Closing the last terminal sends no event, so Windows asks again here.
+            #[cfg(not(unix))]
+            try_hand_off_later();
+            let healthy = match current() {
+                Ok(hub) => {
+                    tokio::time::timeout(Duration::from_secs(2), hub.request(ClientMessage::Ping))
+                        .await
+                        .is_ok_and(|res| res.is_ok())
+                }
+                Err(_) => false,
+            };
+            if !healthy {
+                self_heal_now().await;
+            }
+        }
+    });
+}
+
+// Close each desktop connection before the host goes away so its reconnect
+// loop cannot restart misty-agents. Keep the account and login preferences.
+pub(crate) async fn stop_hosts() {
+    intentional_stop().store(true, std::sync::atomic::Ordering::SeqCst);
+    let hosts: Vec<_> = hubs()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .values()
+        .cloned()
+        .collect();
+    for hub in hosts {
+        let stop = hub.close_after(vec![ClientMessage::Stop {
+            runs: StopRuns::End,
+        }]);
+        match tokio::time::timeout(START_WAIT, stop).await {
+            Ok(answers)
+                if matches!(
+                    answers.first(),
+                    Some(Ok(Reply::Stopping {
+                        runs: StopRuns::End
+                    }))
+                ) => {}
+            _ => eprintln!("Misty could not confirm that its agents host stopped"),
+        }
+    }
+}
+
+fn handoff_wanted() -> &'static std::sync::atomic::AtomicBool {
+    static WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    &WANTED
+}
+
+/// The program that runs is from another build and has an agent at work, so it can't be replaced or used yet.
+fn old_host_works() -> &'static std::sync::atomic::AtomicBool {
+    static WORKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    &WORKS
+}
+
+// The background program outlives the app, so it can be from an older build. It is always replaced by the one that
+// came with this app, and hands over its terminals and work. A newer one is never downgraded.
+#[cfg(unix)]
+fn needs_handoff(host: &str, app: &str, binary_newer: bool) -> bool {
+    older(host, app) || (host == app && binary_newer)
+}
+
+#[cfg(unix)]
+fn program_newer_than_host(started_at_ms: u64) -> bool {
+    let Ok(program) = crate::app::workers::program() else {
+        return false;
+    };
+    binary_newer_than(&program, started_at_ms)
+}
+
+#[cfg(unix)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "checks the mtime of Misty's own misty-agents binary to auto-update a stale host"
+)]
+fn binary_newer_than(program: &Path, started_at_ms: u64) -> bool {
+    let Ok(meta) = std::fs::metadata(program) else {
+        return false;
+    };
+    let Ok(modified) = meta.modified() else {
+        return false;
+    };
+    let Ok(since_epoch) = modified.duration_since(std::time::UNIX_EPOCH) else {
+        return false;
+    };
+    let mtime_ms = u64::try_from(since_epoch.as_millis()).unwrap_or(u64::MAX);
+    // 2s grace margin avoids spurious handoffs from filesystem timestamp jitter.
+    mtime_ms > started_at_ms.saturating_add(2_000)
+}
+
+pub(crate) fn older(host: &str, app: &str) -> bool {
+    fn parts(version: &str) -> (Vec<u64>, bool) {
+        let (core, pre) = match version.split_once(['-', '+']) {
+            Some((core, rest)) => (
+                core,
+                version[core.len()..].starts_with('-') && !rest.is_empty(),
+            ),
+            None => (version, false),
+        };
+        (
+            core.split('.')
+                .map(|part| part.parse::<u64>().unwrap_or(0))
+                .collect(),
+            pre,
+        )
+    }
+    let (host_core, host_pre) = parts(host);
+    let (app_core, app_pre) = parts(app);
+    let width = host_core.len().max(app_core.len());
+    let pad = |mut core: Vec<u64>| {
+        core.resize(width, 0);
+        core
+    };
+    match pad(host_core).cmp(&pad(app_core)) {
+        std::cmp::Ordering::Less => true,
+        std::cmp::Ordering::Greater => false,
+        std::cmp::Ordering::Equal => host_pre && !app_pre,
+    }
+}
+
+fn emit(event: &str, payload: serde_json::Value) {
+    if let Some(app) = crate::engines::runs::app() {
+        let _ = app.emit(event, payload);
+    }
+}
+
+pub(crate) fn current() -> Result<Arc<Hub>, String> {
+    current_slot()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+        .ok_or_else(|| "Sign in to Misty to use its agents host.".to_owned())
+}
+
+pub(crate) fn failed(error: HostError) -> String {
+    match error {
+        HostError::Gone | HostError::Timeout => {
+            format!("Misty's agents host isn't answering: {error}")
+        }
+        other => other.to_string(),
+    }
+}
+
+fn notice(notice: Notice<'_>) {
+    if let Notice::Event(HostEvent::Thread { event }) = &notice {
+        crate::engines::tickets::heard(event);
+        return;
+    }
+    crate::project::terminal::host_notice(&notice);
+    match &notice {
+        Notice::Connected { .. } => {
+            emit("misty://host-connected", serde_json::json!({}));
+            in_background(after_connect());
+        }
+        Notice::Lagged => crate::engines::tickets::lagged(),
+        Notice::Event(HostEvent::RunsChanged { .. }) => try_hand_off_later(),
+        Notice::Event(HostEvent::AppRequest { id, .. }) => {
+            emit("misty://host-request", serde_json::json!({ "id": id }));
+        }
+        Notice::Event(HostEvent::AppCall { id, ask }) => {
+            in_background(app_calls::answer(id.clone(), ask.clone()));
+        }
+        Notice::Event(HostEvent::AgentNotice { notice }) => {
+            crate::engines::agent_host::noticed(notice);
+        }
+        Notice::Event(HostEvent::Workflows { event }) => {
+            emit("misty://workflows", serde_json::json!(event));
+        }
+        Notice::Event(HostEvent::Build { event }) => {
+            emit("misty://build", serde_json::json!(event));
+        }
+        _ => {}
+    }
+}
+
+async fn after_connect() {
+    let (Ok(hub), Some((api_base, account))) = (current(), signed()) else {
+        return;
+    };
+    if let Ok(client) = hub.client().await {
+        watch_client_lifecycle(client);
+    }
+    if let Err(error) = join_account(&hub, &api_base, &account).await {
+        eprintln!("Misty's agents host has no session of its own yet: {error}");
+        in_background(join_account_later(
+            hub.clone(),
+            api_base.clone(),
+            account.clone(),
+        ));
+    }
+    crate::engines::tickets::connected().await;
+    adopt::adopt_terminals(&hub, &account).await;
+}
+
+pub(crate) fn try_hand_off_later() {
+    if handoff_wanted().load(std::sync::atomic::Ordering::SeqCst) {
+        in_background(hand_off_later());
+    }
+}
+
+#[cfg(unix)]
+async fn hand_off_later() {
+    let Ok(hub) = current() else {
+        return;
+    };
+    let Ok(client) = hub.client().await else {
+        return;
+    };
+    let welcome = client.welcome();
+    if !needs_handoff(
+        &welcome.host_version,
+        APP_VERSION,
+        program_newer_than_host(welcome.started_at_ms),
+    ) {
+        handoff_wanted().store(false, std::sync::atomic::Ordering::SeqCst);
+        return;
+    }
+    let Ok(program) = crate::app::workers::program() else {
+        return;
+    };
+    if client
+        .request(ClientMessage::Handoff {
+            import_exe: Some(program),
+        })
+        .await
+        .is_ok()
+    {
+        handoff_wanted().store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Windows can't pass terminals and runs to another program. An older host stops once nothing uses
+/// it, and `self_heal_now` then starts the new one.
+#[cfg(not(unix))]
+async fn hand_off_later() {
+    let Ok(hub) = current() else {
+        return;
+    };
+    let Ok(client) = hub.client().await else {
+        return;
+    };
+    if !older(&client.welcome().host_version, APP_VERSION) {
+        handoff_wanted().store(false, std::sync::atomic::Ordering::SeqCst);
+        return;
+    }
+    let Ok(Reply::Info(info)) = client.request(ClientMessage::Info).await else {
+        return;
+    };
+    if info.terminals + info.running + info.waiting > 0 {
+        return;
+    }
+    let stop = ClientMessage::Stop {
+        runs: StopRuns::Keep,
+    };
+    if client.request(stop).await.is_ok() {
+        handoff_wanted().store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+async fn join_account(hub: &Arc<Hub>, api_base: &url::Url, account: &str) -> Result<(), String> {
+    provide_session(hub, api_base, account).await?;
+    if let Err(error) = tell_own_keys(hub, api_base, account).await {
+        eprintln!("Misty's agents host doesn't know this computer's keys: {error}");
+    }
+    Ok(())
+}
+
+/// The server gives the host a session once this computer is confirmed and it can be reached, so this asks
+/// again until then, or until the account or the host is another one.
+async fn join_account_later(hub: Arc<Hub>, api_base: url::Url, account: String) {
+    for wait in [5, 10, 20].into_iter().chain(std::iter::repeat(30)) {
+        tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+        let still = signed().is_some_and(|(base, id)| base == api_base && id == account)
+            && current().is_ok_and(|now| Arc::ptr_eq(&now, &hub));
+        if !still {
+            return;
+        }
+        if join_account(&hub, &api_base, &account).await.is_ok() {
+            crate::engines::tickets::connected().await;
+            return;
+        }
+    }
+}
+
+/// The host counts a Bot's card or a removed device only when a key it knows signed it, and it can't read
+/// the app's own store. It signs what Bots ask each other with the background key, so it gets that one.
+async fn tell_own_keys(hub: &Arc<Hub>, api_base: &url::Url, account: &str) -> Result<(), String> {
+    let account = account.to_owned();
+    let keys = tokio::task::spawn_blocking(move || {
+        let device_id = crate::devices::agent_control_commands::account_device_id()?;
+        crate::devices::agent_control_commands::keys_for_host(&account, &device_id)
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+    let (keys, background_key) = keys;
+    hub.request(ClientMessage::RemoteControlOwnKeys {
+        device_id: keys.device_id.clone(),
+        user_present_jkt: keys.user_present_jkt,
+        background_key,
+    })
+    .await
+    .map_err(failed)?;
+    let key = crate::account::session::proof::key_for(api_base)?;
+    hub.request(ClientMessage::RemoteControlOwnSignIn {
+        device_id: keys.device_id,
+        jkt: key.thumbprint().to_owned(),
+    })
+    .await
+    .map(|_| ())
+    .map_err(failed)
+}
+
+async fn provide_session(hub: &Arc<Hub>, api_base: &url::Url, account: &str) -> Result<(), String> {
+    let base = api_base.as_str().trim_end_matches('/').to_owned();
+    if let Ok(Reply::Session(state)) = hub
+        .request(ClientMessage::HostSession(HostSessionRequest::Status))
+        .await
+    {
+        let same_base = state
+            .api_base
+            .as_deref()
+            .is_some_and(|kept| kept.trim_end_matches('/') == base);
+        if state.signed_in && same_base && state.account.as_deref() == Some(account) {
+            return Ok(());
+        }
+    }
+    let target = crate::account::session::host_session::host_session_url(&base)?.to_string();
+    let tokens = crate::account::session::host_session::start_host_session(&base, |nonce| {
+        let hub = hub.clone();
+        let target = target.clone();
+        async move {
+            match hub
+                .request(ClientMessage::HostSession(HostSessionRequest::Proof {
+                    method: "POST".into(),
+                    url: target,
+                    nonce,
+                }))
+                .await
+            {
+                Ok(Reply::Proof(proof)) => Ok(proof),
+                Ok(other) => Err(format!("the host answered a proof with {other:?}")),
+                Err(error) => Err(failed(error)),
+            }
+        }
+    })
+    .await?;
+    hub.request(ClientMessage::HostSession(HostSessionRequest::Keep {
+        api_base: base,
+        account: account.to_owned(),
+        access: tokens.access,
+        refresh: tokens.refresh,
+    }))
+    .await
+    .map(|_| ())
+    .map_err(failed)
+}
+
+pub(crate) fn channel() -> String {
+    match misty_core::files::paths::profile() {
+        misty_core::files::paths::Profile::Release { .. } => {
+            misty_core::protocol::paths::channel(true, "")
+        }
+        misty_core::files::paths::Profile::Dev(kind) => {
+            misty_core::protocol::paths::channel(false, kind)
+        }
+    }
+}
+
+pub(crate) fn session_paths(origin: &str, account_id: &str) -> Result<SessionPaths, String> {
+    let session = misty_core::protocol::paths::session_name(origin, account_id);
+    SessionPaths::locate(&channel(), &session)
+}
+
+pub(crate) fn current_paths() -> Result<SessionPaths, String> {
+    if let Some(paths) = signed_slot()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_ref()
+        .map(|signed| signed.paths.clone())
+    {
+        return Ok(paths);
+    }
+    SessionPaths::locate(&channel(), "default")
+}
+
+pub(crate) fn account_changed(url: &url::Url, account: Option<&str>) {
+    let Some(account) = account.filter(|id| !id.is_empty()) else {
+        let left = current_slot()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        let was = signed_slot()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let (Some(hub), Some(was)) = (left, was) {
+            in_background(async move { signed_out(hub, was.paths).await });
+        }
+        return;
+    };
+    let origin = url.origin().ascii_serialization();
+    let account = account.to_owned();
+    if let Ok(paths) = session_paths(&origin, &account) {
+        *signed_slot().lock().unwrap_or_else(PoisonError::into_inner) = Some(Signed {
+            api_base: url.clone(),
+            account: account.clone(),
+            paths,
+        });
+    }
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = ensure_running(&origin, &account).await {
+            eprintln!("Misty's agents host isn't running: {error}");
+        }
+    });
+}
+
+async fn signed_out(hub: Arc<Hub>, paths: SessionPaths) {
+    let _one = signing_out().lock().await;
+    hubs()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .retain(|_, kept| !Arc::ptr_eq(kept, &hub));
+    let answers = hub
+        .close_after(vec![
+            ClientMessage::HostSession(HostSessionRequest::End),
+            ClientMessage::Stop {
+                runs: StopRuns::End,
+            },
+        ])
+        .await;
+    if let Some(Err(error)) = answers.into_iter().next() {
+        eprintln!(
+            "Misty's agents host couldn't end its session: {}",
+            failed(error)
+        );
+    }
+    crate::project::terminal::host_gone();
+    if let Err(error) = misty_core::protocol::login_item::uninstall(&paths) {
+        eprintln!("Misty couldn't remove its agents host from login: {error}");
+    }
+}
+
+pub(crate) async fn ensure_running(
+    origin: &str,
+    account_id: &str,
+) -> Result<Arc<HostClient>, String> {
+    intentional_stop().store(false, std::sync::atomic::Ordering::SeqCst);
+    start_watchdog();
+    let paths = session_paths(origin, account_id)?;
+    drop(signing_out().lock().await);
+    let hub = {
+        let mut hubs = hubs().lock().unwrap_or_else(PoisonError::into_inner);
+        hubs.entry(paths.session.clone())
+            .or_insert_with(|| Hub::new(connector(paths.clone()), Arc::new(notice)))
+            .clone()
+    };
+    *current_slot()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = Some(hub.clone());
+    hub.client().await.map_err(|error| error.to_string())
+}
+
+fn connector(paths: SessionPaths) -> Connect {
+    Arc::new(move || {
+        let paths = paths.clone();
+        Box::pin(async move { connect_or_start(&paths).await })
+    })
+}
+
+async fn connect_or_start(paths: &SessionPaths) -> Result<HostClient, HostError> {
+    #[cfg(unix)]
+    if let Some(client) = replace_older(paths).await? {
+        return Ok(client);
+    }
+    match connect(paths).await {
+        Ok(client) => return Ok(client),
+        Err(error @ (HostError::Incompatible(_) | HostError::Denied(_))) => return Err(error),
+        Err(_) => {}
+    }
+    let program = crate::app::workers::program().map_err(HostError::Failed)?;
+    let ready = socket_appears(&paths.client_socket);
+    start(paths, &program).map_err(|error| HostError::Failed(error.to_string()))?;
+    let _ = tokio::time::timeout(START_WAIT, ready).await;
+    connect(paths).await
+}
+
+#[cfg(unix)]
+fn first_handoff_to(pid: u32) -> bool {
+    static TRIED: Mutex<Option<u32>> = Mutex::new(None);
+    let mut tried = TRIED.lock().unwrap_or_else(PoisonError::into_inner);
+    let first = *tried != Some(pid);
+    *tried = Some(pid);
+    first
+}
+
+/// Replaces a program from an older build, and answers with the connection to the new one. Nothing is answered when
+/// the one that runs is fine, or is used until its agents are done.
+#[cfg(unix)]
+async fn replace_older(paths: &SessionPaths) -> Result<Option<HostClient>, HostError> {
+    use std::sync::atomic::Ordering::SeqCst;
+    old_host_works().store(false, SeqCst);
+    let Some(running) = paths
+        .running_host()
+        .filter(|running| is_pid_alive(running.pid))
+    else {
+        return Ok(None);
+    };
+    let newer = program_newer_than_host(running.started_at_ms);
+    if !needs_handoff(&running.version, APP_VERSION, newer) {
+        return Ok(None);
+    }
+    let usable = running.protocol == misty_core::protocol::PROTOCOL;
+    if usable && !first_handoff_to(running.pid) {
+        return Ok(None);
+    }
+    let program = crate::app::workers::program().map_err(HostError::Failed)?;
+    let ready = socket_appears(&paths.client_socket);
+    match HostClient::hand_over(paths, &running, APP_VERSION, &program).await {
+        Ok(()) => {
+            let _ = tokio::time::timeout(START_WAIT * 3, ready).await;
+            if let Some(client) = connect_to_next(paths, running.pid).await {
+                return Ok(Some(client));
+            }
+        }
+        Err(HostError::Denied(_)) if usable => {
+            handoff_wanted().store(true, SeqCst);
+            return Ok(None);
+        }
+        Err(HostError::Denied(why)) => {
+            old_host_works().store(true, SeqCst);
+            return Err(HostError::Denied(why));
+        }
+        Err(error) => eprintln!("Misty's agents host couldn't hand over: {error}"),
+    }
+    if let Ok(client) = connect(paths).await {
+        return Ok(Some(client));
+    }
+    // Never unlink the socket while a live host still owns host.lock; a new
+    // launchd host would see WouldBlock and exit 0, leaving the live host unreachable.
+    if host_lock_held(paths) {
+        return Err(HostError::Failed(
+            "Misty's agents host couldn't hand off and is still running.".into(),
+        ));
+    }
+    let _ = std::fs::remove_file(&paths.client_socket);
+    let ready = socket_appears(&paths.client_socket);
+    restart_platform(paths, &program).map_err(|error| HostError::Failed(error.to_string()))?;
+    let _ = tokio::time::timeout(START_WAIT * 2, ready).await;
+    connect(paths).await.map(Some)
+}
+
+/// Waits for the program that takes over from this one.
+#[cfg(unix)]
+async fn connect_to_next(paths: &SessionPaths, old: u32) -> Option<HostClient> {
+    let deadline = tokio::time::Instant::now() + START_WAIT;
+    loop {
+        if let Ok(next) = connect(paths).await {
+            if next.welcome().pid != old {
+                return Some(next);
+            }
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return None;
+        }
+        // The socket can be there before its program answers.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+async fn connect(paths: &SessionPaths) -> Result<HostClient, HostError> {
+    let client = HostClient::connect(&paths.client_socket, APP_VERSION, ClientKind::App).await?;
+    let welcome = client.welcome();
+    if welcome.session != paths.session {
+        return Err(HostError::Denied("Unexpected Misty host session".into()));
+    }
+    #[cfg(not(unix))]
+    if older(&welcome.host_version, APP_VERSION) {
+        handoff_wanted().store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+    if welcome.host_version != APP_VERSION {
+        eprintln!(
+            "Misty {APP_VERSION} is using its agents host from Misty {} until that host can be replaced",
+            welcome.host_version
+        );
+    }
+    Ok(client)
+}
+
+#[cfg(test)]
+mod tests;

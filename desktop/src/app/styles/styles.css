@@ -1,0 +1,5 @@
+@import "tailwindcss" source("../../");
+@import "@misty-ui/desktop/styles.css";
+@import "@misty-ui/desktop/desktop.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+@import "./base.css";

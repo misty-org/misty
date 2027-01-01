@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { deferred } from "@/tests/deferred";
+import { deferred } from "@/tests/mocks/deferred";
 
 const loader = vi.hoisted(() => ({ knownPageIcon: vi.fn(), loadPageIcon: vi.fn() }));
 vi.mock("./siteIconLoader", () => loader);

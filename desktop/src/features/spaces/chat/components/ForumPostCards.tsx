@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 import { Archive } from "lucide-react";
 import { Badge, CountMark, Pressable, Text } from "@misty-ui/desktop";
-import { classifyAttachment } from "@misty/work/spaces/attachmentKinds";
+import { classifyAttachment } from "@misty/live/spaces/attachmentKinds";
 import type {
   ForumLayout,
   SpaceForumTag,
   SpaceMessage,
   SpaceThread,
-} from "@/features/spaces/api/dto/entities";
+} from "@features/spaces/api/dto/entities";
 import { ChatAvatar } from "./ChatAvatar";
 import { useAttachmentBlob } from "./attachmentBlobCache";
 import { spansToText } from "./messageText";

@@ -1,9 +1,9 @@
 import { useNotice } from "@misty-ui/desktop";
 import { useEffect, useState } from "react";
-import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
-import { DesktopSettingsRow } from "@/features/settings";
-import { SwitchControl } from "@/features/settings/SettingsControls";
-import { setKeepAwakeForAgents } from "@/features/agents/runs/jobs/keepAwake";
+import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
+import { DesktopSettingsRow } from "@features/settings";
+import { SwitchControl } from "@features/settings/SettingsControls";
+import { setKeepAwakeForAgents } from "@features/agents/runs/jobs/keepAwake";
 
 export function KeepAwakeSection() {
   const [keepAwake, setKeepAwake] = useState<boolean | null>(null);

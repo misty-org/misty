@@ -1,11 +1,11 @@
-import { spacesAPI } from "@/features/spaces/api/api";
-import { errorText } from "@/shared/lib/format";
+import { spacesAPI } from "@features/spaces/api/api";
+import { errorText } from "@shared/lib/format";
 import {
   buildMessageSpans,
   mergeSavedSpaceMessage,
   mergeSpaceMessages,
   noteDeletedSpaceMessage,
-} from "@misty/work/spaces/messageList";
+} from "@misty/live/spaces/messageList";
 import type { SpacesStore } from "./spacesStoreTypes";
 type SpacesSet = (
   partial: Partial<SpacesStore> | ((state: SpacesStore) => Partial<SpacesStore>),

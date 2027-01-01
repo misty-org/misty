@@ -1,4 +1,4 @@
-import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 
 export interface BotAppEventTriggers {
   ownNotification: boolean;

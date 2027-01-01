@@ -1,4 +1,4 @@
-import { createHooks, createPort } from "@/shared/lib/seams";
+import { createHooks, createPort } from "@shared/lib/seams";
 
 export const accountResets = createHooks<[previousAccountId: string | undefined]>();
 

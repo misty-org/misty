@@ -15,9 +15,9 @@ import {
   Badge,
   notify,
 } from "@misty-ui/desktop";
-import { pickPaths } from "@/shared/lib/filePick";
-import { artifactsAPI, type DiskArtifactEntry } from "@/features/spaces/api/artifacts";
-import { loadSpaceArtifacts } from "@/features/spaces/artifacts/useSpaceArtifacts";
+import { pickPaths } from "@shared/lib/filePick";
+import { artifactsAPI, type DiskArtifactEntry } from "@features/spaces/api/artifacts";
+import { loadSpaceArtifacts } from "@features/spaces/artifacts/useSpaceArtifacts";
 
 const STORAGE_KEY = "misty.library.diskMirrorFolder";
 

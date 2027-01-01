@@ -1,10 +1,10 @@
-import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
 import {
   turnIsOver,
   turnStartedAt,
   type ConversationTurn,
-} from "@misty/work/conversation/savedTurns";
-import { itemEvent } from "@misty/work/turns/recordedItems";
+} from "@misty/live/conversation/savedTurns";
+import { itemEvent } from "@misty/agent-kit/turns/recordedItems";
 
 export interface ForkSlice {
   atRunId: string | null;

@@ -1,5 +1,5 @@
 import { formatClock } from "@misty-ui/desktop";
-import { wallTimeOf } from "@misty/work/calendar/weekLayout";
+import { wallTimeOf } from "@misty/core/calendar/weekLayout";
 import { calendarAPI } from "./api/calendarApi";
 import { minutesOf } from "./calendarItemFields";
 import { useCalendarStore } from "./calendarStore";

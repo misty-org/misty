@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
-import { canManageSpaceLifecycle } from "@misty/work/spaces/spaceLifecycle";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { defaultSpaceRoute } from "@/features/spaces/routes/defaultSpaceRoute";
-import { errorText } from "@/shared/lib/format";
+import { canManageSpaceLifecycle } from "@misty/live/spaces/spaceLifecycle";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { defaultSpaceRoute } from "@features/spaces/routes/defaultSpaceRoute";
+import { errorText } from "@shared/lib/format";
 
 export function useSpaceLifecycleActions(spaceId: string) {
   const navigate = useNavigate();

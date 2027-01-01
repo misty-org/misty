@@ -7,17 +7,14 @@ use serde_json::Value;
 use tauri::AppHandle;
 
 use super::{
-    auto_judge::{self, AutoJudgeRequest, JudgeDecision},
     decision_log::{self, DecisionSource, LoggedDecision, NewDecision},
     local_tools::{LocalToolCall, LocalToolOutcome},
-    page_check::{self, Checked},
     run_taint,
     tool_policy::{decide, prepared_input, Decision, RunFacts},
     tool_question::{page_refs, question_text, Controls},
 };
 use crate::browser::agent_pages::action_confirm as confirm;
 use crate::engines::native_domains;
-use misty_core::protocol::agent_runs::AgentReads;
 use misty_core::storage::store::Store;
 
 /// Agents start each other two levels deep at most. The run at the top counts in every check of taint and budget.
@@ -150,6 +147,13 @@ fn judge(store: &Store, facts: &RunFacts, runs: &[String], name: &str, input: Va
     match decide(facts, &taint, name, &input) {
         Decision::Run => Judged::Run(input),
         Decision::Refuse { code, message } => Judged::Refused(rejected(code, message)),
+        // Full access is the person's yes to ordinary steps. Misty's own pages are decided by the shared gate, which
+        // knows the mode, and what can't be undone is still asked about.
+        Decision::Ask { kind: "action", .. }
+            if facts.bypass && !facts.is_bot && !name.starts_with("app.misty.") =>
+        {
+            Judged::Run(input)
+        }
         Decision::Ask { kind, why } => Judged::Ask(kind, why, input),
     }
 }
@@ -234,46 +238,38 @@ async fn ask(
     None
 }
 
-/// Whether the owner still has to be asked about a call that the rules here ask about. The documents alone decide about
-/// other pages than Work, and a call the owner said yes to is asked about again only when it would lose work that isn't
-/// saved, which nobody but this computer sees.
-fn still_asks(allowed: bool, approved: bool, own_work: bool, unsaved: bool) -> bool {
-    let decided_there = allowed && !own_work;
-    let agreed = approved && !unsaved;
-    !decided_there && !agreed
+/// Asks about one press on the person's screen that would send, buy or delete something. None when they said yes.
+pub(crate) async fn ask_before_press(
+    app: &AppHandle,
+    facts: &RunFacts,
+    kind: &str,
+    what: &str,
+) -> Option<LocalToolOutcome> {
+    let answer = confirm::ask_tool(
+        app,
+        confirm::ToolAsk {
+            account: &facts.account,
+            kind,
+            control: what,
+            reason: "",
+            site: "",
+            agent_id: &facts.agent_id,
+            task_id: &facts.task_id,
+            conversation_id: &facts.conversation_id,
+        },
+    )
+    .await;
+    refusal_of(answer, what)
 }
 
-/// Whether a call may run. `host_checked` when `HostMcpServer` already evaluated permissions for
-/// this call (skipping a redundant round-trip back into `AgentRunCheck`), and `owner_agreed` when
-/// the owner already signed yes to exactly this call. What may never happen is still refused, and
-/// `misty_core::files::agent_ask` still prompts for any ungranted outside folder.
+/// Whether a call may go on. The background program has already decided it by the permissions and the mode, and asked
+/// the owner where that was needed, so none of that happens again here. What is left is what only the app knows: that the
+/// person took over, what may never happen, and work that isn't saved.
 pub(crate) async fn admit(
     app: &AppHandle,
     store: &Store,
     facts: &RunFacts,
     call: &LocalToolCall,
-    owner_agreed: bool,
-) -> Admission {
-    admit_with_host_check(app, store, facts, call, owner_agreed, false).await
-}
-
-pub(crate) async fn admit_from_host(
-    app: &AppHandle,
-    store: &Store,
-    facts: &RunFacts,
-    call: &LocalToolCall,
-    owner_agreed: bool,
-) -> Admission {
-    admit_with_host_check(app, store, facts, call, owner_agreed, true).await
-}
-
-async fn admit_with_host_check(
-    app: &AppHandle,
-    store: &Store,
-    facts: &RunFacts,
-    call: &LocalToolCall,
-    owner_agreed: bool,
-    host_checked: bool,
 ) -> Admission {
     if let Some(message) = super::take_over::refusal(&call.run_id, &call.name) {
         return Admission::Done(rejected("taken_over", message.to_owned()));
@@ -290,124 +286,59 @@ async fn admit_with_host_check(
     }
     let runs = family(app, facts).await;
     let input = prepared_input(&call.name, &call.input);
-    let folder = crate::engines::runs::folder_of(&call.run_id).unwrap_or_default();
-    let folder_str = folder.to_string_lossy().into_owned();
-    let engine_id = crate::engines::runs::request_of(&call.run_id)
-        .and_then(|body| body["engine"]["id"].as_str().map(str::to_owned))
-        .unwrap_or_default();
-    let judged = match judge(store, facts, &runs, &call.name, input.clone()) {
+    match judge(store, facts, &runs, &call.name, input) {
+        Judged::Run(input) => Admission::Run(input),
         Judged::Refused(outcome) => {
             if facts.auto_judge {
-                let reason = match &outcome {
-                    LocalToolOutcome::Rejected { message, .. } => message.as_str(),
-                    _ => "Refused by policy.",
-                };
-                let summary = decision_log::summarize_tool_call(&call.name, &input);
-                let _ = decision_log::record(
-                    store,
-                    NewDecision {
-                        account: &facts.account,
-                        conversation_id: &facts.conversation_id,
-                        run_id: &facts.run_id,
-                        folder: &folder_str,
-                        engine: &engine_id,
-                        tool: &call.name,
-                        summary: &summary,
-                        decision: LoggedDecision::Deny,
-                        source: DecisionSource::Guardrail,
-                        reason,
-                        rule_matched: None,
-                        auto_approved: false,
-                        hardcoded_guardrail: true,
-                    },
-                );
+                log_refusal(store, facts, call, &outcome);
             }
-            return Admission::Done(outcome);
+            Admission::Done(outcome)
         }
-        judged => judged,
-    };
-    let why = match &judged {
-        Judged::Ask(_, why, _) => why.as_str(),
-        _ => "",
-    };
-    let step = page_check::step_of(&call.name, &input, &folder_str, why);
-    let taint = run_taint::load(store, &runs);
-    let read_outside = taint.read_outside();
-    let checked = if owner_agreed || host_checked {
-        Checked::Allowed {
-            approved: owner_agreed,
-            reads: AgentReads::default(),
-        }
-    } else {
-        page_check::check(facts, &call.call_id, step.as_ref(), read_outside).await
-    };
-    let (allowed, approved) = match checked {
-        Checked::Here => (false, false),
-        Checked::Refused(outcome, reads) => {
-            run_taint::absorb(store, &runs, &reads);
-            return Admission::Done(outcome);
-        }
-        Checked::Allowed { approved, reads } => {
-            run_taint::absorb(store, &runs, &reads);
-            (true, approved)
-        }
-    };
-    let own_work = step.is_none_or(|step| step.page == misty_agents::tools::Page::MyWork);
-    match judged {
-        Judged::Run(input) => Admission::Run(input),
-        Judged::Refused(outcome) => Admission::Done(outcome),
-        Judged::Ask(kind, why, mut input) => {
+        Judged::Ask(kind, _, mut input) => {
             let removal = native_domains::removal_of(&call.run_id, &call.name, &input).await;
-            let unsaved = removal
-                .as_ref()
-                .is_some_and(|removal| removal.unsaved.is_some());
-            if !still_asks(allowed, approved, own_work, unsaved) {
+            let Some((question, folder)) =
+                removal.and_then(|removal| Some((removal.question, removal.unsaved?)))
+            else {
                 return Admission::Run(input);
-            }
-            let mut why = removal
-                .as_ref()
-                .map_or(why, |removal| removal.question.clone());
-            if facts.auto_judge && !facts.is_bot && !unsaved {
-                let judge_req = AutoJudgeRequest {
-                    account: facts.account.clone(),
-                    run_id: facts.run_id.clone(),
-                    conversation_id: facts.conversation_id.clone(),
-                    folder: folder_str.clone(),
-                    engine_id: engine_id.clone(),
-                    tool: call.name.clone(),
-                    input: input.clone(),
-                    touches_paths: Vec::new(),
-                    person_prompt: facts.person_prompt.clone(),
-                    taint_private_read: taint.private_read,
-                    taint_outside_read: taint.page_read,
-                    is_bot: facts.is_bot,
-                };
-                let outcome = auto_judge::evaluate(store, &judge_req).await;
-                match outcome.decision {
-                    JudgeDecision::Allow => return Admission::Run(input),
-                    JudgeDecision::Deny => {
-                        return Admission::Done(rejected("auto_policy_denied", outcome.reason));
-                    }
-                    JudgeDecision::Ask => {
-                        if !outcome.reason.is_empty() && !why.contains(&outcome.reason) {
-                            if why.is_empty() {
-                                why = outcome.reason;
-                            } else {
-                                why = format!("{why}\n{}", outcome.reason);
-                            }
-                        }
-                    }
-                }
-            }
-            if let Some(refused) = ask(app, store, facts, &runs, call, kind, &why).await {
+            };
+            if let Some(refused) = ask(app, store, facts, &runs, call, kind, &question).await {
                 return Admission::Done(refused);
             }
-            if let Some(folder) = removal.and_then(|removal| removal.unsaved) {
-                input[native_domains::UNSAVED_IN] = Value::from(folder.to_string_lossy());
-            }
+            input[native_domains::UNSAVED_IN] = Value::from(folder.to_string_lossy());
             Admission::Run(input)
         }
     }
+}
+
+/// Writes down what the rules refused, for the log of what Auto decided.
+fn log_refusal(store: &Store, facts: &RunFacts, call: &LocalToolCall, outcome: &LocalToolOutcome) {
+    let reason = match outcome {
+        LocalToolOutcome::Rejected { message, .. } => message.as_str(),
+        LocalToolOutcome::Result(_) => "Refused by policy.",
+    };
+    let folder = crate::engines::runs::folder_of(&call.run_id).unwrap_or_default();
+    let engine = crate::engines::runs::request_of(&call.run_id)
+        .and_then(|body| body["engine"]["id"].as_str().map(str::to_owned))
+        .unwrap_or_default();
+    let input = prepared_input(&call.name, &call.input);
+    let _ = decision_log::record(
+        store,
+        NewDecision {
+            account: &facts.account,
+            conversation_id: &facts.conversation_id,
+            run_id: &facts.run_id,
+            folder: &folder.to_string_lossy(),
+            engine: &engine,
+            tool: &call.name,
+            summary: &decision_log::summarize_tool_call(&call.name, &input),
+            decision: LoggedDecision::Deny,
+            source: DecisionSource::Guardrail,
+            reason,
+            rule_matched: None,
+            auto_approved: false,
+            hardcoded_guardrail: true,
+        },
+    );
 }
 
 pub(crate) async fn note_result(
@@ -419,23 +350,6 @@ pub(crate) async fn note_result(
     let runs = family(app, facts).await;
     let site = crate::browser::scope_site(app, call.input["scopeId"].as_str().unwrap_or(""));
     run_taint::note_call(store, &runs, &call.name, &call.input, &site);
-}
-
-fn store(app: &AppHandle) -> Store {
-    use tauri::Manager;
-    app.state::<crate::app::runtime::MistyRuntime>()
-        .environment
-        .store()
-}
-
-/// Marks a run that memory was read into.
-pub(crate) async fn note_memory(app: &AppHandle, facts: &RunFacts) {
-    run_taint::note_memory(&store(app), &family(app, facts).await);
-}
-
-/// Marks a run that was told what the page the person has open shows. `site` is empty for Misty's own pages.
-pub(crate) async fn note_on_page(app: &AppHandle, facts: &RunFacts, site: &str) {
-    run_taint::note_on_page(&store(app), &family(app, facts).await, site);
 }
 
 #[derive(Clone, Debug, Default)]

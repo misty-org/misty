@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const zoom = vi.hoisted(() => ({ scale: 1 }));
-vi.mock("@/shared/hooks/useAppZoom", () => ({ getAppliedAppRenderScale: () => zoom.scale }));
+vi.mock("@shared/hooks/useAppZoom", () => ({ getAppliedAppRenderScale: () => zoom.scale }));
 
 import { visibleBrowserBounds } from "./browserHostBounds";
 

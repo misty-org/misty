@@ -7,7 +7,7 @@ Misty embeds Chromium Embedded Framework (CEF) built with Chrome's media codecs 
 1. Fork [`anomalyco/cef-builds`](https://github.com/anomalyco/cef-builds) to `misty-org/cef-builds`.
 2. Copy `build-misty-cef.yml` into `.github/workflows/build-misty-cef.yml` and `generate-index.mjs` into `scripts/generate-index.mjs` in the fork.
 3. Run the **Build Misty CEF** workflow with the exact CEF version pinned by Misty's `cef` crate (e.g., `158.0.7+g8900448+chromium-158.0.8127.108`).
-4. Once the GitHub Release publishes, update `tasks/cef_manifest.json` in `misty` with the release URLs and `.sha256` digests (or set `CEF_DOWNLOAD_URL` to the published `index.json` base URL).
+4. Once the GitHub Release publishes, update `scripts/cef_manifest.json` in `misty` with the release URLs and `.sha256` digests (or set `CEF_DOWNLOAD_URL` to the published `index.json` base URL).
 
 ## Extra GN Flags Applied
 

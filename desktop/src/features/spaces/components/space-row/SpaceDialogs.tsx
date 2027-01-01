@@ -1,17 +1,17 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import type { Space } from "@/features/spaces/api/dto/entities";
-import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
-import type { SpaceSettingsPage } from "@misty/work/spaces/spaceSettingsPages";
-import { LeaveSpaceDialog } from "@/features/spaces/components/SpaceLifecycleDialogs";
-import { useSpaceLifecycleActions } from "@/features/spaces/components/useSpaceLifecycleActions";
+import type { Space } from "@features/spaces/api/dto/entities";
+import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
+import type { SpaceSettingsPage } from "@misty/live/spaces/spaceSettingsPages";
+import { LeaveSpaceDialog } from "@features/spaces/components/SpaceLifecycleDialogs";
+import { useSpaceLifecycleActions } from "@features/spaces/components/useSpaceLifecycleActions";
 
 const SpaceSettings = lazy(() =>
-  import("@/features/spaces/settings/SpaceSettings").then((module) => ({
+  import("@features/spaces/settings/SpaceSettings").then((module) => ({
     default: module.SpaceSettings,
   })),
 );
 const InviteDialog = lazy(() =>
-  import("@/features/spaces/settings/InviteDialog").then((module) => ({
+  import("@features/spaces/settings/InviteDialog").then((module) => ({
     default: module.InviteDialog,
   })),
 );

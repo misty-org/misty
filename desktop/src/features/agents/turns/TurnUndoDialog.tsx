@@ -16,8 +16,8 @@ import {
   type TurnUndoFilePreview,
   type TurnUndoPreview,
   type TurnUndoResult,
-} from "@/native/turnUndo";
-import { engineDisplayName } from "@/features/agents/personal/engineDisplayName";
+} from "@api/native/turnUndo";
+import { engineDisplayName } from "@features/agents/personal/engineDisplayName";
 import { recordTurnUndone } from "./turnUndoStore";
 
 export interface TurnUndoDialogProps {

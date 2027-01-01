@@ -12,9 +12,9 @@ import {
   type ReviewReactionAction,
   type GithubCommentEdit,
 } from "@misty-ui/desktop";
-import { formatForgeError, relativeTime } from "@misty/work/git/forgeWords";
-import { repositoryForgeAPI } from "@/features/agents/projectRepository";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { formatForgeError, relativeTime } from "@misty/core/git/forgeWords";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 import { ForgeMarkdown } from "./ForgeVisuals";
 import { PullRequestThreadDraftBar } from "./PullRequestThreadDraftBar";
 import { ReviewDraftButtons, useReviewDraftController } from "./ReviewDraftButtons";
@@ -22,7 +22,7 @@ import { formatPullRequestThreadDraft, type ReviewDraftMode } from "./reviewDraf
 
 import { readGitLab, type GitLabScope, pageNumber } from "./gitlabInlineReview";
 import { pullRequestScope } from "./pullRequestScope";
-import { matchingThread } from "@misty/work/git/inlineThreads";
+import { matchingThread } from "@misty/core/git/inlineThreads";
 import type { ThreadDrafts, FocusedThread } from "./inlineReviewThreads";
 
 type Row = PullRequestThread & { cursor: string | null; revision?: string };

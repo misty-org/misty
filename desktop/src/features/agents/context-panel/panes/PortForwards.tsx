@@ -11,7 +11,7 @@ import {
   RowTools,
   Text,
 } from "@misty-ui/desktop";
-import { invoke } from "@/native/invoke";
+import { invoke } from "@api/native/invoke";
 import { portErrorText, type ForwardedPortEntry } from "./usePortForwards";
 
 /** Forwards a port of an SSH host to this computer. */

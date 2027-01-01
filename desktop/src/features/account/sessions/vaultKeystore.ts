@@ -1,4 +1,4 @@
-import { deploymentStorageKey, readDeploymentStorageItem } from "@/api/deployment/api";
+import { deploymentStorageKey, readDeploymentStorageItem } from "@api/deployment/api";
 import { invoke } from "@tauri-apps/api/core";
 import {
   activeVaultAccountId,

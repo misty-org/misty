@@ -10,13 +10,13 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: m.invoke }));
-vi.mock("@/features/browser", () => ({ usePresentedPageHost: () => undefined }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@features/browser", () => ({ usePresentedPageHost: () => undefined }));
+vi.mock("@app/windows", () => ({
   useBrowserRuntimeStore: (select: (s: { presented: Record<string, boolean> }) => unknown) =>
     select({ presented: m.presented }),
 }));
-vi.mock("@/features/agents/tools/runContexts", () => ({ loadRunEntry: m.loadRunEntry }));
-vi.mock("@/features/agents/tabs/agentTabs", () => ({
+vi.mock("@features/agents/tools/runContexts", () => ({ loadRunEntry: m.loadRunEntry }));
+vi.mock("@features/agents/tabs/agentTabs", () => ({
   setShownAgentTab: m.setShown,
   wakeAgentTab: m.wake,
 }));

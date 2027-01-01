@@ -30,14 +30,14 @@ import {
   subjectName,
   type FilterFrom,
   type FilterOption,
-} from "@misty/work/tasks/taskFilters";
+} from "@misty/core/tasks/taskFilters";
 import {
   fieldSubject,
   setSubject,
   type FilterSubject,
   type TaskFilter,
-} from "@misty/work/tasks/taskView";
-import type { TeamSetup, SpaceTask } from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskView";
+import type { TeamSetup, SpaceTask } from "@misty/core/tasks/taskTypes";
 
 export interface TaskFilterProps {
   filter: TaskFilter;

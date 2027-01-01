@@ -15,16 +15,16 @@ const api = vi.hoisted(() => ({
   pullRequestDiff: vi.fn(),
   viewedPage: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
-vi.mock("@/features/app-windows", async (load) => ({
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents", () => ({ MistyMarkdown: () => null }));
+vi.mock("@app/windows", async (load) => ({
   ...(await load<object>()),
   currentProfile: () => ({ id: "desktop" }),
   spaceWindow: () => ({ spaceId: api.space }),
   onSpaceWindowSwitch: () => () => {},
 }));
-vi.mock("@/api/client/session", async (load) => ({
+vi.mock("@api/client/session", async (load) => ({
   ...(await load<object>()),
   readAPIAccountId: () => api.account,
   readAPISessionGeneration: () => 2,

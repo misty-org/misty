@@ -6,8 +6,8 @@ import {
   noFilter,
   sortTasks,
   type TaskSortField,
-} from "@misty/work/tasks/taskView";
-import type { SpaceTask } from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskView";
+import type { SpaceTask } from "@misty/core/tasks/taskTypes";
 
 function task(fields: Partial<SpaceTask>): SpaceTask {
   return {

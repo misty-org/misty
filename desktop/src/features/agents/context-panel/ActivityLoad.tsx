@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityMachineLoad } from "@misty-ui/desktop";
-import { readHostResources, type HostResources } from "@/native/hostResources";
-import { formatBytes } from "@/shared/lib/format";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { readHostResources, type HostResources } from "@api/native/hostResources";
+import { formatBytes } from "@shared/lib/format";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 function usageRows({ cpuCount, cpuPercent, memoryUsed, memoryTotal, disk }: HostResources) {
   const rows = [

@@ -1,16 +1,18 @@
 use std::io::{BufRead, BufReader, Read as _, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use interprocess::TryClone as _;
 use misty_core::protocol::{AgentState, HostError, Reply, WorktreeRequest};
 use serde_json::{json, Value};
 
+use crate::host::command::{Commands, Typed};
 use crate::host::runs::run_table::{Runs, Scope};
 use crate::host::terminal::ipc::{self, LocalStream};
 
-const MOST_LINE: usize = 64 * 1024;
+/// Enough for a page of text or a small file given to a command.
+pub(crate) const MOST_LINE: usize = 4 * 1024 * 1024;
 const MOST_WAIT: Duration = Duration::from_secs(600);
 const NOTICE_GAP: Duration = Duration::from_secs(10);
 pub(crate) const SOCKET_ENV: &str = "MISTY_HOST_API";
@@ -22,6 +24,7 @@ pub(crate) struct Api {
     terminals: Arc<crate::host::terminals::Terminals>,
     runtime: tokio::runtime::Handle,
     noticed: Mutex<std::collections::HashMap<String, Instant>>,
+    commands: OnceLock<Arc<Commands>>,
 }
 
 #[derive(Debug)]
@@ -130,7 +133,13 @@ impl Api {
             terminals,
             runtime,
             noticed: Mutex::new(Default::default()),
+            commands: OnceLock::new(),
         })
+    }
+
+    /// The socket answers before Misty's tools are there, so they come after it.
+    pub(crate) fn attach_commands(&self, commands: Arc<Commands>) {
+        let _ = self.commands.set(commands);
     }
 
     pub(crate) fn bind(self: &Arc<Self>, socket: &Path) -> std::io::Result<()> {
@@ -210,11 +219,45 @@ impl Api {
                 self.subscribe(&mut writer, id, &params);
                 return;
             }
-            let result = self.call(&scope, &method, &params);
+            let result = if method == "command" {
+                self.command(&mut writer, &scope, &params)
+            } else {
+                self.call(&scope, &method, &params)
+            };
             if answer(&mut writer, id, result).is_err() {
                 return;
             }
         }
+    }
+
+    fn command(
+        &self,
+        writer: &mut LocalStream,
+        scope: &Scope,
+        params: &Value,
+    ) -> Result<Value, Failure> {
+        let commands = self.commands.get().ok_or_else(|| {
+            failure(
+                "too_soon",
+                "Misty is still starting. Try again in a moment.",
+            )
+        })?;
+        let typed = Typed {
+            words: params["words"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|word| word.as_str().map(str::to_owned))
+                .collect(),
+            input: params["input"].as_str().map(str::to_owned),
+            folder: params["folder"].as_str().unwrap_or_default().to_owned(),
+        };
+        let said = commands.run(&scope.tools, typed, || {
+            writeln!(writer, "{}", json!({ "waiting": true }))
+                .and_then(|()| writer.flush())
+                .is_ok()
+        });
+        Ok(said.wire())
     }
 
     fn call(&self, scope: &Scope, method: &str, params: &Value) -> Result<Value, Failure> {
@@ -802,6 +845,9 @@ pub fn cli(args: &[std::ffi::OsString]) -> i32 {
         .iter()
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
+    if let Some(code) = crate::host::command::client::run(&args) {
+        return code;
+    }
     if let Some(code) = crate::host::cli_tools::try_user_cli(&args) {
         return code;
     }

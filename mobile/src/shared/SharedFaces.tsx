@@ -1,5 +1,5 @@
-import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
-import { Faces } from "@/chats/Face";
+import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import { Faces } from "@/features/spaces/chats/Face";
 import { nameTo, useJoined } from "./people";
 
 /** Who works in a shared workspace, whoever is there now first. */

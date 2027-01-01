@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ThemedToken } from "shiki/core";
-import { codeLanguage } from "@/shared/lib/highlight/codeLanguages";
+import { codeLanguage } from "@shared/lib/highlight/codeLanguages";
 
 type Lines = ThemedToken[][];
 
@@ -23,7 +23,7 @@ function remember(key: string, lines: Lines) {
 }
 
 async function tokenize(code: string, language: string): Promise<Lines> {
-  const { tokenize } = await import("@/shared/lib/highlight/shikiHighlighter");
+  const { tokenize } = await import("@shared/lib/highlight/shikiHighlighter");
   return tokenize(code, language);
 }
 

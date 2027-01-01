@@ -65,6 +65,8 @@ struct ChatPage {
     title: String,
     /// Where the chat's searches are shown, one after another.
     searches: bool,
+    /// The agent was told that it opens before the website answered.
+    arriving: bool,
     /// Counts up with every step, so the page used last is known.
     used: u64,
     clicked: Option<Instant>,
@@ -331,7 +333,7 @@ fn asks_sign_in(tab: &str, url: &Url) -> Value {
         "url": sign_in::clean(url).to_string(),
         "title": "Sign-in needed",
         "needsSignIn": true,
-        "message": "This page asks someone to sign in, so you can't read, picture or click it. The person can take over and sign in on the page itself, which is open beside this chat, and hand it back. Never ask for a password. Use another page, or tell them what you need it for and stop.",
+        "message": "This page asks someone to sign in, so you can't read, picture or click it. The person can take over and sign in on the page itself, which is open in Misty's browser, and hand it back. Never ask for a password. Use another page, or tell them what you need it for and stop.",
     })
 }
 

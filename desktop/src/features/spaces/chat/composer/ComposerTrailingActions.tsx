@@ -25,16 +25,16 @@ import {
   Text,
   spaceIcons,
 } from "@misty-ui/desktop";
-import { formatStickerMessage } from "@misty/work/spaces/expressionApi";
-import { parseSilentMessageText } from "@misty/work/spaces/messageNotices";
-import type { MistyPickerSource } from "@/features/file-access";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { formatStickerMessage } from "@misty/live/spaces/expressionApi";
+import { parseSilentMessageText } from "@misty/live/spaces/messageNotices";
+import type { MistyPickerSource } from "@features/files/access";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import type { SpaceChatDraft } from "./useSpaceChatDraft";
-import { insertEmoji } from "@/features/spaces/chat/emoji/insertEmoji";
-import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
-import { GifPickerPanel } from "@/features/spaces/chat/emoji/GifPickerPanel";
-import { messageReplyPreviewText } from "@/features/spaces/chat/components/messageText";
-import { formatVoiceDuration } from "@/features/spaces/chat/components/VoiceMessagePlayer";
+import { insertEmoji } from "@features/spaces/chat/emoji/insertEmoji";
+import { ChatEmojiPicker } from "@features/spaces/chat/emoji/ChatEmojiPicker";
+import { GifPickerPanel } from "@features/spaces/chat/emoji/GifPickerPanel";
+import { messageReplyPreviewText } from "@features/spaces/chat/components/messageText";
+import { formatVoiceDuration } from "@features/spaces/chat/components/VoiceMessagePlayer";
 import { VoiceMessageRecorder } from "./VoiceMessageRecorder";
 import { MAX_MESSAGE_LENGTH } from "./ComposerHelpers";
 

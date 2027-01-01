@@ -4,19 +4,19 @@ import {
   browserRuntimeResumeEvent,
   isBrowserLayoutMoving,
   onBrowserSettled,
-} from "@/features/app-windows";
-import { appZoomChangedEvent } from "@/shared/hooks/useAppZoom";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import type { PagePresentation } from "@/features/browser/settings/browserDisplay";
+} from "@app/windows";
+import { appZoomChangedEvent } from "@shared/hooks/useAppZoom";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import type { PagePresentation } from "@features/browser/settings/browserDisplay";
 import {
   hideAdoptedBrowserPage,
   showAdoptedBrowserPage,
-} from "@/features/browser/webviews/browserAdoptedPages";
-import { visibleBrowserBounds } from "@/features/browser/webviews/browserHostBounds";
-import { hostShown } from "@/features/browser/webviews/hostShown";
+} from "@features/browser/webviews/browserAdoptedPages";
+import { visibleBrowserBounds } from "@features/browser/webviews/browserHostBounds";
+import { hostShown } from "@features/browser/webviews/hostShown";
 import { useBrowserTabs } from "./browserTabs";
 import { livePage } from "./webPages";
-import { requestBrowserWebviewLayoutByRuntimeId } from "@/features/browser/webviews/browserRuntimeSync";
+import { requestBrowserWebviewLayoutByRuntimeId } from "@features/browser/webviews/browserRuntimeSync";
 
 /** The person switched to a tab whose page is already there to take this one's place. */
 function anotherTabIsReady(viewId: string) {

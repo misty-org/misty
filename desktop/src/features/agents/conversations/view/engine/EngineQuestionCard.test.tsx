@@ -2,14 +2,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.hoisted(() => vi.fn());
-vi.mock("@/native/invoke", () => ({ invoke }));
+vi.mock("@api/native/invoke", () => ({ invoke }));
 
 import { EngineQuestionCard } from "./EngineQuestionCard";
 import { HiddenQuestionBar } from "./HiddenQuestionBar";
 import { forgetQuestionDrafts } from "./questionDrafts";
-import { seedTurnItems, useTurnItemsStore } from "@/features/agents/turns/turnItemsStore";
-import { TurnAnswersContext, type TurnAnswers } from "@/features/agents/turns/turnAnswers";
-import type { ItemOf, Question } from "@misty/work/turns/turnItemTypes";
+import { seedTurnItems, useTurnItemsStore } from "@features/agents/turns/turnItemsStore";
+import { TurnAnswersContext, type TurnAnswers } from "@features/agents/turns/turnAnswers";
+import type { ItemOf, Question } from "@misty/agent-kit/turns/turnItemTypes";
 
 const ask = (
   extra: { questions?: Question[]; settled?: boolean } = {},

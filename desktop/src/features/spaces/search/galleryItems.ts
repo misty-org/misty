@@ -1,6 +1,6 @@
-import type { SpaceConversation } from "@misty/work/spaces/conversationTypes";
-import type { ItemVisibility, VisibilityItemKind } from "@/features/spaces/api/visibility";
-import { conversationPath } from "@/features/spaces/chat/chatRoute";
+import type { SpaceConversation } from "@misty/live/spaces/conversationTypes";
+import type { ItemVisibility, VisibilityItemKind } from "@features/spaces/api/visibility";
+import { conversationPath } from "@features/spaces/chat/chatRoute";
 
 export type GalleryKind = "chat";
 

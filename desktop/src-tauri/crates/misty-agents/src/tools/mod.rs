@@ -10,11 +10,11 @@ pub mod catalog;
 pub mod codegen;
 pub mod comments;
 pub mod computer;
-pub mod documents;
 pub mod gate;
 mod input;
 pub mod office_ops;
 pub mod orchestration;
+pub mod permits;
 mod team_limits;
 
 #[cfg(test)]
@@ -37,13 +37,13 @@ pub use codegen::{
     export_window_actions_ts, generated_files, write_generated_files, GeneratedFile,
 };
 pub use computer::ComputerAction;
-pub use documents::{
-    carries, decide, need_of, own_document_payload, place_of, reads_private, CarriedFrom,
-    DocumentDecision, DocumentInput, Need, Page, ReadSource, RuleValue, Rules, Verdict,
-};
 pub use gate::{
-    audience_of, evaluate_call, is_protected_default_branch, BotCardScope, CallerKind,
-    GateDecision, GateInput, PermissionMode, TaintState, DEFAULT_PROTECTED_BRANCHES,
+    audience_of, could_hold_text, evaluate_call, is_protected_default_branch, BotCardScope,
+    CallerKind, GateDecision, GateInput, PermissionMode, TaintState, DEFAULT_PROTECTED_BRANCHES,
 };
 pub use input::{advertised_input_schema, check_input, field_json_schema, input_schema};
+pub use permits::{
+    carries, decide, need_of, own_permit_payload, place_of, reads_private, CarriedFrom, Need, Page,
+    PermitDecision, PermitInput, ReadSource, RuleValue, Rules, Verdict,
+};
 pub use team_limits::{names_an_id, PROJECT_ID_FIELD, TASK_ID_FIELDS};

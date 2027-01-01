@@ -20,14 +20,14 @@ npm run ios
 On Android the engines are built with `npm run engines -- --android`, and `npm run android` runs the app.
 
 `npm run engines` builds the Docs, Sheets and Slides engines. Run it once, and again after changing
-anything in `packages/office` or the engines under it.
+anything in `desktop/src-tauri/crates/misty-office` or the engines under it.
 
-`node modules/session/engine/build.mjs` builds the sign-in engine, from `packages/session`. Run it once,
+`node modules/session/engine/build.mjs` builds the sign-in engine, from `mobile/modules/session/engine/crate`. Run it once,
 and again after changing anything there.
 
-`npm run boards` builds the page and whiteboard editors into `assets/boards`, from `packages/boards`.
-`npm run code` does the same for the page that shows a workspace's files, into `assets/code`, from `packages/code`,
-and `npm run terminal` for the terminal's screen, into `assets/terminal`, from `packages/terminal`.
+`npm run boards` builds the page and whiteboard editors into `assets/boards`, from `mobile/web/boards`.
+`npm run code` does the same for the page that shows a workspace's files, into `assets/code`, from `mobile/web/code`,
+and `npm run terminal` for the terminal's screen, into `assets/terminal`, from `mobile/web/terminal`.
 They use the desktop app's own editors, so run `npm install` in the `misty` folder first, and run them
 again after changing any of them. No build is committed.
 
@@ -69,15 +69,15 @@ emulator reaches this computer after `adb reverse tcp:8081 tcp:8081`.
 - `src/model`: the stores. `live.ts` keeps them up to date and catches up after the phone sleeps
 - `src/library`: a Space's files, and what shows each kind. `src/library/edit` holds the editing tools
 - `modules/office`: the bridge to the engines, which also draws PDF pages. It decides nothing: what a
-  request means is in `packages/office`, which the desktop app edits files with too
-- `modules/session`: the bridge to the sign-in engine in `packages/session`. The engine makes the key in the
+  request means is in `desktop/src-tauri/crates/misty-office`, which the desktop app edits files with too
+- `modules/session`: the bridge to the sign-in engine in `mobile/modules/session/engine/crate`. The engine makes the key in the
   Secure Enclave, keeps the tokens in the keychain and sends every request to the server, so no token
   reaches JavaScript. The bridge also asks iOS about notifications
 - `src/tests`: what stands in for the phone in tests, which `npm test` runs
 - `src/onboarding`: the welcome, signing in, and setting up a new account
 - `src/account`: what the two share, such as the password rules
-- `packages/boards`: the page and whiteboard editors, shown in a web view, as are `packages/code`
-  and `packages/terminal`. None of them can leave the app or use the network. The only other web views show
+- `mobile/web/boards`: the page and whiteboard editors, shown in a web view, as are `mobile/web/code`
+  and `mobile/web/terminal`. None of them can leave the app or use the network. The only other web views show
   a page an agent drew (`src/work/Turn.tsx`) and WebM videos (`src/library/WebmViewer.tsx`)
 - `src/terminal`: a shell on one of the owner's computers. The phone has no shell of its own: it draws what
   the computer sends and sends what is typed, over Misty's signed connection

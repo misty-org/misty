@@ -1,4 +1,4 @@
-import { addRequestCorrelation, newClientRequestID } from "@/shared/platform/requestCorrelation";
+import { addRequestCorrelation, newClientRequestID } from "@shared/platform/requestCorrelation";
 import { describe, expect, it } from "vitest";
 
 describe("request correlation", () => {

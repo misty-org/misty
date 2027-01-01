@@ -1,11 +1,11 @@
 import { markdownToRows, newPage } from "@misty-ui/desktop/page";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifactEvents";
-import { registerPendingArtifact } from "@/features/spaces/artifacts/artifactHandoff";
-import type { Artifact, ArtifactDocType } from "@/features/spaces/artifacts/artifactTypes";
-import { docTypeMeta } from "@/features/spaces/artifacts/docTypes";
-import { savePage } from "@/features/spaces/page/pageCodec";
-import { roomKinds, type RoomKind } from "@/features/spaces/rooms/roomKinds";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { announceArtifact } from "@features/spaces/artifacts/artifactEvents";
+import { registerPendingArtifact } from "@features/spaces/artifacts/artifactHandoff";
+import type { Artifact, ArtifactDocType } from "@features/spaces/artifacts/artifactTypes";
+import { docTypeMeta } from "@features/spaces/artifacts/docTypes";
+import { savePage } from "@features/spaces/page/pageCodec";
+import { roomKinds, type RoomKind } from "@features/spaces/rooms/roomKinds";
 import { getBlankDocxBytes, getBlankPptxBytes, getBlankXlsxBytes } from "./libraryWarmup";
 
 /** What the New menus make. */

@@ -4,7 +4,7 @@ import {
   readInboxLook,
   type InboxLook,
   type InboxSubject,
-} from "@misty/work/tasks/inboxLook";
+} from "@misty/core/tasks/inboxLook";
 
 /** How the inbox of each Space looks on this device, over what it starts with. */
 const kept = createUiMemory<Partial<InboxLook>>({

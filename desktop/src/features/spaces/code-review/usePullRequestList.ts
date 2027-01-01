@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { formatForgeError } from "@misty/work/git/forgeWords";
-import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/projectRepository";
+import { formatForgeError } from "@misty/core/git/forgeWords";
+import { repositoryForgeAPI, type ForgePullRequest } from "@features/agents/projectRepository";
 import { reviewThreadOwner } from "./inlineReviewThreads";
 import type { PrStateFilter } from "./PullRequestList";
 import {
   includeTrackerSelection,
   type LocalTrackerTarget as TrackerTarget,
-} from "@misty/work/git/trackerPages";
+} from "@misty/core/git/trackerPages";
 
 export function usePullRequestList(
   checkout: string,

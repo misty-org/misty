@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { APIRequestError } from "@/api/client/errors";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
-import { useServerChoice } from "@/api/deployment/serverChoice";
+import { APIRequestError } from "@api/client/errors";
+import { useUserStore } from "@features/account/sessions/useUserStore";
+import { useServerChoice } from "@api/deployment/serverChoice";
 import type * as UiModule from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({
@@ -16,15 +16,15 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./deviceSignInApi", () => ({
   deviceSignInAPI: { lookup: mocks.lookup, approve: mocks.approve, refuse: mocks.refuse },
 }));
-vi.mock("@/features/account/api/deviceTrust", () => ({
+vi.mock("@features/account/api/deviceTrust", () => ({
   deviceTrustAPI: { listConfirmations: mocks.listConfirmations },
 }));
-vi.mock("@/shared/lib/agentControlPort", () => ({
+vi.mock("@shared/lib/agentControlPort", () => ({
   checkBiometricAvailability: () => Promise.resolve({ available: true }),
   signDeviceRecordWithBiometrics: vi.fn(),
 }));
-vi.mock("@/features/account/devices/confirmThisDevice", () => ({ useThisDevice: vi.fn() }));
-vi.mock("@/features/account/settings/AccountRecoverySection", () => ({
+vi.mock("@features/account/devices/confirmThisDevice", () => ({ useThisDevice: vi.fn() }));
+vi.mock("@features/account/settings/AccountRecoverySection", () => ({
   AccountRecoverySection: () => null,
 }));
 vi.mock("@misty-ui/desktop", async (original) => ({

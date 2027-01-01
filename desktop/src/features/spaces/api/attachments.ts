@@ -1,7 +1,7 @@
 import * as uploads from "./libraryUpload";
 import type { LibraryUploadOptions } from "./libraryUpload";
-import type { MessageAttachment } from "@misty/work/spaces/messageTypes";
-import { attachmentDownloadPath, attachmentPath } from "@misty/work/spaces/attachmentPaths";
+import type { MessageAttachment } from "@misty/live/spaces/messageTypes";
+import { attachmentDownloadPath, attachmentPath } from "@misty/live/spaces/attachmentPaths";
 import { spaceRequest } from "./api";
 import { downloadProtectedFile, fetchProtectedBlob } from "./protectedDownload";
 

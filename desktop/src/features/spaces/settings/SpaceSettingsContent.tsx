@@ -5,7 +5,7 @@ import type {
   Space,
   SpaceConversation,
   SpaceRoleDef,
-} from "@/features/spaces/api/dto/entities";
+} from "@features/spaces/api/dto/entities";
 import { SpaceDangerSection, SpaceGeneralSection } from "./OverviewPage";
 import { SpaceSecuritySection } from "./SpaceSecuritySection";
 import { SpaceInvitationsPage, SpacePeoplePage } from "./PeoplePage";

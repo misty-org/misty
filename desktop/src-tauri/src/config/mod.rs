@@ -4,7 +4,7 @@
 
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
-pub mod engine_channels;
+pub(crate) use misty_agents::starts::config::engine_channels;
 pub mod engine_support;
 pub mod host;
 pub mod known_names;
@@ -29,3 +29,5 @@ pub fn setup(app: &tauri::AppHandle) {
 fn isolate_tests() {
     misty_core::files::paths::isolate_for_tests();
 }
+
+pub(crate) mod settings;

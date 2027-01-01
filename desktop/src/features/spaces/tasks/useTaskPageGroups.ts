@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import type { ScheduledTask } from "@misty-ui/desktop";
 import { assigneeName } from "./TaskFace";
-import { viewListsFinished, type TaskGrouping } from "@misty/work/tasks/taskDisplay";
+import { viewListsFinished, type TaskGrouping } from "@misty/core/tasks/taskDisplay";
 import {
   columnGroups,
   crossing,
@@ -11,10 +11,10 @@ import {
   valueGroups,
   type GroupingFrom,
   type TaskGroup,
-} from "@misty/work/tasks/taskGroups";
-import { spanWords, taskSpan } from "@misty/work/tasks/taskMoves";
-import { filterCount } from "@misty/work/tasks/taskView";
-import type { SpaceTask } from "@misty/work/tasks/taskTypes";
+} from "@misty/core/tasks/taskGroups";
+import { spanWords, taskSpan } from "@misty/core/tasks/taskMoves";
+import { filterCount } from "@misty/core/tasks/taskView";
+import type { SpaceTask } from "@misty/core/tasks/taskTypes";
 import type { TasksPageState } from "./useTasksPageState";
 
 export interface ShownGroup extends TaskGroup {

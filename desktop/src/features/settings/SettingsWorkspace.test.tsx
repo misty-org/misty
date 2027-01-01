@@ -1,8 +1,8 @@
-import "@/setup/featureSeamsDesktop";
-import "@/setup/settingsSections";
-import { initializeHostAgentsRuntime } from "@/features/agents/hostAgentsRuntime";
-import type * as AppShell from "@/shell";
-import type { SettingsSection } from "@/features/settings";
+import "@app/setup/featureSeamsDesktop";
+import "@app/setup/settingsSections";
+import { initializeHostAgentsRuntime } from "@features/agents/hostAgentsRuntime";
+import type * as AppShell from "@app/shell";
+import type { SettingsSection } from "@features/settings";
 import { fireEvent } from "@testing-library/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -50,7 +50,7 @@ const mocks = vi.hoisted(() => {
     searchState,
   };
 });
-vi.mock("@/shell", async (importOriginal) => {
+vi.mock("@app/shell", async (importOriginal) => {
   const actual = await importOriginal<typeof AppShell>();
   const appState = {
     app: null,
@@ -75,7 +75,7 @@ vi.mock("./preferences/useSettingsStore", async (importOriginal) => {
     useSettingsStore,
   };
 });
-vi.mock("@/features/account/native-session", () => ({
+vi.mock("@features/account/native-session", () => ({
   InstallerCard: () => <div data-testid="installer-card" />,
 }));
 initializeHostAgentsRuntime();

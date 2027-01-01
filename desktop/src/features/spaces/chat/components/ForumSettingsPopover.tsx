@@ -18,14 +18,14 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { spacesAPI } from "@features/spaces/api/api";
 import type {
   ForumLayout,
   SpaceConversation,
   SpaceForumTag,
   SpaceThread,
-} from "@/features/spaces/api/dto/entities";
-import { reloadSpaceConversations } from "@/features/spaces/chat/spaceConversationsResource";
+} from "@features/spaces/api/dto/entities";
+import { reloadSpaceConversations } from "@features/spaces/chat/spaceConversationsResource";
 
 export function ForumPostTagsPopover({
   spaceId,

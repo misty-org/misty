@@ -201,7 +201,7 @@ fn calendar_items() -> Value {
 /// The fields that mean something else, or only allow certain values, in one tool.
 fn special_field(domain: &str, action: &str, field: &str) -> Option<Value> {
     Some(match (domain, action, field) {
-        ("permissions", "read", "page") => one_of(&crate::tools::documents::Page::ALL.map(crate::tools::documents::Page::as_str)),
+        ("permissions", "read", "page") => one_of(&crate::tools::permits::Page::ALL.map(crate::tools::permits::Page::as_str)),
         ("app", "navigate", "page") => one_of(valid_desktop_pages()),
         ("app", "settings_update", "key") => one_of(writable_setting_allowlist()),
         ("app", "settings_update", "value") => json!({

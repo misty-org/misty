@@ -1,4 +1,4 @@
-import { desktopOs } from "@/shared/platform/desktopOs";
+import { desktopOs } from "@shared/platform/desktopOs";
 import { shortcutMatchesEvent } from "@misty-ui/desktop";
 import type { ShortcutBindingPair, ShortcutPlatform, ShortcutScope } from "./registry";
 

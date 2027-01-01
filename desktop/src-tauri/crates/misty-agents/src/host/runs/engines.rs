@@ -4,9 +4,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use std::time::Duration;
 
-use crate::engine::harness::{RequestAnswer, TurnInput};
 use crate::engine::approvals::{same_owner, Grant};
 use crate::engine::gate::{Gate, GateAsk, GateVerdict};
+use crate::engine::harness::{RequestAnswer, TurnInput};
 use crate::engine::hosted::{self, Call, Driver, Hooks, HostedSpec};
 use crate::engine::items::{Attachment, ItemBody};
 use crate::engine::output::{EngineOutput, TerminalOutcome};
@@ -32,7 +32,7 @@ const VERDICT_WAIT: Duration = Duration::from_secs(60);
 #[cfg(test)]
 const VERDICT_WAIT: Duration = Duration::from_secs(5);
 #[cfg(not(test))]
-const ALONE_IDLE: Duration = Duration::from_secs(10 * 60);
+const ALONE_IDLE: Duration = Duration::from_secs(30 * 60);
 #[cfg(test)]
 const ALONE_IDLE: Duration = Duration::from_millis(400);
 

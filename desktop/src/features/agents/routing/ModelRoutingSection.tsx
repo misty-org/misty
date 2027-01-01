@@ -16,11 +16,11 @@ import {
   useConfirmDelete,
   usePointerReorder,
 } from "@misty-ui/desktop";
-import type { EngineModel } from "@misty/work/engines/engineModels";
-import { OFFERED_ENGINES, engineName } from "@misty/work/engines/engineNames";
-import { listEngineModels, useEnginesList } from "@/features/agents/engines/enginesApi";
-import { DesktopSettingsRow as Row, DesktopSettingsSection as Section } from "@/features/settings";
-import { accountProfilesAPI, type AccountProfileView } from "@/native/accountProfiles";
+import type { EngineModel } from "@misty/agent-kit/engines/engineModels";
+import { OFFERED_ENGINES, engineName } from "@misty/agent-kit/engines/engineNames";
+import { listEngineModels, useEnginesList } from "@features/agents/engines/enginesApi";
+import { DesktopSettingsRow as Row, DesktopSettingsSection as Section } from "@features/settings";
+import { accountProfilesAPI, type AccountProfileView } from "@api/native/accountProfiles";
 import { AUTO_WAIT_CAP_OPTIONS, formatWaitCapLabel } from "./limitWaitStore";
 import {
   ROUTING_STEP_META,

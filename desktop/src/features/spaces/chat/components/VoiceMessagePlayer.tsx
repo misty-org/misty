@@ -9,7 +9,7 @@ import {
   Surface,
   Text,
 } from "@misty-ui/desktop";
-import type { MessageAttachment } from "@/features/spaces/api/dto/entities";
+import type { MessageAttachment } from "@features/spaces/api/dto/entities";
 
 const PLAYBACK_RATES = [1, 1.5, 2] as const;
 

@@ -16,15 +16,15 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { createSpaceBotMention } from "@misty/work/bots/botsApi";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { spaceRequest } from "@/features/spaces/api/api";
-import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
-import { spaceTasksPath } from "@/features/spaces/tasks/tasksRoute";
-import { conversationPath, spaceChatPath } from "@/features/spaces/chat/chatRoute";
-import { useMentionableAgents } from "@/features/spaces/chat/ownAgents";
-import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { createSpaceBotMention } from "@misty/agent-kit/bots/botsApi";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import { spaceRequest } from "@features/spaces/api/api";
+import { tasksAPI } from "@features/spaces/tasks/tasksApi";
+import { spaceTasksPath } from "@features/spaces/tasks/tasksRoute";
+import { conversationPath, spaceChatPath } from "@features/spaces/chat/chatRoute";
+import { useMentionableAgents } from "@features/spaces/chat/ownAgents";
+import { requestOpenRoute } from "@shared/lib/openRoute";
 
 export function MakeTaskFromMessageDialog({
   spaceId,

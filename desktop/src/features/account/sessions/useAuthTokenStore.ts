@@ -1,8 +1,8 @@
-import { forgetAccountCookies, restoreAccountCookies } from "@/api/client/cookieSession";
-import { clearAPICache } from "@/api/cache/apiCache";
-import { configureAPISession } from "@/api/client/session";
-import { resolveAPIBase } from "@/api/deployment/api";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { forgetAccountCookies, restoreAccountCookies } from "@api/client/cookieSession";
+import { clearAPICache } from "@api/cache/apiCache";
+import { configureAPISession } from "@api/client/session";
+import { resolveAPIBase } from "@api/deployment/api";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { activeVaultAccountId, vaultAccountId, type SavedAccountSession } from "./accountVault";
 import { errorDetail, recordRemoveError, recordTokenDebugEvent } from "./authTokenDebug";
 import {

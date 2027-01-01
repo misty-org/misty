@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
-import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
-import { useUserStore } from "@/features/account/core";
+import { isAPISessionTransitioning, readAPISessionGeneration } from "@api/client/session";
+import { useUserStore } from "@features/account/core";
 import {
   useProfileWindowStore,
   useSpaceWindowStore,
   useWorkspaceViewId,
-} from "@/features/app-windows";
-import type { ForgePullRequest, GitPatchDiff } from "@/features/agents/projectRepository";
+} from "@app/windows";
+import type { ForgePullRequest, GitPatchDiff } from "@features/agents/projectRepository";
 
 interface ReviewSource {
   spaceId?: string;

@@ -17,9 +17,9 @@ import type {
   ChannelOverwrite,
   SpaceConversation,
   SpacePermission,
-} from "@/features/spaces/api/dto/entities";
-import { useSettingsDraftEntry } from "@/features/spaces/components/SettingsDrafts";
-import { channelPermissionGroups } from "@misty/work/spaces/rolePermissions";
+} from "@features/spaces/api/dto/entities";
+import { useSettingsDraftEntry } from "@features/spaces/components/SettingsDrafts";
+import { channelPermissionGroups } from "@misty/live/spaces/rolePermissions";
 import {
   accessEntries,
   choiceOf,
@@ -28,8 +28,8 @@ import {
   withChoice,
   withoutEntry,
   type Who,
-} from "@misty/work/spaces/channelAccess";
-import { PlaceRules } from "@/features/permissions";
+} from "@misty/live/spaces/channelAccess";
+import { PlaceRules } from "@features/spaces/permissions";
 import type { SpaceRolesState } from "./RolesPage";
 
 export function SpaceChannelPage(props: {

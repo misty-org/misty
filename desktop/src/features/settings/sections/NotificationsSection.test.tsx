@@ -1,22 +1,22 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { FormFactorProvider } from "@misty-ui/desktop";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { settleDeviceSettings } from "@/tests/fakeDeviceSettings";
-import { useMessageNotices } from "@/shared/lib/messageNotices";
-import { useSoundPreferences } from "@/shared/lib/soundPreferences";
-import { useDevicePreferences } from "@/features/settings/device-preferences/store";
+import { settleDeviceSettings } from "@/tests/mocks/fakeDeviceSettings";
+import { useMessageNotices } from "@shared/lib/messageNotices";
+import { useSoundPreferences } from "@shared/lib/soundPreferences";
+import { useDevicePreferences } from "@features/settings/device-preferences/store";
 
 const db = await vi.hoisted(async () =>
-  (await import("@/tests/fakeDeviceSettings")).fakeDeviceSettings(),
+  (await import("@/tests/mocks/fakeDeviceSettings")).fakeDeviceSettings(),
 );
-vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: db.invoke }));
+vi.mock("@shared/platform/nativeInvoke", () => ({ invoke: db.invoke }));
 
 vi.mock("./PreferenceRow", () => ({
   PreferenceRow: () => null,
 }));
 
 import { NotificationsSection } from "./NotificationsSection";
-import { soundPreviewPort } from "@/features/settings/soundPreviews";
+import { soundPreviewPort } from "@features/settings/soundPreviews";
 
 describe("NotificationsSection", () => {
   afterEach(() => {

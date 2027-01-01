@@ -1,6 +1,6 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceConversation } from "@misty/work/spaces/conversationTypes";
+import type { SpaceConversation } from "@misty/live/spaces/conversationTypes";
 
 const api = vi.hoisted(() => ({ deleteOrClearConversation: vi.fn() }));
 const list = vi.hoisted(() => ({
@@ -12,11 +12,11 @@ const list = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@/features/spaces/chat/spaceConversationsResource", () => ({
+vi.mock("@features/spaces/chat/spaceConversationsResource", () => ({
   useSpaceConversationList: () => list.value,
 }));
 

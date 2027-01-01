@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from "react";
-import { useAuth } from "@/features/account";
+import { useAuth } from "@features/account";
 import { Ban, CircleOff } from "lucide-react";
 import {
   DropdownMenu,
@@ -11,10 +11,10 @@ import {
   RoleDot,
   useNotice,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { Space, SpaceMember } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { blockPerson, unblockPerson, useBlocked } from "@/features/spaces/members/blocks";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { Space, SpaceMember } from "@features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { blockPerson, unblockPerson, useBlocked } from "@features/spaces/members/blocks";
 import { spaceCan, useSpaceRoles } from "./useSpaceRoles";
 
 export function MemberRolesMenu(props: {

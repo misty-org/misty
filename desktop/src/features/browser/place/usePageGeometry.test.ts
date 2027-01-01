@@ -13,23 +13,23 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => state.listeners.delete(name);
   },
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/shared/hooks/useAppZoom", () => ({ appZoomChangedEvent: "zoom" }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@shared/hooks/useAppZoom", () => ({ appZoomChangedEvent: "zoom" }));
+vi.mock("@app/windows", () => ({
   browserRuntimeResumeEvent: "resume",
   isBrowserLayoutMoving: () => false,
   onBrowserSettled: () => () => undefined,
 }));
 vi.mock("./browserTabs", () => ({ useBrowserTabs: { getState: () => ({}) } }));
 vi.mock("./webPages", () => ({ livePage: () => null }));
-vi.mock("@/features/browser/webviews/hostShown", () => ({ hostShown: () => true }));
-vi.mock("@/features/browser/webviews/browserHostBounds", () => ({
+vi.mock("@features/browser/webviews/hostShown", () => ({ hostShown: () => true }));
+vi.mock("@features/browser/webviews/browserHostBounds", () => ({
   visibleBrowserBounds: () => ({ x: 10, y: 40, width: 400, height: 320 }),
 }));
-vi.mock("@/features/browser/webviews/browserRuntimeSync", () => ({
+vi.mock("@features/browser/webviews/browserRuntimeSync", () => ({
   requestBrowserWebviewLayoutByRuntimeId: state.recover,
 }));
-vi.mock("@/features/browser/webviews/browserAdoptedPages", () => ({
+vi.mock("@features/browser/webviews/browserAdoptedPages", () => ({
   showAdoptedBrowserPage: state.show,
   hideAdoptedBrowserPage: async () => undefined,
 }));

@@ -13,8 +13,8 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { spacesAPI } from "@features/spaces/api/api";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 
 const deleteHistoryOptions = [
   { value: "0", label: "Don't delete any messages" },

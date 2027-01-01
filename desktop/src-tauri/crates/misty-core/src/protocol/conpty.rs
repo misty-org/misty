@@ -1,6 +1,6 @@
 // The PTY loader looks beside the running executable and rejects a partial
 // directory. The login host runs from a versioned copy. Keep the same hashes as
-// packaging/windows/conpty.json.
+// packaging/desktop/windows/conpty.json.
 #![allow(
     clippy::disallowed_methods,
     reason = "stages only the pinned app-local Windows PTY runtime"

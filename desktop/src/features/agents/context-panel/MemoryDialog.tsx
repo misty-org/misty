@@ -23,7 +23,7 @@ import {
   useConfirmDelete,
   useNow,
 } from "@misty-ui/desktop";
-import { agoText } from "@misty/work/files/fileKinds";
+import { agoText } from "@misty/core/files/fileKinds";
 import {
   noteFile,
   noteIndex,
@@ -34,13 +34,13 @@ import {
   withoutNote,
   type WorkspaceNote,
   type WorkspaceNotes,
-} from "@misty/work/memory/workspaceNotes";
-import { engineDisplayName } from "@/features/agents/personal/engineDisplayName";
-import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import { useChatFolder } from "@/features/agents/shared-folders/chatFolder";
-import { invoke } from "@/native/invoke";
-import { errorText } from "@/shared/lib/format";
-import type { AgentProfile } from "@/shared/schemas";
+} from "@misty/agent-kit/memory/workspaceNotes";
+import { engineDisplayName } from "@features/agents/personal/engineDisplayName";
+import { MistyMarkdown } from "@features/agents/runs/markdown/MistyMarkdown";
+import { useChatFolder } from "@features/agents/shared-folders/chatFolder";
+import { invoke } from "@api/native/invoke";
+import { errorText } from "@shared/lib/format";
+import type { AgentProfile } from "@shared/schemas";
 import { openInFilesPane } from "./ChatActivity";
 
 const fail = (reason: unknown) => notify({ message: errorText(reason), tone: "error" });

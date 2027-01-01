@@ -4,13 +4,22 @@ import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { recoverDeadPages } from "../tasks/deadPageWatchdog.ts";
-import { thirdPartyLicensesPlugin } from "../tasks/desktopLicenses.ts";
-import { whenStranded } from "../tasks/stranded.ts";
+import { recoverDeadPages } from "../scripts/deadPageWatchdog.ts";
+import { thirdPartyLicensesPlugin } from "../scripts/desktopLicenses.ts";
+import { whenStranded } from "../scripts/stranded.ts";
 
 const desktop = resolve(import.meta.dirname, "../desktop");
 export const desktopSrcDir = resolve(desktop, "src");
 export const mistyUiDir = fileURLToPath(new URL("../../misty-ui", import.meta.url));
+
+export const SHARED_ALIASES = [
+  { find: "@api", replacement: resolve(desktopSrcDir, "api") },
+  { find: "@shell", replacement: resolve(desktopSrcDir, "app/desktop-shell/DesktopLayout") },
+  { find: "@app", replacement: resolve(desktopSrcDir, "app") },
+  { find: "@features", replacement: resolve(desktopSrcDir, "features") },
+  { find: "@shared", replacement: resolve(desktopSrcDir, "shared") },
+  { find: "@", replacement: desktopSrcDir },
+];
 
 export const SHARED_DEDUPE = [
   "react",
@@ -205,7 +214,7 @@ export default defineConfig(({ command, mode }) => {
     },
     resolve: {
       dedupe: SHARED_DEDUPE,
-      alias: [{ find: "@", replacement: desktopSrcDir }],
+      alias: SHARED_ALIASES,
     },
     worker: {
       format: "es",

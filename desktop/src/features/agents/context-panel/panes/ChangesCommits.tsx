@@ -9,8 +9,8 @@ import {
   Surface,
   Text,
 } from "@misty-ui/desktop";
-import type { GitCommitItem } from "@/features/agents/context-panel/repositoryForgeApi";
-import type { useCheckoutHistory } from "@/shared/lib/useCheckoutHistory";
+import type { GitCommitItem } from "@features/agents/context-panel/repositoryForgeApi";
+import type { useCheckoutHistory } from "@shared/lib/useCheckoutHistory";
 
 /** The commits of the chat's folder, as a list or a graph with the picked commit's details. */
 export function ChangesCommits({

@@ -1,5 +1,5 @@
 import type { IBufferRange, ILink, ILinkProvider, Terminal } from "@xterm/xterm";
-import { filesAPI } from "@/features/agents/context-panel/files/filesApi";
+import { filesAPI } from "@features/agents/context-panel/files/filesApi";
 
 const PATH_CANDIDATE = /(?:[A-Za-z]:[\\/](?![\\/])|\/)[^\s`"'<>|]+(?: [^\s`"'<>|]+)*/g;
 

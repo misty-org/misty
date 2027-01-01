@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { create } from "zustand";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceCustomEmoji, SpaceSticker } from "@misty/work/spaces/expressionApi";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceCustomEmoji, SpaceSticker } from "@misty/live/spaces/expressionApi";
 
 interface ExpressionState {
   emojiBySpace: Record<string, SpaceCustomEmoji[]>;

@@ -1,4 +1,4 @@
-import { invoke } from "@/native/invoke";
+import { invoke } from "@api/native/invoke";
 
 /** The parts of a table's node that its words are read from. */
 export interface TableNode {

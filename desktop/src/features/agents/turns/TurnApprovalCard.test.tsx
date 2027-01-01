@@ -2,11 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.hoisted(() => vi.fn());
-vi.mock("@/native/invoke", () => ({ invoke }));
+vi.mock("@api/native/invoke", () => ({ invoke }));
 
 import { TurnApprovalCard } from "./TurnApprovalCard";
 import { TurnAnswersContext, type TurnAnswers } from "./turnAnswers";
-import type { ItemOf } from "@misty/work/turns/turnItemTypes";
+import type { ItemOf } from "@misty/agent-kit/turns/turnItemTypes";
 
 const item: ItemOf<"approval_request"> = {
   id: "item:run1:approval_request:abc",

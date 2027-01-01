@@ -3,22 +3,22 @@ import {
   hostMessageTypes,
   type HostConnectionPort,
   type HostStreamHandlers,
-} from "@misty/work/host/hostConnection";
-import type { HostStreamHandle } from "@misty/work/host/hostTypes";
+} from "@misty/agent-kit/host/hostConnection";
+import type { HostStreamHandle } from "@misty/agent-kit/host/hostTypes";
 import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
-import { resolveAPIBase } from "@/api/deployment/api";
+import { resolveAPIBase } from "@api/deployment/api";
 import {
   onRealtimeConnection,
   onRealtimeMessage,
   realtimeConnectionId,
   sendRealtimeMessage,
-} from "@/api/realtime/realtimeExtras";
-import type { DeviceCapabilitiesRow } from "@misty/work/devices/deviceRows";
-import { accountAPI } from "@/features/account/api/api";
-import type { AccountDeviceRow } from "@/features/account/api/accountTypes";
-import { accountResets } from "@/features/account/accountSeams";
-import { errorText } from "@/shared/lib/format";
+} from "@api/realtime/realtimeExtras";
+import type { DeviceCapabilitiesRow } from "@misty/core/devices/deviceRows";
+import { accountAPI } from "@features/account/api/api";
+import type { AccountDeviceRow } from "@features/account/api/accountTypes";
+import { accountResets } from "@features/account/accountSeams";
+import { errorText } from "@shared/lib/format";
 
 export interface RemoteAuditEntry {
   at_ms: number;

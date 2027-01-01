@@ -8,7 +8,7 @@ import {
   SelectValue,
   Text,
 } from "@misty-ui/desktop";
-import type { GitSubmoduleInfo } from "@/features/agents/projectRepository";
+import type { GitSubmoduleInfo } from "@features/agents/projectRepository";
 
 export const rootRepository = "__root__";
 

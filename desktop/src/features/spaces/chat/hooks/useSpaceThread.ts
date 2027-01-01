@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { spacesAPI } from "@/features/spaces/api/api";
+import { spacesAPI } from "@features/spaces/api/api";
 import type {
   MessageAttachment,
   SpaceEvent,
@@ -7,16 +7,16 @@ import type {
   SpaceMessage,
   SpaceMessageArtifact,
   SpaceThread,
-} from "@/features/spaces/api/dto/entities";
+} from "@features/spaces/api/dto/entities";
 import {
   buildMessageSpans,
   mergeSpaceMessages,
   messageFromSpaceEvent,
   patchedBySpaceEvent,
   type MentionableAgent,
-} from "@misty/work/spaces/messageList";
-import { spacesResyncEvent } from "@/features/spaces/list/spacesResync";
-import { readAPISessionGeneration } from "@/api/client/session";
+} from "@misty/live/spaces/messageList";
+import { spacesResyncEvent } from "@features/spaces/list/spacesResync";
+import { readAPISessionGeneration } from "@api/client/session";
 import { isWindowViewing } from "./windowViewing";
 
 const recentRepliesByThread = new Map<string, { messages: SpaceMessage[]; hasOlder: boolean }>();

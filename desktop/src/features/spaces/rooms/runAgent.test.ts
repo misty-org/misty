@@ -4,10 +4,10 @@ const mocks = vi.hoisted(() => ({
   loadRunEntry: vi.fn(),
 }));
 
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents", () => ({
   loadRunEntry: mocks.loadRunEntry,
 }));
-vi.mock("@/shared/lib/liveAgentsPort", () => ({
+vi.mock("@shared/lib/liveAgentsPort", () => ({
   liveAgentName: (id: string) => (id === "agent-1" ? "Scout" : ""),
 }));
 

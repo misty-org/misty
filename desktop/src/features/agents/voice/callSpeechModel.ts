@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { whisperServerAPI } from "@/features/buddy";
+import { whisperServerAPI } from "@features/agents/buddy";
 
 const spokenHere = () => (navigator.language || "en").split("-")[0]!.toLowerCase();
 

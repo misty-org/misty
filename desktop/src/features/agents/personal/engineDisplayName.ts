@@ -1,1 +1,1 @@
-export { engineName as engineDisplayName } from "@misty/work/engines/engineNames";
+export { engineName as engineDisplayName } from "@misty/agent-kit/engines/engineNames";

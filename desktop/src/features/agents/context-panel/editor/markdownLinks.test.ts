@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/features/agents/runs/markdown/MistyMarkdown", () => ({ MistyMarkdown: () => null }));
+vi.mock("@features/agents/runs/markdown/MistyMarkdown", () => ({ MistyMarkdown: () => null }));
 
 import { normalizePathSegments, resolveMarkdownLinkPath } from "./MarkdownPreview";
 

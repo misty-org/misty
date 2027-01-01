@@ -11,10 +11,10 @@ import {
   ImageCropFrame,
   type CropRect,
 } from "@misty-ui/desktop";
-import { MAX_PICTURE_BYTES } from "@/shared/lib/squarePng";
-import { bannerRatio, fullBannerCrop, toBannerPng } from "@/shared/lib/bannerPng";
-import { accountAPI } from "@/features/account/api/api";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
+import { MAX_PICTURE_BYTES } from "@shared/lib/squarePng";
+import { bannerRatio, fullBannerCrop, toBannerPng } from "@shared/lib/bannerPng";
+import { accountAPI } from "@features/account/api/api";
+import { useUserStore } from "@features/account/sessions/useUserStore";
 
 interface Picked {
   image: ImageBitmap;

@@ -11,16 +11,16 @@ const context = vi.hoisted(() => ({
   notify: vi.fn(),
 }));
 vi.mock("@misty-ui/desktop", () => ({ notify: context.notify }));
-vi.mock("@/api/client/session", () => ({ readAPISessionGeneration: () => context.generation }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({
+vi.mock("@api/client/session", () => ({ readAPISessionGeneration: () => context.generation }));
+vi.mock("@features/agents/personal/agentAccount", () => ({
   useAgentAccountId: () => context.account,
   agentAccountId: () => context.account,
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   useSpaceWindowStore: () => context.space,
   spaceWindow: () => ({ spaceId: context.space }),
 }));
-vi.mock("@/shared/lib/openRoute", () => ({ requestOpenRoute: context.open }));
+vi.mock("@shared/lib/openRoute", () => ({ requestOpenRoute: context.open }));
 vi.mock("./chatActivityApi", () => ({ chatActivityAPI: { outputs: context.outputs } }));
 const output = {
   name: "chart.html",

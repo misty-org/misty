@@ -15,11 +15,11 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { onArtifactChange } from "@/features/spaces/artifacts/artifactEvents";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { useSpaceCan } from "@/features/spaces/roles/useSpaceRoles";
+import { artifactsAPI } from "@features/spaces/api/artifacts";
+import { onArtifactChange } from "@features/spaces/artifacts/artifactEvents";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { useSpaceCan } from "@features/spaces/roles/useSpaceRoles";
 import { useLibrary } from "./LibraryProvider";
 import { kindName, titleOf } from "./libraryShelf";
 

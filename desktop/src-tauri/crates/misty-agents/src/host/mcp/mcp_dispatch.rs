@@ -362,7 +362,7 @@ impl HostMcpServer {
             }
 
             // 2. Server REST dispatch using STRICTLY the job's run pass (`mrp_<token>`).
-            // --- PERMISSIONS DOCUMENTS ---
+            // --- PERMITS ---
             HostAction::PermissionsRead => self.exec_permissions_read(config, ctx, args).await,
 
             // --- MEMORY ---
@@ -531,7 +531,7 @@ impl HostMcpServer {
                 };
                 let plan = self
                     .exchanges_ref()
-                    .plan_delegate_with_approval(&delegate_req, ctx.owner_approved, ctx.document)
+                    .plan_delegate_with_approval(&delegate_req, ctx.owner_approved, ctx.permit)
                     .map_err(|e| e.to_string())?;
                 let asked = self
                     .run_pass_json_ctx(

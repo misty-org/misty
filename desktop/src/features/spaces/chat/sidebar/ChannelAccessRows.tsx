@@ -1,6 +1,6 @@
 import { Checkbox, ListRow, RoleDot, RowGroupSection } from "@misty-ui/desktop";
-import type { SpaceRoleDef } from "@/features/spaces/api/dto/entities";
-import { toggledRole, type RoleAccess } from "@misty/work/spaces/channelRoleAccess";
+import type { SpaceRoleDef } from "@features/spaces/api/dto/entities";
+import { toggledRole, type RoleAccess } from "@misty/live/spaces/channelRoleAccess";
 
 export function ChannelAccessRows(props: {
   defaultRole: SpaceRoleDef;

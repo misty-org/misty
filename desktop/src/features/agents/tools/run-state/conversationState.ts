@@ -2,7 +2,7 @@ import type {
   ConversationCollaboration,
   ConversationMode,
   PermissionMode,
-} from "@misty/work/plans/planTypes";
+} from "@misty/agent-kit/plans/planTypes";
 import { changeDocument, readDocument } from "./documents";
 
 export interface ConversationState {

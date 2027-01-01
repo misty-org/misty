@@ -7,7 +7,7 @@ const saveVersion = vi.fn();
 const bytes = vi.fn();
 const content = vi.fn();
 const origin = {};
-vi.mock("@misty/runtime", () => ({
+vi.mock("@misty/live", () => ({
   FILE_META: "misty:file",
   openRoomClient: () => ({
     doc,
@@ -20,8 +20,8 @@ vi.mock("@misty/runtime", () => ({
     close: () => undefined,
   }),
 }));
-vi.mock("@/features/spaces/rooms/roomTransport", () => ({ roomTransport: async () => ({}) }));
-vi.mock("@/features/spaces/api/artifacts", () => ({
+vi.mock("@features/spaces/rooms/roomTransport", () => ({ roomTransport: async () => ({}) }));
+vi.mock("@features/spaces/api/artifacts", () => ({
   artifactsAPI: {
     saveVersion: (...args: unknown[]) => saveVersion(...args),
     bytes: (...args: unknown[]) => bytes(...args),
@@ -30,7 +30,7 @@ vi.mock("@/features/spaces/api/artifacts", () => ({
 }));
 
 const { openJsonRoom } = await import("./jsonRoom");
-const { spaceArtifactEvent } = await import("@/features/spaces/artifacts/artifactEvents");
+const { spaceArtifactEvent } = await import("@features/spaces/artifacts/artifactEvents");
 
 beforeEach(() => {
   vi.useFakeTimers();

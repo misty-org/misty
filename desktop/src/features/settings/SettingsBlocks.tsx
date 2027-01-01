@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ErrorState, PaneLoading, RowGroupStack } from "@misty-ui/desktop";
-import { useAppStore } from "@/shell";
+import { useAppStore } from "@app/shell";
 import { DesktopSettingsSection, TitledSettingsSection } from "./components/DesktopSettingsUI";
 import { SettingsPageScope } from "./device-preferences/SettingScope";
 import { blockIfUnsaved, useDevicePreferences } from "./device-preferences/store";

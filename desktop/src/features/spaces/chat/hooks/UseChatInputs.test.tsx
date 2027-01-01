@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import type { SpaceChatDraft } from "@/features/spaces/chat/composer/useSpaceChatDraft";
+import type { SpaceMember, SpaceMessage } from "@features/spaces/api/dto/entities";
+import type { SpaceChatDraft } from "@features/spaces/chat/composer/useSpaceChatDraft";
 import { useChatSuggestions } from "./useChatSuggestions";
 import { useComposerInput } from "./useComposerInput";
 import { useJumpToMessage } from "./useJumpToMessage";

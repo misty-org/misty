@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { notify } from "@misty-ui/desktop";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 
 export type PinnedList =
   { status: "loading" } | { status: "failed" } | { status: "done"; messages: SpaceMessage[] };

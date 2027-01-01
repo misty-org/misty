@@ -1,8 +1,8 @@
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { currentAPIBase, mistyCloudServer, mistyWebsite } from "@/api/deployment/serverChoice";
-import { invoke } from "@/native/invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { currentAPIBase, mistyCloudServer, mistyWebsite } from "@api/deployment/serverChoice";
+import { invoke } from "@api/native/invoke";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 interface DirectConnection {
   id: string;

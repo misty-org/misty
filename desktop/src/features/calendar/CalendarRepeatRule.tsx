@@ -12,8 +12,8 @@ import {
   type DayString,
 } from "@misty-ui/desktop";
 import { X } from "lucide-react";
-import type { CalendarRecurrence } from "@misty/work/calendar/calendarTypes";
-import { wallTimeOf, wallTimeToIso } from "@misty/work/calendar/weekLayout";
+import type { CalendarRecurrence } from "@misty/core/calendar/calendarTypes";
+import { wallTimeOf, wallTimeToIso } from "@misty/core/calendar/weekLayout";
 import { repeatWeekdays } from "./calendarItemFields";
 import { useCalendarWeekStart } from "./calendarView";
 import { DateButton } from "./DateButton";

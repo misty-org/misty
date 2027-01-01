@@ -22,10 +22,10 @@ import {
   Surface,
   Text,
 } from "@misty-ui/desktop";
-import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
-import { who } from "@misty/work/tasks/taskActivity";
-import type { TaskComment } from "@misty/work/tasks/taskTypes";
-import type { UploadedTaskFile } from "@misty/work/tasks/taskWriting";
+import { ChatEmojiPicker } from "@features/spaces/chat/emoji/ChatEmojiPicker";
+import { who } from "@misty/core/tasks/taskActivity";
+import type { TaskComment } from "@misty/core/tasks/taskTypes";
+import type { UploadedTaskFile } from "@misty/core/tasks/taskWriting";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { TaskTextEditor, type TaskEditorHandle } from "./TaskTextEditor";
 import { failed } from "./taskErrors";

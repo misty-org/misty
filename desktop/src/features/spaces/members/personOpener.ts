@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { SpaceMember } from "@misty/work/spaces/memberTypes";
+import type { SpaceMember } from "@misty/live/spaces/memberTypes";
 
 export type PersonOpenerTarget = SpaceMember | { user_id: string; name?: string };
 

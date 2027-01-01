@@ -4,12 +4,12 @@ import {
   useSpaceEveryoneUnread,
   useSpacesConversations,
   type SpaceConversation,
-} from "@/features/spaces";
+} from "@features/spaces";
 import {
   noticesMuted,
   useMessageNotices,
   type MessageNoticePrefs,
-} from "@/shared/lib/messageNotices";
+} from "@shared/lib/messageNotices";
 
 function unreadIn(
   notices: MessageNoticePrefs,

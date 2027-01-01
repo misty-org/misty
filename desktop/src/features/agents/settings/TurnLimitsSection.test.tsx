@@ -6,7 +6,7 @@ const settings = vi.hoisted(() => ({
   ready: true,
   agent: {} as Record<string, unknown>,
 }));
-vi.mock("@/features/settings", () => ({
+vi.mock("@features/settings", () => ({
   DesktopSettingsRow: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   useSettingsStore: () => ({
     settings: { document: { agent: settings.agent } },
@@ -14,7 +14,7 @@ vi.mock("@/features/settings", () => ({
   }),
   useDevicePreferences: (select: (state: { ready: boolean }) => boolean) => select(settings),
 }));
-vi.mock("@/features/settings/SettingsControls", () => ({
+vi.mock("@features/settings/SettingsControls", () => ({
   DropdownControl: () => null,
   SwitchControl: () => null,
 }));

@@ -1,8 +1,7 @@
 use std::collections::HashSet;
 use std::sync::{LazyLock, Mutex, PoisonError};
 
-pub(crate) const TAKEN_OVER: &str = "The person has taken over this page. Don't use Misty's \
-browser until they hand it back; carry on with other work or wait.";
+pub(crate) use misty_core::protocol::agent_runs::TAKEN_OVER;
 
 pub(crate) const HANDED_BACK: &str = "The person had this page and handed it back; they may have \
 changed it. Read it again (browser_snapshot) before acting on refs from before.";

@@ -1,12 +1,12 @@
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { AttachmentPatch } from "@/features/spaces/api/attachments";
-import type { MessageAttachment, SpaceMessageArtifact } from "@/features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { AttachmentPatch } from "@features/spaces/api/attachments";
+import type { MessageAttachment, SpaceMessageArtifact } from "@features/spaces/api/dto/entities";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { readAPISessionGeneration } from "@/api/client/session";
+import { readAPISessionGeneration } from "@api/client/session";
 import type { Dispatch, SetStateAction } from "react";
-import type { LibraryUploadResult } from "@/features/spaces/api/dto/entities";
-import { classifyAttachment } from "@misty/work/spaces/attachmentKinds";
-import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/uploadLimits";
+import type { LibraryUploadResult } from "@features/spaces/api/dto/entities";
+import { classifyAttachment } from "@misty/live/spaces/attachmentKinds";
+import { MAX_CHAT_ATTACHMENTS } from "@misty/live/spaces/uploadLimits";
 type DraftState = {
   text: string;
   selectedArtifacts: SpaceMessageArtifact[];

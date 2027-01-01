@@ -16,9 +16,9 @@ import {
   glyphSlotClass,
   notify,
 } from "@misty-ui/desktop";
-import type { ProgressTool } from "@misty/work/progress/progressTimeline";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { revealInSystem } from "@/shared/platform/openExternalLink";
+import type { ProgressTool } from "@misty/agent-kit/progress/progressTimeline";
+import { hasTauriInternals } from "@shared/platform/tauri";
+import { revealInSystem } from "@shared/platform/openExternalLink";
 import {
   downloadImage,
   parseImageGenerationStep,

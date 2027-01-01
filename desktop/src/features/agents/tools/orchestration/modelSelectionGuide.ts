@@ -17,7 +17,7 @@ export {
   type EffectiveModelSelectionGuide,
   type ModelGuideMirrorPayload,
   type ModelSelectionGuideState,
-} from "@/native/modelSelectionGuide";
+} from "@api/native/modelSelectionGuide";
 
 /**
  * Appends a model selection guide block onto an existing worker brief or prompt context

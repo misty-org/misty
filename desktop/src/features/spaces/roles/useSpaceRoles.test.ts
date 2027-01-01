@@ -1,15 +1,15 @@
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
+import type { Space, SpaceMember, SpaceRoleDef } from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({ roles: vi.fn() }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
 
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import {
   memberColor,
   memberRoles,

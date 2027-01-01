@@ -202,7 +202,7 @@ fn adversarial_fixed_limits_and_tainted_delegation_hold_even_in_bypass() {
             target_bot_card: None,
             involved_teams: None,
             script_is_approved: false,
-            document: None,
+            permit: None,
             tab_url: None,
         });
         assert!(
@@ -225,7 +225,7 @@ fn adversarial_fixed_limits_and_tainted_delegation_hold_even_in_bypass() {
         target_bot_card: Some(&coding_card),
         involved_teams: None,
         script_is_approved: false,
-        document: None,
+        permit: None,
         tab_url: None,
     });
     assert!(

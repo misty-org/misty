@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { useSpaceConversationList } from "@/features/spaces/chat/spaceConversationsResource";
+import { spacesAPI } from "@features/spaces/api/api";
+import { useSpaceConversationList } from "@features/spaces/chat/spaceConversationsResource";
 import { chatItem, type GalleryItem } from "./galleryItems";
 
 interface SpaceGallery {

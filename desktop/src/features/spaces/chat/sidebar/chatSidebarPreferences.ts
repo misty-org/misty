@@ -1,4 +1,4 @@
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 
 export const useChatSidebarPreferences = createDeviceSetting<Record<string, boolean>>({
   scope: "spaces.chat.sidebar",

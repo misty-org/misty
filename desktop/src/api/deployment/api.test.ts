@@ -6,8 +6,8 @@ const saved = vi.hoisted(() => ({
   configured: null as string | null,
   native: false,
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => saved.native }));
-vi.mock("@/shared/platform/nativeInvoke", () => ({
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => saved.native }));
+vi.mock("@shared/platform/nativeInvoke", () => ({
   invoke: vi.fn(async (command: string, args: { revision?: number; document?: unknown }) => {
     if (command === "server_configured_url") return saved.configured;
     if (command === "settings_session_state")
@@ -22,8 +22,8 @@ vi.mock("@/shared/platform/nativeInvoke", () => ({
   }),
 }));
 
-const deployment = await import("@/api/deployment/api");
-const choice = await import("@/api/deployment/serverChoice");
+const deployment = await import("@api/deployment/api");
+const choice = await import("@api/deployment/serverChoice");
 
 describe("hosted deployment routing", () => {
   beforeEach(() => localStorage.clear());
@@ -45,7 +45,7 @@ describe("hosted deployment routing", () => {
     saved.configured = "misty.example.org";
     vi.resetModules();
     try {
-      const fresh = await import("@/api/deployment/serverChoice");
+      const fresh = await import("@api/deployment/serverChoice");
       expect(await fresh.loadServerChoice()).toEqual({
         mode: "server",
         url: "https://misty.example.org/v1",
@@ -61,7 +61,7 @@ describe("hosted deployment routing", () => {
     await choice.chooseServer("https://misty.example.org/v1");
     expect(choice.currentAPIBase()).toBe("https://misty.example.org/v1");
     vi.resetModules();
-    const fresh = await import("@/api/deployment/serverChoice");
+    const fresh = await import("@api/deployment/serverChoice");
     expect(await fresh.loadServerChoice()).toEqual({
       mode: "server",
       url: "https://misty.example.org/v1",

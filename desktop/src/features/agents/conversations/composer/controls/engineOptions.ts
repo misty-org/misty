@@ -1,4 +1,4 @@
-import { effectiveEffort, type EngineModel } from "@misty/work/engines/engineModels";
+import { effectiveEffort, type EngineModel } from "@misty/agent-kit/engines/engineModels";
 import { rememberedEffort } from "./composerChoices";
 
 /** The level a turn runs at on this computer, which remembers the last one used with each model. */

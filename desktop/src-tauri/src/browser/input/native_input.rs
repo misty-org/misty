@@ -1,7 +1,7 @@
 use serde_json::Value;
 
-pub(in crate::browser) fn validate(input: &Value) -> Result<(), String> {
-    misty_page_runtime::validate_native_input(input)
+pub(in crate::browser) fn validate(_input: &Value) -> Result<(), String> {
+    Err("Page runtime removed; migrate browser actions to CDP browser-harness.".to_owned())
 }
 
 pub(in crate::browser) fn cursor_target(input: &Value) -> Option<(f64, f64)> {
@@ -19,11 +19,10 @@ pub(in crate::browser) fn cursor_script(input: &Value, viewport: &Value) -> Opti
         _ => cursor_target(input)?,
     };
     let (width, height) = (viewport["width"].as_f64()?, viewport["height"].as_f64()?);
-    Some(format!(
-        "{}\nwindow[Symbol.for('misty.browser.agent.cursor')]?.move({:.1},{:.1},{{hold:true}});",
-        misty_page_runtime::browser::AGENT_CURSOR,
+    Some(crate::browser::agent_pages::cursor::move_script(
         x * width,
-        y * height
+        y * height,
+        true,
     ))
 }
 

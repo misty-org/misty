@@ -11,7 +11,7 @@ vi.mock("./api", async (original) => ({
   spaceRequest: mocks.spaceRequest,
   assertStableSpaceAccount: vi.fn(),
 }));
-vi.mock("@/api/client/deviceHeaders", () => ({ readDeviceHeaders: async () => ({}) }));
+vi.mock("@api/client/deviceHeaders", () => ({ readDeviceHeaders: async () => ({}) }));
 
 import { SpaceRequestError } from "./api";
 import { artifactsAPI } from "./artifacts";

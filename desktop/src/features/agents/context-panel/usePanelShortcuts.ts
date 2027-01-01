@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { useShortcutHandler } from "@/features/shortcuts";
+import { useShortcutHandler } from "@features/settings/shortcuts";
 import { sidePanelShown, sidePanelWidened, useSidePanel } from "./sidePanelStore";
 
 type PanelMenu = { open(): void; closeActive(): boolean };

@@ -5,9 +5,9 @@ import {
   emptySidebarPrefs,
   type UserSidebarSection,
   type UserSpaceSidebarPrefs,
-} from "@misty/work/spaces/sidebarPrefsTypes";
-import { readAPIAccountId } from "@/api/client/session";
-import { spacesAPI } from "@/features/spaces/api/api";
+} from "@misty/live/spaces/sidebarPrefsTypes";
+import { readAPIAccountId } from "@api/client/session";
+import { spacesAPI } from "@features/spaces/api/api";
 
 interface SidebarPrefsState {
   byKey: Record<string, UserSpaceSidebarPrefs>;

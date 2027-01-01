@@ -7,20 +7,20 @@ import {
   type CsvColumnMapping,
   type ParsedTaskImportRow,
   type TaskImportFormat,
-} from "@misty/work/tasks/teamTransfer";
-import { agentAccountId } from "@/features/agents/runEvents";
-import { repositoryForgeAPI } from "@/features/agents/projectRepository";
+} from "@misty/core/tasks/teamTransfer";
+import { agentAccountId } from "@features/agents/runEvents";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
 import {
   closeMigrationModal,
   markMigrationBatchUndone,
   recordMigrationBatch,
   registerMigrationUndoHandler,
   useMigrationModalStore,
-} from "@/features/migrations";
-import { useProjectRepositoryStore } from "@/features/spaces";
-import { invoke } from "@/native/invoke";
-import { errorText } from "@/shared/lib/format";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+} from "@features/account/migrations";
+import { useProjectRepositoryStore } from "@features/spaces";
+import { invoke } from "@api/native/invoke";
+import { errorText } from "@shared/lib/format";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { tasksAPI } from "./tasksApi";
 import type { TasksPageState } from "./useTasksPageState";
 

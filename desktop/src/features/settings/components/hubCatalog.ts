@@ -1,5 +1,5 @@
-import type { DeviceSection } from "@/shared/lib/devicesDialog";
-import type { HubSection } from "@/shared/lib/hubRoute";
+import type { DeviceSection } from "@shared/lib/devicesDialog";
+import type { HubSection } from "@shared/lib/hubRoute";
 
 interface HubCatalogEntry {
   key: string;

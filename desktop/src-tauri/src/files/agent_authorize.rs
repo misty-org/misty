@@ -8,6 +8,7 @@
 //! not, is written to `agent_file_audit` before the tool answers. A tool call runs on one blocking thread, so the
 //! caller travels with it there (`within`), and every `admit` on that thread is checked against it, as
 //! is every folder and file the tool then opens.
+pub(crate) use misty_agents::starts::files::agent_authorize::*;
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},
@@ -192,22 +193,6 @@ pub(crate) struct Decision {
 pub(crate) fn reach(caller: &AgentCaller) -> Result<Reach, String> {
     let own = own_folders(caller);
     caller.db(|connection| Reach::load(connection, &caller.agent, &caller.run, own))
-}
-
-pub(crate) fn doing(access: Access) -> &'static str {
-    match access {
-        Access::Read => "read",
-        Access::Write => "change",
-    }
-}
-
-pub(crate) fn closed_text(folder: &Path, access: Access) -> String {
-    format!(
-        "The person said you may not {} files in {}, so they aren't asked again. Work without them. \
-Nothing was done.",
-        doing(access),
-        shown(folder)
-    )
 }
 
 /// An agent never changes the files that tell agents how to work.

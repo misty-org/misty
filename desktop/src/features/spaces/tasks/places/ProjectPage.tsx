@@ -10,17 +10,17 @@ import {
   Text,
   Button,
 } from "@misty-ui/desktop";
-import type { ProjectChange, SpaceProject } from "@misty/work/tasks/projectTypes";
-import { projectShare } from "@misty/work/tasks/projectWords";
-import { PropertyButton, PropertyGroup } from "@/features/spaces/tasks/TaskProperties";
-import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
-import { TaskDescription, TaskTitleField } from "@/features/spaces/tasks/TaskWriting";
-import { ProjectIcon, ToneIcon, iconNamed } from "@/features/spaces/tasks/ToneIcon";
-import { ToneIconPicker } from "@/features/spaces/tasks/ToneIconPicker";
-import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
-import type { TaskPageActions } from "@/features/spaces/tasks/useTaskPageActions";
-import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
-import { useTaskEvents } from "@/features/spaces/tasks/useTasks";
+import type { ProjectChange, SpaceProject } from "@misty/core/tasks/projectTypes";
+import { projectShare } from "@misty/core/tasks/projectWords";
+import { PropertyButton, PropertyGroup } from "@features/spaces/tasks/TaskProperties";
+import { TasksHeader } from "@features/spaces/tasks/TasksHeader";
+import { TaskDescription, TaskTitleField } from "@features/spaces/tasks/TaskWriting";
+import { ProjectIcon, ToneIcon, iconNamed } from "@features/spaces/tasks/ToneIcon";
+import { ToneIconPicker } from "@features/spaces/tasks/ToneIconPicker";
+import { tasksAPI } from "@features/spaces/tasks/tasksApi";
+import type { TaskPageActions } from "@features/spaces/tasks/useTaskPageActions";
+import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
+import { useTaskEvents } from "@features/spaces/tasks/useTasks";
 import { PlaceColumn, PlaceFrame } from "./PlaceFrame";
 import { ProjectFactPicker, projectFrom, type ProjectField } from "./ProjectFacts";
 import { ProjectMenuItems, changeProject } from "./ProjectMenu";

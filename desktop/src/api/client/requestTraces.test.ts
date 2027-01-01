@@ -8,9 +8,9 @@ import {
   requestTraceLimit,
   requestTraceSnapshot,
 } from "./requestTraces";
-import { newClientRequestID } from "@/shared/platform/requestCorrelation";
+import { newClientRequestID } from "@shared/platform/requestCorrelation";
 
-vi.mock("@/api/deployment/api", () => ({
+vi.mock("@api/deployment/api", () => ({
   resolveAPIBase: async () => "https://misty.invalid/api",
   resolveHostedAPIBase: () => "https://misty.invalid/api",
 }));

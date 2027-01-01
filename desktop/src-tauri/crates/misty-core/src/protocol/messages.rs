@@ -514,10 +514,6 @@ pub enum ClientMessage {
         device_id: String,
         jkt: String,
     },
-    /// Whether an agent's run may do something the app does itself (`agent_runs::AgentCall`). It may ask the owner.
-    AgentRunCheck {
-        call: String,
-    },
     /// The app's answer to `HostEvent::AppCall`, as JSON, or why there is none.
     AppCallAnswer {
         id: String,
@@ -620,7 +616,6 @@ impl ClientMessage {
             Self::ProjectCallParts { .. } => "project.call",
             Self::ProjectAnswerPart { .. } => "project.answer",
             Self::DeviceFrame { .. } => "device.frame",
-            Self::AgentRunCheck { .. } => "agent_run.check",
             Self::StopAllBots => "bots.stop_all",
             Self::AppCallAnswer { .. } => "app_call.answer",
             Self::Threads { .. } => "threads",
@@ -644,7 +639,6 @@ impl ClientMessage {
                 | Self::QueuedFinish { .. }
                 | Self::ProjectCall { .. }
                 | Self::ProjectCallParts { .. }
-                | Self::AgentRunCheck { .. }
                 | Self::Workflows { .. }
                 | Self::BotComputer { .. }
                 | Self::Build { .. }

@@ -1,15 +1,15 @@
 import {
   transferExpiryLabel,
   type SharedWorkspaceTransfer,
-} from "@misty/work/spaces/sharedWorkspaceAccess";
-import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
+} from "@misty/live/spaces/sharedWorkspaceAccess";
+import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
 import { Button, ButtonPair, Notice, Text } from "@misty-ui/mobile";
 import { useState } from "react";
 import { View } from "react-native";
-import { me } from "@/model/chatStore";
-import { reasonOf } from "@/model/reason";
-import { useShared } from "@/model/sharedStore";
-import { say } from "@/notices/passing";
+import { me } from "@/state/chatStore";
+import { reasonOf } from "@/state/reason";
+import { useShared } from "@/state/sharedStore";
+import { say } from "@/features/settings/notices/passing";
 import { nameTo, usePersonOf } from "./people";
 
 /** Shows an incoming or outgoing pending ownership transfer for a shared workspace. */

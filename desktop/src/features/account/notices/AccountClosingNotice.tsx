@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { accountAPI } from "@/features/account/api/api";
-import { accountClosingMessage, useAccountClosing } from "@/api/client/accountLimits";
+import { accountAPI } from "@features/account/api/api";
+import { accountClosingMessage, useAccountClosing } from "@api/client/accountLimits";
 import { useNotice } from "@misty-ui/desktop";
-import { AccountExportDialog } from "@/features/account/export/AccountExportDialog";
-import { useAuth } from "@/features/account/sessions/authState";
+import { AccountExportDialog } from "@features/account/export/AccountExportDialog";
+import { useAuth } from "@features/account/sessions/authState";
 
 export function AccountClosingNotice() {
   const deleteAt = useAccountClosing((state) => state.deleteAt);

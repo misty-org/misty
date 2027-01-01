@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { tasksAPI } from "@features/spaces/tasks/tasksApi";
 import type { ArtifactNames } from "./ArtifactDetails";
 
 function useProjectNames(spaceId: string) {

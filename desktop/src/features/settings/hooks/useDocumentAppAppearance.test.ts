@@ -4,14 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 
 import { useDocumentAppAppearance } from "./useDocumentAppAppearance";
-import { useSettingsStore } from "@/features/settings/preferences/useSettingsStore";
-import { registerPreferenceWriter } from "@/features/settings/device-preferences/bridge";
+import { useSettingsStore } from "@features/settings/preferences/useSettingsStore";
+import { registerPreferenceWriter } from "@features/settings/device-preferences/bridge";
 import {
   appZoomChangedEvent,
   appZoomToStoredScale,
   getAppliedAppZoom,
   setAppZoom,
-} from "@/shared/hooks/useAppZoom";
+} from "@shared/hooks/useAppZoom";
 
 const root = document.documentElement;
 

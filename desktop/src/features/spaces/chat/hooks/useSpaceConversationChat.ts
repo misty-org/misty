@@ -1,10 +1,10 @@
-import { spacesAPI } from "@/features/spaces/api/api";
+import { spacesAPI } from "@features/spaces/api/api";
 import type {
   SpaceConversation,
   SpaceEvent,
   SpaceMessage,
-} from "@/features/spaces/api/dto/entities";
-import { readAPIAccountId, readAPISessionGeneration } from "@/api/client/session";
+} from "@features/spaces/api/dto/entities";
+import { readAPIAccountId, readAPISessionGeneration } from "@api/client/session";
 import {
   useCallback,
   useEffect,
@@ -13,7 +13,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { spaceMessagePageSize } from "@misty/work/spaces/chatApi";
+import { spaceMessagePageSize } from "@misty/live/spaces/chatApi";
 import {
   historyAfterNewestPage,
   mergeNewestSpaceMessagePage,
@@ -24,13 +24,13 @@ import {
   withThreadReply,
   withoutThreadReply,
   type SpaceMessageHistory,
-} from "@misty/work/spaces/messageList";
-import { spacesResyncEvent } from "@/features/spaces/list/spacesResync";
-import { coalescedReload } from "@misty/work/realtime/coalescedReload";
+} from "@misty/live/spaces/messageList";
+import { spacesResyncEvent } from "@features/spaces/list/spacesResync";
+import { coalescedReload } from "@misty/live/realtime/coalescedReload";
 import {
   reloadSpaceConversations,
   useSpaceConversationList,
-} from "@/features/spaces/chat/spaceConversationsResource";
+} from "@features/spaces/chat/spaceConversationsResource";
 
 const pendingByConversation = new Map<string, SpaceMessage[]>();
 const recentByConversation = new Map<string, SpaceMessage[]>();

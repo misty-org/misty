@@ -10,10 +10,10 @@ import {
   RowActions,
   RowTools,
 } from "@misty-ui/desktop";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
 import { BrowseChannelsDialog } from "./BrowseChannelsDialog";
 import { DraftsAndScheduledDialog } from "./DraftsAndScheduledDialog";
-import { ChannelsAndRolesDialog } from "@/features/spaces/chat/components/SpaceWelcomeBanner";
+import { ChannelsAndRolesDialog } from "@features/spaces/chat/components/SpaceWelcomeBanner";
 import { sidebarMarkSlotClass } from "./styles";
 
 export function SpaceSidebarTopRows(props: {

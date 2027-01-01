@@ -1,9 +1,9 @@
-import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
-import { readRunFollow } from "@/features/agents/runs/invocations/invocationSubscription";
-import { publishLocalRunEvent } from "@/features/agents/runs/local-run/localRunEvents";
-import type { AgentSubagent, AiInvocationEvent } from "@misty/work/runs/invocationTypes";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
-import { invoke } from "@/native/invoke";
+import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
+import { readRunFollow } from "@features/agents/runs/invocations/invocationSubscription";
+import { publishLocalRunEvent } from "@features/agents/runs/local-run/localRunEvents";
+import type { AgentSubagent, AiInvocationEvent } from "@misty/agent-kit/runs/invocationTypes";
+import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
+import { invoke } from "@api/native/invoke";
 import { LocalToolRejected, type LocalToolRequest } from "./host";
 import { loadRunEntry, recordedRuns, type RunEntry } from "./runContexts";
 import { workerRoot } from "./nestedWorkerDepth";
@@ -12,7 +12,7 @@ import {
   validWorkerSelection,
   sameWorkerSelection,
 } from "./orchestration/workerSelection";
-import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from "@/features/agents/runs/local-run/workerLimits";
+import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from "@features/agents/runs/local-run/workerLimits";
 import { notebookKey } from "./run-state/notebook";
 import type { Child, Task } from "./delegationTools";
 import {
@@ -135,7 +135,7 @@ async function targetsFor(
     selectedWorkerRef(task);
   if (!tasks.some(explicit)) return [];
   const { resolveDelegationTargets, assertDelegationScope } =
-    await import("@/features/agents/runs/local-run/delegationTarget");
+    await import("@features/agents/runs/local-run/delegationTarget");
   // Refuse too-deep or unverified nesting before looking for a CLI.
   await workerRoot(entry);
   const targets = await resolveDelegationTargets(entry, tasks);
@@ -315,7 +315,7 @@ export async function delegatedWorker(
   const denied = () => invalid("This task is no longer available to this parent.");
   if (!parentId || !taskId || parentId === taskId) throw denied();
   const { assertDelegationScope } =
-    await import("@/features/agents/runs/local-run/delegationTarget");
+    await import("@features/agents/runs/local-run/delegationTarget");
   const [parent, child] = await Promise.all([loadRunEntry(parentId), loadRunEntry(taskId)]);
   if (
     !parent ||

@@ -12,7 +12,6 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI32, Ordering};
 
 // CEF creates its child asynchronously. Until OnAfterCreated, keep all
 // placement and lifecycle requests together, including cancellation.
@@ -175,7 +174,39 @@ fn handle_media_binding(tab_id: &str, params: Option<&[u8]>) {
 }
 
 /// Frames from other sites run in processes of their own, each with its own CDP session.
+/// A raw CDP event observed on a live CEF tab.
+#[derive(Clone, Debug)]
+pub struct CdpEvent {
+    pub tab_id: String,
+    pub method: String,
+    pub params: serde_json::Value,
+}
+
+static CDP_EVENTS: std::sync::OnceLock<tokio::sync::broadcast::Sender<CdpEvent>> =
+    std::sync::OnceLock::new();
+
+fn cdp_events_tx() -> &'static tokio::sync::broadcast::Sender<CdpEvent> {
+    CDP_EVENTS.get_or_init(|| tokio::sync::broadcast::channel(512).0)
+}
+
+/// Subscribe to raw CDP events observed on live CEF tabs.
+/// Callers must filter by their own authorized `tab_id`s before forwarding.
+pub fn subscribe_cdp_events() -> tokio::sync::broadcast::Receiver<CdpEvent> {
+    cdp_events_tx().subscribe()
+}
+
 pub(crate) fn note_cdp_event(tab_id: &str, method: &str, params: Option<&[u8]>) {
+    let parsed_params =
+        params.and_then(|bytes| serde_json::from_slice::<serde_json::Value>(bytes).ok());
+    if let Some(tx) = CDP_EVENTS.get() {
+        let _ = tx.send(CdpEvent {
+            tab_id: tab_id.to_owned(),
+            method: method.to_owned(),
+            params: parsed_params
+                .clone()
+                .unwrap_or_else(|| serde_json::json!({})),
+        });
+    }
     if method == "Runtime.bindingCalled" {
         handle_media_binding(tab_id, params);
         handle_webstore_binding(tab_id, params);
@@ -187,9 +218,7 @@ pub(crate) fn note_cdp_event(tab_id: &str, method: &str, params: Option<&[u8]>) 
     ) {
         return;
     }
-    let Some(params) =
-        params.and_then(|bytes| serde_json::from_slice::<serde_json::Value>(bytes).ok())
-    else {
+    let Some(params) = parsed_params else {
         return;
     };
     let Some(session) = params["sessionId"].as_str().map(str::to_owned) else {
@@ -531,8 +560,6 @@ pub fn round_corners_on_ui_thread(tab_id: &str, radii: [f64; 4]) {
     #[cfg(not(target_os = "macos"))]
     let _ = (tab_id, radii);
 }
-
-static NEXT_CDP_ID: AtomicI32 = AtomicI32::new(10_000);
 
 /// Called by `MistyLifeSpanHandler::on_after_created` on the CEF UI thread once
 /// Chromium finishes creating the native child browser view.
@@ -1025,7 +1052,7 @@ pub fn send_cdp_on_ui_thread(
         let map = map.borrow();
         let entry = map.get(tab_id)?;
         let host = entry.browser.host()?;
-        let id = NEXT_CDP_ID.fetch_add(1, Ordering::SeqCst);
+        let id = crate::tauri_runtime::allocate_devtools_message_id().ok()?;
         let rx = entry.pending_cdp.register(id);
         let mut payload = serde_json::json!({
             "id": id,

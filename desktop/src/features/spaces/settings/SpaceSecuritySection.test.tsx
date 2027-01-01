@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "@/features/spaces/api/dto/entities";
+import type { Space } from "@features/spaces/api/dto/entities";
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -19,18 +19,18 @@ vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: mocks.notify,
 }));
-vi.mock("@/features/settings", async (original) => ({
+vi.mock("@features/settings", async (original) => ({
   ...(await original<object>()),
   openSettings: mocks.openSettings,
 }));
-vi.mock("@/features/account", () => ({
+vi.mock("@features/account", () => ({
   useUserStore: (select: (state: { me: { second_factor: boolean } }) => unknown) =>
     select({ me: { second_factor: mocks.secondFactor } }),
 }));
 
 import { TooltipProvider } from "@misty-ui/desktop";
-import { APIRequestError } from "@/api/client/errors";
-import { useSettingsDraftsHost } from "@/features/spaces/components/SettingsDrafts";
+import { APIRequestError } from "@api/client/errors";
+import { useSettingsDraftsHost } from "@features/spaces/components/SettingsDrafts";
 import { SpaceSecuritySection } from "./SpaceSecuritySection";
 
 const team: Space = {

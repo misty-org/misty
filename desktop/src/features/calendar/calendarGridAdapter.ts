@@ -16,13 +16,13 @@ import type {
   CalendarSettingsRecord,
   CalendarShortfall,
   UsableHourWindow,
-} from "@misty/work/calendar/calendarTypes";
+} from "@misty/core/calendar/calendarTypes";
 import {
   buildWeekGrid,
   computeCalendarShortfalls,
   wallTimeOf,
-} from "@misty/work/calendar/weekLayout";
-import type { OwnerPageRecord } from "@misty/work/pages/pageTypes";
+} from "@misty/core/calendar/weekLayout";
+import type { OwnerPageRecord } from "@misty/live/pages/pageTypes";
 import { toneOfColor } from "./calendarKinds";
 import type { CalendarTask } from "./calendarTasks";
 

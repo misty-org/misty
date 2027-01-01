@@ -1,0 +1,445 @@
+// SPDX-License-Identifier: Apache-2.0
+
+use serde_json::{Map, Value, json};
+
+use crate::sheets::model::HAlign;
+use crate::sheets::sdk::{Style, WorkbookSession};
+
+use crate::notes::sheet::engine::{self, BookError, BookSheet};
+use crate::notes::sheet::refs;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Table {
+    pub id: String,
+    pub name: String,
+    pub rows: Vec<Vec<String>>,
+}
+
+/// Most cells an imported workbook may hold (the block's own cap is still to be
+/// measured).
+pub const MAX_IMPORT_CELLS: usize = 200_000;
+pub const MAX_IMPORT_GRID: usize = 250_000;
+pub const MAX_IMPORT_INFLATED: u64 = 64 * 1024 * 1024;
+
+pub const ODS_IMPORT_BUDGET: std::time::Duration = std::time::Duration::from_secs(10);
+
+#[cfg(not(target_arch = "wasm32"))]
+fn open_ods(
+    bytes: &[u8],
+) -> Result<Result<WorkbookSession, crate::sheets::sdk::SdkError>, BookError> {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    let bytes = bytes.to_vec();
+    engine::bounded(h.finish(), ODS_IMPORT_BUDGET, move || {
+        Ok(WorkbookSession::open_ods(bytes))
+    })
+}
+
+#[cfg(target_arch = "wasm32")]
+fn open_ods(
+    bytes: &[u8],
+) -> Result<Result<WorkbookSession, crate::sheets::sdk::SdkError>, BookError> {
+    Ok(WorkbookSession::open_ods(bytes.to_vec()))
+}
+
+fn import_config() -> crate::sheets::sdk::SessionConfig {
+    let mut c = crate::sheets::sdk::SessionConfig::new()
+        .with_calculation(crate::sheets::sdk::CalculationMode::Manual);
+    c.limits.package.max_total_uncompressed = MAX_IMPORT_INFLATED;
+    c.limits.spreadsheet.max_populated_cells = MAX_IMPORT_CELLS + 1;
+    c.limits.spreadsheet.max_shared_strings = MAX_IMPORT_CELLS + 1;
+    c
+}
+pub const NEW_ROWS: usize = 100;
+pub const NEW_COLS: usize = 26;
+
+fn strs(x: &Value) -> Vec<String> {
+    x.as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| s.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub fn book_sheets(block: &Value) -> Vec<BookSheet> {
+    let all = &block["sheets"];
+    strs(&block["order"])
+        .into_iter()
+        .filter_map(|id| {
+            let s = all.get(&id)?;
+            let cells = s["cells"]
+                .as_object()
+                .map(|m| {
+                    m.iter()
+                        .filter_map(|(k, v)| {
+                            let (r, c) = k.split_once(':')?;
+                            let input = v["in"].as_str().or_else(|| v.as_str())?;
+                            (!input.is_empty())
+                                .then(|| (r.to_string(), c.to_string(), input.to_string()))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            Some(BookSheet {
+                name: s["name"].as_str().unwrap_or_default().to_string(),
+                rows: strs(&s["rows"]),
+                cols: strs(&s["cols"]),
+                cells,
+                id,
+            })
+        })
+        .collect()
+}
+
+pub fn tables(block: &Value) -> Vec<Table> {
+    let sheets = book_sheets(block);
+    let grid = engine::grid_of(&sheets);
+    let shown: Vec<(String, String, String, String)> =
+        match engine::guarded(sheets.clone(), |b| Ok(b.values())) {
+            Ok(v) => v
+                .into_iter()
+                .map(|s| (s.sheet, s.row, s.col, s.text))
+                .collect(),
+            Err(_) => sheets
+                .iter()
+                .flat_map(|s| {
+                    s.cells.iter().map(|(r, c, v)| {
+                        let typed = refs::to_a1(v, &s.id, &grid);
+                        (s.id.clone(), r.clone(), c.clone(), typed)
+                    })
+                })
+                .collect(),
+        };
+    sheets
+        .iter()
+        .map(|s| {
+            let at = |ids: &[String], id: &str| ids.iter().position(|x| x == id);
+            let mut cells = Vec::new();
+            let (mut h, mut w) = (0, 0);
+            for (sid, r, c, text) in &shown {
+                if sid != &s.id || text.is_empty() {
+                    continue;
+                }
+                if let (Some(r), Some(c)) = (at(&s.rows, r), at(&s.cols, c)) {
+                    h = h.max(r + 1);
+                    w = w.max(c + 1);
+                    cells.push((r, c, text.clone()));
+                }
+            }
+            let mut rows = vec![vec![String::new(); w]; h];
+            for (r, c, text) in cells {
+                rows[r][c] = text;
+            }
+            Table {
+                id: s.id.clone(),
+                name: s.name.clone(),
+                rows,
+            }
+        })
+        .collect()
+}
+
+const TWIPS_PER_REM: f64 = 240.0;
+
+fn rem_of(twips: i64) -> f64 {
+    (twips as f64 / TWIPS_PER_REM * 100.0).round() / 100.0
+}
+
+fn css_colour(hex: &str) -> Option<String> {
+    let h = hex.trim_start_matches('#');
+    let h = if h.len() == 8 { &h[2..] } else { h };
+    (h.len() == 6 && h.chars().all(|c| c.is_ascii_hexdigit()))
+        .then(|| format!("#{}", h.to_ascii_lowercase()))
+}
+
+fn bare_format(code: &str) -> String {
+    let first = code.split(';').next().unwrap_or_default();
+    let (mut out, mut quoted, mut bracket, mut escaped) = (String::new(), false, false, false);
+    for ch in first.chars() {
+        if escaped {
+            escaped = false;
+        } else if quoted {
+            quoted = ch != '"';
+        } else if bracket {
+            bracket = ch != ']';
+        } else {
+            match ch {
+                '"' => quoted = true,
+                '[' => bracket = true,
+                '\\' | '_' | '*' => escaped = true,
+                _ => out.push(ch),
+            }
+        }
+    }
+    out
+}
+
+fn format_of(code: &str) -> (Option<&'static str>, Option<u32>) {
+    if code.eq_ignore_ascii_case("general") || code == "@" {
+        return (None, None);
+    }
+    let bare = bare_format(code);
+    let low = bare.to_ascii_lowercase();
+    let digits = low.contains('0') || low.contains('#');
+    let dp = digits.then(|| {
+        low.split_once('.')
+            .map(|(_, f)| f.chars().take_while(|c| *c == '0' || *c == '#').count() as u32)
+            .unwrap_or(0)
+    });
+    if !digits && (low.contains('y') || low.contains('d') || low.contains('m')) {
+        return (Some("date"), None);
+    }
+    if !digits {
+        return (None, None);
+    }
+    let currency = code.contains(['$', '€', '£', '¥']);
+    let nf = if low.contains('%') {
+        Some("pct")
+    } else if low.contains("e+") || low.contains("e-") {
+        Some("sci")
+    } else if currency {
+        Some("cur")
+    } else if low.contains(',') {
+        Some("num")
+    } else {
+        None
+    };
+    (nf, dp)
+}
+
+fn style_json(st: &Style) -> Option<String> {
+    let mut m = Map::new();
+    match st.align {
+        Some(HAlign::Left) => m.insert("al".into(), json!("l")),
+        Some(HAlign::Center | HAlign::CenterContinuous) => m.insert("al".into(), json!("c")),
+        Some(HAlign::Right) => m.insert("al".into(), json!("r")),
+        _ => None,
+    };
+    if st.bold {
+        m.insert("b".into(), json!(true));
+    }
+    if let Some(c) = st.fill_color.as_deref().and_then(css_colour)
+        && c != "#ffffff"
+    {
+        m.insert("bg".into(), json!(c));
+    }
+    if let Some(code) = &st.number_format {
+        let (nf, dp) = format_of(code);
+        if let Some(dp) = dp {
+            m.insert("dp".into(), json!(dp));
+        }
+        if let Some(nf) = nf {
+            m.insert("nf".into(), json!(nf));
+        }
+    }
+    if let Some(c) = st.font_color.as_deref().and_then(css_colour)
+        && c != "#000000"
+    {
+        m.insert("fg".into(), json!(c));
+    }
+    if st.italic {
+        m.insert("i".into(), json!(true));
+    }
+    if st.strike {
+        m.insert("st".into(), json!(true));
+    }
+    (!m.is_empty()).then(|| Value::Object(m).to_string())
+}
+
+pub fn style_key(json: &str) -> String {
+    let mut h: u32 = 0x811c_9dc5;
+    for u in json.encode_utf16() {
+        h = (h ^ u32::from(u)).wrapping_mul(0x0100_0193);
+    }
+    let mut digits = Vec::new();
+    loop {
+        digits.push(std::char::from_digit(h % 36, 36).unwrap_or('0'));
+        h /= 36;
+        if h == 0 {
+            break;
+        }
+    }
+    let mut out = String::from("s");
+    out.extend(digits.iter().rev());
+    out
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileFormat {
+    Xlsx,
+    Ods,
+}
+
+pub fn from_file(bytes: &[u8], format: FileFormat) -> Result<Value, BookError> {
+    let session = match format {
+        FileFormat::Xlsx => WorkbookSession::open_with(bytes.to_vec(), import_config()),
+        FileFormat::Ods => open_ods(bytes)?,
+    }
+    .map_err(|e| BookError(format!("not a readable workbook: {e}")))?;
+    let wb = session.workbook();
+    let mut total = 0usize;
+    let mut grid_lines = 0usize;
+    let mut sheets = Vec::new();
+    let mut inputs = Vec::new();
+    let mut sizes_of = Vec::new();
+    let mut styles = Map::new();
+    for (k, sheet) in wb.sheets.iter().enumerate() {
+        let id = format!("s{k}");
+        let mut cells = Vec::new();
+        let (mut h, mut w) = (NEW_ROWS, NEW_COLS);
+        for (at, cell) in sheet.cells.iter() {
+            let input = session.cell_input(k, at);
+            let style = cell
+                .style
+                .and_then(|id| wb.styles.get(id))
+                .and_then(style_json)
+                .map(|j| {
+                    let key = style_key(&j);
+                    styles.entry(key.clone()).or_insert(Value::String(j));
+                    key
+                });
+            if input.is_empty() && style.is_none() {
+                continue;
+            }
+            total += 1;
+            if total > MAX_IMPORT_CELLS {
+                return Err(BookError(format!(
+                    "the workbook has more than {MAX_IMPORT_CELLS} cells"
+                )));
+            }
+            h = h.max(at.row as usize + 1);
+            w = w.max(at.col as usize + 1);
+            cells.push((at, input, style));
+        }
+        grid_lines += h + w;
+        if grid_lines > MAX_IMPORT_GRID {
+            return Err(BookError(format!(
+                "the workbook spans more than {MAX_IMPORT_GRID} rows and columns"
+            )));
+        }
+        let sizes =
+            |axis: &crate::sheets::model::AxisSizing, n: usize, p: char| -> Map<String, Value> {
+                axis.sizes
+                    .iter()
+                    .filter(|(i, t)| (**i as usize) < n && **t > 0)
+                    .map(|(i, t)| (format!("{id}{p}{i}"), json!(rem_of(*t))))
+                    .collect()
+            };
+        sizes_of.push((sizes(&sheet.columns, w, 'c'), sizes(&sheet.rows, h, 'r')));
+        let rows: Vec<String> = (0..h).map(|i| format!("{id}r{i}")).collect();
+        let cols: Vec<String> = (0..w).map(|i| format!("{id}c{i}")).collect();
+        sheets.push(BookSheet {
+            id,
+            name: sheet.name.clone(),
+            rows,
+            cols,
+            cells: vec![],
+        });
+        inputs.push(cells);
+    }
+    if sheets.is_empty() {
+        return Err(BookError("the workbook has no sheets".into()));
+    }
+    let grid = engine::grid_of(&sheets);
+    let mut out = Map::new();
+    for ((s, cells), (widths, heights)) in sheets.iter().zip(inputs).zip(sizes_of) {
+        let mut m = Map::new();
+        for (at, input, style) in cells {
+            let key = format!("{}:{}", s.rows[at.row as usize], s.cols[at.col as usize]);
+            let stored = if input.starts_with('=') {
+                refs::to_ids(&input, &s.id, &grid)
+            } else {
+                input
+            };
+            let mut cell = if stored.is_empty() {
+                json!({})
+            } else {
+                json!({ "in": stored })
+            };
+            if let Some(sk) = style {
+                cell["s"] = json!(sk);
+            }
+            m.insert(key, cell);
+        }
+        out.insert(
+            s.id.clone(),
+            json!({"name": s.name, "rows": s.rows, "cols": s.cols, "cells": m,
+                "widths": widths, "heights": heights, "freeze": {}}),
+        );
+    }
+    let order: Vec<&str> = sheets.iter().map(|s| s.id.as_str()).collect();
+    Ok(json!({"order": order, "sheets": out, "styles": styles}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sheets::sdk::SessionFormat;
+
+    fn budget() -> Value {
+        json!({
+            "order": ["s1", "s2"],
+            "sheets": {
+                "s1": {"name": "Budget", "rows": ["a", "b", "c", "d"], "cols": ["x", "y", "z"],
+                    "cells": {
+                        "a:x": {"in": "Item"}, "a:y": {"in": "Cost"},
+                        "b:x": {"in": "Venue"}, "b:y": {"in": "4200"},
+                        "c:x": {"in": "Food", "s": "k1"}, "c:y": {"in": "800"},
+                        "d:x": {"in": "Total"}
+                    }},
+                "s2": {"name": "Empty", "rows": ["r"], "cols": ["c"], "cells": {}}
+            },
+            "styles": {}
+        })
+    }
+
+    fn with_sum(mut b: Value) -> Value {
+        let grid = engine::grid_of(&book_sheets(&b));
+        let stored = refs::to_ids("=SUM(B2:B3)", "s1", &grid);
+        b["sheets"]["s1"]["cells"]["d:y"] = json!({ "in": stored });
+        b
+    }
+
+    #[test]
+    fn tables_show_computed_values_in_the_used_range() {
+        let t = tables(&with_sum(budget()));
+        assert_eq!(t.len(), 2);
+        assert_eq!(t[0].name, "Budget");
+        assert_eq!(
+            t[0].rows,
+            vec![
+                vec!["Item", "Cost"],
+                vec!["Venue", "4200"],
+                vec!["Food", "800"],
+                vec!["Total", "5000"],
+            ]
+        );
+        assert!(t[1].rows.is_empty());
+    }
+
+    #[test]
+    fn ods_imports() {
+        let book = engine::Book::open(book_sheets(&with_sum(budget()))).unwrap();
+        let bytes = book.save_as(SessionFormat::Ods).unwrap();
+        let t = tables(&from_file(&bytes, FileFormat::Ods).unwrap());
+        assert_eq!(t[0].rows[3], vec!["Total", "5000"]);
+    }
+
+    #[test]
+    fn style_keys_match_the_editor() {
+        assert_eq!(
+            style_key(r##"{"b":true,"dp":2,"fg":"#c00000","nf":"cur"}"##),
+            "smcxb24"
+        );
+        assert_eq!(style_key(r#"{"i":true,"fg":"€"}"#), "slaw8gl");
+    }
+
+    #[test]
+    fn garbage_is_refused() {
+        assert!(from_file(b"not a zip", FileFormat::Xlsx).is_err());
+        assert!(from_file(b"not a zip", FileFormat::Ods).is_err());
+    }
+}

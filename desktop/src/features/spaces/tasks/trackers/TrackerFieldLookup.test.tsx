@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { deferred } from "@/tests/deferred";
-import { ProjectPullRequestsView } from "@/features/spaces/code-review/ProjectPullRequestsView";
-import { ProjectIssuesView } from "@/features/spaces/code-review/ProjectIssuesView";
+import { deferred } from "@/tests/mocks/deferred";
+import { ProjectPullRequestsView } from "@features/spaces/code-review/ProjectPullRequestsView";
+import { ProjectIssuesView } from "@features/spaces/code-review/ProjectIssuesView";
 import { trackerFieldLookup } from "./trackerFieldLookup";
 import type { ItemFieldPage } from "@misty-ui/desktop";
 
@@ -24,14 +24,14 @@ const api = vi.hoisted(() => ({
   open: vi.fn(),
   invalidate: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@features/agents", () => ({
   MistyMarkdown: () => null,
   useAgentAccountId: () => api.account,
   draftRequestForLocalAgent: api.open,
 }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@app/windows", () => ({
   currentProfile: () => ({ id: api.profile }),
   spaceWindow: () => ({ spaceId: api.space }),
   onSpaceWindowSwitch: (fn: () => void) => {
@@ -39,7 +39,7 @@ vi.mock("@/features/app-windows", () => ({
     return () => api.invalidate.mockReset();
   },
 }));
-vi.mock("@/api/client/session", async (original) => ({
+vi.mock("@api/client/session", async (original) => ({
   ...(await original<object>()),
   readAPIAccountId: () => api.account,
   readAPISessionGeneration: () => api.generation,

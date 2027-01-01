@@ -1,5 +1,5 @@
 import { reviewerCandidateKey, type ReviewerSource, type ReviewerPerson } from "@misty-ui/desktop";
-import { repositoryForgeAPI } from "@/features/agents/projectRepository";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
 import { pullRequestScope } from "./pullRequestScope";
 
 function validPerson(user: ReviewerPerson) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { registerFileDropZone } from "@/shared/platform/nativeFileDrop";
+import { registerFileDropZone } from "@shared/platform/nativeFileDrop";
 
 export const FILE_DROP_AREA_ATTRIBUTE = "data-file-drop-area";
 const FILE_DRAGGING_ATTRIBUTE = "data-file-dragging";

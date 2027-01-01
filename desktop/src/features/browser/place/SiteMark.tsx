@@ -1,5 +1,5 @@
 import { Globe } from "lucide-react";
-import { SiteIcon } from "@/features/browser/webviews/SiteIcon";
+import { SiteIcon } from "@features/browser/webviews/SiteIcon";
 
 export function SiteMark({ url, icon }: { url: string; icon?: string }) {
   return url ? (

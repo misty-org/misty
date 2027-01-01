@@ -11,9 +11,9 @@ import {
   Surface,
   Text,
 } from "@misty-ui/desktop";
-import { formatAttachmentSize } from "@misty/work/spaces/attachmentKinds";
-import type { MessageAttachment, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { formatAttachmentSize } from "@misty/live/spaces/attachmentKinds";
+import type { MessageAttachment, SpaceMessage } from "@features/spaces/api/dto/entities";
+import { openExternalLink } from "@shared/platform/openExternalLink";
 import { ChatAvatar } from "./ChatAvatar";
 import { spansToText } from "./messageText";
 

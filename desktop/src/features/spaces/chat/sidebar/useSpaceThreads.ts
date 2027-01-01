@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { APIRequestError } from "@/api/client/errors";
-import { readAPISessionGeneration } from "@/api/client/session";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceEvent, SpaceThread } from "@/features/spaces/api/dto/entities";
-import { spaceReadEvent, spacesResyncEvent } from "@/features/spaces/list/spacesResync";
+import { APIRequestError } from "@api/client/errors";
+import { readAPISessionGeneration } from "@api/client/session";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceEvent, SpaceThread } from "@features/spaces/api/dto/entities";
+import { spaceReadEvent, spacesResyncEvent } from "@features/spaces/list/spacesResync";
 
 export function useSpaceThreads(spaceId: string): SpaceThread[] {
   const session = readAPISessionGeneration();

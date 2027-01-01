@@ -6,8 +6,8 @@ import { TaskFilterBar } from "./TaskFilterBar";
 import { TaskFilterMenu } from "./TaskFilterMenu";
 import type { TaskPeople } from "./TaskFace";
 import type { TasksPageState } from "./useTasksPageState";
-import type { TaskDisplay } from "@misty/work/tasks/taskDisplay";
-import { manualSort, noFilter, type TaskFilter } from "@misty/work/tasks/taskView";
+import type { TaskDisplay } from "@misty/core/tasks/taskDisplay";
+import { manualSort, noFilter, type TaskFilter } from "@misty/core/tasks/taskView";
 
 afterEach(cleanup);
 

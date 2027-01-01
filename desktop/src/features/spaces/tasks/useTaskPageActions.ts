@@ -1,23 +1,23 @@
 import { useEffect, useRef } from "react";
 import { notify } from "@misty-ui/desktop";
-import { useShortcutHandler } from "@/features/shortcuts";
+import { useShortcutHandler } from "@features/settings/shortcuts";
 import type { TaskChipContext } from "./TaskFacts";
 import { tasksAPI } from "./tasksApi";
 import { failed } from "./taskErrors";
 import { lastMadeIn } from "./taskScope";
 import { noteRecent } from "./useTaskList";
-import { taskLink } from "@misty/work/tasks/taskCopy";
-import { landing, reschedule as rescheduled, undoing } from "@misty/work/tasks/taskMoves";
-import { setChoice } from "@misty/work/tasks/taskFilters";
-import { noFilter, type BaseSubject } from "@misty/work/tasks/taskView";
+import { taskLink } from "@misty/core/tasks/taskCopy";
+import { landing, reschedule as rescheduled, undoing } from "@misty/core/tasks/taskMoves";
+import { setChoice } from "@misty/core/tasks/taskFilters";
+import { noFilter, type BaseSubject } from "@misty/core/tasks/taskView";
 import {
   relationKind,
   type SpaceTeam,
   type SpaceTask,
   type TaskChange,
-} from "@misty/work/tasks/taskTypes";
-import { changeInto } from "@misty/work/tasks/taskGroups";
-import { needsPriority } from "@misty/work/tasks/taskColumns";
+} from "@misty/core/tasks/taskTypes";
+import { changeInto } from "@misty/core/tasks/taskGroups";
+import { needsPriority } from "@misty/core/tasks/taskColumns";
 import type { HeldChange, LinkPage, TasksPageState } from "./useTasksPageState";
 import { looks } from "./taskDisplay";
 import { groupSays, type ShownGroup, type TaskPageGroups } from "./useTaskPageGroups";
@@ -392,7 +392,7 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
 
   /** Puts time for a task in the owner's calendar. */
   const plan = (task: SpaceTask) =>
-    void import("@/features/calendar")
+    void import("@features/calendar")
       .then(({ planTask }) => planTask(task))
       .then(
         ({ when, undo: back }) => did(`Planned ${task.key} for ${when}`, back),

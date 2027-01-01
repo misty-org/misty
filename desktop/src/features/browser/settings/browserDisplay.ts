@@ -1,5 +1,5 @@
-import { numberSetting, stringSetting } from "@/features/settings/settingsValues";
-import type { BrowserBounds, BrowserTheme } from "@/features/app-windows";
+import { numberSetting, stringSetting } from "@features/settings/settingsValues";
+import type { BrowserBounds, BrowserTheme } from "@app/windows";
 
 export const VIEWPORT_MIN_EDGE = 240;
 export const VIEWPORT_MAX_EDGE = 3840;

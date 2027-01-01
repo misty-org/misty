@@ -9,8 +9,8 @@ import {
   type CalendarEventRecord,
   type CalendarItemKind,
   type CalendarRecurrence,
-} from "@misty/work/calendar/calendarTypes";
-import { wallTimeOf, wallTimeToIso } from "@misty/work/calendar/weekLayout";
+} from "@misty/core/calendar/calendarTypes";
+import { wallTimeOf, wallTimeToIso } from "@misty/core/calendar/weekLayout";
 import type { CreateCalendarEventInput, UpdateCalendarEventInput } from "./api/calendarApi";
 import { shiftDayString } from "./calendarGridAdapter";
 

@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("@/api/client", () => ({ apiRequest: mocks.request }));
-import { configureAPISession } from "@/api/client/session";
+vi.mock("@api/client", () => ({ apiRequest: mocks.request }));
+import { configureAPISession } from "@api/client/session";
 import { clearAPICache, mutationScope } from "./apiCache";
 import { cachedRequest } from "./cachedRequest";
 

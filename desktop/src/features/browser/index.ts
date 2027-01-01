@@ -10,6 +10,7 @@ export {
   type LocalServerEntry,
 } from "./place/localServers";
 export { personStore, showTab, useBrowserTabs } from "./place/browserTabs";
+export { leaveAgentPages, showAgentPages, useAgentPages } from "./place/agentPages";
 export { useLivePages } from "./place/webPages";
 export { allBrowsingData, clearBrowsingData } from "./place/browsingData";
 export { BrowserNavigationButtons } from "./webviews/BrowserNavigationButtons";

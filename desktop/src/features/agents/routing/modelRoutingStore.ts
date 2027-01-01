@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { createDeviceSetting } from "@shared/lib/deviceSetting";
 import {
   DEFAULT_MAX_LIMIT_WAIT_MS,
   MAX_LIMIT_WAIT_MS,

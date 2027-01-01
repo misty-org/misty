@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProjectCommitsView } from "./ProjectCommitsView";
 import { explainCommitPrompt, openRemoteCommit } from "./commitActions";
 import { reviewRemote } from "./reviewRemote";
-import { workDraftPort } from "@/shared/lib/workDraftPort";
+import { workDraftPort } from "@shared/lib/workDraftPort";
 
 const api = vi.hoisted(() => ({
   commits: vi.fn(),
@@ -13,12 +13,12 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   draft: vi.fn(),
 }));
-vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
-vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
+vi.mock("@features/agents", () => ({
   MistyMarkdown: () => null,
 }));
-vi.mock("@/shared/platform/openExternalLink", () => ({ openExternalLink: api.open }));
+vi.mock("@shared/platform/openExternalLink", () => ({ openExternalLink: api.open }));
 const sha = "a".repeat(40);
 const target = { id: "w1", name: "Launch" };
 const view = (

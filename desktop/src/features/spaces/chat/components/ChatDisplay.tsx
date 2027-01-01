@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { personPortrait } from "@/shared/lib/personPortrait";
-import { memberPicture } from "@/features/spaces/members/memberPictures";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { goesOn, isSameDay } from "@misty/work/spaces/messageGroups";
-import { avatarOutline } from "@/shared/lib/avatarDecoration";
-import { usePicturePreviews } from "@/shared/lib/picturePreviews";
-import { readyPicture } from "@/shared/lib/versionedPicture";
+import { personPortrait } from "@shared/lib/personPortrait";
+import { memberPicture } from "@features/spaces/members/memberPictures";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
+import { goesOn, isSameDay } from "@misty/live/spaces/messageGroups";
+import { avatarOutline } from "@shared/lib/avatarDecoration";
+import { usePicturePreviews } from "@shared/lib/picturePreviews";
+import { readyPicture } from "@shared/lib/versionedPicture";
 
 interface ChatDisplayRow {
   message: SpaceMessage;

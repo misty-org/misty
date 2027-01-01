@@ -18,20 +18,20 @@ import {
   OptionSelect,
   Text,
 } from "@misty-ui/desktop";
-import { pickPaths } from "@/shared/lib/filePick";
-import { projectRepositoryPort } from "@/features/spaces/code-review/projectPorts";
+import { pickPaths } from "@shared/lib/filePick";
+import { projectRepositoryPort } from "@features/spaces/code-review/projectPorts";
 import { saveProjectRepository } from "./useTasks";
 import { tasksAPI } from "./tasksApi";
-import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import type { SpaceName } from "./TeamOptions";
 import {
   shortRepoName,
   useProjectRepositoryStore,
-} from "@/features/spaces/code-review/projectRepositoryStore";
+} from "@features/spaces/code-review/projectRepositoryStore";
 
-import { shareableRemote, typedRepository } from "@misty/work/tasks/teamSource";
+import { shareableRemote, typedRepository } from "@misty/core/tasks/teamSource";
 
-import { useRepositoryKey } from "@/features/spaces/code-review/useCheckoutPicker";
+import { useRepositoryKey } from "@features/spaces/code-review/useCheckoutPicker";
 
 type SourceStep = "sources" | ProjectSource;
 

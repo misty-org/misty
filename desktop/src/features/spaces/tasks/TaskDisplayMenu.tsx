@@ -36,8 +36,8 @@ import {
   type TaskDisplay,
   type TaskLayout,
   type TaskShown,
-} from "@misty/work/tasks/taskDisplay";
-import type { TaskSortField } from "@misty/work/tasks/taskView";
+} from "@misty/core/tasks/taskDisplay";
+import type { TaskSortField } from "@misty/core/tasks/taskView";
 import { groupingFits } from "./useTaskPageGroups";
 import type { TasksPageState } from "./useTasksPageState";
 

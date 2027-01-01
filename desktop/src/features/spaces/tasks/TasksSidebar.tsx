@@ -30,10 +30,10 @@ import {
   RowTools,
   Text,
 } from "@misty-ui/desktop";
-import { SidebarMigrationCard } from "@/features/migrations";
-import { spaceNavigationName } from "@/features/spaces";
-import { chatSectionClass, sidebarMarkSlotClass } from "@/features/spaces/sidebar";
-import { inboxUnread } from "@misty/work/tasks/inboxWords";
+import { SidebarMigrationCard } from "@features/account/migrations";
+import { spaceNavigationName } from "@features/spaces";
+import { chatSectionClass, sidebarMarkSlotClass } from "@features/spaces/sidebar";
+import { inboxUnread } from "@misty/core/tasks/inboxWords";
 import { SidebarFavorites } from "./TasksFavorites";
 import { PlaceRow, PlaceSection } from "./TasksSidebarRow";
 import { SidebarTeams } from "./TasksSidebarTeams";

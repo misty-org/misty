@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { answerNotStarted, currentFailureWords } from "@misty/work/conversation/failureSummary";
+import { answerNotStarted, currentFailureWords } from "@misty/live/conversation/failureSummary";
 
 it("says what to do when an answer didn't start", () => {
   expect(answerNotStarted).toBe(

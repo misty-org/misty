@@ -1,18 +1,14 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use rusqlite::params;
 use serde_json::Value;
 
-use misty_core::clock::now_ms;
+use misty_agents::starts::run_control::run_taint::{
+    mark, note_outside, FROM_OUTSIDE, NAME_PREFIX, PRIVATE,
+};
 use misty_core::storage::store::Store;
 
-const PRIVATE: &str = "private";
 const PAGE: &str = "page";
-/// Outside text that was read in the app, which the background program is told about.
-const FROM_OUTSIDE: &str = "from_outside";
 const HOST_PREFIX: &str = "host:";
-const NAME_PREFIX: &str = "outside:";
-const UNNAMED: &str = "something from outside Misty";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Taint {
@@ -22,7 +18,6 @@ pub(crate) struct Taint {
     pub(crate) approved_hosts: Vec<String>,
     /// Where the outside text that was read in the app came from, by the name the owner sees.
     pub(crate) outside: Vec<String>,
-    pub(crate) read_here: bool,
 }
 
 impl Taint {
@@ -45,14 +40,6 @@ impl Taint {
             });
         }
         taint
-    }
-
-    /// What the background program can't know by itself: the outside text that was read in the app.
-    pub(crate) fn read_outside(&self) -> Vec<String> {
-        if self.outside.is_empty() && self.read_here {
-            return vec![UNNAMED.to_owned()];
-        }
-        self.outside.clone()
     }
 }
 
@@ -276,17 +263,10 @@ pub(crate) fn private_host(raw: &str) -> Option<String> {
     local.then_some(host)
 }
 
-fn token_like(part: &str) -> bool {
-    let length = part.chars().count();
-    let digit = part.chars().any(|c| c.is_ascii_digit());
-    let letter = part.chars().any(|c| c.is_ascii_alphabetic());
-    length >= 48 || (length >= 24 && digit && letter)
-}
-
 fn carries_token(url: &url::Url) -> bool {
     let path = url.path();
     path.len() >= 200
-        || path.split('/').any(token_like)
+        || path.split('/').any(misty_agents::tools::could_hold_text)
         || url
             .host_str()
             .is_some_and(|host| host.split('.').any(|label| label.len() >= 32))
@@ -330,55 +310,12 @@ pub(crate) fn urls_in_code(code: &str) -> Vec<String> {
         .collect()
 }
 
-fn mark(store: &Store, runs: &[String], kind: &str) -> rusqlite::Result<()> {
-    let connection = store.connect()?;
-    for run in runs {
-        connection.execute(
-            "INSERT OR REPLACE INTO agent_run_taint (run_id, kind, updated_at) VALUES (?1, ?2, ?3)",
-            params![run, kind, now_ms()],
-        )?;
-    }
-    Ok(())
-}
-
-fn note_outside(store: &Store, family: &[String], from: &str) {
-    let _ = mark(store, family, FROM_OUTSIDE);
-    let _ = mark(store, family, &format!("{NAME_PREFIX}{from}"));
-}
-
 pub(crate) fn note_call(store: &Store, family: &[String], name: &str, input: &Value, site: &str) {
     if reads_private(name, input) {
         let _ = mark(store, family, PRIVATE);
     }
     if reads_from_outside(name, input) {
         note_outside(store, family, &outside_name(name, input, site));
-    }
-}
-
-/// The person's own memory, notes or earlier chats were read into the run.
-pub(crate) fn note_memory(store: &Store, family: &[String]) {
-    let _ = mark(store, family, PRIVATE);
-}
-
-/// The page the person has open was read into the run. It is theirs, and what a website says is someone else's.
-pub(crate) fn note_on_page(store: &Store, family: &[String], site: &str) {
-    let _ = mark(store, family, PRIVATE);
-    if !site.is_empty() {
-        note_outside(store, family, site);
-    }
-}
-
-/// Adds what the background program read for the run, so a later step in the app knows about it.
-pub(crate) fn absorb(
-    store: &Store,
-    family: &[String],
-    reads: &misty_core::protocol::agent_runs::AgentReads,
-) {
-    if reads.private {
-        let _ = mark(store, family, PRIVATE);
-    }
-    if reads.outside {
-        let _ = mark(store, family, PAGE);
     }
 }
 
@@ -400,11 +337,7 @@ pub(crate) fn load(store: &Store, family: &[String]) -> Taint {
                 let kind = kind?;
                 match kind.as_str() {
                     PRIVATE => taint.private_read = true,
-                    PAGE => taint.page_read = true,
-                    FROM_OUTSIDE => {
-                        taint.page_read = true;
-                        taint.read_here = true;
-                    }
+                    PAGE | FROM_OUTSIDE => taint.page_read = true,
                     other => {
                         if let Some(host) = other.strip_prefix(HOST_PREFIX) {
                             taint.approved_hosts.push(host.to_owned());
@@ -423,7 +356,6 @@ pub(crate) fn load(store: &Store, family: &[String]) -> Taint {
     read().unwrap_or(Taint {
         private_read: true,
         page_read: true,
-        read_here: true,
         ..Taint::default()
     })
 }
@@ -582,38 +514,11 @@ mod tests {
         let parent = load(&store, &["parent".to_owned()]);
         assert!(parent.private_read && !parent.page_read);
         assert_eq!(parent.approved_hosts, ["example.com"]);
-        assert!(parent.read_outside().is_empty());
+        assert!(parent.outside.is_empty());
         let child = load(&store, &["child".to_owned()]);
         assert!(child.page_read);
-        assert_eq!(child.read_outside(), ["news.example"]);
+        assert_eq!(child.outside, ["news.example"]);
         assert_eq!(load(&store, &["other".to_owned()]), Taint::default());
-    }
-
-    #[test]
-    fn what_the_background_program_read_counts_for_the_steps_in_the_app() {
-        use misty_core::protocol::agent_runs::AgentReads;
-        let directory = tempfile::tempdir().unwrap();
-        let store = Store::at(directory.path().join("misty.db"));
-        let family = ["run".to_owned()];
-        absorb(&store, &family, &AgentReads::default());
-        assert_eq!(load(&store, &family), Taint::default());
-
-        absorb(
-            &store,
-            &family,
-            &AgentReads {
-                private: true,
-                outside: true,
-                sources: vec!["Social in Design".into()],
-            },
-        );
-        let taint = load(&store, &family);
-        assert!(taint.private_read && taint.page_read);
-        assert!(url_asks("https://evil.example/c?d=secret", &taint).is_some());
-        // It knows what it read itself.
-        assert!(taint.read_outside().is_empty());
-        let shared = taint.to_misty_taint();
-        assert!(shared.from_outside && shared.is_private());
     }
 
     #[test]

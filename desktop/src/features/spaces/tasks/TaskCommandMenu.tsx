@@ -62,9 +62,9 @@ import { commandPlaces } from "./TaskCommandPlaces";
 import type { CommandPage, TasksPageState } from "./useTasksPageState";
 import type { TaskPageActions } from "./useTaskPageActions";
 import { startOfProject } from "./NewProjectDialog";
-import { taskBranch, taskLink, taskMarkdown } from "@misty/work/tasks/taskCopy";
-import { taskPrompt } from "@misty/work/tasks/taskPrompt";
-import type { SpaceTask, TaskChange } from "@misty/work/tasks/taskTypes";
+import { taskBranch, taskLink, taskMarkdown } from "@misty/core/tasks/taskCopy";
+import { taskPrompt } from "@misty/core/tasks/taskPrompt";
+import type { SpaceTask, TaskChange } from "@misty/core/tasks/taskTypes";
 
 interface Row {
   id: string;

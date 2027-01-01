@@ -13,10 +13,10 @@ const dialogs = vi.hoisted(() => ({
   notify: vi.fn(),
 }));
 
-vi.mock("@/shared/lib/filePick", () => ({ pickPaths: dialogs.pickPaths }));
+vi.mock("@shared/lib/filePick", () => ({ pickPaths: dialogs.pickPaths }));
 vi.mock("@misty-ui/desktop", () => ({ notify: dialogs.notify }));
 
-vi.mock("@/features/spaces/artifacts/ArtifactPickerDialog", () => ({
+vi.mock("@features/spaces/artifacts/ArtifactPickerDialog", () => ({
   ArtifactPickerDialog: (props: NonNullable<typeof dialogs.artifacts>) => {
     dialogs.artifacts = props;
     return <div>Artifacts</div>;

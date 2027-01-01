@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { watchAllRunEvents } from "@/features/agents/runs/local-run/localRunEvents";
+import { watchAllRunEvents } from "@features/agents/runs/local-run/localRunEvents";
 
 const SETTLE_MS = 350;
 

@@ -7,11 +7,11 @@ import {
   serializeBounds,
   setBrowserPagePresented,
   visibleRuntimeIds,
-} from "@/features/app-windows";
-import { cancelDeferredHide } from "@/features/app-windows";
+} from "@app/windows";
+import { cancelDeferredHide } from "@app/windows";
 import { hideBrowserRuntime, presentReconciledPage } from "./browserRuntimeVisibility";
-import type { BrowserBounds } from "@/features/app-windows";
-import type { PagePresentation } from "@/features/browser/settings/browserDisplay";
+import type { BrowserBounds } from "@app/windows";
+import type { PagePresentation } from "@features/browser/settings/browserDisplay";
 
 export type AdoptedBrowserBounds = BrowserBounds & { presentation?: PagePresentation };
 

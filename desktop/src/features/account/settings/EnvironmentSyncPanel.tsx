@@ -16,19 +16,19 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { computerDevicesOf, useHostsStore } from "@/features/account/devices/remoteControl";
+import { computerDevicesOf, useHostsStore } from "@features/account/devices/remoteControl";
 import {
   hostEnvironmentApply,
   hostEnvironmentGet,
-} from "@/features/account/devices/hostTransport";
-import { directAppsAPI } from "@/api/directApps";
-import { mcpAPI } from "@/features/engine-config/mcp";
-import { loadExtensionHubState } from "@/features/extensions/githubRepos";
-import { generateEnvironmentToml, type ApprovalPolicyMode } from "@/features/environment";
-import type { HostEnvironmentSummary } from "@misty/work/host/hostTypes";
-import { invoke } from "@/native/invoke";
-import { errorText } from "@/shared/lib/format";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+} from "@features/account/devices/hostTransport";
+import { directAppsAPI } from "@api/directApps";
+import { mcpAPI } from "@features/agents/engine-config/mcp";
+import { loadExtensionHubState } from "@features/settings/extensions/githubRepos";
+import { generateEnvironmentToml, type ApprovalPolicyMode } from "@features/settings/environment";
+import type { HostEnvironmentSummary } from "@misty/agent-kit/host/hostTypes";
+import { invoke } from "@api/native/invoke";
+import { errorText } from "@shared/lib/format";
+import { hasTauriInternals } from "@shared/platform/tauri";
 
 export interface NonSecretSyncBundle {
   version: 1;

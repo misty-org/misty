@@ -1,4 +1,4 @@
-import { RoomArtifactPage } from "@/features/spaces/rooms/RoomArtifactPage";
+import { RoomArtifactPage } from "@features/spaces/rooms/RoomArtifactPage";
 import { WhiteboardPage } from "./WhiteboardPage";
 
 export function WhiteboardRoute(props: {

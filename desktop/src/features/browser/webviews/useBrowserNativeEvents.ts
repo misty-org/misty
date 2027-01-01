@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasTauriInternals } from "@shared/platform/tauri";
 import { listenBrowserInteractionEvents } from "./browserInteractionListeners";
 import { listenBrowserPageEvents } from "./browserPageListeners";
 

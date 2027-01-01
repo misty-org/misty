@@ -1,5 +1,5 @@
 import type { ResourceSession } from "@misty-ui/desktop";
-import { folderName } from "@/features/agents/engines/enginesApi";
+import { folderName } from "@features/agents/engines/enginesApi";
 import {
   editLayout,
   endModePane,

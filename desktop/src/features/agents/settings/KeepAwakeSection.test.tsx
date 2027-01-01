@@ -8,16 +8,16 @@ const mocks = vi.hoisted(() => ({
   setKeepAwake: vi.fn(),
 }));
 
-vi.mock("@/features/agents/runs/invocations/api", () => ({
+vi.mock("@features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: {
     settings: mocks.settings,
     updateKeepAwake: mocks.updateKeepAwake,
   },
 }));
-vi.mock("@/features/agents/runs/jobs/keepAwake", () => ({
+vi.mock("@features/agents/runs/jobs/keepAwake", () => ({
   setKeepAwakeForAgents: mocks.setKeepAwake,
 }));
-vi.mock("@/features/settings", () => ({
+vi.mock("@features/settings", () => ({
   DesktopSettingsRow: (props: { label: string; children: React.ReactNode }) => (
     <section aria-label={props.label}>{props.children}</section>
   ),

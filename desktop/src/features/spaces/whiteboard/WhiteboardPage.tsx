@@ -9,13 +9,13 @@ import {
 } from "@excalidraw/excalidraw";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { bindExcalidraw, type ExcalidrawBinding } from "@misty/runtime/canvas";
+import { bindExcalidraw, type ExcalidrawBinding } from "@misty/agent-kit/canvas";
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
 import { ErrorState, IconButton, PaneLoading, SidePanel, Text, notify } from "@misty-ui/desktop";
-import { useAuth } from "@/features/account";
-import { useArtifactReviewDraft } from "@/features/spaces/artifacts/ArtifactReviewActions";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { useAuth } from "@features/account";
+import { useArtifactReviewDraft } from "@features/spaces/artifacts/ArtifactReviewActions";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 import {
   ArtifactCommentsDrawer,
   ArtifactCommentsTrigger,
@@ -23,11 +23,11 @@ import {
   useArtifactComments,
   type ArtifactCommentAnchor,
   type ArtifactCommentThread,
-} from "@/features/spaces/comments";
-import { RoomFrame, roomTitle, useRoomPanel, type RoomSide } from "@/features/spaces/rooms/RoomBar";
-import type { JsonRoom } from "@/features/spaces/rooms/jsonRoom";
-import { useRoomPresence } from "@/features/spaces/rooms/roomPresence";
-import { useJsonRoom } from "@/features/spaces/rooms/useJsonRoom";
+} from "@features/spaces/comments";
+import { RoomFrame, roomTitle, useRoomPanel, type RoomSide } from "@features/spaces/rooms/RoomBar";
+import type { JsonRoom } from "@features/spaces/rooms/jsonRoom";
+import { useRoomPresence } from "@features/spaces/rooms/roomPresence";
+import { useJsonRoom } from "@features/spaces/rooms/useJsonRoom";
 import { ELEMENTS_MAP, FILES_MAP, whiteboardCodec } from "./whiteboardCodec";
 import {
   WhiteboardFlowPlayerBar,

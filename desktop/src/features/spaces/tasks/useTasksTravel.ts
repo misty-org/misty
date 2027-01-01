@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import { useReportPageTravel, useWorkspaceViewId } from "@/features/app-windows";
+import { useReportPageTravel, useWorkspaceViewId } from "@app/windows";
 import { sameScope, type TaskScope } from "./taskScope";
 import type { TasksPageState } from "./useTasksPageState";
 

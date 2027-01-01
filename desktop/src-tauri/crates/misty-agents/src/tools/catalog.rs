@@ -3,8 +3,8 @@ use serde_json::Value;
 
 use crate::tools::action_id::{ActionId, WindowAction};
 use crate::tools::computer::ComputerAction;
-use crate::tools::documents::{Need, Page, READ};
 use crate::tools::gate::CallerKind;
+use crate::tools::permits::{Need, Page, READ};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -84,7 +84,7 @@ pub enum FixedLimit {
     Never,
 }
 
-/// Which permissions document page and rule govern an action.
+/// Which page and rule of a permit govern an action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Permission {
     None,
@@ -569,8 +569,8 @@ const CATALOG: &[ActionSpec] = {
         spec(SecretsRequest, "secrets", "request", "Request a secret securely", "Ask the owner to seal a secret in this computer's local vault via a masked card. The value never enters chat or logs", Write, false, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["secretName", "reason", "allowedDomains"], &["secretName", "reason"], true, Perm::None),
         spec(SecretsHttp, "secrets", "http", "Make a secret-brokered HTTP request", "Send an outbound HTTP/HTTPS request from this computer using a vault secret injected into an HTTP header without exposing the secret value. Enforces secret allowed domains, Bot secret broker rules, public-address checks, and Bot site blocks", Write, false, Outside, Host, Both, HostLocal, U::None, External, FL::None, &["secretName", "url", "method", "headers", "body", "headerName", "headerPrefix"], &["secretName", "url"], true, Perm::None),
 
-        // --- PERMISSIONS DOCUMENTS ---
-        spec(PermissionsRead, "permissions", "read", "Read permissions document", "Read what you may do on a page before you use it. Call with no page to see where you are (Spaces, computer, owner, pages and what asks). Pages of a Space (social, tasks, library, work) need its spaceId. The owner's own pages are my_work, bots, calendar, hub and settings", Read, true, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["page", "spaceId"], &[], true, Perm::None).ask_ro(),
+        // --- PERMITS ---
+        spec(PermissionsRead, "permissions", "read", "Read permit", "Read what you may do on a page. Misty checks every call by itself, so read it only when a refusal says to or the person asks. Call with no page to see where you are (Spaces, computer, owner, pages and what asks). Pages of a Space (social, tasks, library, work) need its spaceId. The owner's own pages are my_work, bots, calendar, hub and settings", Read, true, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["page", "spaceId"], &[], true, Perm::None).ask_ro(),
 
         // --- PROJECTS AND THE AGENTS STARTED ON THEM ---
         spec(ProjectsList, "projects", "list", "List project folders", "List the project folders on this computer and whether you may already work in them", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::Rule(MyWork, READ)),

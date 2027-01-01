@@ -30,8 +30,8 @@ import {
   RowTools,
   notify,
 } from "@misty-ui/desktop";
-import { GENERAL_CHANNEL_KEY } from "@misty/work/spaces/sidebarPrefsTypes";
-import { useAuth } from "@/features/account";
+import { GENERAL_CHANNEL_KEY } from "@misty/live/spaces/sidebarPrefsTypes";
+import { useAuth } from "@features/account";
 import {
   MUTE_DURATIONS,
   channelNoticeKey,
@@ -39,18 +39,18 @@ import {
   setTargetNoticeLevel,
   useMessageNotices,
   useMuted,
-} from "@/shared/lib/messageNotices";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { channelAudience } from "@misty/work/spaces/channelAudience";
-import type { SpaceDialog } from "@/features/spaces/components/space-row/SpaceDialogs";
+} from "@shared/lib/messageNotices";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceConversation } from "@features/spaces/api/dto/entities";
+import { channelAudience } from "@misty/live/spaces/channelAudience";
+import type { SpaceDialog } from "@features/spaces/components/space-row/SpaceDialogs";
 import {
   markSpaceChatReadLocally,
   reloadSpaceConversations,
-} from "@/features/spaces/chat/spaceConversationsResource";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
-import { useRolesView } from "@/features/spaces/settings/rolesViewStore";
+} from "@features/spaces/chat/spaceConversationsResource";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
+import { useRolesView } from "@features/spaces/settings/rolesViewStore";
 import { ChannelMenuDialogs } from "./ChannelMenuDialogs";
 import { conversationName } from "./conversationGroups";
 import { useChannelHover } from "./useChannelHover";

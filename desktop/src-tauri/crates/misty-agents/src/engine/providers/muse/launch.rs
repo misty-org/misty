@@ -165,7 +165,10 @@ pub fn mcp_servers(config: &Value) -> (Value, Vec<String>) {
 }
 
 fn with_servers(mut params: Value, servers: &Value) -> Value {
-    if servers.as_object().is_some_and(|servers| !servers.is_empty()) {
+    if servers
+        .as_object()
+        .is_some_and(|servers| !servers.is_empty())
+    {
         params["config"] = json!({ "mcpServers": servers });
     }
     params
@@ -205,7 +208,11 @@ fn is_picture(attachment: &Attachment) -> bool {
 }
 
 /// A message in Muse's parts. It only takes pictures as they are, so a file is named with its place.
-pub fn input(system: Option<&str>, text: &str, attachments: &[Attachment]) -> Result<Value, String> {
+pub fn input(
+    system: Option<&str>,
+    text: &str,
+    attachments: &[Attachment],
+) -> Result<Value, String> {
     let mut parts = Vec::new();
     if let Some(system) = system {
         parts.push(json!({ "type": "text", "text": system }));

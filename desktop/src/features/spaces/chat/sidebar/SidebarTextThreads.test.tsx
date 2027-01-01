@@ -9,13 +9,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty-ui/desktop";
-import { APIRequestError } from "@/api/client/errors";
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceThread } from "@/features/spaces/api/dto/entities";
+import { APIRequestError } from "@api/client/errors";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceThread } from "@features/spaces/api/dto/entities";
 import { SidebarTextThreads } from "./SidebarTextThreads";
 import { useSpaceThreads } from "./useSpaceThreads";
 
-vi.mock("@/features/spaces/api/api", () => ({ spacesAPI: { threads: vi.fn() } }));
+vi.mock("@features/spaces/api/api", () => ({ spacesAPI: { threads: vi.fn() } }));
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();

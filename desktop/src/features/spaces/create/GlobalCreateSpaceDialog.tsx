@@ -1,7 +1,7 @@
-import { lazyPart } from "@/shared/lib/LazyPart";
+import { lazyPart } from "@shared/lib/LazyPart";
 import type { ReactNode } from "react";
 import { useCreateSpaceDialog } from "./useCreateSpaceDialog";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 
 const CreateSpaceDialog = lazyPart(() =>
   import("./CreateSpaceDialog").then((module) => module.CreateSpaceDialog),

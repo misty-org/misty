@@ -22,15 +22,15 @@ import {
   OverflowFadeText,
   Spinner,
 } from "@misty-ui/desktop";
-import type { AgentProfile } from "@/shared/schemas";
-import { mistyEngine } from "@misty/work/engines/engineModels";
-import { useEnginesList } from "@/features/agents/engines/enginesApi";
-import { useChatChoices } from "@/features/agents/conversations/composer/controls/composerChoices";
-import { effortLabel } from "@misty/work/engines/engineModels";
-import { helperEnded } from "@misty/work/turns/turnItems";
+import type { AgentProfile } from "@shared/schemas";
+import { mistyEngine } from "@misty/agent-kit/engines/engineModels";
+import { useEnginesList } from "@features/agents/engines/enginesApi";
+import { useChatChoices } from "@features/agents/conversations/composer/controls/composerChoices";
+import { effortLabel } from "@misty/agent-kit/engines/engineModels";
+import { helperEnded } from "@misty/agent-kit/turns/turnItems";
 import { useChatUsage, useContextBreakdown, useLatestTurn } from "./chatSession";
 import { limitName, useEngineLimits } from "./engineLimits";
-import { formatTokens, usageFacts } from "@misty/work/conversation/chatUsage";
+import { formatTokens, usageFacts } from "@misty/live/conversation/chatUsage";
 import { useOverviewRead } from "./OverviewReads";
 import { openMemory } from "./sidePanelStore";
 

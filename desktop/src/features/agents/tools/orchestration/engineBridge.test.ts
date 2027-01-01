@@ -1,13 +1,13 @@
 // Exercise the desktop dispatcher, real target resolution, deterministic IDs,
 // local start and CLI request serialization. No vendor CLI or user data.
 import { beforeEach, expect, it, vi } from "vitest";
-import { startLocalRunWork } from "@/features/agents/tools";
-import { answerFor } from "@/features/agents/tools/host";
-import { rememberRun, loadRunEntry } from "@/features/agents/tools/runContexts";
-import { runIdFor } from "@/features/agents/runs/local-run/runIdentity";
-import { startLocalRun } from "@/features/agents/runs/local-run/startRun";
-import { rows, settings } from "@/features/agents/tools/run-state/fakeMistyDb.testSupport";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
+import { startLocalRunWork } from "@features/agents/tools";
+import { answerFor } from "@features/agents/tools/host";
+import { rememberRun, loadRunEntry } from "@features/agents/tools/runContexts";
+import { runIdFor } from "@features/agents/runs/local-run/runIdentity";
+import { startLocalRun } from "@features/agents/runs/local-run/startRun";
+import { rows, settings } from "@features/agents/tools/run-state/fakeMistyDb.testSupport";
+import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
 
 const fixture = vi.hoisted(() => ({
   starts: new Map<string, Record<string, unknown>>(),
@@ -25,7 +25,7 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock("@tauri-apps/api/core", async () => {
   const { fakeInvoke } =
-    await import("@/features/agents/tools/run-state/fakeMistyDb.testSupport");
+    await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
   return {
     invoke: async (command: string, args: Record<string, string | null>) => {
       if (command === "agent_run_start") {
@@ -46,30 +46,30 @@ vi.mock("@tauri-apps/api/core", async () => {
     },
   };
 });
-vi.mock("@/native/invoke", async () => ({ invoke: (await import("@tauri-apps/api/core")).invoke }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@api/native/invoke", async () => ({ invoke: (await import("@tauri-apps/api/core")).invoke }));
+vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "window-1" }) }));
-vi.mock("@/api/client/session", async (actual) => ({
+vi.mock("@api/client/session", async (actual) => ({
   ...(await actual<object>()),
   readAPIAccountId: () => "me",
   readAPISessionGeneration: () => fixture.session,
 }));
-vi.mock("@/features/agents/localRun", async () => ({
-  rememberRun: (await import("@/features/agents/tools/runContexts")).rememberRun,
+vi.mock("@features/agents/localRun", async () => ({
+  rememberRun: (await import("@features/agents/tools/runContexts")).rememberRun,
   blankConversationState: () => ({}),
   readConversationState: async () => ({}),
   collaborationOf: () => ({ mode: "act" }),
 }));
-vi.mock("@/features/app-windows", () => ({
+vi.mock("@app/windows", () => ({
   currentProfile: () => ({ id: "local" }),
   spaceWindow: () => ({ spaceId: "alpha" }),
   spacesSnapshot: () => ({ spaces: [...fixture.active].map((id) => ({ id })) }),
 }));
-vi.mock("@/features/agents/personal/agentAccount", () => ({
+vi.mock("@features/agents/personal/agentAccount", () => ({
   agentAccountId: () => "me",
   isSignedIn: () => true,
 }));
-vi.mock("@/features/agents/engines/enginesApi", () => ({
+vi.mock("@features/agents/engines/enginesApi", () => ({
   engineModels: async () => [{ id: "sonnet" }],
   listEngines: async () =>
     ["claude", "codex"].map((id) => ({
@@ -85,29 +85,29 @@ vi.mock("@/features/agents/engines/enginesApi", () => ({
     { id: engine === "claude" ? "sonnet" : "gpt-5", efforts: [{ id: "high" }] },
   ],
 }));
-vi.mock("@/features/engine-config/channels", () => ({ OFFERED_ENGINES: ["claude", "codex"] }));
-vi.mock("@/features/agents/runs/invocations/invocationSubscription", () => ({
+vi.mock("@features/agents/engine-config/channels", () => ({ OFFERED_ENGINES: ["claude", "codex"] }));
+vi.mock("@features/agents/runs/invocations/invocationSubscription", () => ({
   readRunFollow: async () => ({ state: fixture.followState, events: [] }),
 }));
-vi.mock("@/features/agents/runs/local-run/localRunEvents", () => ({
+vi.mock("@features/agents/runs/local-run/localRunEvents", () => ({
   publishLocalRunEvent: vi.fn(),
   watchAllRunEvents: () => vi.fn(),
 }));
-vi.mock("@/features/agents/conversations/composer/controls/engineOptions", () => ({
+vi.mock("@features/agents/conversations/composer/controls/engineOptions", () => ({
   chatEffort: () => "",
 }));
-vi.mock("@/features/agents/conversations/composer/controls/composerChoices", async (original) => ({
+vi.mock("@features/agents/conversations/composer/controls/composerChoices", async (original) => ({
   ...(await original<object>()),
   choicesForTurn: async () => ({}),
   takeBrowserAttachment: () => undefined,
 }));
-vi.mock("@/features/agents/conversations/composer/localAttachments", () => ({
+vi.mock("@features/agents/conversations/composer/localAttachments", () => ({
   localAttachmentsForRun: async () => {
     if (fixture.changed) fixture.active.clear();
     return [];
   },
 }));
-vi.mock("@/features/account/core", () => ({}));
+vi.mock("@features/account/core", () => ({}));
 
 const call = (action: string, args: Record<string, unknown>, runId = "p") =>
   answerFor(
@@ -351,9 +351,9 @@ it("refuses a disabled CLI and a Space revoked during preparation", async () => 
   expect(fixture.starts.size).toBe(0);
 });
 
-vi.mock("@/features/settings", () => ({ useSettingsStore: { getState: () => ({}) } }));
-vi.mock("@/features/agents/engines/engineRun", () => ({}));
-vi.mock("@/features/agents/runs/invocations/localAiSettings", () => ({}));
+vi.mock("@features/settings", () => ({ useSettingsStore: { getState: () => ({}) } }));
+vi.mock("@features/agents/engines/engineRun", () => ({}));
+vi.mock("@features/agents/runs/invocations/localAiSettings", () => ({}));
 it("does not substitute a different effort or model when a CLI lacks the requested level", async () => {
   const answer = await call("worker-start", {
     spec: "Check",

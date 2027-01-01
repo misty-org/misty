@@ -6,7 +6,7 @@ import {
   type CreateCalendarEventInput,
   type UpdateCalendarEventInput,
   type UpdateCalendarSettingsInput,
-} from "@misty/work/calendar/calendarApi";
+} from "@misty/core/calendar/calendarApi";
 import {
   createPagesApi,
   type AddPageToLibraryResult,
@@ -14,9 +14,9 @@ import {
   type ListOwnerPagesParams,
   type PagesApi,
   type UpdateOwnerPageInput,
-} from "@misty/work/pages/pagesApi";
-import { readDeviceHeaders } from "@/api/client/deviceHeaders";
-import { apiRequest } from "@/api/client/request";
+} from "@misty/live/pages/pagesApi";
+import { readDeviceHeaders } from "@api/client/deviceHeaders";
+import { apiRequest } from "@api/client/request";
 
 export type {
   AddPageToLibraryResult,

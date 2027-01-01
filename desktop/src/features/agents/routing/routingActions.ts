@@ -1,15 +1,15 @@
-import { supportsAccountProfiles } from "@misty/work/engines/engineNames";
-import type { TerminalAgentId } from "@/features/agents";
+import { supportsAccountProfiles } from "@misty/agent-kit/engines/engineNames";
+import type { TerminalAgentId } from "@features/agents";
 import {
   useComposerChoices,
   useModelEfforts,
   type ComposerChoices,
-} from "@/features/agents/conversations/composer/controls/composerChoices";
+} from "@features/agents/conversations/composer/controls/composerChoices";
 import {
   accountProfilesAPI,
   notifyAccountProfilesChanged,
   type AccountProfileView,
-} from "@/native/accountProfiles";
+} from "@api/native/accountProfiles";
 import {
   formatResetClockTime,
   scheduleLimitWait,

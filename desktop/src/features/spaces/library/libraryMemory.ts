@@ -1,5 +1,5 @@
 import { createUiMemory } from "@misty-ui/desktop";
-import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 
 const ids = (stored: unknown) =>
   Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : undefined;

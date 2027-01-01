@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHAT_ENGINES, engineName, hasChat } from "@misty/work/engines/engineNames";
-import { ENGINE_IDS } from "@/features/engine-config/channels/engines";
-import { PRESETS } from "@/features/engine-config/channels/providerPresets";
+import { CHAT_ENGINES, engineName, hasChat } from "@misty/agent-kit/engines/engineNames";
+import { ENGINE_IDS } from "@features/agents/engine-config/channels/engines";
+import { PRESETS } from "@features/agents/engine-config/channels/providerPresets";
 import { hasMark, markFor, marks } from "@misty-ui/desktop";
 import { agentMarksByHand, agentsWithoutLogo } from "../../../../../misty-ui/scripts/agentLogos";
 import { desktopRoot } from "./repositoryPolicy";
@@ -28,7 +28,7 @@ const allowed: Readonly<Record<string, string>> = {
   "desktop/src/features/agents/settings/FoldersSection.tsx":
     "Bots and workspaces by name, not agents",
   "desktop/src/features/agents/skills/SkillsPage.tsx": "only gathers the skills; it draws nothing",
-  "desktop/src/desktop/shell/DesktopLayout/build-page/workspaces/useWorkspaceAgentLauncher.ts":
+  "desktop/src/features/build/workspaces/useWorkspaceAgentLauncher.ts":
     "only the choices; the chats that offer them draw them with their logos",
   "desktop/src/features/agents/routing/modelRoutingStore.ts":
     "only the list; ModelRoutingTierGroup draws it with the logos",

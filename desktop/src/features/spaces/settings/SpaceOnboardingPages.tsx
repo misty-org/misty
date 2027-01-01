@@ -14,14 +14,14 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import type { Space, SpaceConversation, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
+import type { Space, SpaceConversation, SpaceRoleDef } from "@features/spaces/api/dto/entities";
 import type {
   OnboardingOption,
   OnboardingQuestion,
   WelcomeChecklistItem,
-} from "@misty/work/spaces/onboardingApi";
-import { spacesAPI } from "@/features/spaces/api/api";
-import { useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
+} from "@misty/live/spaces/onboardingApi";
+import { spacesAPI } from "@features/spaces/api/api";
+import { useSpaceRoles } from "@features/spaces/roles/useSpaceRoles";
 export { SpaceInviteLinksSection } from "./SpaceInviteLinksSection";
 
 const PRIVILEGED_PERMISSIONS = new Set([

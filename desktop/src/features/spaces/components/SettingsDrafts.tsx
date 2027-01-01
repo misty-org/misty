@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { SaveChangesBar } from "@/features/settings";
+import { SaveChangesBar } from "@features/settings";
 
 export type SettingsDraft = { save(): Promise<unknown>; discard(): void };
 

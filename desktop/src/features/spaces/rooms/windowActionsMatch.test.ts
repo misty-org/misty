@@ -1,6 +1,6 @@
-import { ACTION_CATALOG, createMistyToolRouter, WINDOW_ACTIONS } from "@misty/runtime";
+import { ACTION_CATALOG, createMistyToolRouter, WINDOW_ACTIONS } from "@misty/agent-kit";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { openRouteEvent } from "@/shared/lib/openRoute";
+import { openRouteEvent } from "@shared/lib/openRoute";
 
 const mocks = vi.hoisted(() => ({
   views: [] as Array<{ id: string; title: string; route: string }>,
@@ -14,33 +14,33 @@ vi.mock("@tauri-apps/api/core", () => ({
       : undefined,
   ),
 }));
-vi.mock("@/features/agents", () => ({
+vi.mock("@features/agents", () => ({
   readResourceSessions: async () => [{ id: "mode-terminal-1", folder: "/shop", label: "dev" }],
 }));
-vi.mock("@/features/settings", async (actual) => ({
+vi.mock("@features/settings", async (actual) => ({
   ...(await actual<Record<string, unknown>>()),
   openSettings: mocks.openSettings,
 }));
-vi.mock("@/features/app-windows", async (actual) => ({
+vi.mock("@app/windows", async (actual) => ({
   ...(await actual<Record<string, unknown>>()),
   allLayoutViews: () => mocks.views,
   layoutTabs: () => [],
   useWorkspaceStore: { getState: () => ({ layout: {}, focusView: () => true }) },
 }));
 
-import { workspaceSurfaceFromRoute } from "@/features/app-windows";
-import { registerPreferenceWriter } from "@/features/settings/device-preferences/bridge";
+import { workspaceSurfaceFromRoute } from "@app/windows";
+import { registerPreferenceWriter } from "@features/settings/device-preferences/bridge";
 import {
   definitionById,
   projectPreferences,
-} from "@/features/settings/device-preferences/registry";
+} from "@features/settings/device-preferences/registry";
 import {
   editPreference,
   initialPreferencesState,
   resolveSetting,
-} from "@/features/settings/device-preferences/settingResolution";
-import { useDevicePreferences } from "@/features/settings/device-preferences/store";
-import { usePreviewTarget } from "@/features/work/previewTarget";
+} from "@features/settings/device-preferences/settingResolution";
+import { useDevicePreferences } from "@features/settings/device-preferences/store";
+import { usePreviewTarget } from "@features/agents/work/previewTarget";
 import { createAppControlHost, createWindowActionHandlers } from "./useMistyDomainTools";
 
 type Field = { type?: string | string[]; enum?: unknown[]; description?: string };

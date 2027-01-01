@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type {
   AccountRecoveryRequest,
   DevicePlatform,
-} from "@misty/work/devices/deviceTrustTypes";
+} from "@misty/core/devices/deviceTrustTypes";
 import {
   Badge,
   Button,
@@ -21,12 +21,12 @@ import {
   notify,
   useNow,
 } from "@misty-ui/desktop";
-import { DesktopSettingsRow as Row } from "@/features/settings";
-import { deviceTrustAPI, signingInTrustAPI } from "@/features/account/api/deviceTrust";
-import { useUserStore } from "@/features/account/sessions/useUserStore";
-import { readLocalDeviceKeys } from "@/shared/lib/agentControlPort";
-import { desktopOs } from "@/shared/platform/desktopOs";
-import { errorText } from "@/shared/lib/format";
+import { DesktopSettingsRow as Row } from "@features/settings";
+import { deviceTrustAPI, signingInTrustAPI } from "@features/account/api/deviceTrust";
+import { useUserStore } from "@features/account/sessions/useUserStore";
+import { readLocalDeviceKeys } from "@shared/lib/agentControlPort";
+import { desktopOs } from "@shared/platform/desktopOs";
+import { errorText } from "@shared/lib/format";
 
 function recoveryPlatform(): DevicePlatform {
   const os = desktopOs().toLowerCase();

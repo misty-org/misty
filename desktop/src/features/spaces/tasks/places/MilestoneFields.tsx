@@ -9,9 +9,9 @@ import {
   TaskChip,
   Text,
 } from "@misty-ui/desktop";
-import type { ProjectMilestone } from "@misty/work/tasks/projectTypes";
-import { plainDay } from "@misty/work/tasks/taskDates";
-import { TaskDatePicker } from "@/features/spaces/tasks/TaskPickers";
+import type { ProjectMilestone } from "@misty/core/tasks/projectTypes";
+import { plainDay } from "@misty/core/tasks/taskDates";
+import { TaskDatePicker } from "@features/spaces/tasks/TaskPickers";
 
 /** A milestone without an id is a new one. */
 export type MilestoneDraft = Omit<ProjectMilestone, "id"> & { id?: string };

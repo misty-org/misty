@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import { PaneLoading, ToolSuspense, lazyTool } from "@misty-ui/desktop";
-import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
-import { ArtifactCommentsHost } from "@/features/spaces/comments/ArtifactCommentsHost";
-import { OfficePresenceOverlay } from "@/features/spaces/rooms/OfficePresenceOverlay";
-import { useOfficeFile } from "@/features/spaces/rooms/useOfficeFile";
+import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { ArtifactCommentsHost } from "@features/spaces/comments/ArtifactCommentsHost";
+import { OfficePresenceOverlay } from "@features/spaces/rooms/OfficePresenceOverlay";
+import { useOfficeFile } from "@features/spaces/rooms/useOfficeFile";
 
 const loadSlidesEditor = async () => ({
   default: (await import("@misty-ui/desktop/slides")).SlidesEditor,

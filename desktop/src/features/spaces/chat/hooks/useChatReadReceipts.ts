@@ -1,10 +1,10 @@
-import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { spacesAPI } from "@features/spaces/api/api";
+import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import { useEffect, useRef } from "react";
 import {
   markSpaceChatReadLocally,
   spaceChatReadSaved,
-} from "@/features/spaces/chat/spaceConversationsResource";
+} from "@features/spaces/chat/spaceConversationsResource";
 import { showChat, useWindowViewing } from "./windowViewing";
 
 const unreadHold = new Set<string>();

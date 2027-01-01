@@ -1,6 +1,6 @@
 import { Copy, Pencil, Star, StarOff, Trash2, User, Users } from "lucide-react";
 import { MenuItem, MenuSeparator, notify } from "@misty-ui/desktop";
-import type { SavedView } from "@misty/work/tasks/projectTypes";
+import type { SavedView } from "@misty/core/tasks/projectTypes";
 import { failed } from "./taskErrors";
 import { tasksAPI } from "./tasksApi";
 import type { TasksPageState } from "./useTasksPageState";

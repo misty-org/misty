@@ -15,16 +15,16 @@ import {
   notify,
   type MigrationSourceItem,
 } from "@misty-ui/desktop";
-import { apiRequest } from "@/api/client/request";
+import { apiRequest } from "@api/client/request";
 import {
   closeMigrationModal,
   markMigrationBatchUndone,
   recordMigrationBatch,
   registerMigrationUndoHandler,
   useMigrationModalStore,
-} from "@/features/migrations";
-import { spaceNavigationName, useWindowSpace } from "@/features/spaces";
-import { errorText } from "@/shared/lib/format";
+} from "@features/account/migrations";
+import { spaceNavigationName, useWindowSpace } from "@features/spaces";
+import { errorText } from "@shared/lib/format";
 import {
   parseDiscordExport,
   parseSlackZipExport,

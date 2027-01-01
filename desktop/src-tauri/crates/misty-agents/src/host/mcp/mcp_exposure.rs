@@ -54,7 +54,24 @@ pub(crate) fn is_core_direct(wire_name: &str) -> bool {
             | "memory_recall"
             | "app_navigate"
             | "bots_checklist"
+            | "browser_open"
+            | "browser_search"
+            | "browser_read"
+            | "browser_snapshot"
+            | "browser_find"
+            | "browser_visual"
+            | "browser_click"
+            | "browser_wait"
+            | "browser_close"
     )
+}
+
+/// What an agent CLI that keeps tools behind a search of its own reads to have one of them at hand from the start.
+/// Without it, opening a page costs another round trip to the model.
+pub(crate) fn at_hand() -> rmcp::model::MetaObject {
+    let mut meta = JsonObject::new();
+    meta.insert("anthropic/alwaysLoad".to_owned(), json!(true));
+    rmcp::model::MetaObject(meta)
 }
 
 pub(crate) fn tool_search_definition(mode: ToolExposureMode) -> Tool {
@@ -304,7 +321,7 @@ fn domain_manifest(specs: &[&'static ActionSpec]) -> Value {
         .collect();
     json!({
         "domains": domains,
-        "hint": "Call tool_search with a domain or keyword to get exact input schemas, then invoke via tool_call({ name, arguments }). If a tool lists a page, call permissions_read({ page, spaceId? }) first."
+        "hint": "Call tool_search with a domain or keyword to get exact input schemas, then invoke via tool_call({ name, arguments }). Misty checks the permissions on every call, so there is no need to read them first."
     })
 }
 

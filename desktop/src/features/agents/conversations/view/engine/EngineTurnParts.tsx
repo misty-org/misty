@@ -1,4 +1,4 @@
-import type { TurnView } from "@misty/work/turns/turnView";
+import type { TurnView } from "@misty/agent-kit/turns/turnView";
 import { EnginePlanReview } from "./EnginePlanReview";
 import { EngineQuestionCard } from "./EngineQuestionCard";
 

@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./filesApi", () => ({ filesAPI: { fileIndex: mocks.fileIndex } }));
-vi.mock("@/features/agents/shared-folders/chatFolder", () => ({
+vi.mock("@features/agents/shared-folders/chatFolder", () => ({
   useChatFolders: {
     getState: () => ({
       byConversation: Object.fromEntries(
@@ -23,7 +23,7 @@ vi.mock("./filesStore", () => ({
 
 import { openFolderFile, searchFolderFiles } from "./folderFileSearch";
 import { useFileIndex } from "./fileIndex";
-import { useSidePanel } from "@/features/agents/context-panel/sidePanelStore";
+import { useSidePanel } from "@features/agents/context-panel/sidePanelStore";
 
 const byName = (query: string) => (name: string) =>
   name.includes(query) ? 10 - name.length / 10 : 0;

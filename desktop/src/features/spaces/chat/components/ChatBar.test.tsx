@@ -1,4 +1,4 @@
-import { personPortraits } from "@/shared/lib/personPortrait";
+import { personPortraits } from "@shared/lib/personPortrait";
 import {
   act,
   cleanup,
@@ -9,12 +9,12 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { SpaceMember, SpaceMessage } from "@features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({ personAvatar: vi.fn(), threads: vi.fn() }));
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("@/features/spaces/api/api", async (original) => ({
+vi.mock("@features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
@@ -23,11 +23,11 @@ vi.mock("@misty-ui/desktop", async (original) => ({
   notify: ui.notify,
 }));
 
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { useMessageNotices } from "@/shared/lib/messageNotices";
-import { showPicturePreview } from "@/shared/lib/picturePreviews";
-import { useChatSidePanel } from "@/features/spaces/chat/chatSidePanelStore";
-import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chatSidebarPreferences";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { useMessageNotices } from "@shared/lib/messageNotices";
+import { showPicturePreview } from "@shared/lib/picturePreviews";
+import { useChatSidePanel } from "@features/spaces/chat/chatSidePanelStore";
+import { useChatSidebarPreferences } from "@features/spaces/chat/sidebar/chatSidebarPreferences";
 import { useChatBar } from "./ChatBarButtons";
 import { useMemberAvatarUrls } from "./ChatDisplay";
 import { ConversationLoadState, ConversationUnavailable } from "./ConversationStates";

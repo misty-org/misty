@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { setBrowserRuntimeKeepLive } from "@/features/app-windows";
-import { personStore, prewarmTurn, shownPageBox, whenPageHostShown } from "@/features/browser";
+import { setBrowserRuntimeKeepLive } from "@app/windows";
+import { personStore, prewarmTurn, shownPageBox, whenPageHostShown } from "@features/browser";
 import {
   addBrowserTab,
   browserTabActed,
@@ -9,8 +9,8 @@ import {
   updateBrowserTab,
   viewOfTab,
   type AgentBrowserTab,
-} from "@/features/agents/agent-browser/agentBrowserStore";
-import { followAgentPages } from "@/features/agents/agent-browser/agentPageEvents";
+} from "@features/agents/agent-browser/agentBrowserStore";
+import { followAgentPages } from "@features/agents/agent-browser/agentPageEvents";
 import { pictureAgentTab } from "./agentTabPictures";
 import { livePagesAllowed, pressureLevel, resetMemoryPressure } from "./agentTabPressure";
 import { agentPageBounds, isChatPage, restoredAgentTabs, type AgentTab } from "./agentTabRecords";

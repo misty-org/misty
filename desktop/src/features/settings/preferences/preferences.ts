@@ -1,5 +1,5 @@
-import { appZoomFromStoredScale, appZoomStoredDefault } from "@/shared/hooks/useAppZoom";
-import { booleanSetting, numberSetting, stringSetting } from "@/features/settings/settingsValues";
+import { appZoomFromStoredScale, appZoomStoredDefault } from "@shared/hooks/useAppZoom";
+import { booleanSetting, numberSetting, stringSetting } from "@features/settings/settingsValues";
 import type { AppThemeMode } from "./appTheme";
 export const settingsBoolean = booleanSetting;
 export const settingsNumber = numberSetting;

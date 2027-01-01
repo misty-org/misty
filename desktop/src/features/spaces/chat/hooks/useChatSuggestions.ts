@@ -1,25 +1,25 @@
-import type { SpaceMember } from "@/features/spaces/api/dto/entities";
+import type { SpaceMember } from "@features/spaces/api/dto/entities";
 import type {
   ChatComposerSuggestion,
   ChatSuggestionTrigger,
-} from "@/features/spaces/api/dto/spaceChat";
-import type { MentionableAgent } from "@misty/work/spaces/messageList";
-import { isPrivateAudience } from "@misty/work/spaces/channelAudience";
+} from "@features/spaces/api/dto/spaceChat";
+import type { MentionableAgent } from "@misty/live/spaces/messageList";
+import { isPrivateAudience } from "@misty/live/spaces/channelAudience";
 import { useMemo, useState } from "react";
-import { useSpaceConversationList } from "@/features/spaces/chat/spaceConversationsResource";
-import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
-import { conversationPath, spaceChatPath } from "@/features/spaces/chat/chatRoute";
+import { useSpaceConversationList } from "@features/spaces/chat/spaceConversationsResource";
+import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
+import { conversationPath, spaceChatPath } from "@features/spaces/chat/chatRoute";
 import {
   searchEmoji,
   useEmojiData,
   useFrequentEmoji,
   useSkinTone,
   withSkinTone,
-} from "@/features/spaces/chat/emoji/emojiData";
+} from "@features/spaces/chat/emoji/emojiData";
 import {
   useSpaceCustomEmoji,
   useSpaceExpressionStore,
-} from "@/features/spaces/chat/emoji/spaceExpressionStore";
+} from "@features/spaces/chat/emoji/spaceExpressionStore";
 
 const MAX_SUGGESTIONS = 24;
 

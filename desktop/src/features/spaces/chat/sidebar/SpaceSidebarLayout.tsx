@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { SidebarMigrationCard } from "@/features/migrations";
-import { SpaceInvitations } from "@/features/spaces";
+import { SidebarMigrationCard } from "@features/account/migrations";
+import { SpaceInvitations } from "@features/spaces";
 
 function SidebarHead({ children }: { children: ReactNode }) {
   return (
