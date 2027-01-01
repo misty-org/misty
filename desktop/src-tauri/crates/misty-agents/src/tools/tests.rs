@@ -377,6 +377,34 @@ fn for_the_owners_own_work_the_mode_and_the_document_both_count() {
     }
 }
 
+/// The server asks about this too, so the answer is the same without a connection.
+#[test]
+fn what_starts_more_asks_after_outside_text_in_the_owners_chat_too() {
+    let mut outside = TaintState::default();
+    outside.read_outside("a website");
+    let clean = TaintState::default();
+    let card = BotCardScope::default();
+    let job = json!({ "tasks": [{ "agent": "codex", "title": "Fix", "task": "Fix it" }] });
+    let part = json!({ "parts": [{ "id": "a", "title": "Fix", "work": "Fix it" }] });
+    for (tool, params) in [(("agents", "start"), &job), (("swarm", "plan"), &part)] {
+        let start = |taint| {
+            evaluate_call(&input(
+                CallerKind::OrdinaryChat,
+                PermissionMode::Bypass,
+                tool,
+                params,
+                taint,
+                &card,
+            ))
+        };
+        assert_eq!(start(&clean), GateDecision::Allow);
+        assert!(
+            matches!(start(&outside), GateDecision::Ask { .. }),
+            "{tool:?}"
+        );
+    }
+}
+
 #[test]
 fn a_no_to_sharing_outside_holds_for_what_a_child_agent_read() {
     let card = default_card();

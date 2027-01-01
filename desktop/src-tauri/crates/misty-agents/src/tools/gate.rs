@@ -396,7 +396,7 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
             spec.full_name()
         ));
     }
-    if input.taint.from_outside && !is_owners_chat(input) {
+    if input.taint.from_outside {
         reasons.extend(check_after_outside_text(input).map(str::to_owned));
     }
 
@@ -445,7 +445,7 @@ fn check_after_outside_text(input: &GateInput<'_>) -> Option<&'static str> {
         {
             Some("After reading outside text, giving a job to a Bot with greater powers requires your approval.")
         }
-        ("agents", "start") => {
+        ("agents", "start") | ("swarm", "plan") => {
             Some("After reading outside text, starting an agent requires your approval.")
         }
         ("automations", "save" | "set_enabled" | "run_now") => {

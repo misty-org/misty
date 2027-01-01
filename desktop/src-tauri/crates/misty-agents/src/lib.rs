@@ -6,6 +6,7 @@
 
 pub mod documents;
 pub mod engine;
+pub mod permits;
 pub mod recall;
 pub mod starts;
 pub mod tools;

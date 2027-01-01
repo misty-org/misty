@@ -592,14 +592,11 @@ pub fn decide(input: &PermitInput<'_>) -> PermitDecision {
         reason = "Speaking to other people always needs your yes.".to_owned();
     }
 
-    let speaks = input.always_ask;
-    if !input.need.reads() || speaks {
-        let carried = carries(input.sources, input.space_id, input.audience, input.kept);
-        decision.from = carried.from;
-        if carried.value > value {
-            value = carried.value;
-            reason = carried.reason;
-        }
+    let carried = carries(input.sources, input.space_id, input.audience, input.kept);
+    decision.from = carried.from;
+    if carried.value > value {
+        value = carried.value;
+        reason = carried.reason;
     }
 
     decision.verdict = value.into();
@@ -612,7 +609,7 @@ pub fn decide(input: &PermitInput<'_>) -> PermitDecision {
         (space, own) => space.min(own),
     };
     if value != RuleValue::No
-        && (!input.need.reads() || speaks)
+        && (!input.need.reads() || input.always_ask)
         && limit > 0
         && input.changes_this_hour >= limit
     {

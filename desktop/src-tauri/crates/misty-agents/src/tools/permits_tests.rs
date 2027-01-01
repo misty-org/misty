@@ -332,3 +332,23 @@ fn the_stricter_of_two_decisions_wins_and_keeps_what_both_would_carry() {
     assert_eq!(both.verdict, Verdict::No);
     assert_eq!(both.from.len(), 2);
 }
+
+#[test]
+fn a_read_that_shows_others_something_counts_what_was_read_as_the_server_does() {
+    let own = Rules::own_defaults(Page::Library);
+    let space = Rules::defaults(Page::Library);
+    let need = Need {
+        page: Page::Library,
+        rule: READ,
+    };
+    let mut input = asked(need, &own, Some(&space));
+    let read = [source("", Page::Memory, true, RuleValue::Yes)];
+    input.sources = &read;
+    for (audience, verdict) in [
+        (ResultAudience::OwnerOnly, Verdict::Yes),
+        (ResultAudience::External, Verdict::Ask),
+    ] {
+        input.audience = audience;
+        assert_eq!(decide(&input).verdict, verdict, "{audience:?}");
+    }
+}
