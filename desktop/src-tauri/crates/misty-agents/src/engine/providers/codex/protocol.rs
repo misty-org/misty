@@ -1643,18 +1643,6 @@ impl CodexGoalStatus {
             _ => None,
         }
     }
-
-    pub const fn as_wire(self) -> &'static str {
-        match self {
-            Self::Active => "active",
-            Self::Paused => "paused",
-            Self::Blocked => "blocked",
-            Self::UsageLimited => "usageLimited",
-            Self::BudgetLimited => "budgetLimited",
-            Self::Complete => "complete",
-            Self::Unknown => "unknown",
-        }
-    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

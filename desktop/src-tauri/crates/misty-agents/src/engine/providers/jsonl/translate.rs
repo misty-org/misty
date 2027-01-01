@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use crate::engine::approvals::Grants;
 use crate::engine::engine::EngineKind;
 use crate::engine::harness::TurnInput;
-use crate::engine::ids::{ItemId, ThreadId, TurnId};
+use crate::engine::ids::{ThreadId, TurnId};
 use crate::engine::items::{Item, ItemBody, ItemStatus};
 use crate::engine::output::{
     DeltaField, Disposition, EngineOutput, Failure, FailureClass, ItemDelta, SessionRecord,
@@ -35,8 +35,7 @@ pub struct State {
 
 pub(crate) struct TurnState {
     pub(crate) id: TurnId,
-    pub(crate) sender: String,
-    pub(crate) started_at_ms: i64,
+    pub(crate) record: TurnRecord,
     pub(crate) next_ordinal: u32,
     pub(crate) assistant_item: Option<Item>,
     pub(crate) reasoning_item: Option<Item>,
@@ -50,11 +49,13 @@ pub(crate) struct TurnState {
 }
 
 impl TurnState {
-    pub(crate) fn new(id: TurnId, sender: String, now_ms: i64) -> Self {
+    pub(crate) fn new(thread: &ThreadId, id: TurnId, sender: String, now_ms: i64) -> Self {
+        let mut record = TurnRecord::new(thread.clone(), id.clone(), Some(sender));
+        record.status = TurnStatus::Running;
+        record.started_at_ms = Some(now_ms);
         Self {
             id,
-            sender,
-            started_at_ms: now_ms,
+            record,
             next_ordinal: 1,
             assistant_item: None,
             reasoning_item: None,
@@ -66,6 +67,10 @@ impl TurnState {
             terminal_sent: false,
             pi: pi::steps::PiTurn::default(),
         }
+    }
+
+    pub(crate) fn told(&self) -> EngineOutput {
+        EngineOutput::TurnUpdated(self.record.clone())
     }
 
     pub(crate) fn alloc_ordinal(&mut self) -> u32 {
@@ -115,34 +120,19 @@ impl State {
 
     pub fn begin_turn(&mut self, input: &TurnInput, now_ms: i64) -> Vec<EngineOutput> {
         self.stopped = false;
-        let mut record = TurnRecord::new(
-            self.thread.clone(),
-            input.turn.clone(),
-            Some(input.sender.clone()),
-        );
-        record.status = TurnStatus::Running;
-        record.started_at_ms = Some(now_ms);
-        self.turn = Some(TurnState::new(
-            input.turn.clone(),
-            input.sender.clone(),
-            now_ms,
-        ));
         self.background.began(&input.turn, &input.sender);
-        vec![EngineOutput::TurnUpdated(record)]
+        let (id, sender) = (input.turn.clone(), input.sender.clone());
+        let turn = self
+            .turn
+            .insert(TurnState::new(&self.thread, id, sender, now_ms));
+        vec![turn.told()]
     }
 
-    pub fn on_line(&mut self, line: &str, now_ms: i64) -> Vec<EngineOutput> {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            return Vec::new();
-        }
-        let Ok(value) = serde_json::from_str::<Value>(trimmed) else {
-            return Vec::new();
-        };
+    pub fn on_message(&mut self, value: &Value, now_ms: i64) -> Vec<EngineOutput> {
         if self.kind == EngineKind::PI {
-            self.on_pi_rpc(&value, now_ms)
+            self.on_pi_rpc(value, now_ms)
         } else {
-            self.on_stream_json(&value, now_ms)
+            self.on_stream_json(value, now_ms)
         }
     }
 
@@ -248,19 +238,11 @@ impl State {
                 chunk: chunk.to_owned(),
             }));
         } else {
-            let ordinal = turn.alloc_ordinal();
-            let id = ItemId::from(format!("{}:assistant:{ordinal}", turn.id));
-            let mut item = Item::new(
-                id,
-                self.thread.clone(),
-                turn.id.clone(),
-                ordinal,
-                ItemBody::AssistantMessage {
-                    text: chunk.to_owned(),
-                    streaming: true,
-                },
-            );
-            item.started_at_ms = Some(now_ms);
+            let body = ItemBody::AssistantMessage {
+                text: chunk.to_owned(),
+                streaming: true,
+            };
+            let item = turn.begin_item(&self.thread, "assistant", None, body, now_ms);
             out.push(EngineOutput::upserted(&item));
             turn.assistant_item = Some(item);
         }
@@ -283,19 +265,11 @@ impl State {
                 chunk: chunk.to_owned(),
             }));
         } else {
-            let ordinal = turn.alloc_ordinal();
-            let id = ItemId::from(format!("{}:reasoning:{ordinal}", turn.id));
-            let mut item = Item::new(
-                id,
-                self.thread.clone(),
-                turn.id.clone(),
-                ordinal,
-                ItemBody::Reasoning {
-                    text: chunk.to_owned(),
-                    streaming: true,
-                },
-            );
-            item.started_at_ms = Some(now_ms);
+            let body = ItemBody::Reasoning {
+                text: chunk.to_owned(),
+                streaming: true,
+            };
+            let item = turn.begin_item(&self.thread, "reasoning", None, body, now_ms);
             out.push(EngineOutput::upserted(&item));
             turn.reasoning_item = Some(item);
         }
@@ -312,27 +286,18 @@ impl State {
         let Some(turn) = self.turn.as_mut() else {
             return Vec::new();
         };
-        let ordinal = turn.alloc_ordinal();
-        let key = if tool_id.is_empty() {
-            format!("tool-{ordinal}")
-        } else {
-            tool_id.to_owned()
+        let key = match tool_id {
+            "" => format!("tool-{}", turn.next_ordinal),
+            id => id.to_owned(),
         };
-        let id = ItemId::from(format!("{}:tool:{key}", turn.id));
-        let mut item = Item::new(
-            id,
-            self.thread.clone(),
-            turn.id.clone(),
-            ordinal,
-            ItemBody::Tool {
-                name: name.to_owned(),
-                server: None,
-                input,
-                output: None,
-                pictures: Vec::new(),
-            },
-        );
-        item.started_at_ms = Some(now_ms);
+        let body = ItemBody::Tool {
+            name: name.to_owned(),
+            server: None,
+            input,
+            output: None,
+            pictures: Vec::new(),
+        };
+        let item = turn.begin_item(&self.thread, "tool", Some(&key), body, now_ms);
         let out = vec![EngineOutput::upserted(&item)];
         turn.tools.insert(key, item);
         out
@@ -451,18 +416,13 @@ impl State {
         out.extend(turn.end_pi(&self.thread, item_status, now_ms));
         // Told before the end, or what goes on would be closed with the turn.
         out.extend(self.background.background());
-        let mut record = TurnRecord::new(
-            self.thread.clone(),
-            turn.id.clone(),
-            Some(turn.sender.clone()),
-        );
-        record.status = outcome.turn_status();
-        record.started_at_ms = Some(turn.started_at_ms);
-        record.ended_at_ms = Some(now_ms);
+        turn.record.status = outcome.turn_status();
+        turn.record.ended_at_ms = Some(now_ms);
+        turn.record.waiting_on = None;
         if turn.has_usage {
-            record.usage = Some(turn.usage);
+            turn.record.usage = Some(turn.usage);
         }
-        out.push(EngineOutput::TurnUpdated(record));
+        out.push(turn.told());
         out.push(EngineOutput::Terminal(TurnTerminal {
             thread_id: self.thread.clone(),
             turn_id: turn.id.clone(),

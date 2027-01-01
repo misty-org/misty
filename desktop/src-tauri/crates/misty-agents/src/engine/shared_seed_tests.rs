@@ -197,5 +197,5 @@ fn an_agent_that_does_not_ask_takes_no_turns() {
     assert!(sharing_problem(EngineKind::HERMES)
         .unwrap()
         .contains("without asking"));
-    assert!(sharing_problem(EngineKind::MUSE).is_some());
+    assert_eq!(sharing_problem(EngineKind::MUSE), None);
 }

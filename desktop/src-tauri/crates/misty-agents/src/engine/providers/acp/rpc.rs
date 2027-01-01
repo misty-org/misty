@@ -62,20 +62,24 @@ pub fn parse(value: &Value) -> Line {
             params,
         },
         (None, Some(id)) => {
-            let result = match value.get("error") {
-                Some(error) => Err(RpcError {
-                    code: error["code"].as_i64().unwrap_or(INTERNAL_ERROR),
-                    message: error["message"]
-                        .as_str()
-                        .unwrap_or("JSON-RPC error")
-                        .to_owned(),
-                    data: error["data"].clone(),
-                }),
-                None => Ok(value.get("result").cloned().unwrap_or(Value::Null)),
-            };
+            let result = result_of(value);
             Line::Response { id, result }
         }
         (None, None) => Line::Other,
+    }
+}
+
+pub fn result_of(answer: &Value) -> Result<Value, RpcError> {
+    match answer.get("error") {
+        Some(error) => Err(RpcError {
+            code: error["code"].as_i64().unwrap_or(INTERNAL_ERROR),
+            message: error["message"]
+                .as_str()
+                .unwrap_or("JSON-RPC error")
+                .to_owned(),
+            data: error["data"].clone(),
+        }),
+        None => Ok(answer.get("result").cloned().unwrap_or(Value::Null)),
     }
 }
 

@@ -9,19 +9,20 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::engine::approvals::{
-    declined_message, once_only_options, only_once, ApprovalAnswer, ApprovalDecision,
-    ApprovalOption, AskContext, Grant, GrantScope, OptionKind, RequestKind,
+    declined_message, once_only_options, only_once, ApprovalDecision, ApprovalOption, AskContext,
+    Grant, OptionKind, RequestKind,
 };
 use crate::engine::capabilities::Capabilities;
 use crate::engine::gate::{GateAsk, GateVerdict};
 use crate::engine::harness::RequestAnswer;
 use crate::engine::harness::{Provider, Trust};
-use crate::engine::ids::{derive_request_id, ItemId, NativeRef, RequestId};
-use crate::engine::items::{Item, ItemBody, ItemStatus, NoticeLevel, Question, QuestionOption};
+use crate::engine::ids::{derive_request_id, NativeRef, RequestId};
+use crate::engine::items::{ItemBody, ItemStatus, NoticeLevel, Question, QuestionOption};
 use crate::engine::modes::{MistyMode, NativeMode};
-use crate::engine::output::{EngineOutput, TurnRecord, TurnStatus};
+use crate::engine::output::{EngineOutput, TurnStatus};
 use crate::engine::providers::acp::client_policy;
 use crate::engine::providers::jsonl::translate::State;
+use crate::engine::turn_book::write_answer;
 use background::WAKE_WAIT;
 
 pub const EXTENSION: &str = include_str!("approvals.ts");
@@ -302,48 +303,39 @@ impl State {
     }
 
     fn show_card(&mut self, native: &str, held: &Held, now_ms: i64) -> Vec<Effect> {
-        let thread = self.thread.clone();
         let Some(turn) = self.turn.as_mut().filter(|turn| !turn.terminal_sent) else {
             self.held.remove(native);
             return vec![Effect::Write(cancelled(native))];
         };
-        let ordinal = turn.alloc_ordinal();
-        let request = derive_request_id(&turn.id, Some(native), ordinal);
+        let request = derive_request_id(&turn.id, Some(native), turn.next_ordinal);
         let target = held.call["toolCallId"]
             .as_str()
             .and_then(|tool| turn.tools.get(tool))
             .map(|item| item.id.clone());
-        let mut item = Item::new(
-            ItemId::from(format!("{}:approval:{native}", turn.id)),
-            thread,
-            turn.id.clone(),
-            ordinal,
-            ItemBody::ApprovalRequest {
-                request_id: request.clone(),
-                kind: held.kind,
-                prompt: held.call["title"]
-                    .as_str()
-                    .unwrap_or("Use a tool")
-                    .to_owned(),
-                reason: held.wall.clone(),
-                options: match &held.wall {
-                    Some(_) => once_only_options(),
-                    None => options(),
-                },
-                target_item: target,
-                action: None,
-                answer: None,
+        let body = ItemBody::ApprovalRequest {
+            request_id: request,
+            kind: held.kind,
+            prompt: held.call["title"]
+                .as_str()
+                .unwrap_or("Use a tool")
+                .to_owned(),
+            reason: held.wall.clone(),
+            options: match &held.wall {
+                Some(_) => once_only_options(),
+                None => options(),
             },
-        );
+            target_item: target,
+            action: None,
+            answer: None,
+        };
+        let mut item = turn.begin_item(&self.thread, "approval", Some(native), body, now_ms);
         item.status = ItemStatus::Waiting;
-        item.started_at_ms = Some(now_ms);
         let shown = EngineOutput::upserted(&item);
         turn.approvals.insert(native.to_owned(), item);
         vec![Effect::Out(shown), Effect::Out(self.waiting_record())]
     }
 
     fn pi_question(&mut self, native: &str, value: &Value, now_ms: i64) -> Vec<Effect> {
-        let thread = self.thread.clone();
         let stopped = self.stopped;
         let turn = self
             .turn
@@ -352,21 +344,14 @@ impl State {
         let (Some((asked, question)), Some(turn)) = (Asked::read(value), turn) else {
             return vec![Effect::Write(cancelled(native))];
         };
-        let ordinal = turn.alloc_ordinal();
-        let mut item = Item::new(
-            ItemId::from(format!("{}:question:{native}", turn.id)),
-            thread,
-            turn.id.clone(),
-            ordinal,
-            ItemBody::InputRequest {
-                request_id: derive_request_id(&turn.id, Some(native), ordinal),
-                questions: vec![question],
-                answers: None,
-                by_user: None,
-            },
-        );
+        let body = ItemBody::InputRequest {
+            request_id: derive_request_id(&turn.id, Some(native), turn.next_ordinal),
+            questions: vec![question],
+            answers: None,
+            by_user: None,
+        };
+        let mut item = turn.begin_item(&self.thread, "question", Some(native), body, now_ms);
         item.native = Some(NativeRef::Weak(native.to_owned()));
-        item.started_at_ms = Some(now_ms);
         let shown = EngineOutput::upserted(&item);
         turn.approvals.insert(native.to_owned(), item);
         self.asked.insert(native.to_owned(), asked);
@@ -407,70 +392,52 @@ impl State {
         by: &str,
         now_ms: i64,
     ) -> Option<Vec<Effect>> {
-        let answers = match answer {
-            RequestAnswer::Input(answers) => Some(answers),
-            RequestAnswer::Approval(_) => None,
-            RequestAnswer::Plan(_) => return None,
-        };
+        if matches!(answer, RequestAnswer::Plan(_)) {
+            return None;
+        }
         let asked = self.asked.remove(native)?;
         let turn = self.turn.as_mut()?;
         let item = turn.approvals.get_mut(native)?;
-        let said = answers
-            .as_ref()
-            .and_then(|answers| asked.reply(answers))
-            .map(|mut said| {
+        let said = match &answer {
+            RequestAnswer::Input(answers) => asked.reply(answers),
+            _ => None,
+        };
+        let line = match said {
+            Some(mut said) => {
                 said["type"] = json!("extension_ui_response");
                 said["id"] = json!(native);
+                write_answer(item, &answer, by, now_ms);
                 said.to_string()
-            });
-        if let (
-            Some(_),
-            ItemBody::InputRequest {
-                answers: kept,
-                by_user,
-                ..
-            },
-        ) = (&said, &mut item.body)
-        {
-            *kept = answers;
-            *by_user = Some(by.to_owned());
-        }
-        let status = if said.is_some() {
-            ItemStatus::Completed
-        } else {
-            ItemStatus::Cancelled
+            }
+            None => {
+                item.finish(ItemStatus::Cancelled, now_ms);
+                cancelled(native)
+            }
         };
-        item.finish(status, now_ms);
         let shown = EngineOutput::upserted(item);
         Some(vec![
             Effect::Out(shown),
-            Effect::Write(said.unwrap_or_else(|| cancelled(native))),
+            Effect::Write(line),
             Effect::Out(self.waiting_record()),
         ])
     }
 
     /// The turn as it stands: waiting while a card is open, running once none is.
-    fn waiting_record(&self) -> EngineOutput {
-        let turn = self.turn.as_ref().expect("a card belongs to a turn");
+    fn waiting_record(&mut self) -> EngineOutput {
+        let turn = self.turn.as_mut().expect("a card belongs to a turn");
         let open = turn
             .approvals
             .values()
             .find(|item| item.status == ItemStatus::Waiting)
             .and_then(|item| item.body.request_id())
             .cloned();
-        let mut record = TurnRecord::new(
-            self.thread.clone(),
-            turn.id.clone(),
-            Some(turn.sender.clone()),
-        );
-        record.status = if open.is_some() {
+        turn.record.status = if open.is_some() {
             TurnStatus::Waiting
         } else {
             TurnStatus::Running
         };
-        record.waiting_on = open;
-        record.started_at_ms = Some(turn.started_at_ms);
-        EngineOutput::TurnUpdated(record)
+        turn.record.waiting_on = open;
+        turn.told()
     }
 
     pub fn pi_answer(
@@ -505,14 +472,7 @@ impl State {
             Some(_) => only_once(decision),
             None => decision,
         };
-        if let ItemBody::ApprovalRequest { answer, .. } = &mut item.body {
-            *answer = Some(ApprovalAnswer {
-                decision: decision.clone(),
-                by_user: by.to_owned(),
-                at_ms: now_ms,
-            });
-        }
-        item.finish(ItemStatus::Completed, now_ms);
+        write_answer(item, &RequestAnswer::Approval(decision.clone()), by, now_ms);
         let mut out = vec![Effect::Out(EngineOutput::upserted(item))];
         let held = self.held.remove(&native)?;
         let said = if decision.allows() {
@@ -522,11 +482,11 @@ impl State {
         };
         out.push(Effect::Write(reply(&native, &said)));
         let context = self.ask_context(&held);
-        if let Some(grant) = self.grants.record(&context, &decision, now_ms) {
-            if grant.scope == GrantScope::Always {
-                out.push(Effect::Granted(grant));
-            }
-        }
+        out.extend(
+            self.grants
+                .record(&context, &decision, now_ms)
+                .map(Effect::Granted),
+        );
         if decision == ApprovalDecision::Cancel {
             self.mark_stopped();
             out.push(Effect::Abort);

@@ -1,10 +1,10 @@
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::Value;
 
 use crate::engine::bot_lockdown::verify_reported_tools;
+use crate::engine::guard::link::Link;
 use crate::engine::harness::{NativeSession, Snapshot};
 use crate::engine::items::Attachment;
 use crate::engine::lock;
@@ -13,49 +13,28 @@ use super::args;
 use super::guarded;
 use super::protocol as wire;
 use super::{
-    read_output, to_value, typed, Proc, Shared, CALL_TIMEOUT, CLOSE_TIMEOUT, HANDSHAKE_TIMEOUT,
-    THREAD_TIMEOUT,
+    read_output, to_value, typed, Shared, CALL_TIMEOUT, HANDSHAKE_TIMEOUT, THREAD_TIMEOUT,
 };
 
 const LIMITS_TIMEOUT: Duration = Duration::from_secs(20);
 
 pub(super) async fn ensure_process(shared: &Arc<Shared>) -> Result<(), String> {
-    let mut proc = shared.proc.lock().await;
-    if proc.is_some() {
+    let Some(start) = shared.process.start().await else {
         return Ok(());
-    }
+    };
     let mut spec =
         args::command_with_lockdown(&lock(&shared.launch).open, shared.bot_lockdown.as_ref());
     let link = guarded::open(shared, &mut spec);
-    let spawned = shared
-        .spawner
-        .spawn(spec)
+    let hook = link.as_ref().map(Link::command);
+    start
+        .run(spec, link, |output| read_output(Arc::clone(shared), output))
         .await
         .map_err(|error| format!("Codex couldn't start: {error}"))?;
-    let generation = shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
-    shared.next_id.store(0, Ordering::SeqCst);
-    let reader = tokio::spawn(read_output(
-        Arc::clone(shared),
-        spawned.stdout,
-        Arc::clone(&spawned.control),
-        generation,
-    ));
-    shared.lines.open(spawned.stdin);
-    *proc = Some(Proc {
-        control: spawned.control,
-        generation,
-        reader,
-        link,
-    });
-    let hook = proc
-        .as_ref()
-        .and_then(|proc| Some(proc.link.as_ref()?.command()));
-    drop(proc);
-    if let Err(error) = handshake(shared, hook.as_deref()).await {
-        shut(shared).await;
-        return Err(error);
+    let ready = handshake(shared, hook.as_deref()).await;
+    if ready.is_err() {
+        shared.process.close().await;
     }
-    Ok(())
+    ready
 }
 
 fn reported_tool_names(response: &Value) -> Vec<String> {
@@ -81,8 +60,8 @@ pub(super) async fn handshake(shared: &Arc<Shared>, hook: Option<&str>) -> Resul
     let init = shared
         .call(
             wire::client_request::INITIALIZE,
-            to_value(&args::initialize(&shared.client_version)),
-            Some(HANDSHAKE_TIMEOUT),
+            to_value(&args::initialize(env!("CARGO_PKG_VERSION"))),
+            HANDSHAKE_TIMEOUT,
         )
         .await
         .map_err(|error| error.to_string())?;
@@ -119,7 +98,7 @@ pub(super) async fn handshake(shared: &Arc<Shared>, hook: Option<&str>) -> Resul
         }
     };
     let opened = shared
-        .call(method, params, Some(THREAD_TIMEOUT))
+        .call(method, params, THREAD_TIMEOUT)
         .await
         .map_err(|error| error.to_string())?;
     if let Some(lockdown) = shared.bot_lockdown.as_ref() {
@@ -151,7 +130,7 @@ pub(super) async fn handshake(shared: &Arc<Shared>, hook: Option<&str>) -> Resul
                     before_turn_id,
                     thread_id: thread.clone(),
                 }),
-                Some(CALL_TIMEOUT),
+                CALL_TIMEOUT,
             )
             .await
             .map_err(|error| error.to_string())?;
@@ -176,32 +155,13 @@ fn read_limits(shared: &Arc<Shared>) {
             .call(
                 wire::client_request::ACCOUNT_RATE_LIMITS_READ,
                 Value::Null,
-                Some(LIMITS_TIMEOUT),
+                LIMITS_TIMEOUT,
             )
             .await;
         if let Ok(answer) = answer {
             shared.state(|state| state.limits_read(&answer));
         }
     });
-}
-
-pub(super) async fn shut(shared: &Arc<Shared>) {
-    let proc = {
-        let mut proc = shared.proc.lock().await;
-        shared.lines.close();
-        proc.take()
-    };
-    if let Some(proc) = proc {
-        let reader = proc.reader;
-        tokio::pin!(reader);
-        if tokio::time::timeout(CLOSE_TIMEOUT, &mut reader)
-            .await
-            .is_err()
-        {
-            proc.control.kill().await;
-            let _ = reader.await;
-        }
-    }
 }
 
 pub(super) async fn send_turn(
@@ -215,16 +175,12 @@ pub(super) async fn send_turn(
         .ok_or_else(|| "Codex opened no thread.".to_owned())?;
     if let Some((method, params)) = args::native_call(text, &thread, !attachments.is_empty()) {
         return shared
-            .call(method, params, Some(CALL_TIMEOUT))
+            .call(method, params, CALL_TIMEOUT)
             .await
             .map(|_| ())
             .map_err(|error| error.to_string());
     }
-    let skills = shared
-        .skills
-        .as_ref()
-        .map(|skills| skills(text))
-        .unwrap_or_default();
+    let skills = (shared.skills)(text);
     let input = args::user_input(text, attachments, &skills);
     start_native(shared, &thread, input, plan).await
 }
@@ -261,7 +217,7 @@ async fn start_native(
         .call(
             wire::client_request::TURN_START,
             to_value(&params),
-            Some(CALL_TIMEOUT),
+            CALL_TIMEOUT,
         )
         .await
         .map_err(|error| error.to_string())?;

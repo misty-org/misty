@@ -11,7 +11,7 @@ use crate::engine::items::{Attachment, InputIntent, ItemBody};
 use crate::engine::modes::MistyMode;
 use crate::engine::output::{SteerStatus, TerminalOutcome};
 use crate::engine::transport::CommandSpec;
-use crate::engine::transport::Spawned;
+use crate::engine::transport::{ProcessControl, Spawned, Spawner};
 
 const WAIT: Duration = Duration::from_secs(4);
 
@@ -70,9 +70,11 @@ async fn open_running_turn(
     mpsc::UnboundedReceiver<EngineOutput>,
 ) {
     let (tx, mut wires) = mpsc::unbounded_channel();
-    let adapter = AcpAdapter::new(flavor, Arc::new(Pipe(tx)), Arc::new(AskEverything));
+    let setup = Setup::new(Arc::new(Pipe(tx)), Arc::new(AskEverything));
     let (out_tx, out_rx) = mpsc::unbounded_channel();
-    let mut session = adapter.open(
+    let mut session = AcpSession::open(
+        setup,
+        flavor,
         OpenSession {
             thread: "thread-1".into(),
             folder: "/workspace".into(),

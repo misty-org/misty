@@ -83,7 +83,7 @@ impl State {
         if self.children.contains_key(session) {
             return;
         }
-        let store = self.turn.as_ref().map(|turn| &turn.store);
+        let store = self.book.turn.as_ref().map(|turn| &turn.store);
         let named = self.waiting_helpers.iter().position(|helper| {
             let item = store
                 .zip(self.helpers.get(helper))
@@ -120,7 +120,7 @@ impl State {
         if self.outlived.get(id).is_some() {
             return self.outlived.update(id, change);
         }
-        self.turn.as_mut()?.store.update(id, now, change)
+        self.book.turn.as_mut()?.store.update(id, now, change)
     }
 
     fn progress(&mut self, helper: &str, said: &str, now: i64) -> Option<EngineOutput> {
@@ -270,7 +270,7 @@ impl State {
         if let Some(id) = outlived {
             return self.outlived_tool(native, &id, update, now);
         }
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
         // An agent can use an ID again in a later turn, or tell more about a call of an earlier one.
@@ -295,7 +295,7 @@ impl State {
             self.timers.insert(native.clone());
         }
         if let (Some(ItemStatus::Completed), ItemBody::Tool { pictures, .. }) = (end, &mut body) {
-            let name = format!("{}/{}/{native}", self.engine.id(), self.thread);
+            let name = format!("{}/{}/{native}", self.engine.id(), self.book.thread);
             *pictures = pictures_of(self.flavor, self.pictures.as_deref(), &name, call);
         }
         let mut out = Vec::new();
@@ -319,7 +319,7 @@ impl State {
         if let Some(helper) = &helper {
             out.extend(self.helper_told(&native, helper, parent, now));
         }
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return out;
         };
         match grown_output(turn.store.get(&id).map(|item| &item.body), &body) {
@@ -359,7 +359,7 @@ impl State {
         parent: Option<ItemId>,
         now: i64,
     ) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
         if parent.is_some() && !self.flavor.helpers_have_helpers() {
@@ -483,7 +483,7 @@ impl State {
             out.extend(self.outlived.complete(&id, status, now));
             return out;
         }
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
         turn.store

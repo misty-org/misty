@@ -222,6 +222,7 @@ impl Grants {
         })
     }
 
+    /// Keeps a yes that was given for longer. Only one for every chat comes back, which has to be saved.
     pub fn record(
         &mut self,
         ask: &AskContext,
@@ -241,7 +242,7 @@ impl Grants {
         if !self.grants.iter().any(|kept| same_grant(kept, &grant)) {
             self.grants.push(grant.clone());
         }
-        Some(grant)
+        (scope == GrantScope::Always).then_some(grant)
     }
 
     pub fn remove(&mut self, grant: &Grant) -> bool {

@@ -12,14 +12,6 @@ const IDLE_GRACE_MS: i64 = 1_500;
 /// A command in the background that says nothing for this long is no longer waited for.
 const SILENT_MS: i64 = 30 * 60_000;
 
-/// The turn that ended last, which an agent can add to by itself.
-pub(super) struct Last {
-    turn: String,
-    sender: Option<String>,
-    more: u32,
-    wakes: bool,
-}
-
 fn told_by_agent(kind: &str) -> bool {
     matches!(
         kind,
@@ -45,7 +37,7 @@ impl State {
 
     pub(super) fn tell_background(&mut self) -> Option<EngineOutput> {
         // A timer of the running turn is part of that turn.
-        if self.turn.is_some() && self.told_background == 0 {
+        if self.book.turn.is_some() && self.told_background == 0 {
             return None;
         }
         let pending = self.background();
@@ -57,20 +49,20 @@ impl State {
 
     /// Whether the open turn is one the agent began by itself, so no prompt of Misty's will end it.
     pub fn woken(&self) -> bool {
-        self.turn.as_ref().is_some_and(|turn| turn.woken)
+        self.book.turn.as_ref().is_some_and(|turn| turn.own.woken)
     }
 
     /// Whether stopping the prompt would also stop work in the background.
     pub fn has_background_work(&self) -> bool {
         let working = self.helpers.iter().any(|(native, id)| {
-            let open = self.turn.as_ref().and_then(|turn| turn.store.get(id));
+            let open = self.book.turn.as_ref().and_then(|turn| turn.store.get(id));
             self.background.contains(native) && open.is_some_and(|item| !item.status.is_terminal())
         });
         working || self.background() > 0
     }
 
     pub(super) fn wakes(&self) -> bool {
-        self.turn.is_none() && self.last.as_ref().is_some_and(|last| last.wakes)
+        self.may_wake && self.book.turn.is_none()
     }
 
     /// The agent did something of its own. Opens another part of the last turn for it if none is open.
@@ -90,35 +82,27 @@ impl State {
             out.extend(self.wake(now));
         }
         if told_by_agent(kind) {
-            out.extend(self.retry_over(now));
+            out.extend(self.book.end_retry(now));
         }
-        if let Some(turn) = self.turn.as_mut() {
-            turn.heard = now;
+        if let Some(turn) = self.book.turn.as_mut() {
+            turn.own.heard = now;
             if told_by_agent(kind) {
-                turn.replying = true;
+                turn.own.replying = true;
             } else if kind == "usage_update" {
-                turn.replying = false;
+                turn.own.replying = false;
             }
         }
         out
     }
 
     pub(super) fn wake(&mut self, now: i64) -> Vec<EngineOutput> {
-        let Some(last) = self.last.as_mut() else {
-            return Vec::new();
-        };
-        last.more += 1;
-        let turn = TurnId::new(format!("{}+{}", last.turn, last.more));
-        let mut record = TurnRecord::new(self.thread.clone(), turn.clone(), last.sender.clone());
-        record.status = TurnStatus::Running;
-        record.started_at_ms = Some(now);
-        let store = ItemStore::new(self.thread.clone(), turn);
-        self.turn = Some(Turn {
+        let own = Own {
             woken: true,
             heard: now,
-            ..Turn::new(record.clone(), store, self.cost_so_far())
-        });
-        vec![EngineOutput::TurnUpdated(record)]
+            ..self.own()
+        };
+        let woken = self.book.go_on(own, now);
+        woken.map(|turn| turn.told()).into_iter().collect()
     }
 
     pub(super) fn retrying(
@@ -127,56 +111,33 @@ impl State {
         retry: Retry,
         now: i64,
     ) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut() else {
-            return Vec::new();
-        };
-        let body = ItemBody::Error {
-            failure,
-            retry: Some(retry),
-        };
-        if let Some(id) = &turn.retry {
-            return turn
-                .store
-                .update(id, now, |item| item.body = body)
-                .into_iter()
-                .collect();
+        let mut out = Vec::new();
+        if let Some(turn) = self.book.turn.as_mut().filter(|turn| turn.retry.is_none()) {
+            out.extend(Self::close_text(turn, now));
         }
-        let mut out = Self::close_text(turn, now);
-        let (id, upsert) = turn.store.begin(body, None, None, now);
-        out.extend(upsert);
-        out.extend(
-            turn.store
-                .update(&id, now, |item| item.status = ItemStatus::Running),
-        );
-        turn.retry = Some(id);
+        out.extend(self.book.retrying(failure, retry, now));
         out
     }
 
-    pub(super) fn retry_over(&mut self, now: i64) -> Option<EngineOutput> {
-        let turn = self.turn.as_mut()?;
-        let id = turn.retry.take()?;
-        turn.store.complete(&id, ItemStatus::Completed, now)
-    }
-
     pub(super) fn working(&mut self) {
-        if let Some(turn) = self.turn.as_mut() {
-            turn.worked = true;
-            turn.idle_at = None;
+        if let Some(turn) = self.book.turn.as_mut() {
+            turn.own.worked = true;
+            turn.own.idle_at = None;
         }
     }
 
     /// The agent says it is done. Its prompt can stay open for a command it left running.
     pub(super) fn idle(&mut self, now: i64) -> Vec<EngineOutput> {
-        if let Some(mut turn) = self.turn.take_if(|turn| turn.woken) {
-            let outcome = match self.dialect.failed().or_else(|| turn.failure.take()) {
+        if let Some(mut turn) = self.book.turn.take_if(|turn| turn.own.woken) {
+            let outcome = match self.dialect.failed().or_else(|| turn.own.failure.take()) {
                 Some(failure) => TerminalOutcome::Failed { failure },
                 None => TerminalOutcome::Completed,
             };
             return self.finish(turn, outcome, Disposition::Reusable, now);
         }
-        if let Some(turn) = self.turn.as_mut() {
-            if turn.worked && turn.stop.is_none() {
-                turn.idle_at = Some(now);
+        if let Some(turn) = self.book.turn.as_mut() {
+            if turn.own.worked && turn.stop.is_none() {
+                turn.own.idle_at = Some(now);
             }
         }
         Vec::new()
@@ -184,9 +145,9 @@ impl State {
 
     /// When the open turn ends by itself, unless something more comes first.
     fn turn_due(&self) -> Option<i64> {
-        let turn = self.turn.as_ref().filter(|turn| turn.stop.is_none())?;
-        if !turn.woken {
-            return turn.idle_at.map(|at| at + IDLE_GRACE_MS);
+        let turn = self.book.turn.as_ref().filter(|turn| turn.stop.is_none())?;
+        if !turn.own.woken {
+            return turn.own.idle_at.map(|at| at + IDLE_GRACE_MS);
         }
         let lives = self.lives(turn);
         let works = turn.store.items().iter().any(|item| {
@@ -203,12 +164,12 @@ impl State {
         if works || !self.pending.is_empty() || !self.asking.is_empty() {
             return None;
         }
-        let quiet = if turn.replying && !self.flavor.replies_whole() {
+        let quiet = if turn.own.replying && !self.flavor.replies_whole() {
             QUIET_MS
         } else {
             QUIET_AFTER_REPLY_MS
         };
-        Some(turn.heard + quiet)
+        Some(turn.own.heard + quiet)
     }
 
     /// When silence ends the commands in the background.
@@ -258,12 +219,12 @@ impl State {
             out.extend(self.end_commands(ItemStatus::Interrupted, now));
         }
         if self.turn_due().is_some_and(|due| due <= now) {
-            if let Some(mut turn) = self.turn.take() {
-                if !turn.woken {
+            if let Some(mut turn) = self.book.turn.take() {
+                if !turn.own.woken {
                     self.held = true;
                     effects.push(Effect::LetPromptGo);
                 }
-                let outcome = match self.dialect.failed().or_else(|| turn.failure.take()) {
+                let outcome = match self.dialect.failed().or_else(|| turn.own.failure.take()) {
                     Some(failure) => TerminalOutcome::Failed { failure },
                     None => TerminalOutcome::Completed,
                 };
@@ -285,14 +246,14 @@ impl State {
 
     /// Ends a turn the agent began by itself, once it was told to stop.
     pub fn stop_woken(&mut self, now: i64) -> Vec<EngineOutput> {
-        let stopped = self.turn.take_if(|turn| turn.woken && turn.stop.is_some());
+        let stopped = self
+            .book
+            .turn
+            .take_if(|turn| turn.own.woken && turn.stop.is_some());
         let Some(turn) = stopped else {
             return Vec::new();
         };
-        let outcome = match turn.stop {
-            Some(Stop::Cancel) => TerminalOutcome::Cancelled,
-            _ => TerminalOutcome::Interrupted,
-        };
+        let outcome = turn.stopped().unwrap_or(TerminalOutcome::Interrupted);
         self.finish(turn, outcome, Disposition::Reusable, now)
     }
 
@@ -303,7 +264,7 @@ impl State {
         self.children.clear();
         self.waiting_helpers.clear();
         self.dialect = self.flavor.dialect();
-        self.last = None;
+        self.may_wake = false;
         let mut out = self.end_background(now);
         out.extend(self.tell_background());
         out
@@ -370,16 +331,12 @@ impl State {
             self.told_background = pending;
             out.push(EngineOutput::BackgroundWork { pending });
         }
-        if !done {
-            self.last = None;
-        } else if !turn.woken {
-            self.last = Some(Last {
-                turn: turn.record.turn_id.to_string(),
-                sender: turn.record.sender.clone(),
-                more: 0,
-                wakes: pending > 0 || self.flavor.speaks_by_itself(),
-            });
-        }
+        self.may_wake = done
+            && if turn.own.woken {
+                self.may_wake
+            } else {
+                pending > 0 || self.flavor.speaks_by_itself()
+            };
         out
     }
 

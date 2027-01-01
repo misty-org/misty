@@ -11,139 +11,40 @@ mod worktrees;
 
 pub use about::Claude;
 
-use std::collections::HashMap;
+use std::future::Future;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::mpsc;
 
-use crate::engine::approvals::may_steer_or_stop;
 use crate::engine::bot_lockdown::{verify_reported_tools, BotLockdownConfig};
 use crate::engine::gate::SharedGate;
 use crate::engine::guard;
 use crate::engine::harness::{
-    is_agent_command, AdapterError, EngineSession, ForkInput, InterruptError, NativeSession,
-    OpenSession, RequestAnswer, RollbackTarget, Snapshot, SteerError, SteerInput, TurnInput,
+    AdapterError, EngineSession, ForkInput, InterruptError, NativeSession, OpenSession,
+    RequestAnswer, RollbackTarget, Snapshot, SteerError, SteerInput, TurnInput,
 };
 use crate::engine::ids::{RequestId, TurnId};
-use crate::engine::line_writer::LineWriter;
 use crate::engine::lock;
 use crate::engine::output::{
     Disposition, EngineOutput, Failure, FailureClass, OutputSink, TerminalOutcome, TurnTerminal,
 };
 use crate::engine::private_files::{self, PrivateFile};
-use crate::engine::transport::{ProcessControl, Spawner};
+use crate::engine::process::{NoAnswer, Observer, Output, Process, Setup};
+use crate::engine::turn_book::Stop;
 use misty_core::clock::now_ms;
 
 use args::Resume;
-use translate::{Effect, State, Stop};
+use translate::{Effect, State};
 use worktrees::Worktrees;
 
-pub const INTERRUPT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const CONTROL_TIMEOUT: Duration = Duration::from_secs(10);
 pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long Claude Code may take to say that it will show its steps. It answers once it has started.
 const GUARD_TIMEOUT: Duration = Duration::from_secs(60);
-
-pub type Observer = Arc<dyn Fn(&Value) + Send + Sync>;
-
-#[derive(Clone)]
-pub struct ClaudeAdapter {
-    spawner: Arc<dyn Spawner>,
-    gate: SharedGate,
-    observer: Option<Observer>,
-    reported_modes: Vec<String>,
-    interrupt_timeout: Duration,
-    bot_lockdown: Option<BotLockdownConfig>,
-}
-
-impl ClaudeAdapter {
-    pub fn new(spawner: Arc<dyn Spawner>, gate: SharedGate) -> Self {
-        Self {
-            spawner,
-            gate,
-            observer: None,
-            reported_modes: Vec::new(),
-            interrupt_timeout: INTERRUPT_TIMEOUT,
-            bot_lockdown: None,
-        }
-    }
-
-    pub fn with_bot_lockdown(mut self, config: BotLockdownConfig) -> Self {
-        self.bot_lockdown = Some(config);
-        self
-    }
-
-    pub fn with_interrupt_timeout(mut self, timeout: Duration) -> Self {
-        self.interrupt_timeout = timeout;
-        self
-    }
-
-    pub fn with_observer(mut self, observer: Observer) -> Self {
-        self.observer = Some(observer);
-        self
-    }
-
-    pub fn with_reported_modes(mut self, modes: Vec<String>) -> Self {
-        self.reported_modes = modes;
-        self
-    }
-
-    /// Where Claude Code keeps the steps of a session. They are only read.
-    fn steps_folder(&self, input: &OpenSession, session: &str) -> Option<PathBuf> {
-        if !session
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
-        {
-            return None;
-        }
-        let home = own_folder(input, self.bot_lockdown.as_ref())?;
-        Some(home.join("tasks").join(session))
-    }
-
-    pub fn open(&self, input: OpenSession, out: OutputSink) -> ClaudeSession {
-        let resume = input.resume.as_ref().map(|native| Resume {
-            session: native.session_id.clone(),
-            at: native.last_message.clone().filter(|at| !at.is_empty()),
-            fork: native.fork,
-        });
-        let native = input
-            .resume
-            .as_ref()
-            .filter(|native| !native.fork)
-            .map(|native| native.session_id.clone());
-        let mut state = State::new(input.thread.clone(), native.clone());
-        state.set_pictures(crate::engine::pictures::folder());
-        if let Some(folder) = native.and_then(|session| self.steps_folder(&input, &session)) {
-            state.keep_steps(steps::Steps::saved_in(&folder));
-        }
-        let shared = Arc::new(Shared {
-            out,
-            spawner: Arc::clone(&self.spawner),
-            gate: Arc::clone(&self.gate),
-            observer: self.observer.clone(),
-            reported: self.reported_modes.clone(),
-            interrupt_timeout: self.interrupt_timeout,
-            bot_lockdown: self.bot_lockdown.clone(),
-            state: Mutex::new(state),
-            launch: Mutex::new(Launch {
-                open: input,
-                resume,
-            }),
-            proc: tokio::sync::Mutex::new(None),
-            lines: LineWriter::new("Claude Code"),
-            waiters: Mutex::new(HashMap::new()),
-            generation: AtomicU64::new(0),
-            next_request: AtomicU64::new(0),
-        });
-        ClaudeSession { shared }
-    }
-}
 
 /// Where Claude Code keeps its own files. Misty only reads there.
 fn own_folder(input: &OpenSession, bot: Option<&BotLockdownConfig>) -> Option<PathBuf> {
@@ -167,22 +68,26 @@ fn own_folder(input: &OpenSession, bot: Option<&BotLockdownConfig>) -> Option<Pa
     }
 }
 
+/// Where Claude Code keeps the steps of a session. They are only read.
+fn steps_folder(
+    input: &OpenSession,
+    bot: Option<&BotLockdownConfig>,
+    session: &str,
+) -> Option<PathBuf> {
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_');
+    if !session.chars().all(is_plain) {
+        return None;
+    }
+    Some(own_folder(input, bot)?.join("tasks").join(session))
+}
+
 struct Launch {
     open: OpenSession,
     resume: Option<Resume>,
 }
 
-struct Proc {
-    control: Arc<dyn ProcessControl>,
-    generation: u64,
-    reader: tokio::task::JoinHandle<()>,
-    /// Its MCP servers, for as long as it runs.
-    _mcp_config: Option<PrivateFile>,
-}
-
 struct Shared {
     out: OutputSink,
-    spawner: Arc<dyn Spawner>,
     gate: SharedGate,
     observer: Option<Observer>,
     reported: Vec<String>,
@@ -190,11 +95,8 @@ struct Shared {
     bot_lockdown: Option<BotLockdownConfig>,
     state: Mutex<State>,
     launch: Mutex<Launch>,
-    proc: tokio::sync::Mutex<Option<Proc>>,
-    lines: LineWriter,
-    waiters: Mutex<HashMap<String, oneshot::Sender<Value>>>,
-    generation: AtomicU64,
-    next_request: AtomicU64,
+    /// Keeps the file with Claude Code's MCP servers for as long as it runs.
+    process: Process<Option<PrivateFile>>,
 }
 
 impl Shared {
@@ -209,32 +111,18 @@ impl Shared {
     }
 
     fn next_request_id(&self) -> String {
-        format!(
-            "req_{}",
-            self.next_request.fetch_add(1, Ordering::SeqCst) + 1
-        )
+        format!("req_{}", self.process.next_id())
     }
 
-    async fn control(&self, request: Value, wait: Duration) -> Result<Value, InterruptError> {
+    /// Sends a request now. What comes back waits for its answer.
+    fn control(
+        &self,
+        request: Value,
+        wait: Duration,
+    ) -> impl Future<Output = Result<Value, NoAnswer>> + Send + 'static {
         let id = self.next_request_id();
-        let (send, receive) = oneshot::channel();
-        lock(&self.waiters).insert(id.clone(), send);
-        if let Err(error) = self
-            .lines
-            .send(answers::control_request(&id, request))
-            .await
-        {
-            lock(&self.waiters).remove(&id);
-            return Err(InterruptError::Transport(error));
-        }
-        match tokio::time::timeout(wait, receive).await {
-            Ok(Ok(response)) => Ok(response),
-            Ok(Err(_)) => Err(InterruptError::NotActive),
-            Err(_) => {
-                lock(&self.waiters).remove(&id);
-                Err(InterruptError::Timeout)
-            }
-        }
+        let request = answers::control_request(&id, request);
+        self.process.ask(&id, request, wait)
     }
 }
 
@@ -242,7 +130,7 @@ fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
     for effect in effects {
         match effect {
             Effect::Out(output) => (shared.out)(output),
-            Effect::Write(line) => drop(shared.lines.send(line)),
+            Effect::Write(line) => drop(shared.process.lines.send(line)),
             Effect::Wall { native, ask } => {
                 let shared = Arc::clone(shared);
                 tokio::spawn(async move {
@@ -268,9 +156,7 @@ fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
                 request_id,
                 response,
             } => {
-                if let Some(waiter) = lock(&shared.waiters).remove(&request_id) {
-                    let _ = waiter.send(response);
-                }
+                shared.process.answer(&request_id, response);
             }
             Effect::Granted(grant) => shared.gate.granted(grant),
             // Only what the program says asks for these, and its reader sees to them.
@@ -279,13 +165,7 @@ fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
     }
 }
 
-async fn read_output(
-    shared: Arc<Shared>,
-    stdout: crate::engine::transport::Stdout,
-    control: Arc<dyn ProcessControl>,
-    generation: u64,
-) {
-    let mut lines = BufReader::new(stdout).lines();
+async fn read_output(shared: Arc<Shared>, mut output: Output) {
     let (folder, own, mut worktrees) = {
         let launch = lock(&shared.launch);
         (
@@ -300,10 +180,10 @@ async fn read_output(
     let (printed, mut prints) = mpsc::channel::<tail::Said>(64);
     let (told, mut tells) = mpsc::channel::<members::Said>(64);
     loop {
-        let line = tokio::select! {
-            line = lines.next_line() => match line {
-                Ok(Some(line)) => line,
-                _ => break,
+        let value = tokio::select! {
+            value = output.json(shared.observer.as_ref()) => match value {
+                Some(value) => value,
+                None => break,
             },
             Some(said) = prints.recv() => {
                 let outputs = shared.state(|state| match &said.chunk {
@@ -319,16 +199,6 @@ async fn read_output(
                 continue;
             }
         };
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let Ok(value) = serde_json::from_str::<Value>(trimmed) else {
-            continue;
-        };
-        if let Some(observer) = shared.observer.as_ref() {
-            observer(&value);
-        }
         if value["type"].as_str() == Some("system") && value["subtype"].as_str() == Some("init") {
             if let Some(lockdown) = shared.bot_lockdown.as_ref() {
                 let reported_tools: Vec<String> = value["tools"]
@@ -339,10 +209,10 @@ async fn read_output(
                     .map(str::to_owned)
                     .collect();
                 if let Err(reason) = verify_reported_tools(&reported_tools, lockdown) {
-                    control.kill().await;
+                    output.kill().await;
                     let (thread_id, open_turn) = {
                         let thread_id = lock(&shared.launch).open.thread.clone();
-                        let open_turn = shared.state(|state| state.turn_open().cloned());
+                        let open_turn = shared.state(|state| state.book.turn_open().cloned());
                         (thread_id, open_turn)
                     };
                     if let Some(turn_id) = open_turn {
@@ -365,7 +235,12 @@ async fn read_output(
         if value["request"]["subtype"] == "hook_callback" {
             if let Some(news) = worktrees.as_mut().and_then(Worktrees::news) {
                 let id = shared.next_request_id();
-                drop(shared.lines.send(answers::control_request(&id, news)));
+                drop(
+                    shared
+                        .process
+                        .lines
+                        .send(answers::control_request(&id, news)),
+                );
             }
         }
         let effects = shared.state(|state| state.on_frame(&value, now_ms()));
@@ -381,40 +256,24 @@ async fn read_output(
         }
         run_effects(&shared, rest);
         if kill {
-            control.kill().await;
+            output.kill().await;
         }
     }
-    let _ = control.wait().await;
-    let current = {
-        let mut proc = shared.proc.lock().await;
-        match proc.as_ref() {
-            Some(kept) if kept.generation == generation => {
-                *proc = None;
-                shared.lines.close();
-                true
-            }
-            Some(_) => false,
-            None => shared.generation.load(Ordering::SeqCst) == generation,
-        }
-    };
-    if !current {
+    if shared.process.ended(output).await.is_none() {
         return;
     }
-    lock(&shared.waiters).clear();
     let outputs = shared.state(|state| {
-        let mut outputs = state.process_ended(now_ms());
+        let outputs = state.process_ended(now_ms());
         state.reset_process();
-        outputs.shrink_to_fit();
         outputs
     });
     shared.emit(outputs);
 }
 
 async fn ensure_process(shared: &Arc<Shared>) -> Result<(), AdapterError> {
-    let mut proc = shared.proc.lock().await;
-    if proc.is_some() {
+    let Some(start) = shared.process.start().await else {
         return Ok(());
-    }
+    };
     let mcp_config = mcp_config(&lock(&shared.launch).open.mcp)
         .map_err(|error| AdapterError::Transport(error.to_string()))?;
     let spec = {
@@ -435,31 +294,18 @@ async fn ensure_process(shared: &Arc<Shared>) -> Result<(), AdapterError> {
             shared.bot_lockdown.as_ref(),
         )
     };
-    let spawned = shared
-        .spawner
-        .spawn(spec)
+    start
+        .run(spec, mcp_config, |output| {
+            let outputs = shared.state(|state| {
+                let outputs = state.work_lost(now_ms());
+                state.reset_process();
+                outputs
+            });
+            shared.emit(outputs);
+            read_output(Arc::clone(shared), output)
+        })
         .await
         .map_err(|error| AdapterError::Transport(error.to_string()))?;
-    let generation = shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
-    let outputs = shared.state(|state| {
-        let outputs = state.work_lost(now_ms());
-        state.reset_process();
-        outputs
-    });
-    shared.emit(outputs);
-    let reader = tokio::spawn(read_output(
-        Arc::clone(shared),
-        spawned.stdout,
-        Arc::clone(&spawned.control),
-        generation,
-    ));
-    shared.lines.open(spawned.stdin);
-    *proc = Some(Proc {
-        control: spawned.control,
-        generation,
-        reader,
-        _mcp_config: mcp_config,
-    });
     if shared.gate.guards() {
         show_steps(shared);
     }
@@ -470,18 +316,14 @@ async fn ensure_process(shared: &Arc<Shared>) -> Result<(), AdapterError> {
 /// reads the two in order. The person is told when it doesn't agree.
 fn show_steps(shared: &Arc<Shared>) {
     shared.state(State::watch_steps);
-    let id = shared.next_request_id();
-    let (send, receive) = oneshot::channel();
-    lock(&shared.waiters).insert(id.clone(), send);
-    let asked = answers::control_request(&id, answers::show_every_step());
-    drop(shared.lines.send(asked));
+    let asked = shared.control(answers::show_every_step(), GUARD_TIMEOUT);
     let shared = Arc::clone(shared);
     tokio::spawn(async move {
-        let answered = match tokio::time::timeout(GUARD_TIMEOUT, receive).await {
-            Ok(Ok(response)) => response["subtype"] == "success",
+        let answered = match asked.await {
+            Ok(response) => response["subtype"] == "success",
+            Err(NoAnswer::Timeout) => false,
             // It stopped, and says so itself.
-            Ok(Err(_)) => return,
-            Err(_) => false,
+            Err(_) => return,
         };
         if !answered {
             let outputs = shared.state(|state| state.unguarded(now_ms()));
@@ -516,21 +358,57 @@ pub struct ClaudeSession {
 }
 
 impl ClaudeSession {
+    pub fn open(
+        setup: Setup,
+        reported: Vec<String>,
+        bot_lockdown: Option<BotLockdownConfig>,
+        input: OpenSession,
+        out: OutputSink,
+    ) -> Self {
+        let resume = input.resume.as_ref().map(|native| Resume {
+            session: native.session_id.clone(),
+            at: native.last_message.clone().filter(|at| !at.is_empty()),
+            fork: native.fork,
+        });
+        let native = input
+            .resume
+            .as_ref()
+            .filter(|native| !native.fork)
+            .map(|native| native.session_id.clone());
+        let mut state = State::new(input.thread.clone(), native.clone());
+        state.set_pictures(crate::engine::pictures::folder());
+        let steps = native.and_then(|native| steps_folder(&input, bot_lockdown.as_ref(), &native));
+        if let Some(folder) = steps {
+            state.keep_steps(steps::Steps::saved_in(&folder));
+        }
+        let shared = Arc::new(Shared {
+            out,
+            gate: setup.gate,
+            observer: setup.observer,
+            reported,
+            interrupt_timeout: setup.interrupt_timeout,
+            bot_lockdown,
+            state: Mutex::new(state),
+            launch: Mutex::new(Launch {
+                open: input,
+                resume,
+            }),
+            process: Process::new("Claude Code", setup.spawner, CLOSE_TIMEOUT),
+        });
+        Self { shared }
+    }
+
     pub fn native_session(&self) -> Option<String> {
         self.shared
             .state(|state| state.native_session().map(str::to_owned))
     }
 
     pub fn open_turn(&self) -> Option<TurnId> {
-        self.shared.state(|state| state.turn_open().cloned())
-    }
-
-    pub fn request_for_native(&self, native: &str) -> Option<RequestId> {
-        self.shared.state(|state| state.request_for_native(native))
+        self.shared.state(|state| state.book.turn_open().cloned())
     }
 
     pub async fn running(&self) -> bool {
-        self.shared.proc.lock().await.is_some()
+        self.shared.process.is_running().await
     }
 
     pub async fn context_usage(&self) -> Option<Value> {
@@ -565,25 +443,6 @@ impl ClaudeSession {
                 .to_owned()),
         }
     }
-
-    async fn shut(&self) {
-        let proc = {
-            let mut proc = self.shared.proc.lock().await;
-            self.shared.lines.close();
-            proc.take()
-        };
-        if let Some(proc) = proc {
-            let reader = proc.reader;
-            tokio::pin!(reader);
-            if tokio::time::timeout(CLOSE_TIMEOUT, &mut reader)
-                .await
-                .is_err()
-            {
-                proc.control.kill().await;
-                let _ = reader.await;
-            }
-        }
-    }
 }
 
 impl EngineSession for ClaudeSession {
@@ -603,7 +462,7 @@ impl EngineSession for ClaudeSession {
                 .state(|state| state.begin_turn(&input, now_ms()));
             self.shared.emit(outputs);
             let frame = answers::user_message(&input.text, &images_of(&input.attachments));
-            if let Err(error) = self.shared.lines.send(&frame).await {
+            if let Err(error) = self.shared.process.lines.send(&frame).await {
                 let outputs = self
                     .shared
                     .state(|state| state.failed_to_send(&error, now_ms()));
@@ -613,39 +472,23 @@ impl EngineSession for ClaudeSession {
                     message: error,
                 });
             }
-            self.shared.state(State::mark_wrote);
             Ok(())
         })
     }
 
     fn steer(&mut self, input: SteerInput) -> BoxFuture<'_, Result<(), SteerError>> {
         Box::pin(async move {
-            let (open, sender) = self.shared.state(|state| {
-                (
-                    state.turn_open().cloned(),
-                    state.turn_sender().map(str::to_owned),
-                )
-            });
-            let Some(open) = open.filter(|turn| *turn == input.turn) else {
-                return Err(SteerError::NotActive);
-            };
-            let _ = open;
-            if !may_steer_or_stop(sender.as_deref().unwrap_or(""), &input.sender) {
-                return Err(SteerError::Declined(
-                    "Only the person who sent this turn can steer it.".into(),
-                ));
-            }
-            if is_agent_command(&input.text) {
-                return Err(SteerError::Declined(
-                    "A command needs a turn of its own.".into(),
-                ));
-            }
+            self.shared.state(|state| {
+                let (turn, text) = (&input.turn, &input.text);
+                state.book.may_steer(turn, text, &input.sender)
+            })?;
             let frame = answers::steer_message(
                 &input.text,
                 &images_of(&input.attachments),
                 &input.client_message_id,
             );
             self.shared
+                .process
                 .lines
                 .send(&frame)
                 .await
@@ -669,40 +512,28 @@ impl EngineSession for ClaudeSession {
             if self.open_turn().as_ref() != Some(&turn) {
                 return Err(InterruptError::NotActive);
             }
-            self.shared.state(|state| state.set_stop(Stop::Interrupt));
-            match self
-                .shared
-                .control(
-                    json!({ "subtype": "interrupt" }),
-                    self.shared.interrupt_timeout,
-                )
-                .await
-            {
-                Ok(_) => Ok(()),
-                Err(InterruptError::Timeout) => {
+            self.shared
+                .state(|state| state.book.set_stop(Stop::Interrupt));
+            let request = json!({ "subtype": "interrupt" });
+            let wait = self.shared.interrupt_timeout;
+            match self.shared.control(request, wait).await {
+                Ok(_) | Err(NoAnswer::Ended) => Ok(()),
+                Err(NoAnswer::NotSent(error)) => Err(InterruptError::Transport(error)),
+                Err(NoAnswer::Timeout) => {
                     let outputs = self
                         .shared
-                        .state(|state| state.interrupt_unanswered(now_ms()));
+                        .state(|state| state.book.interrupt_unanswered(now_ms()));
                     self.shared.emit(outputs);
                     Err(InterruptError::Timeout)
                 }
-                Err(InterruptError::NotActive) => Ok(()),
-                Err(other) => Err(other),
             }
         })
     }
 
     fn force_stop(&mut self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
-            self.shared.state(|state| state.set_stop(Stop::Force));
-            let control = {
-                let proc = self.shared.proc.lock().await;
-                self.shared.lines.abandon();
-                proc.as_ref().map(|proc| Arc::clone(&proc.control))
-            };
-            if let Some(control) = control {
-                control.kill().await;
-            }
+            self.shared.state(|state| state.book.set_stop(Stop::Force));
+            self.shared.process.kill().await;
         })
     }
 
@@ -717,20 +548,14 @@ impl EngineSession for ClaudeSession {
                 .shared
                 .state(|state| state.answer(&request, answer, by, now_ms()))
                 .map_err(|_| AdapterError::UnknownRequest(request))?;
-            let mut writes = Vec::new();
-            let mut rest = Vec::new();
-            for effect in effects {
-                match effect {
-                    Effect::Write(line) => writes.push(line),
-                    other => rest.push(other),
+            let (said, rest): (Vec<_>, Vec<_>) = effects
+                .into_iter()
+                .partition(|effect| matches!(effect, Effect::Write(_)));
+            for effect in said {
+                if let Effect::Write(line) = effect {
+                    let sent = self.shared.process.lines.send(line).await;
+                    sent.map_err(AdapterError::Transport)?;
                 }
-            }
-            for line in writes {
-                self.shared
-                    .lines
-                    .send(line)
-                    .await
-                    .map_err(AdapterError::Transport)?;
             }
             run_effects(&self.shared, rest);
             Ok(())
@@ -750,7 +575,7 @@ impl EngineSession for ClaudeSession {
                     "this thread has no engine session yet".into(),
                 ));
             };
-            self.shut().await;
+            self.shared.process.close().await;
             let at = match &target {
                 RollbackTarget::ThreadStart => None,
                 RollbackTarget::BeforeTurn { native_message, .. } => native_message.clone(),
@@ -812,7 +637,7 @@ impl EngineSession for ClaudeSession {
 
     fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
         Box::pin(async move {
-            self.shut().await;
+            self.shared.process.close().await;
         })
     }
 }

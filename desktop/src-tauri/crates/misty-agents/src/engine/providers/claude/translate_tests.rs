@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 
 use super::*;
+use crate::engine::output::TurnStatus;
 
 pub(super) struct Chat {
     pub(super) state: State,
@@ -468,7 +469,7 @@ fn a_message_claude_never_read_is_said_to_be_lost() {
     let out = chat.state.steered("And this", &[], "ana", "u1", 1);
     chat.outputs.extend(out);
     chat.hear(json!({ "type": "command_lifecycle", "command_uuid": "u1", "state": "queued" }));
-    chat.state.set_stop(Stop::Interrupt);
+    chat.state.book.set_stop(Stop::Interrupt);
     chat.hear(
         json!({ "type": "result", "subtype": "success", "terminal_reason": "aborted_tools" }),
     );

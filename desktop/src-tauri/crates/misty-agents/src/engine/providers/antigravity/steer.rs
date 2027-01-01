@@ -5,7 +5,6 @@ use std::sync::Arc;
 
 use misty_core::clock::now_ms;
 use serde_json::{json, Value};
-use tokio::sync::oneshot;
 
 use crate::engine::providers::acp::{lock, rpc, Shared};
 
@@ -36,17 +35,16 @@ pub async fn steer(shared: &Shared, session: &str, blocks: &[Value]) -> bool {
     if !takes_prompts(&lock(&shared.agent)) || lock(&shared.prompt).is_none() {
         return false;
     }
-    let number = shared.next_id();
+    let number = shared.process.next_id();
     let id = number.to_string();
     let params = json!({ "sessionId": session, "prompt": blocks });
     // Until the first prompt has its answer, this one is only waited for.
-    let (answer, _) = oneshot::channel();
-    lock(&shared.waiters).insert(id.clone(), answer);
+    drop(shared.process.expect(&id));
     let before = lock(&shared.steer_prompt).replace((id.clone(), Value::Null));
     let line = rpc::request(number, "session/prompt", params);
-    let sent = shared.lines.send(line).await.is_ok();
+    let sent = shared.process.lines.send(line).await.is_ok();
     if !sent {
-        lock(&shared.waiters).remove(&id);
+        shared.process.forget(&id);
         *lock(&shared.steer_prompt) = before;
     }
     sent
@@ -60,7 +58,7 @@ pub fn goes_on(shared: &Arc<Shared>, key: &str, result: &Result<Value, rpc::RpcE
     let done = matches!(result, Ok(value) if matches!(value["stopReason"].as_str(), None | Some("end_turn")));
     let stopped = shared.state(|state| state.stop().is_some());
     // With an answer of its own it was read into the reply that just ended.
-    let open = lock(&shared.waiters).remove(&last).is_some();
+    let open = shared.process.forget(&last);
     if last == key || !done || stopped || !open {
         return false;
     }

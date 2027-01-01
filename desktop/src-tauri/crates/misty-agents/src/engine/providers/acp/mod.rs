@@ -8,18 +8,14 @@ pub(crate) mod forms;
 pub mod rpc;
 pub mod translate;
 
-use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::{oneshot, watch};
 
-use crate::engine::approvals::may_steer_or_stop;
 use crate::engine::engine::{AcpFlavor, EngineKind};
 use crate::engine::gate::{GateVerdict, SharedGate};
 use crate::engine::guard::{
@@ -27,23 +23,22 @@ use crate::engine::guard::{
     link::{Answer, Link},
 };
 use crate::engine::harness::{
-    is_agent_command, AdapterError, EngineSession, ForkInput, InterruptError, NativeSession,
-    OpenSession, RequestAnswer, RollbackTarget, RuntimePolicy, Snapshot, SteerError, SteerInput,
-    TurnInput,
+    AdapterError, EngineSession, ForkInput, InterruptError, NativeSession, OpenSession,
+    RequestAnswer, RollbackTarget, RuntimePolicy, Snapshot, SteerError, SteerInput, TurnInput,
 };
 use crate::engine::ids::{RequestId, TurnId};
 use crate::engine::items::Attachment;
-use crate::engine::line_writer::LineWriter;
 pub(crate) use crate::engine::lock;
 use crate::engine::modes::{self, ModeSupport, NativeMode};
 use crate::engine::output::{EngineOutput, McpReport, McpServerStatus, OutputSink};
-use crate::engine::transport::{CommandSpec, ProcessControl, Spawner};
+use crate::engine::process::{folders, NoAnswer, Observer, Output, Process, Setup};
+use crate::engine::transport::CommandSpec;
+use crate::engine::turn_book::Stop;
 use misty_core::clock::now_ms;
 
 use agent::{Chosen, Diary, Flavor, Opened};
-use translate::{Effect, State, Stop};
+use translate::{Effect, State};
 
-pub const INTERRUPT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 pub const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(30);
 pub const SESSION_NEW_TIMEOUT: Duration = Duration::from_secs(120);
@@ -53,128 +48,12 @@ pub const STEER_RPC_TIMEOUT: Duration = Duration::from_secs(5);
 /// How often Misty looks whether something that nobody tells the end of is over.
 const LOOK_EVERY: Duration = Duration::from_millis(500);
 
-pub type Observer = Arc<dyn Fn(&Value) + Send + Sync>;
-
-#[derive(Clone)]
-pub struct AcpAdapter {
-    kind: EngineKind,
-    spawner: Arc<dyn Spawner>,
-    gate: SharedGate,
-    observer: Option<Observer>,
-    interrupt_timeout: Duration,
-    writable: Vec<PathBuf>,
-}
-
-impl AcpAdapter {
-    pub fn new(flavor: AcpFlavor, spawner: Arc<dyn Spawner>, gate: SharedGate) -> Self {
-        Self {
-            kind: EngineKind::Acp(flavor),
-            spawner,
-            gate,
-            observer: None,
-            interrupt_timeout: INTERRUPT_TIMEOUT,
-            writable: Vec::new(),
-        }
-    }
-
-    pub fn with_writable(mut self, folders: Vec<PathBuf>) -> Self {
-        self.writable = folders;
-        self
-    }
-
-    pub fn with_observer(mut self, observer: Observer) -> Self {
-        self.observer = Some(observer);
-        self
-    }
-
-    pub fn with_interrupt_timeout(mut self, timeout: Duration) -> Self {
-        self.interrupt_timeout = timeout;
-        self
-    }
-
-    fn flavor(&self) -> Flavor {
-        match self.kind {
-            EngineKind::Acp(flavor) => Flavor(flavor),
-            _ => Flavor(AcpFlavor::Generic),
-        }
-    }
-
-    pub fn open(&self, input: OpenSession, out: OutputSink) -> AcpSession {
-        let native = input
-            .resume
-            .as_ref()
-            .map(|native| native.session_id.clone());
-        let mut roots = vec![input.folder.clone()];
-        for dir in &input.extra_dirs {
-            let dir = if dir.is_absolute() {
-                dir.clone()
-            } else {
-                input.folder.join(dir)
-            };
-            if !roots.contains(&dir) {
-                roots.push(dir);
-            }
-        }
-        let mut write_roots = vec![input.folder.clone()];
-        for dir in &self.writable {
-            let dir = if dir.is_absolute() {
-                dir.clone()
-            } else {
-                input.folder.join(dir)
-            };
-            if !write_roots.contains(&dir) {
-                write_roots.push(dir);
-            }
-        }
-        let (ended, _) = watch::channel(0u64);
-        let mut state = State::new(self.kind, self.flavor(), input.thread.clone(), native);
-        state.set_folder(input.folder.clone());
-        state.set_pictures(crate::engine::pictures::folder());
-        let shared = Arc::new(Shared {
-            kind: self.kind,
-            flavor: self.flavor(),
-            out,
-            spawner: Arc::clone(&self.spawner),
-            gate: Arc::clone(&self.gate),
-            observer: self.observer.clone(),
-            interrupt_timeout: self.interrupt_timeout,
-            roots,
-            write_roots,
-            state: Mutex::new(state),
-            launch: Mutex::new(input),
-            lines: LineWriter::new(self.kind.display_name()),
-            proc: tokio::sync::Mutex::new(None),
-            waiters: Mutex::new(HashMap::new()),
-            prompt: Mutex::new(None),
-            held_prompt: Mutex::new(None),
-            agent: Mutex::new(Value::Null),
-            diary: Mutex::new(None),
-            steer_prompt: Mutex::new(None),
-            steer_lock: tokio::sync::Mutex::new(()),
-            steer_pause: Mutex::new(None),
-            steer_rpc_supported: Mutex::new(None),
-            steer_advertised: Mutex::new(false),
-            next_id: AtomicU64::new(0),
-            generation: AtomicU64::new(0),
-            acp_modes: Mutex::new(Vec::new()),
-            options: Mutex::new(Value::Null),
-            held_steps: Mutex::new(Vec::new()),
-            ended,
-        });
-        AcpSession { shared }
-    }
-}
-
-pub(crate) struct Proc {
-    control: Arc<dyn ProcessControl>,
-    generation: u64,
-    reader: tokio::task::JoinHandle<()>,
+/// What lives as long as the agent's process.
+pub(crate) struct Kept {
     session: String,
-    /// The agent's way to the guard, for as long as it runs.
+    /// The agent's way to the guard.
     _link: Option<Link>,
 }
-
-pub(crate) type Waiter = oneshot::Sender<Result<Value, rpc::RpcError>>;
 
 pub(crate) enum SteerPause {
     Paused,
@@ -185,7 +64,6 @@ pub struct Shared {
     pub(crate) kind: EngineKind,
     pub(crate) flavor: Flavor,
     pub(crate) out: OutputSink,
-    pub(crate) spawner: Arc<dyn Spawner>,
     pub(crate) gate: SharedGate,
     pub(crate) observer: Option<Observer>,
     pub(crate) interrupt_timeout: Duration,
@@ -193,9 +71,7 @@ pub struct Shared {
     pub(crate) write_roots: Vec<PathBuf>,
     pub(crate) state: Mutex<State>,
     pub(crate) launch: Mutex<OpenSession>,
-    pub(crate) lines: LineWriter,
-    pub(crate) proc: tokio::sync::Mutex<Option<Proc>>,
-    pub(crate) waiters: Mutex<HashMap<String, Waiter>>,
+    pub(crate) process: Process<Kept>,
     pub(crate) prompt: Mutex<Option<String>>,
     /// A prompt whose turn is over although it has no answer yet.
     pub(crate) held_prompt: Mutex<Option<String>>,
@@ -208,8 +84,6 @@ pub struct Shared {
     pub(crate) steer_pause: Mutex<Option<oneshot::Sender<SteerPause>>>,
     pub(crate) steer_rpc_supported: Mutex<Option<bool>>,
     pub(crate) steer_advertised: Mutex<bool>,
-    pub(crate) next_id: AtomicU64,
-    pub(crate) generation: AtomicU64,
     pub(crate) acp_modes: Mutex<Vec<String>>,
     pub(crate) options: Mutex<Value>,
     /// What the guard held a moment ago, until the agent asks about it.
@@ -240,39 +114,36 @@ impl Shared {
         change(&mut lock(&self.state))
     }
 
-    pub(crate) fn next_id(&self) -> u64 {
-        self.next_id.fetch_add(1, Ordering::SeqCst) + 1
-    }
-
     pub(crate) async fn call(
         &self,
         method: &str,
         params: Value,
         wait: Duration,
     ) -> Result<Value, AdapterError> {
-        let id = self.next_id();
-        let (send, receive) = oneshot::channel();
-        lock(&self.waiters).insert(id.to_string(), send);
-        if let Err(error) = self.lines.send(rpc::request(id, method, params)).await {
-            lock(&self.waiters).remove(&id.to_string());
-            return Err(AdapterError::Transport(error));
-        }
-        match tokio::time::timeout(wait, receive).await {
-            Ok(Ok(Ok(value))) => Ok(value),
-            Ok(Ok(Err(error))) => Err(AdapterError::Protocol(format!(
-                "{method}: {}",
-                error.message
-            ))),
-            Ok(Err(_)) => Err(AdapterError::SessionStopped),
-            Err(_) => {
-                lock(&self.waiters).remove(&id.to_string());
+        let id = self.process.next_id();
+        let request = rpc::request(id, method, params);
+        match self.process.ask(&id.to_string(), request, wait).await {
+            Ok(answer) => rpc::result_of(&answer)
+                .map_err(|error| AdapterError::Protocol(format!("{method}: {}", error.message))),
+            Err(NoAnswer::NotSent(error)) => Err(AdapterError::Transport(error)),
+            Err(NoAnswer::Ended) => Err(AdapterError::SessionStopped),
+            Err(NoAnswer::Timeout) => {
                 Err(AdapterError::Transport(format!("{method} got no answer")))
             }
         }
     }
 
+    /// The agent's session, once it is open.
+    async fn session(&self) -> Option<String> {
+        let session = self.process.with(|kept| kept.session.clone()).await;
+        session.filter(|session| !session.is_empty())
+    }
+
     pub(crate) async fn notify(&self, method: &str, params: Value) -> Result<(), String> {
-        self.lines.send(rpc::notification(method, params)).await
+        self.process
+            .lines
+            .send(rpc::notification(method, params))
+            .await
     }
 }
 
@@ -281,7 +152,7 @@ pub(crate) fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
     for effect in effects {
         match effect {
             Effect::Out(output) => outputs.push(output),
-            Effect::Write(line) => drop(shared.lines.send(line)),
+            Effect::Write(line) => drop(shared.process.lines.send(line)),
             Effect::Gate {
                 native,
                 ask,
@@ -314,7 +185,7 @@ pub(crate) fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
                     Ok(result) => rpc::result(&id, result),
                     Err(message) => rpc::error(&id, rpc::INVALID_PARAMS, &message),
                 };
-                drop(shared.lines.send(line));
+                drop(shared.process.lines.send(line));
             }
         }
     }
@@ -345,13 +216,7 @@ fn keep_watch(shared: &Arc<Shared>) {
 
 async fn send_cancel(shared: &Arc<Shared>) {
     shared.flavor.before_stop(shared).await;
-    let session = shared
-        .proc
-        .lock()
-        .await
-        .as_ref()
-        .map(|proc| proc.session.clone());
-    if let Some(session) = session.filter(|session| !session.is_empty()) {
+    if let Some(session) = shared.session().await {
         let _ = shared
             .notify("session/cancel", json!({ "sessionId": session }))
             .await;
@@ -494,17 +359,11 @@ fn agent_request(shared: &Arc<Shared>, id: Value, method: &str, params: &Value) 
     run_effects(shared, effects);
 }
 
-async fn read_output(
-    shared: Arc<Shared>,
-    stdout: crate::engine::transport::Stdout,
-    control: Arc<dyn ProcessControl>,
-    generation: u64,
-) {
-    let mut lines = BufReader::new(stdout).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
+async fn read_output(shared: Arc<Shared>, mut output: Output) {
+    while let Some(line) = output.line().await {
         let trimmed = line.trim();
-        if shared.flavor.gives_up(&shared, generation, trimmed) {
-            control.kill().await;
+        if shared.flavor.gives_up(&shared, &output, trimmed) {
+            output.kill().await;
             break;
         }
         let Ok(mut value) = serde_json::from_str::<Value>(trimmed) else {
@@ -562,8 +421,8 @@ async fn read_output(
                 {
                     let outputs = shared.state(|state| state.held_over(now_ms()));
                     shared.emit(outputs);
-                } else if let Some(waiter) = lock(&shared.waiters).remove(&key) {
-                    let _ = waiter.send(result);
+                } else {
+                    shared.process.answer(&key, value);
                 }
             }
             rpc::Line::Notification { method, params } => {
@@ -577,23 +436,9 @@ async fn read_output(
             rpc::Line::Other => {}
         }
     }
-    let _ = control.wait().await;
-    let current = {
-        let mut proc = shared.proc.lock().await;
-        match proc.as_ref() {
-            Some(kept) if kept.generation == generation => {
-                *proc = None;
-                shared.lines.close();
-                true
-            }
-            Some(_) => false,
-            None => shared.generation.load(Ordering::SeqCst) == generation,
-        }
-    };
-    if !current {
+    if shared.process.ended(output).await.is_none() {
         return;
     }
-    lock(&shared.waiters).clear();
     lock(&shared.prompt).take();
     lock(&shared.held_prompt).take();
     shared.cancel_steer_pause();
@@ -804,55 +649,42 @@ pub(crate) fn resumes_first(agent: &Value) -> &'static str {
 }
 
 async fn ensure_process(shared: &Arc<Shared>) -> Result<String, AdapterError> {
-    let mut proc = shared.proc.lock().await;
-    if let Some(running) = proc.as_ref() {
-        return Ok(running.session.clone());
+    if let Some(session) = shared.process.with(|kept| kept.session.clone()).await {
+        return Ok(session);
     }
+    let Some(start) = shared.process.start().await else {
+        return Err(AdapterError::ThreadInUse);
+    };
     let open = lock(&shared.launch).clone();
     shared.flavor.check(&open)?;
     let native = native_mode(shared, &open.policy);
     let mut spec = shared.flavor.command(&open, native.as_ref());
     let link = link_steps(shared, &mut spec);
-    let spawned = shared
-        .spawner
-        .spawn(spec)
-        .await
-        .map_err(|error| AdapterError::Transport(error.to_string()))?;
-    let generation = shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
-    lock(&shared.held_prompt).take();
-    let gone = shared.state(|state| state.process_gone(now_ms()));
-    shared.emit(gone);
-    *lock(&shared.steer_rpc_supported) = None;
-    *lock(&shared.steer_advertised) = false;
-    shared.cancel_steer_pause();
-    shared.lines.open(spawned.stdin);
-    let reader = tokio::spawn(read_output(
-        Arc::clone(shared),
-        spawned.stdout,
-        Arc::clone(&spawned.control),
-        generation,
-    ));
-    *proc = Some(Proc {
-        control: Arc::clone(&spawned.control),
-        generation,
-        reader,
+    let kept = Kept {
         session: String::new(),
         _link: link,
-    });
-    drop(proc);
+    };
+    start
+        .run(spec, kept, |output| {
+            lock(&shared.held_prompt).take();
+            let gone = shared.state(|state| state.process_gone(now_ms()));
+            shared.emit(gone);
+            *lock(&shared.steer_rpc_supported) = None;
+            *lock(&shared.steer_advertised) = false;
+            shared.cancel_steer_pause();
+            read_output(Arc::clone(shared), output)
+        })
+        .await
+        .map_err(|error| AdapterError::Transport(error.to_string()))?;
     let opened = handshake(shared, &open, native.as_ref()).await;
-    match opened {
+    match &opened {
         Ok(session) => {
-            if let Some(proc) = shared.proc.lock().await.as_mut() {
-                proc.session = session.clone();
-            }
-            Ok(session)
+            let keep = |kept: &mut Kept| kept.session.clone_from(session);
+            shared.process.with(keep).await;
         }
-        Err(error) => {
-            spawned.control.kill().await;
-            Err(error)
-        }
+        Err(_) => shared.process.kill().await,
     }
+    opened
 }
 
 fn mcp_report_for(open: &OpenSession, agent: &Value) -> Option<McpReport> {
@@ -979,36 +811,65 @@ pub struct AcpSession {
 }
 
 impl AcpSession {
+    pub fn open(setup: Setup, flavor: AcpFlavor, input: OpenSession, out: OutputSink) -> Self {
+        let kind = EngineKind::Acp(flavor);
+        let flavor = Flavor(flavor);
+        let native = input
+            .resume
+            .as_ref()
+            .map(|native| native.session_id.clone());
+        let mut state = State::new(kind, flavor, input.thread.clone(), native);
+        state.set_folder(input.folder.clone());
+        state.set_pictures(crate::engine::pictures::folder());
+        let shared = Arc::new(Shared {
+            kind,
+            flavor,
+            out,
+            gate: setup.gate,
+            observer: setup.observer,
+            interrupt_timeout: setup.interrupt_timeout,
+            roots: folders(&input.folder, &input.extra_dirs),
+            write_roots: folders(&input.folder, &setup.writable),
+            state: Mutex::new(state),
+            launch: Mutex::new(input),
+            process: Process::new(kind.display_name(), setup.spawner, CLOSE_TIMEOUT),
+            prompt: Mutex::new(None),
+            held_prompt: Mutex::new(None),
+            agent: Mutex::new(Value::Null),
+            diary: Mutex::new(None),
+            steer_prompt: Mutex::new(None),
+            steer_lock: tokio::sync::Mutex::new(()),
+            steer_pause: Mutex::new(None),
+            steer_rpc_supported: Mutex::new(None),
+            steer_advertised: Mutex::new(false),
+            acp_modes: Mutex::new(Vec::new()),
+            options: Mutex::new(Value::Null),
+            held_steps: Mutex::new(Vec::new()),
+            ended: watch::channel(0).0,
+        });
+        Self { shared }
+    }
+
     pub fn native_session(&self) -> Option<String> {
         self.shared
             .state(|state| state.native_session().map(str::to_owned))
     }
 
     pub fn open_turn(&self) -> Option<TurnId> {
-        self.shared.state(|state| state.turn_open().cloned())
+        self.shared.state(|state| state.book.turn_open().cloned())
     }
 
     pub async fn running(&self) -> bool {
-        self.shared.proc.lock().await.is_some()
+        self.shared.process.is_running().await
     }
 
-    async fn shut(&self) {
-        let proc = {
-            let mut proc = self.shared.proc.lock().await;
-            self.shared.lines.close();
-            proc.take()
-        };
-        if let Some(proc) = proc {
-            let reader = proc.reader;
-            tokio::pin!(reader);
-            if tokio::time::timeout(CLOSE_TIMEOUT, &mut reader)
-                .await
-                .is_err()
-            {
-                proc.control.kill().await;
-                let _ = reader.await;
-            }
-        }
+    fn show_steer(&self, input: &SteerInput) {
+        let (text, files) = (&input.text, &input.attachments);
+        let (by, id) = (&input.sender, &input.client_message_id);
+        let outputs = self
+            .shared
+            .state(|state| state.steered(text, files, by, id, now_ms()));
+        self.shared.emit(outputs);
     }
 
     async fn send_prompt(&self, input: &TurnInput) -> Result<(), AdapterError> {
@@ -1028,11 +889,12 @@ impl AcpSession {
         *lock(&self.shared.diary) = agent.diary(&env, &session);
         let mut blocks = prompt_blocks(&input.text, &input.attachments);
         agent.prepare_prompt(&self.shared, input, &mut blocks)?;
-        let id = self.shared.next_id();
+        let id = self.shared.process.next_id();
         *lock(&self.shared.prompt) = Some(id.to_string());
         let params = json!({ "sessionId": session, "prompt": blocks });
         if let Err(error) = self
             .shared
+            .process
             .lines
             .send(rpc::request(id, "session/prompt", params))
             .await
@@ -1071,41 +933,20 @@ impl EngineSession for AcpSession {
     fn steer(&mut self, input: SteerInput) -> BoxFuture<'_, Result<(), SteerError>> {
         Box::pin(async move {
             let _guard = self.shared.steer_lock.lock().await;
-            let (open, sender, stop) = self.shared.state(|state| {
-                (
-                    state.turn_open().cloned(),
-                    state.turn_sender().map(str::to_owned),
-                    state.stop(),
-                )
-            });
-            if open.as_ref() != Some(&input.turn) || stop.is_some() {
-                return Err(SteerError::NotActive);
-            }
-            if !may_steer_or_stop(sender.as_deref().unwrap_or(""), &input.sender) {
-                return Err(SteerError::Declined(
-                    "Only the person who sent this turn can steer it.".into(),
-                ));
-            }
-            if is_agent_command(&input.text) {
-                return Err(SteerError::Declined(
-                    "A command needs a turn of its own.".into(),
-                ));
-            }
+            self.shared.state(|state| {
+                let (turn, text) = (&input.turn, &input.text);
+                match state.stop() {
+                    Some(_) => Err(SteerError::NotActive),
+                    None => state.book.may_steer(turn, text, &input.sender),
+                }
+            })?;
             if self.shared.state(|state| state.woken()) {
                 return Err(SteerError::Declined(
                     "The agent is finishing something it started by itself. Your message goes out right after it."
                         .into(),
                 ));
             }
-            let session = self
-                .shared
-                .proc
-                .lock()
-                .await
-                .as_ref()
-                .map(|proc| proc.session.clone())
-                .filter(|id| !id.is_empty())
-                .ok_or(SteerError::NotActive)?;
+            let session = self.shared.session().await.ok_or(SteerError::NotActive)?;
             let blocks = self.shared.flavor.steer_blocks(&self.shared, &input)?;
 
             // Some agents take a message of their own kind while they work.
@@ -1116,16 +957,7 @@ impl EngineSession for AcpSession {
                     .steer(&self.shared, &session, &input.text, &blocks)
                     .await;
             if taken {
-                let outputs = self.shared.state(|state| {
-                    state.steered(
-                        &input.text,
-                        &input.attachments,
-                        &input.sender,
-                        &input.client_message_id,
-                        now_ms(),
-                    )
-                });
-                self.shared.emit(outputs);
+                self.show_steer(&input);
                 return Ok(());
             }
 
@@ -1152,23 +984,14 @@ impl EngineSession for AcpSession {
                 {
                     Ok(_) => {
                         *lock(&self.shared.steer_rpc_supported) = Some(true);
-                        let outputs = self.shared.state(|state| {
-                            state.steered(
-                                &input.text,
-                                &input.attachments,
-                                &input.sender,
-                                &input.client_message_id,
-                                now_ms(),
-                            )
-                        });
-                        self.shared.emit(outputs);
+                        self.show_steer(&input);
                         return Ok(());
                     }
                     Err(AdapterError::SessionStopped) => return Err(SteerError::NotActive),
                     Err(AdapterError::Protocol(_) | AdapterError::Transport(_)) => {
                         *lock(&self.shared.steer_rpc_supported) = Some(false);
                         let still_live = self.shared.state(|state| {
-                            state.turn_open() == Some(&input.turn) && state.stop().is_none()
+                            state.book.turn_open() == Some(&input.turn) && state.stop().is_none()
                         });
                         if !still_live {
                             return Err(SteerError::NotActive);
@@ -1192,7 +1015,7 @@ impl EngineSession for AcpSession {
             *lock(&self.shared.steer_pause) = Some(tx);
             let armed = lock(&self.shared.prompt).is_some()
                 && self.shared.state(|state| {
-                    if state.turn_open() != Some(&input.turn) || state.stop().is_some() {
+                    if state.book.turn_open() != Some(&input.turn) || state.stop().is_some() {
                         return false;
                     }
                     state.set_stop(Stop::Steer);
@@ -1215,27 +1038,20 @@ impl EngineSession for AcpSession {
                 }
             }
 
-            let still_open = self
-                .shared
-                .state(|state| state.turn_open() == Some(&input.turn) && state.stop().is_none());
+            let still_open = self.shared.state(|state| {
+                state.book.turn_open() == Some(&input.turn) && state.stop().is_none()
+            });
             if !still_open {
                 return Err(SteerError::NotActive);
             }
-            let active_session = self
-                .shared
-                .proc
-                .lock()
-                .await
-                .as_ref()
-                .map(|proc| proc.session.clone())
-                .filter(|id| !id.is_empty())
-                .ok_or(SteerError::NotActive)?;
+            let active_session = self.shared.session().await.ok_or(SteerError::NotActive)?;
 
-            let id = self.shared.next_id();
+            let id = self.shared.process.next_id();
             *lock(&self.shared.prompt) = Some(id.to_string());
             let params = json!({ "sessionId": active_session, "prompt": blocks });
             if let Err(error) = self
                 .shared
+                .process
                 .lines
                 .send(rpc::request(id, "session/prompt", params))
                 .await
@@ -1247,16 +1063,7 @@ impl EngineSession for AcpSession {
                 self.shared.emit(outputs);
                 return Err(SteerError::NotActive);
             }
-            let outputs = self.shared.state(|state| {
-                state.steered(
-                    &input.text,
-                    &input.attachments,
-                    &input.sender,
-                    &input.client_message_id,
-                    now_ms(),
-                )
-            });
-            self.shared.emit(outputs);
+            self.show_steer(&input);
             Ok(())
         })
     }
@@ -1280,7 +1087,7 @@ impl EngineSession for AcpSession {
                 Err(_) => {
                     let outputs = self
                         .shared
-                        .state(|state| state.interrupt_unanswered(now_ms()));
+                        .state(|state| state.book.interrupt_unanswered(now_ms()));
                     self.shared.emit(outputs);
                     Err(InterruptError::Timeout)
                 }
@@ -1292,14 +1099,7 @@ impl EngineSession for AcpSession {
         Box::pin(async move {
             self.shared.state(|state| state.set_stop(Stop::Force));
             self.shared.cancel_steer_pause();
-            let control = {
-                let proc = self.shared.proc.lock().await;
-                self.shared.lines.abandon();
-                proc.as_ref().map(|proc| Arc::clone(&proc.control))
-            };
-            if let Some(control) = control {
-                control.kill().await;
-            }
+            self.shared.process.kill().await;
         })
     }
 
@@ -1314,20 +1114,14 @@ impl EngineSession for AcpSession {
                 .shared
                 .state(|state| state.answer(&request, answer, by, now_ms()))
                 .map_err(|_| AdapterError::UnknownRequest(request))?;
-            let mut writes = Vec::new();
-            let mut rest = Vec::new();
-            for effect in effects {
-                match effect {
-                    Effect::Write(line) => writes.push(line),
-                    other => rest.push(other),
+            let (said, rest): (Vec<_>, Vec<_>) = effects
+                .into_iter()
+                .partition(|effect| matches!(effect, Effect::Write(_)));
+            for effect in said {
+                if let Effect::Write(line) = effect {
+                    let sent = self.shared.process.lines.send(line).await;
+                    sent.map_err(AdapterError::Transport)?;
                 }
-            }
-            for line in writes {
-                self.shared
-                    .lines
-                    .send(line)
-                    .await
-                    .map_err(AdapterError::Transport)?;
             }
             run_effects(&self.shared, rest);
             Ok(())
@@ -1344,7 +1138,7 @@ impl EngineSession for AcpSession {
             }
             match target {
                 RollbackTarget::ThreadStart => {
-                    self.shut().await;
+                    self.shared.process.close().await;
                     let (thread, folder) = {
                         let launch = lock(&self.shared.launch);
                         (launch.thread.clone(), launch.folder.clone())
@@ -1378,7 +1172,7 @@ impl EngineSession for AcpSession {
 
     fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
         Box::pin(async move {
-            self.shut().await;
+            self.shared.process.close().await;
         })
     }
 }

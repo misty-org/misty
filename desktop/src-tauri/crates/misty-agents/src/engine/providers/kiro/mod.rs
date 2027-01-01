@@ -56,7 +56,7 @@ pub fn compact(shared: &Arc<Shared>, session: String, turn: TurnId) {
             answer => answer.is_ok_and(|answer| answer["success"] == true),
         };
         let outputs = shared.state(|state| {
-            if state.turn_open() != Some(&turn) {
+            if state.book.turn_open() != Some(&turn) {
                 return Vec::new();
             }
             let (status, failure) = if answer {

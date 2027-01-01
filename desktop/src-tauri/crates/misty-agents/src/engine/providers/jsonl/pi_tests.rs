@@ -6,7 +6,7 @@ use crate::engine::harness::{EngineSession, RuntimePolicy, Selection};
 use crate::engine::items::{InputIntent, ItemBody, ItemStatus};
 use crate::engine::modes::MistyMode;
 use crate::engine::output::{EngineOutput, SteerStatus, TerminalOutcome};
-use crate::engine::transport::Spawned;
+use crate::engine::transport::{ProcessControl, Spawned, Spawner};
 use std::io;
 use tokio::io::{duplex, AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
 use tokio::sync::mpsc;
@@ -78,9 +78,10 @@ struct Pi {
 fn pi(mode: MistyMode) -> Pi {
     let (sender, wires) = mpsc::unbounded_channel();
     let (out, outputs) = mpsc::unbounded_channel();
-    let adapter = JsonlAdapter::new(EngineKind::PI, Arc::new(Pipe(sender)))
-        .with_gate(Arc::new(AskEverything), Vec::new());
-    let session = adapter.open(
+    let setup = Setup::new(Arc::new(Pipe(sender)), Arc::new(AskEverything));
+    let session = JsonlSession::open(
+        setup,
+        EngineKind::PI,
         OpenSession {
             thread: "thread".into(),
             folder: "/workspace".into(),

@@ -6,9 +6,10 @@ use serde_json::{json, Value};
 use super::*;
 use crate::engine::approvals::ApprovalDecision;
 use crate::engine::harness::{OpenSession, RequestAnswer, RuntimePolicy, Selection};
+use crate::engine::ids::TurnId;
 use crate::engine::items::{Attachment, SearchKind, TodoStatus};
 use crate::engine::modes::MistyMode;
-use crate::engine::output::{FailureClass, TerminalOutcome};
+use crate::engine::output::{FailureClass, TerminalOutcome, TurnStatus};
 use crate::engine::providers::muse::{launch, models};
 
 fn open_state() -> State {
@@ -133,7 +134,7 @@ fn turn_lifecycle_streams_reasoning_text_usage_cost_and_completes() {
             json!({
                 "sessionId": "sess-1",
                 "turnId": "nt-1",
-                "usage": { "inputTokens": 100, "cachedInputTokens": 20, "outputTokens": 50, "reasoningTokens": 10 },
+                "usage": { "inputTokens": 100, "cacheReadTokens": 20, "outputTokens": 50, "reasoningTokens": 10 },
                 "cumulative": { "cost": { "usd": 0.05 } }
             }),
         ),
@@ -183,7 +184,7 @@ fn turn_lifecycle_streams_reasoning_text_usage_cost_and_completes() {
         o,
         EngineOutput::Terminal(t) if t.outcome == TerminalOutcome::Completed
     )));
-    assert!(state.turn_open().is_none());
+    assert!(state.book.turn_open().is_none());
 }
 
 #[test]
@@ -371,7 +372,7 @@ fn approvals_enforce_once_scope_person_only_and_same_thing_stages() {
                 "toolName": "shell",
                 "rawArgs": "{\"command\":\"rm -rf build\"}",
                 "protectedWrite": true,
-                "currentRequirementId": { "index": 0 },
+                "currentRequirementId": { "sourceIndex": 0 },
                 "subject": { "kind": "shell", "command": "rm -rf build", "stages": ["first"] },
                 "availableChoices": [
                     { "choiceId": "allow_once", "decision": "approved", "scope": "once" },
@@ -382,6 +383,14 @@ fn approvals_enforce_once_scope_person_only_and_same_thing_stages() {
         ),
         110,
     );
+    let held = effects
+        .iter()
+        .find_map(|e| match e {
+            Effect::Gate { native, .. } => Some(native.clone()),
+            _ => None,
+        })
+        .expect("expected the gate to look first");
+    let effects = state.gate_result(&held, GateVerdict::Ask, 112);
     let req_id = effects
         .iter()
         .find_map(|e| match e {
@@ -404,7 +413,7 @@ fn approvals_enforce_once_scope_person_only_and_same_thing_stages() {
         .expect("answer succeeds");
     assert!(answered.iter().any(|e| matches!(
         e,
-        Effect::Tell { method: "approval/respond", params }
+        Effect::Tell { method: "approval/decide", params }
             if params["approvalId"] == "ap-1" && params["choiceId"] == "allow_once"
     )));
 
@@ -416,7 +425,7 @@ fn approvals_enforce_once_scope_person_only_and_same_thing_stages() {
                 "sessionId": "sess-1",
                 "approvalId": "ap-1",
                 "protectedWrite": true,
-                "currentRequirementId": { "index": 1 },
+                "currentRequirementId": { "sourceIndex": 1 },
                 "subject": { "kind": "shell", "command": "rm -rf build", "stages": ["second"] },
                 "availableChoices": [
                     { "choiceId": "allow_once", "decision": "approved", "scope": "once" },
@@ -428,11 +437,11 @@ fn approvals_enforce_once_scope_person_only_and_same_thing_stages() {
     );
     assert!(auto.iter().any(|e| matches!(
         e,
-        Effect::Tell { method: "approval/respond", params } if params["choiceId"] == "allow_once"
+        Effect::Tell { method: "approval/decide", params } if params["choiceId"] == "allow_once"
     )));
 
-    // Approval with no `once` allow choice cannot be allowed -> denied immediately.
-    let refused = state.on_message(
+    // A yes is refused when Muse offers no way to allow it only once.
+    let asked = state.on_message(
         &msg(
             "approval/requested",
             json!({
@@ -443,7 +452,7 @@ fn approvals_enforce_once_scope_person_only_and_same_thing_stages() {
                 "toolName": "shell",
                 "rawArgs": "{\"command\":\"ls\"}",
                 "protectedWrite": true,
-                "currentRequirementId": { "index": 0 },
+                "currentRequirementId": { "sourceIndex": 0 },
                 "subject": { "kind": "shell", "command": "ls" },
                 "availableChoices": [
                     { "choiceId": "always", "decision": "approved", "scope": "session" },
@@ -453,9 +462,13 @@ fn approvals_enforce_once_scope_person_only_and_same_thing_stages() {
         ),
         130,
     );
+    let Some(Effect::Gate { native, .. }) = asked.first() else {
+        panic!("expected the gate to look first");
+    };
+    let refused = state.gate_result(native, GateVerdict::Allow, 131);
     assert!(refused.iter().any(|e| matches!(
         e,
-        Effect::Tell { method: "approval/respond", params } if params["choiceId"] == "deny"
+        Effect::Tell { method: "approval/decide", params } if params["choiceId"] == "deny"
     )));
 }
 
@@ -517,7 +530,7 @@ fn questions_validate_answers_and_answer_cleanly() {
         .expect("valid answer");
     assert!(ok.iter().any(|e| matches!(
         e,
-        Effect::Tell { method: "userInput/respond", params }
+        Effect::Tell { method: "userInput/answer", params }
             if params["userInputId"] == "ui-1"
                 && params["answers"][0]["selectedLabels"] == json!(["Rust"])
                 && params["answers"][0]["note"] == "extra note"

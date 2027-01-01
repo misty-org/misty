@@ -20,9 +20,10 @@ fn without_a_grant_everything_asks() {
 fn a_thread_grant_answers_the_same_rule_in_the_same_thread_only() {
     let mut grants = Grants::default();
     let first = ask(Some("Bash(npm test:*)"));
-    let grant = grants
+    assert!(grants
         .record(&first, &ApprovalDecision::AllowThread, 10)
-        .unwrap();
+        .is_none());
+    let grant = &grants.all()[0];
     assert_eq!(grant.scope, GrantScope::Thread);
     assert_eq!(grant.thread, Some(ThreadId::from("th1")));
     assert_eq!(

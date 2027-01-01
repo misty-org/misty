@@ -325,7 +325,7 @@ fn extension_name(path: &str) -> String {
 }
 
 impl TurnState {
-    fn begin_item(
+    pub(crate) fn begin_item(
         &mut self,
         thread: &ThreadId,
         kind: &str,
@@ -1030,15 +1030,16 @@ impl State {
             .pi_turn()
             .filter(|turn| turn.id == input.turn)
             .ok_or(SteerError::NotActive)?;
-        let declined = if !may_steer_or_stop(&turn.sender, &input.sender) {
-            Some("Only the person who sent this turn can steer it.")
-        } else if input.text.trim_start().starts_with('/') {
-            Some("A command needs a turn of its own.")
-        } else if !turn.pi.prompt_read {
-            Some("Pi hasn't started on this turn yet.")
-        } else {
-            None
-        };
+        let declined =
+            if !may_steer_or_stop(turn.record.sender.as_deref().unwrap_or(""), &input.sender) {
+                Some("Only the person who sent this turn can steer it.")
+            } else if input.text.trim_start().starts_with('/') {
+                Some("A command needs a turn of its own.")
+            } else if !turn.pi.prompt_read {
+                Some("Pi hasn't started on this turn yet.")
+            } else {
+                None
+            };
         if let Some(why) = declined {
             return Err(SteerError::Declined(why.to_owned()));
         }

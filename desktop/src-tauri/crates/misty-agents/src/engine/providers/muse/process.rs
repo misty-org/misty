@@ -1,70 +1,40 @@
 //! Muse's running server: starting and closing it, what is sent to it, and what it says.
 
-use std::collections::HashMap;
 use std::future::Future;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use misty_core::clock::now_ms;
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::sync::{oneshot, Notify};
+use tokio::sync::Notify;
 
 use crate::engine::gate::{GateVerdict, SharedGate};
 use crate::engine::guard;
 use crate::engine::harness::OpenSession;
 use crate::engine::items::Attachment;
-use crate::engine::line_writer::LineWriter;
 use crate::engine::lock;
 use crate::engine::output::{EngineOutput, Failure, FailureClass, OutputSink};
+use crate::engine::process::{folders, CallError, Observer, Output, Process, Setup};
 use crate::engine::providers::acp::client_policy;
-use crate::engine::redact::redact_secrets;
-use crate::engine::transport::{ProcessControl, Spawner, Stdout};
 
-use super::translate::{Effect, State, STOPPED_BEFORE_ANSWER};
-use super::{launch, limits, Observer};
+use super::translate::{Effect, State};
+use super::{launch, limits};
 
 const START_TIMEOUT: Duration = Duration::from_secs(20);
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum CallError {
-    Refused {
-        code: i64,
-        kind: Option<String>,
-        message: String,
-    },
-    Stopped(String),
-    Timeout,
-}
-
-impl std::fmt::Display for CallError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Refused { message, .. } if !message.trim().is_empty() => {
-                f.write_str(message.trim())
-            }
-            Self::Refused { code, .. } => write!(f, "Muse refused the request ({code})."),
-            Self::Stopped(message) => f.write_str(message),
-            Self::Timeout => f.write_str("Muse didn't answer in time."),
-        }
-    }
-}
-
-impl CallError {
-    pub fn failure(&self) -> Failure {
-        match self {
-            Self::Refused { kind, .. } => limits::failure_of(
-                &json!({ "kind": kind, "message": self.to_string() }),
-                None,
-                &[],
-                now_ms(),
-            ),
-            _ => Failure::new(FailureClass::TransportError, &self.to_string()),
-        }
+/// How a turn that Muse didn't take failed.
+pub fn failure_of(error: &CallError) -> Failure {
+    match error {
+        CallError::Refused { kind, message, .. } => limits::failure_of(
+            &json!({ "kind": kind, "message": message }),
+            None,
+            &[],
+            now_ms(),
+        ),
+        _ => Failure::new(FailureClass::TransportError, &error.to_string()),
     }
 }
 
@@ -74,53 +44,34 @@ pub struct Launch {
     told: Option<String>,
 }
 
-struct Proc {
-    control: Arc<dyn ProcessControl>,
-    generation: u64,
-    reader: tokio::task::JoinHandle<()>,
-}
-
-type Waiter = oneshot::Sender<Result<Value, CallError>>;
-
 pub struct Shared {
     out: OutputSink,
-    spawner: Arc<dyn Spawner>,
     gate: SharedGate,
     observer: Option<Observer>,
+    pub interrupt_timeout: Duration,
     write_roots: Vec<PathBuf>,
     state: Mutex<State>,
     pub launch: Mutex<Launch>,
-    proc: tokio::sync::Mutex<Option<Proc>>,
-    lines: LineWriter,
-    waiters: Mutex<HashMap<u64, Waiter>>,
-    next_id: AtomicU64,
-    generation: AtomicU64,
+    pub process: Process,
     pub progress: Notify,
 }
 
 impl Shared {
-    pub fn new(
-        out: OutputSink,
-        spawner: Arc<dyn Spawner>,
-        gate: SharedGate,
-        observer: Option<Observer>,
-        write_roots: Vec<PathBuf>,
-        state: State,
-        open: OpenSession,
-    ) -> Self {
+    pub fn new(setup: Setup, open: OpenSession, out: OutputSink) -> Self {
+        let session = open
+            .resume
+            .as_ref()
+            .map(|native| native.session_id.clone())
+            .filter(|session| !session.is_empty());
         Self {
             out,
-            spawner,
-            gate,
-            observer,
-            write_roots,
-            state: Mutex::new(state),
+            gate: setup.gate,
+            observer: setup.observer,
+            interrupt_timeout: setup.interrupt_timeout,
+            write_roots: folders(&open.folder, &setup.writable),
+            state: Mutex::new(State::new(open.thread.clone(), session)),
             launch: Mutex::new(Launch { open, told: None }),
-            proc: tokio::sync::Mutex::new(None),
-            lines: LineWriter::new("Muse"),
-            waiters: Mutex::new(HashMap::new()),
-            next_id: AtomicU64::new(0),
-            generation: AtomicU64::new(0),
+            process: Process::new("Muse", setup.spawner, CLOSE_TIMEOUT),
             progress: Notify::new(),
         }
     }
@@ -136,44 +87,21 @@ impl Shared {
         change(&mut lock(&self.state))
     }
 
-    pub async fn running(&self) -> bool {
-        self.proc.lock().await.is_some()
-    }
-
     /// Sends a request now. What comes back waits for its answer.
     fn ask(
-        self: &Arc<Self>,
+        &self,
         method: &str,
         params: Value,
         wait: Duration,
     ) -> impl Future<Output = Result<Value, CallError>> + Send + 'static {
-        let id = self.next_id.fetch_add(1, Ordering::SeqCst) + 1;
-        let (send, receive) = oneshot::channel();
-        lock(&self.waiters).insert(id, send);
-        let written = self
-            .lines
-            .send(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
-        let shared = Arc::clone(self);
-        async move {
-            if let Err(error) = written.await {
-                lock(&shared.waiters).remove(&id);
-                return Err(CallError::Stopped(error));
-            }
-            match tokio::time::timeout(wait, receive).await {
-                Ok(answered) => answered
-                    .unwrap_or_else(|_| Err(CallError::Stopped(STOPPED_BEFORE_ANSWER.to_owned()))),
-                Err(_) => {
-                    lock(&shared.waiters).remove(&id);
-                    Err(CallError::Timeout)
-                }
-            }
-        }
+        let request = json!({ "jsonrpc": "2.0", "method": method, "params": params });
+        self.process.call(request, wait)
     }
 
     /// Asks Muse to do something, at once as `ask` does. Each of these has an ID of its own, so Muse never does one
     /// twice.
     fn command(
-        self: &Arc<Self>,
+        &self,
         method: &str,
         mut params: Value,
         wait: Duration,
@@ -215,7 +143,7 @@ pub fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
         let shared = Arc::clone(shared);
         match effect {
             Effect::Out(output) => outputs.push(output),
-            Effect::Reply(frame) => drop(shared.lines.send(frame)),
+            Effect::Reply(frame) => drop(shared.process.lines.send(frame)),
             Effect::Gate {
                 native,
                 call,
@@ -247,7 +175,7 @@ pub fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
                 });
             }
             Effect::Close => {
-                tokio::spawn(async move { kill(&shared).await });
+                tokio::spawn(async move { shared.process.kill().await });
             }
         }
     }
@@ -264,9 +192,9 @@ pub fn tell(
     let shared = Arc::clone(shared);
     async move {
         let told = told.await;
-        if let Err(error @ (CallError::Refused { .. } | CallError::Timeout)) = &told {
+        if let Err(error @ (CallError::Refused { .. } | CallError::Timeout(_))) = &told {
             let warning = format!("Muse didn't take the answer: {error}");
-            let outputs = shared.state(|state| state.warn(warning, now_ms()));
+            let outputs = shared.state(|state| state.book.warn(warning, now_ms()));
             shared.emit(outputs);
         }
         told.map(|_| ())
@@ -309,116 +237,46 @@ pub async fn interrupt_native(
 
 async fn stop_turn(shared: &Arc<Shared>) {
     if shared.state(|state| state.compacting()) {
-        return shut(shared).await;
+        return shared.process.close().await;
     }
     for native in shared.state(|state| state.native_turns()) {
         let _ = interrupt_native(shared, &native, CALL_TIMEOUT).await;
     }
 }
 
-pub async fn kill(shared: &Shared) {
-    let control = {
-        let proc = shared.proc.lock().await;
-        shared.lines.abandon();
-        proc.as_ref().map(|proc| Arc::clone(&proc.control))
-    };
-    if let Some(control) = control {
-        control.kill().await;
-    }
-}
-
-async fn read_output(
-    shared: Arc<Shared>,
-    stdout: Stdout,
-    control: Arc<dyn ProcessControl>,
-    generation: u64,
-) {
-    let mut lines = BufReader::new(stdout).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
-        let Ok(value) = serde_json::from_str::<Value>(line.trim()) else {
-            continue;
-        };
-        if let Some(observer) = shared.observer.as_ref() {
-            observer(&value);
-        }
+async fn read_output(shared: Arc<Shared>, mut output: Output) {
+    while let Some(value) = output.json(shared.observer.as_ref()).await {
         if value.get("method").is_some() {
             let effects = shared.state(|state| state.on_message(&value, now_ms()));
             run_effects(&shared, effects);
-            continue;
-        }
-        let waiter = value["id"]
-            .as_u64()
-            .and_then(|id| lock(&shared.waiters).remove(&id));
-        if let Some(waiter) = waiter {
-            let answer = match value.get("error").filter(|error| !error.is_null()) {
-                Some(error) => Err(CallError::Refused {
-                    code: error["code"].as_i64().unwrap_or(0),
-                    kind: error["data"]["kind"].as_str().map(str::to_owned),
-                    message: redact_secrets(error["message"].as_str().unwrap_or("")),
-                }),
-                None => Ok(value.get("result").cloned().unwrap_or(Value::Null)),
-            };
-            let _ = waiter.send(answer);
+        } else {
+            shared.process.answer(&value["id"].to_string(), value);
         }
     }
-    let _ = control.wait().await;
-    let current = {
-        let mut proc = shared.proc.lock().await;
-        match proc.as_ref() {
-            Some(kept) if kept.generation == generation => {
-                *proc = None;
-                shared.lines.close();
-                true
-            }
-            Some(_) => false,
-            None => shared.generation.load(Ordering::SeqCst) == generation,
-        }
-    };
-    if !current {
-        return;
+    if shared.process.ended(output).await.is_some() {
+        let outputs = shared.state(|state| state.process_ended(now_ms()));
+        shared.emit(outputs);
     }
-    for (_, waiter) in lock(&shared.waiters).drain() {
-        let _ = waiter.send(Err(CallError::Stopped(STOPPED_BEFORE_ANSWER.to_owned())));
-    }
-    let outputs = shared.state(|state| state.process_ended(now_ms()));
-    shared.emit(outputs);
 }
 
 pub async fn ensure_process(shared: &Arc<Shared>) -> Result<(), String> {
-    let mut proc = shared.proc.lock().await;
-    if proc.is_some() {
+    let Some(start) = shared.process.start().await else {
         return Ok(());
-    }
+    };
     let spec = {
         let mut launch = lock(&shared.launch);
         launch.told = None;
         launch::command(&launch.open)
     };
-    let spawned = shared
-        .spawner
-        .spawn(spec)
+    start
+        .run(spec, (), |output| read_output(Arc::clone(shared), output))
         .await
         .map_err(|error| format!("Muse couldn't start: {error}"))?;
-    let generation = shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
-    shared.next_id.store(0, Ordering::SeqCst);
-    let reader = tokio::spawn(read_output(
-        Arc::clone(shared),
-        spawned.stdout,
-        Arc::clone(&spawned.control),
-        generation,
-    ));
-    shared.lines.open(spawned.stdin);
-    *proc = Some(Proc {
-        control: spawned.control,
-        generation,
-        reader,
-    });
-    drop(proc);
-    if let Err(error) = handshake(shared).await {
-        shut(shared).await;
-        return Err(error);
+    let ready = handshake(shared).await;
+    if ready.is_err() {
+        shared.process.close().await;
     }
-    Ok(())
+    ready
 }
 
 async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
@@ -428,6 +286,7 @@ async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
         .map_err(|error| error.to_string())?;
     let takes_servers = launch::greeted(&hello)?;
     shared
+        .process
         .lines
         .send(json!({ "jsonrpc": "2.0", "method": "initialized" }))
         .await?;
@@ -444,7 +303,7 @@ async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
             "Muse only reaches MCP servers by a web address, so these aren't in this chat: {}.",
             left.join(", ")
         );
-        let outputs = shared.state(|state| state.warn(warning, now_ms()));
+        let outputs = shared.state(|state| state.book.warn(warning, now_ms()));
         shared.emit(outputs);
     }
     let asks = launch::asks(&open.policy);
@@ -503,25 +362,6 @@ async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
         let _ = interrupt_native(shared, turn, CALL_TIMEOUT).await;
     }
     Ok(())
-}
-
-pub async fn shut(shared: &Arc<Shared>) {
-    let proc = {
-        let mut proc = shared.proc.lock().await;
-        shared.lines.close();
-        proc.take()
-    };
-    if let Some(proc) = proc {
-        let reader = proc.reader;
-        tokio::pin!(reader);
-        if tokio::time::timeout(CLOSE_TIMEOUT, &mut reader)
-            .await
-            .is_err()
-        {
-            proc.control.kill().await;
-            let _ = reader.await;
-        }
-    }
 }
 
 pub async fn send_turn(

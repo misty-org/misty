@@ -3,23 +3,23 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{json, Value};
 
 use crate::engine::approvals::{
-    declined_message, once_only_options, only_once, pick_option, ApprovalAnswer, ApprovalDecision,
-    ApprovalOption, AskContext, Grants, OptionKind, RequestKind, DECLINED,
+    declined_message, once_only_options, only_once, pick_option, ApprovalDecision, ApprovalOption,
+    AskContext, Grant, Grants, OptionKind, RequestKind, DECLINED,
 };
 use crate::engine::engine::EngineKind;
 use crate::engine::gate::{GateAsk, GateVerdict};
 use crate::engine::harness::{PlanDecision, RequestAnswer, TurnInput};
-use crate::engine::ids::{derive_request_id, ItemId, NativeRef, RequestId, ThreadId, TurnId};
-use crate::engine::item_store::ItemStore;
+use crate::engine::ids::{ItemId, NativeRef, RequestId, ThreadId, TurnId};
 use crate::engine::items::{
-    Item, ItemBody, ItemStatus, NoticeLevel, PlanReviewState, Question, TodoStep,
-    COMMAND_OUTPUT_CAP,
+    Attachment, InputIntent, Item, ItemBody, ItemStatus, NoticeLevel, PlanReviewState, Question,
+    TodoStep, COMMAND_OUTPUT_CAP,
 };
 use crate::engine::outlived::Outlived;
 use crate::engine::output::{
     DeltaField, Disposition, EngineOutput, Failure, FailureClass, McpReport, Retry, SessionRecord,
-    StartupPhase, TerminalOutcome, TurnRecord, TurnStatus, TurnTerminal,
+    StartupPhase, SteerStatus, TerminalOutcome,
 };
+use crate::engine::turn_book::{OpenTurn, Stop, TurnBook};
 use crate::engine::usage::{token_count, TokenUsage};
 
 use super::agent::{Extension, Flavor};
@@ -31,8 +31,6 @@ use super::{client_policy, failures, rpc};
 mod afterwards;
 #[path = "helpers.rs"]
 mod helpers;
-
-use afterwards::Last;
 
 pub const STOPPED_BEFORE_ANSWER: &str = "The engine stopped before it answered.";
 pub const REFUSED: &str = "The engine refused to answer.";
@@ -58,14 +56,6 @@ fn write_options() -> Vec<ApprovalOption> {
     ]
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Stop {
-    Steer,
-    Interrupt,
-    Cancel,
-    Force,
-}
-
 #[derive(Debug)]
 pub enum Effect {
     Out(EngineOutput),
@@ -76,7 +66,7 @@ pub enum Effect {
         /// The person gave a lasting yes to this, so only the guard looks at it.
         granted: bool,
     },
-    Granted(crate::engine::approvals::Grant),
+    Granted(Grant),
     CancelPrompt,
     /// The turn is over although its prompt has no answer yet.
     LetPromptGo,
@@ -142,9 +132,8 @@ struct Writing {
     message: Option<String>,
 }
 
-struct Turn {
-    record: TurnRecord,
-    store: ItemStore,
+#[derive(Default)]
+pub struct Own {
     text: Option<Writing>,
     thought: Option<Writing>,
     /// Messages by the agent's own ID, each with the items it is spread over.
@@ -154,12 +143,9 @@ struct Turn {
     /// Kinds of update Misty can't show, each told once.
     unknown: HashSet<String>,
     asked_to_act: bool,
-    stop: Option<Stop>,
     usage: Option<TokenUsage>,
     plan_approved: bool,
     written: Vec<String>,
-    /// The error the agent is trying to get past.
-    retry: Option<ItemId>,
     /// Why the turn failed, when the agent said so before its answer.
     failure: Option<Failure>,
     /// Why it fails, if it does.
@@ -176,33 +162,7 @@ struct Turn {
     cost_before: Option<f64>,
 }
 
-impl Turn {
-    fn new(record: TurnRecord, store: ItemStore, cost_before: Option<f64>) -> Self {
-        Self {
-            record,
-            store,
-            text: None,
-            thought: None,
-            messages: HashMap::new(),
-            plans: HashMap::new(),
-            unknown: HashSet::new(),
-            asked_to_act: false,
-            stop: None,
-            usage: None,
-            plan_approved: false,
-            written: Vec::new(),
-            retry: None,
-            failure: None,
-            hint: None,
-            woken: false,
-            heard: 0,
-            replying: false,
-            worked: false,
-            idle_at: None,
-            cost_before,
-        }
-    }
-}
+type Turn = OpenTurn<Own>;
 
 enum PlanTold {
     Steps(Vec<TodoStep>),
@@ -248,12 +208,11 @@ pub struct State {
     shown: Shown,
     engine: EngineKind,
     flavor: Flavor,
-    thread: ThreadId,
+    pub book: TurnBook<Own>,
     session: Option<String>,
     model: Option<String>,
     effort: Option<String>,
     mcp: Option<McpReport>,
-    turn: Option<Turn>,
     tools: HashMap<String, ItemId>,
     calls: HashMap<String, Call>,
     helpers: HashMap<String, ItemId>,
@@ -267,7 +226,6 @@ pub struct State {
     /// Commands allowed in this turn that the agent will ask about once more.
     asked_again: Vec<String>,
     context: Option<(u64, Option<u64>)>,
-    request_ordinal: u32,
     loading: bool,
     folder: Option<std::path::PathBuf>,
     /// Where pictures of steps go. Without it none are kept.
@@ -282,7 +240,8 @@ pub struct State {
     /// Misty ended the last turn before its prompt was answered.
     held: bool,
     told_background: u32,
-    last: Option<Last>,
+    /// The agent can add to the last turn by itself.
+    may_wake: bool,
     /// Someone looks at `due` from time to time.
     watched: bool,
     /// What the session cost so far. An old session may have cost something before.
@@ -436,12 +395,11 @@ impl State {
             shown: Shown::default(),
             engine,
             flavor,
-            thread,
+            book: TurnBook::new(thread),
             session,
             model: None,
             effort: None,
             mcp: None,
-            turn: None,
             tools: HashMap::new(),
             calls: HashMap::new(),
             helpers: HashMap::new(),
@@ -453,7 +411,6 @@ impl State {
             grants: Grants::default(),
             asked_again: Vec::new(),
             context: None,
-            request_ordinal: 0,
             loading: false,
             folder: None,
             pictures: None,
@@ -464,7 +421,7 @@ impl State {
             timers: HashSet::new(),
             held: false,
             told_background: 0,
-            last: None,
+            may_wake: false,
             watched: false,
             cost: None,
             resumed: false,
@@ -503,10 +460,10 @@ impl State {
     }
 
     fn allow_writes(&mut self, paths: &[String]) {
-        if let Some(turn) = self.turn.as_mut() {
+        if let Some(turn) = self.book.turn.as_mut() {
             for path in paths {
-                if !turn.written.contains(path) {
-                    turn.written.push(path.clone());
+                if !turn.own.written.contains(path) {
+                    turn.own.written.push(path.clone());
                 }
             }
         }
@@ -530,21 +487,21 @@ impl State {
             }];
         }
         let key = self.path_key(path);
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return vec![Effect::Write(rpc::error(
                 id,
                 rpc::INVALID_REQUEST,
                 "No turn is running.",
             ))];
         };
-        if let Some(at) = turn.written.iter().position(|kept| *kept == key) {
-            turn.written.remove(at);
+        if let Some(at) = turn.own.written.iter().position(|kept| *kept == key) {
+            turn.own.written.remove(at);
             return vec![Effect::FsWrite {
                 id: id.clone(),
                 params: params.clone(),
             }];
         }
-        let plan_approved = turn.plan_approved;
+        let plan_approved = turn.own.plan_approved;
         let turn_id = turn.record.turn_id.clone();
         let native = rpc::id_key(id);
         let call = json!({
@@ -568,7 +525,7 @@ impl State {
         }
         let ask = GateAsk {
             engine: self.engine,
-            thread: self.thread.clone(),
+            thread: self.book.thread.clone(),
             turn: turn_id,
             kind,
             tool: "Write".to_owned(),
@@ -602,14 +559,6 @@ impl State {
         self.session.as_deref()
     }
 
-    pub fn turn_open(&self) -> Option<&TurnId> {
-        self.turn.as_ref().map(|turn| &turn.record.turn_id)
-    }
-
-    pub fn turn_sender(&self) -> Option<&str> {
-        self.turn.as_ref()?.record.sender.as_deref()
-    }
-
     /// The agent took a message for the running turn, which it reads later.
     pub fn steer_taken(&mut self, message: &str) {
         self.dialect.took(message);
@@ -626,19 +575,18 @@ impl State {
     }
 
     pub fn stop(&self) -> Option<Stop> {
-        self.turn.as_ref()?.stop
+        self.book.turn.as_ref()?.stop
     }
 
     pub fn set_stop(&mut self, stop: Stop) {
-        if let Some(turn) = self.turn.as_mut() {
-            if turn.stop.is_none() || turn.stop == Some(Stop::Steer) || stop == Stop::Force {
-                turn.stop = Some(stop);
-            }
+        // The first stop counts, and a person's own one before a steer.
+        if stop == Stop::Force || matches!(self.stop(), None | Some(Stop::Steer)) {
+            self.book.set_stop(stop);
         }
     }
 
     pub fn clear_steer_stop(&mut self) {
-        if let Some(turn) = self.turn.as_mut() {
+        if let Some(turn) = self.book.turn.as_mut() {
             if turn.stop == Some(Stop::Steer) {
                 turn.stop = None;
             }
@@ -655,7 +603,7 @@ impl State {
 
     fn session_record(&self, phase: StartupPhase) -> EngineOutput {
         EngineOutput::SessionUpdated(SessionRecord {
-            thread_id: self.thread.clone(),
+            thread_id: self.book.thread.clone(),
             native_session_id: self.session.clone(),
             model: self.model.clone(),
             effort: self.effort.clone(),
@@ -691,32 +639,17 @@ impl State {
     }
 
     pub fn begin_turn(&mut self, input: &TurnInput, now: i64) -> Vec<EngineOutput> {
-        let mut record = TurnRecord::new(
-            self.thread.clone(),
-            input.turn.clone(),
-            Some(input.sender.clone()),
-        );
-        record.status = TurnStatus::Running;
-        record.started_at_ms = Some(now);
-        let mut store = ItemStore::new(self.thread.clone(), input.turn.clone());
-        let mut out = vec![EngineOutput::TurnUpdated(record.clone())];
-        let (id, upsert) = store.begin(
-            ItemBody::UserMessage {
-                text: input.text.clone(),
-                attachments: input.attachments.clone(),
-                intent: input.intent,
-                sender: Some(input.sender.clone()),
-            },
-            None,
-            None,
-            now,
-        );
-        out.extend(upsert);
-        out.extend(store.complete(&id, ItemStatus::Completed, now));
-        self.last = None;
+        self.may_wake = false;
         self.dialect.begin_turn();
-        self.turn = Some(Turn::new(record, store, self.cost_so_far()));
-        out
+        let own = self.own();
+        self.book.begin(input, None, own, now)
+    }
+
+    fn own(&self) -> Own {
+        Own {
+            cost_before: self.cost.or((!self.resumed).then_some(0.0)),
+            ..Own::default()
+        }
     }
 
     pub fn pause_for_steer(
@@ -725,12 +658,12 @@ impl State {
         now: i64,
     ) -> Vec<EngineOutput> {
         let usage = result.as_ref().ok().and_then(|value| self.usage(value));
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
         let mut out = Self::close_text(turn, now);
         if let Some(usage) = usage {
-            turn.usage = Some(usage);
+            turn.own.usage = Some(usage);
             out.push(EngineOutput::UsageUpdated(usage));
         }
         if turn.stop == Some(Stop::Steer) {
@@ -739,13 +672,9 @@ impl State {
         out
     }
 
-    fn cost_so_far(&self) -> Option<f64> {
-        self.cost.or((!self.resumed).then_some(0.0))
-    }
-
     /// What the open turn cost so far.
     fn spent(&self) -> Option<f64> {
-        let (cost, before) = (self.cost?, self.turn.as_ref()?.cost_before?);
+        let (cost, before) = (self.cost?, self.book.turn.as_ref()?.own.cost_before?);
         Some(if cost < before { cost } else { cost - before })
     }
 
@@ -763,55 +692,29 @@ impl State {
     pub fn steered(
         &mut self,
         text: &str,
-        attachments: &[crate::engine::items::Attachment],
+        attachments: &[Attachment],
         sender: &str,
         client_message_id: &str,
         now: i64,
     ) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
         let mut out = Self::close_text(turn, now);
-        let (id, upsert) = turn.store.begin(
-            ItemBody::UserMessage {
-                text: text.to_owned(),
-                attachments: attachments.to_vec(),
-                intent: crate::engine::items::InputIntent::Steer,
-                sender: Some(sender.to_owned()),
-            },
-            (!client_message_id.is_empty())
-                .then(|| NativeRef::Strong(client_message_id.to_owned())),
-            None,
+        let native = Some(client_message_id).filter(|id| !id.is_empty());
+        let (id, sent) = turn.message(
+            text,
+            attachments,
+            InputIntent::Steer,
+            Some(sender.to_owned()),
+            native.map(|id| NativeRef::Strong(id.to_owned())),
             now,
         );
-        out.extend(upsert);
-        out.extend(turn.store.complete(&id, ItemStatus::Completed, now));
+        out.extend(sent);
         out.push(EngineOutput::SteerUpdated {
             message_item: id,
-            status: crate::engine::output::SteerStatus::Completed,
+            status: SteerStatus::Completed,
         });
-        out
-    }
-
-    pub fn interrupt_unanswered(&mut self, now: i64) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut() else {
-            return Vec::new();
-        };
-        let by = turn.record.sender.clone().unwrap_or_default();
-        let (id, upsert) = turn.store.begin(
-            ItemBody::InterruptRequest {
-                by_user: by,
-                unresponsive_at_ms: Some(now),
-            },
-            None,
-            None,
-            now,
-        );
-        let mut out: Vec<EngineOutput> = upsert.into_iter().collect();
-        out.extend(
-            turn.store
-                .update(&id, now, |item| item.status = ItemStatus::Waiting),
-        );
         out
     }
 
@@ -840,7 +743,7 @@ impl State {
     }
 
     fn close_text(turn: &mut Turn, now: i64) -> Vec<EngineOutput> {
-        let (text, thought) = (turn.text.take(), turn.thought.take());
+        let (text, thought) = (turn.own.text.take(), turn.own.thought.take());
         let mut out = Self::close_one(turn, text, now);
         out.extend(Self::close_one(turn, thought, now));
         out
@@ -869,15 +772,16 @@ impl State {
             message: message.map(str::to_owned),
         };
         if let Some(message) = message {
-            turn.messages
+            turn.own
+                .messages
                 .entry((reasoning, message.to_owned()))
                 .or_default()
                 .push(item.clone());
         }
         if reasoning {
-            turn.thought = Some(writing);
+            turn.own.thought = Some(writing);
         } else {
-            turn.text = Some(writing);
+            turn.own.text = Some(writing);
         }
         (item, upsert.into_iter().collect())
     }
@@ -890,19 +794,19 @@ impl State {
         chunk: &str,
         now: i64,
     ) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut().filter(|_| !chunk.is_empty()) else {
+        let Some(turn) = self.book.turn.as_mut().filter(|_| !chunk.is_empty()) else {
             return Vec::new();
         };
         let other = if reasoning {
-            turn.text.take()
+            turn.own.text.take()
         } else {
-            turn.thought.take()
+            turn.own.thought.take()
         };
         let mut out = Self::close_one(turn, other, now);
         let slot = if reasoning {
-            &mut turn.thought
+            &mut turn.own.thought
         } else {
-            &mut turn.text
+            &mut turn.own.text
         };
         let next = slot.as_ref().is_some_and(|writing| {
             writing.message.is_some() && message.is_some() && writing.message.as_deref() != message
@@ -924,7 +828,8 @@ impl State {
         let id = match open {
             Some((id, named)) => {
                 if let Some(message) = named {
-                    turn.messages
+                    turn.own
+                        .messages
                         .entry((reasoning, message))
                         .or_default()
                         .push(id.clone());
@@ -953,11 +858,11 @@ impl State {
         };
         let whole = calls::message_text(content);
         let message = update["messageId"].as_str().filter(|id| !id.is_empty());
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
         let known = message
-            .and_then(|id| turn.messages.get(&(reasoning, id.to_owned())))
+            .and_then(|id| turn.own.messages.get(&(reasoning, id.to_owned())))
             .cloned()
             .unwrap_or_default();
         let mut out = Vec::new();
@@ -1001,11 +906,12 @@ impl State {
 
     /// The guard isn't asked. The person hears it once.
     pub(crate) fn unguarded(&mut self, now: i64) -> Vec<EngineOutput> {
-        self.shown.owed = self.turn.is_none() && !self.shown.told;
-        if self.turn.is_none() || std::mem::replace(&mut self.shown.told, true) {
+        self.shown.owed = self.book.turn.is_none() && !self.shown.told;
+        if self.book.turn.is_none() || std::mem::replace(&mut self.shown.told, true) {
             return Vec::new();
         }
-        self.say(NoticeLevel::Warning, crate::engine::guard::NOT_ASKED, now)
+        self.book
+            .notice(NoticeLevel::Warning, crate::engine::guard::NOT_ASKED, now)
     }
 
     /// The agent shows a step before it takes it. This is what the guard looks at.
@@ -1018,12 +924,12 @@ impl State {
         }
         GateAsk {
             engine: self.engine,
-            thread: self.thread.clone(),
+            thread: self.book.thread.clone(),
             turn: self
-                .turn
-                .as_ref()
-                .map(|turn| turn.record.turn_id.clone())
-                .unwrap_or_else(|| crate::engine::ids::TurnId::new("")),
+                .book
+                .turn_open()
+                .cloned()
+                .unwrap_or_else(|| TurnId::new("")),
             kind: RequestKind::Command,
             tool: call["name"].as_str().unwrap_or_default().to_owned(),
             input,
@@ -1083,16 +989,16 @@ impl State {
                 None => Vec::new(),
             },
             Told::Retry { failure, retry } => self.retrying(failure, retry, now),
-            Told::RetryOver => self.retry_over(now).into_iter().collect(),
+            Told::RetryOver => self.book.end_retry(now).into_iter().collect(),
             Told::Failed(failure) => {
-                if let Some(turn) = self.turn.as_mut() {
-                    turn.failure = Some(failure);
+                if let Some(turn) = self.book.turn.as_mut() {
+                    turn.own.failure = Some(failure);
                 }
                 Vec::new()
             }
             Told::Hint(failure) => {
-                if let Some(turn) = self.turn.as_mut() {
-                    turn.hint = Some(failure);
+                if let Some(turn) = self.book.turn.as_mut() {
+                    turn.own.hint = Some(failure);
                 }
                 Vec::new()
             }
@@ -1132,7 +1038,7 @@ impl State {
             }
             Some(helper) => {
                 parent = self.helpers.get(helper).cloned();
-                let store = self.turn.as_ref().map(|turn| &turn.store);
+                let store = self.book.turn.as_ref().map(|turn| &turn.store);
                 let here = store
                     .zip(parent.as_ref())
                     .is_some_and(|(store, id)| store.get(id).is_some());
@@ -1206,9 +1112,9 @@ impl State {
                 };
                 match (said("title"), said("description")) {
                     (Some(title), Some(more)) => {
-                        self.say(level, &format!("{title}\n\n{more}"), now)
+                        self.book.notice(level, &format!("{title}\n\n{more}"), now)
                     }
-                    (Some(title), None) => self.say(level, title, now),
+                    (Some(title), None) => self.book.notice(level, title, now),
                     _ => Vec::new(),
                 }
             }
@@ -1273,12 +1179,12 @@ impl State {
             cost_usd,
             ..TokenUsage::default()
         };
-        if let Some(turn) = self.turn.as_mut() {
-            let mut kept = turn.usage.unwrap_or_default();
+        if let Some(turn) = self.book.turn.as_mut() {
+            let mut kept = turn.own.usage.unwrap_or_default();
             kept.context_used = usage.context_used;
             kept.context_window = usage.context_window;
             kept.cost_usd = cost_usd;
-            turn.usage = Some(kept);
+            turn.own.usage = Some(kept);
         }
         vec![EngineOutput::UsageUpdated(usage)]
     }
@@ -1305,14 +1211,14 @@ impl State {
 
     fn plan(&mut self, native: &str, told: PlanTold, now: i64) -> Vec<EngineOutput> {
         let plan_id = format!("{}/{native}", self.engine.id());
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
-        let known = turn.plans.get(native).cloned();
+        let known = turn.own.plans.get(native).cloned();
         let mut out = Self::close_text(turn, now);
         let body = match told {
             PlanTold::Removed => {
-                turn.plans.remove(native);
+                turn.own.plans.remove(native);
                 if let Some(id) = known {
                     out.extend(Self::drop_plan(turn, &id, now));
                 }
@@ -1337,12 +1243,12 @@ impl State {
         match same {
             Some(id) => out.extend(turn.store.update(&id, now, |item| item.body = body)),
             None => {
-                if let Some(id) = turn.plans.remove(native) {
+                if let Some(id) = turn.own.plans.remove(native) {
                     out.extend(Self::drop_plan(turn, &id, now));
                 }
                 let (id, upsert) = turn.store.begin(body, None, None, now);
                 out.extend(upsert);
-                turn.plans.insert(native.to_owned(), id);
+                turn.own.plans.insert(native.to_owned(), id);
             }
         }
         out
@@ -1361,7 +1267,7 @@ impl State {
 
     fn compaction_item(&mut self, update: &Value, now: i64) -> Option<(ItemId, Vec<EngineOutput>)> {
         let native = update["compactionId"].as_str().unwrap_or("").to_owned();
-        let turn = self.turn.as_mut()?;
+        let turn = self.book.turn.as_mut()?;
         let mut out = Self::close_text(turn, now);
         let (id, upsert) = turn.store.begin(
             ItemBody::Compaction {
@@ -1383,7 +1289,7 @@ impl State {
             return Vec::new();
         };
         let told = update.get("summary").map(calls::message_text);
-        if let Some(turn) = self.turn.as_mut() {
+        if let Some(turn) = self.book.turn.as_mut() {
             out.extend(turn.store.update(&id, now, |item| {
                 if let (ItemBody::Compaction { summary, .. }, Some(told)) = (&mut item.body, told) {
                     *summary = Some(told).filter(|told| !told.trim().is_empty());
@@ -1398,7 +1304,7 @@ impl State {
         let error = &update["error"];
         let why = error.as_str().or_else(|| error["message"].as_str());
         if let (true, Some(why)) = (failed, why.filter(|why| !why.trim().is_empty())) {
-            out.extend(self.say(NoticeLevel::Warning, why.trim(), now));
+            out.extend(self.book.notice(NoticeLevel::Warning, why.trim(), now));
         }
         out
     }
@@ -1407,7 +1313,7 @@ impl State {
         let Some((id, mut out)) = self.compaction_item(update, now) else {
             return Vec::new();
         };
-        if let Some(turn) = self.turn.as_mut() {
+        if let Some(turn) = self.book.turn.as_mut() {
             out.extend(turn.store.update(&id, now, |item| {
                 if let ItemBody::Compaction { summary, .. } = &mut item.body {
                     summary.get_or_insert_with(String::new).push_str(text);
@@ -1420,16 +1326,16 @@ impl State {
     /// An agent can wait for the person without asking anything Misty could show as a card.
     fn asked_to_act(&mut self, update: &Value, now: i64) -> Vec<EngineOutput> {
         let card = !self.pending.is_empty() || !self.asking.is_empty();
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
         let waits = update["state"] == "requires_action";
-        if !waits || card || turn.asked_to_act {
-            turn.asked_to_act &= waits;
+        if !waits || card || turn.own.asked_to_act {
+            turn.own.asked_to_act &= waits;
             return Vec::new();
         }
-        turn.asked_to_act = true;
-        self.say(
+        turn.own.asked_to_act = true;
+        self.book.notice(
             NoticeLevel::Info,
             "The agent is waiting for you to do something.",
             now,
@@ -1440,9 +1346,10 @@ impl State {
     fn unknown(&mut self, kind: &str, now: i64) -> Vec<EngineOutput> {
         let kind: String = kind.chars().take(80).collect();
         let first = self
+            .book
             .turn
             .as_mut()
-            .is_some_and(|turn| turn.unknown.insert(kind.clone()));
+            .is_some_and(|turn| turn.own.unknown.insert(kind.clone()));
         if !first {
             return Vec::new();
         }
@@ -1450,46 +1357,16 @@ impl State {
             "The agent sent something Misty can\u{2019}t show yet ({}).",
             kind.replace('_', " ")
         );
-        self.say(NoticeLevel::Info, &said, now)
-    }
-
-    fn next_request(&mut self, native: &str) -> Option<RequestId> {
-        let turn = self.turn.as_ref()?;
-        self.request_ordinal += 1;
-        Some(derive_request_id(
-            &turn.record.turn_id,
-            Some(native),
-            self.request_ordinal,
-        ))
+        self.book.notice(NoticeLevel::Info, &said, now)
     }
 
     fn ask_context(&self, kind: RequestKind, rule: Option<String>) -> AskContext {
         AskContext {
             engine: self.engine,
-            thread: self.thread.clone(),
+            thread: self.book.thread.clone(),
             kind,
             rule,
         }
-    }
-
-    fn waiting(&mut self, request: &RequestId) -> Option<EngineOutput> {
-        let turn = self.turn.as_mut()?;
-        turn.record.status = TurnStatus::Waiting;
-        turn.record.waiting_on = Some(request.clone());
-        Some(EngineOutput::TurnUpdated(turn.record.clone()))
-    }
-
-    fn resumed(&mut self) -> Option<EngineOutput> {
-        let turn = self.turn.as_mut()?;
-        if turn.record.status != TurnStatus::Waiting {
-            return None;
-        }
-        let open = self.pending.keys().next().cloned();
-        turn.record.waiting_on = open.clone();
-        if open.is_none() {
-            turn.record.status = TurnStatus::Running;
-        }
-        Some(EngineOutput::TurnUpdated(turn.record.clone()))
     }
 
     pub fn on_agent_request(
@@ -1510,10 +1387,10 @@ impl State {
 
     fn agent_request(&mut self, id: &Value, method: &str, params: &Value, now: i64) -> Vec<Effect> {
         let native = rpc::id_key(id);
-        if self.turn.is_none() && method == "session/request_permission" {
+        if self.book.turn.is_none() && method == "session/request_permission" {
             return vec![Effect::Write(Self::cancelled(id))];
         }
-        if self.turn.is_none() {
+        if self.book.turn.is_none() {
             let frame = match self.flavor.extension(method, params) {
                 Extension::Answer(result) => rpc::result(id, result),
                 _ => rpc::error(id, rpc::INVALID_REQUEST, "No turn is running."),
@@ -1619,18 +1496,18 @@ impl State {
                 &ApprovalDecision::AllowOnce,
             ))];
         }
-        let Some(turn) = self.turn.as_ref() else {
+        let Some(turn) = self.book.turn.as_ref() else {
             return vec![Effect::Write(Self::cancelled(id))];
         };
         let ask = GateAsk {
             engine: self.engine,
-            thread: self.thread.clone(),
+            thread: self.book.thread.clone(),
             turn: turn.record.turn_id.clone(),
             kind,
             tool: title,
             input: call.clone(),
             rule: rule.clone(),
-            plan_approved: turn.plan_approved,
+            plan_approved: turn.own.plan_approved,
         };
         let card = self.flavor.card(params, &call);
         self.asking.insert(
@@ -1710,20 +1587,12 @@ impl State {
                 None => self.selected(&asking.id, &asking.options, &ApprovalDecision::Deny),
             })],
             GateVerdict::Ask | GateVerdict::Hold(_) => {
-                let Some(request) = self.next_request(native) else {
-                    return vec![Effect::Write(match asking.write {
-                        Some(_) => {
-                            rpc::error(&asking.id, rpc::INVALID_REQUEST, "No turn is running.")
-                        }
-                        None => Self::cancelled(&asking.id),
-                    })];
-                };
                 let target = asking
                     .tool
                     .as_deref()
                     .and_then(|tool| self.tools.get(tool))
                     .cloned();
-                let Some(turn) = self.turn.as_mut() else {
+                let Some((request, turn)) = self.book.next_request(native) else {
                     return vec![Effect::Write(match asking.write {
                         Some(_) => {
                             rpc::error(&asking.id, rpc::INVALID_REQUEST, "No turn is running.")
@@ -1738,7 +1607,8 @@ impl State {
                     .unwrap_or_else(|| "Use a tool".to_owned());
                 let held = asking.wall.is_some();
                 let reason = asking.wall.or_else(|| self.flavor.reason(&asking.call));
-                let (item, upsert) = turn.store.begin(
+                let (item, out) = turn.ask(
+                    &request,
                     ItemBody::ApprovalRequest {
                         request_id: request.clone(),
                         kind: asking.card.kind.unwrap_or(asking.kind),
@@ -1753,17 +1623,12 @@ impl State {
                         action: None,
                         answer: None,
                     },
-                    Some(NativeRef::Weak(native.to_owned())),
+                    NativeRef::Weak(native.to_owned()),
                     None,
                     now,
                 );
-                let mut out: Vec<EngineOutput> = upsert.into_iter().collect();
-                out.extend(
-                    turn.store
-                        .update(&item, now, |item| item.status = ItemStatus::Waiting),
-                );
                 self.pending.insert(
-                    request.clone(),
+                    request,
                     Pending::Approval {
                         id: asking.id,
                         item,
@@ -1775,7 +1640,6 @@ impl State {
                         held,
                     },
                 );
-                out.extend(self.waiting(&request));
                 out.into_iter().map(Effect::Out).collect()
             }
         }
@@ -1790,39 +1654,32 @@ impl State {
         context: Value,
         now: i64,
     ) -> Vec<Effect> {
-        let Some(request) = self.next_request(native) else {
+        let Some((request, turn)) = self.book.next_request(native) else {
             return Vec::new();
         };
-        let tool = params["toolCallId"].as_str().map(str::to_owned);
-        let Some(turn) = self.turn.as_mut() else {
-            return Vec::new();
-        };
+        let tool = params["toolCallId"].as_str().unwrap_or(native);
         let mut out = Self::close_text(turn, now);
-        let (item, upsert) = turn.store.begin(
+        let (item, asked) = turn.ask(
+            &request,
             ItemBody::InputRequest {
                 request_id: request.clone(),
                 questions,
                 answers: None,
                 by_user: None,
             },
-            Some(NativeRef::Weak(tool.unwrap_or_else(|| native.to_owned()))),
+            NativeRef::Weak(tool.to_owned()),
             None,
             now,
         );
-        out.extend(upsert);
-        out.extend(
-            turn.store
-                .update(&item, now, |item| item.status = ItemStatus::Waiting),
-        );
+        out.extend(asked);
         self.pending.insert(
-            request.clone(),
+            request,
             Pending::Question {
                 id: id.clone(),
                 item,
                 context,
             },
         );
-        out.extend(self.waiting(&request));
         out.into_iter().map(Effect::Out).collect()
     }
 
@@ -1834,15 +1691,13 @@ impl State {
         markdown: String,
         now: i64,
     ) -> Vec<Effect> {
-        let Some(request) = self.next_request(native) else {
-            return Vec::new();
-        };
         let plan_id = format!("{}/{plan_native}", self.engine.id());
-        let Some(turn) = self.turn.as_mut() else {
+        let Some((request, turn)) = self.book.next_request(native) else {
             return Vec::new();
         };
         let mut out = Self::close_text(turn, now);
-        let (item, upsert) = turn.store.begin(
+        let (item, asked) = turn.ask(
+            &request,
             ItemBody::ProposedPlan {
                 plan_id,
                 markdown,
@@ -1851,50 +1706,47 @@ impl State {
                     request_id: request.clone(),
                 },
             },
-            Some(NativeRef::Weak(plan_native.to_owned())),
+            NativeRef::Weak(plan_native.to_owned()),
             None,
             now,
         );
-        out.extend(upsert);
-        out.extend(
-            turn.store
-                .update(&item, now, |item| item.status = ItemStatus::Waiting),
-        );
+        out.extend(asked);
         self.pending.insert(
-            request.clone(),
+            request,
             Pending::Plan {
                 id: id.clone(),
                 item,
             },
         );
-        out.extend(self.waiting(&request));
         out.into_iter().map(Effect::Out).collect()
     }
 
     pub fn answer(
         &mut self,
         request: &RequestId,
-        answer: RequestAnswer,
+        mut answer: RequestAnswer,
         by: &str,
         now: i64,
     ) -> Result<Vec<Effect>, &'static str> {
         let pending = self.pending.get(request).cloned().ok_or("unknown")?;
         let mut out: Vec<Effect> = Vec::new();
-        match (&pending, answer) {
+        match (&pending, &mut answer) {
             (
                 Pending::Approval {
                     id,
-                    item,
                     kind,
                     rule,
                     options,
                     touched,
                     write,
                     held,
+                    ..
                 },
                 RequestAnswer::Approval(decision),
             ) => {
-                let decision = if *held { only_once(decision) } else { decision };
+                if *held {
+                    *decision = only_once(decision.clone());
+                }
                 if decision.allows() {
                     self.allow_writes(touched);
                     if !held {
@@ -1908,114 +1760,42 @@ impl State {
                         &declined_message(decision.note()),
                     )));
                 } else {
-                    out.push(Effect::Write(self.selected(id, options, &decision)));
+                    out.push(Effect::Write(self.selected(id, options, decision)));
                 }
-                if let Some(grant) =
-                    self.grants
-                        .record(&self.ask_context(*kind, rule.clone()), &decision, now)
-                {
-                    if decision == ApprovalDecision::AllowAlways {
-                        out.push(Effect::Granted(grant));
-                    }
-                }
-                if decision == ApprovalDecision::Cancel {
+                let context = self.ask_context(*kind, rule.clone());
+                let grant = self.grants.record(&context, decision, now);
+                out.extend(grant.map(Effect::Granted));
+                if *decision == ApprovalDecision::Cancel {
                     self.set_stop(Stop::Cancel);
                     out.push(Effect::CancelPrompt);
                 }
-                let recorded = ApprovalAnswer {
-                    decision,
-                    by_user: by.to_owned(),
-                    at_ms: now,
+            }
+            (Pending::Question { id, context, .. }, given) => {
+                let given = match given {
+                    RequestAnswer::Input(given) => Some(&*given),
+                    RequestAnswer::Approval(_) => None,
+                    RequestAnswer::Plan(_) => return Err("mismatch"),
                 };
-                if let Some(turn) = self.turn.as_mut() {
-                    out.extend(
-                        turn.store
-                            .update(item, now, |item| {
-                                if let ItemBody::ApprovalRequest { answer, .. } = &mut item.body {
-                                    *answer = Some(recorded.clone());
-                                }
-                                item.finish(ItemStatus::Completed, now);
-                            })
-                            .map(Effect::Out),
-                    );
-                }
+                let said = self.flavor.question_answer(context, given)?;
+                out.push(Effect::Write(rpc::result(id, said)));
             }
-            (Pending::Question { id, item, context }, RequestAnswer::Input(answers)) => {
-                out.push(Effect::Write(rpc::result(
-                    id,
-                    self.flavor.question_answer(context, Some(&answers))?,
-                )));
-                let by = by.to_owned();
-                if let Some(turn) = self.turn.as_mut() {
-                    out.extend(
-                        turn.store
-                            .update(item, now, |item| {
-                                if let ItemBody::InputRequest {
-                                    answers: kept,
-                                    by_user,
-                                    ..
-                                } = &mut item.body
-                                {
-                                    *kept = Some(answers.clone());
-                                    *by_user = Some(by.clone());
-                                }
-                                item.finish(ItemStatus::Completed, now);
-                            })
-                            .map(Effect::Out),
-                    );
-                }
-            }
-            (Pending::Question { id, item, context }, RequestAnswer::Approval(_)) => {
-                out.push(Effect::Write(rpc::result(
-                    id,
-                    self.flavor.question_answer(context, None)?,
-                )));
-                if let Some(turn) = self.turn.as_mut() {
-                    out.extend(
-                        turn.store
-                            .complete(item, ItemStatus::Cancelled, now)
-                            .map(Effect::Out),
-                    );
-                }
-            }
-            (Pending::Plan { id, item }, RequestAnswer::Plan(decision)) => {
-                let (frame, review) = match &decision {
-                    PlanDecision::Approve => (
-                        self.flavor.plan_answer(true, None),
-                        PlanReviewState::Approved {
-                            by_user: Some(by.to_owned()),
-                        },
-                    ),
-                    PlanDecision::KeepPlanning { note } => (
-                        self.flavor.plan_answer(false, note.as_deref()),
-                        PlanReviewState::KeepPlanning {
-                            note: note.clone(),
-                            by_user: Some(by.to_owned()),
-                        },
-                    ),
+            (Pending::Plan { id, .. }, RequestAnswer::Plan(decision)) => {
+                let (approved, note) = match decision {
+                    PlanDecision::Approve => (true, None),
+                    PlanDecision::KeepPlanning { note } => (false, note.as_deref()),
                 };
-                out.push(Effect::Write(rpc::result(id, frame)));
-                if let Some(turn) = self.turn.as_mut() {
-                    turn.plan_approved = decision == PlanDecision::Approve;
-                    out.extend(
-                        turn.store
-                            .update(item, now, |item| {
-                                if let ItemBody::ProposedPlan { review: kept, .. } = &mut item.body
-                                {
-                                    *kept = review;
-                                }
-                                item.finish(ItemStatus::Completed, now);
-                            })
-                            .map(Effect::Out),
-                    );
+                let said = self.flavor.plan_answer(approved, note);
+                out.push(Effect::Write(rpc::result(id, said)));
+                if let Some(turn) = self.book.turn.as_mut() {
+                    turn.own.plan_approved = approved;
                 }
             }
             _ => return Err("mismatch"),
         }
         self.pending.remove(request);
-        if let Some(resumed) = self.resumed() {
-            out.push(Effect::Out(resumed));
-        }
+        let card = self.book.answered(pending.item(), &answer, by, now);
+        let resumed = self.book.resumed(self.pending.keys().next().cloned());
+        out.extend(card.into_iter().chain(resumed).map(Effect::Out));
         Ok(out)
     }
 
@@ -2042,7 +1822,7 @@ impl State {
                 }
             };
             out.push(Effect::Write(frame));
-            if let Some(turn) = self.turn.as_mut() {
+            if let Some(turn) = self.book.turn.as_mut() {
                 out.extend(
                     turn.store
                         .complete(pending.item(), ItemStatus::Cancelled, now)
@@ -2065,18 +1845,8 @@ impl State {
         self.pending.clear();
         self.asking.clear();
         self.asked_again.clear();
-        turn.record.status = outcome.turn_status();
-        turn.record.ended_at_ms = Some(now);
-        turn.record.waiting_on = None;
-        turn.record.usage = turn.usage;
-        out.push(EngineOutput::TurnUpdated(turn.record.clone()));
-        out.push(EngineOutput::Terminal(TurnTerminal {
-            thread_id: self.thread.clone(),
-            turn_id: turn.record.turn_id.clone(),
-            outcome,
-            disposition,
-            prompt_dropped: false,
-        }));
+        turn.record.usage = turn.own.usage;
+        out.extend(turn.close(outcome, disposition, false, now));
         out
     }
 
@@ -2097,21 +1867,20 @@ impl State {
     ) -> Vec<EngineOutput> {
         let mut out = self.last_words(&result, now);
         let usage = result.as_ref().ok().and_then(|value| self.usage(value));
-        let Some(mut turn) = self.turn.take() else {
+        let Some(mut turn) = self.book.turn.take() else {
             return out;
         };
         if let Some(usage) = usage {
-            turn.usage = Some(usage);
+            turn.own.usage = Some(usage);
             out.push(EngineOutput::UsageUpdated(usage));
         }
-        let stopped = turn.stop;
+        let stopped = turn.stopped();
         let told = self.dialect.failed();
-        let failure = told.clone().or(failure).or_else(|| turn.failure.take());
+        let failure = told.clone().or(failure).or_else(|| turn.own.failure.take());
         let outcome = match &result {
             Ok(value) => match (value["stopReason"].as_str().unwrap_or("end_turn"), stopped) {
-                (_, Some(Stop::Cancel)) => TerminalOutcome::Cancelled,
-                ("cancelled", Some(Stop::Interrupt | Stop::Force)) => TerminalOutcome::Interrupted,
-                ("cancelled", None | Some(Stop::Steer)) => TerminalOutcome::Cancelled,
+                (_, Some(TerminalOutcome::Cancelled)) => TerminalOutcome::Cancelled,
+                ("cancelled", stopped) => stopped.unwrap_or(TerminalOutcome::Cancelled),
                 ("refusal", _) => TerminalOutcome::Failed {
                     failure: told
                         .or(failure)
@@ -2123,16 +1892,12 @@ impl State {
                     None => TerminalOutcome::Completed,
                 },
             },
-            Err(error) => match stopped {
-                Some(Stop::Cancel) => TerminalOutcome::Cancelled,
-                Some(Stop::Interrupt | Stop::Force) => TerminalOutcome::Interrupted,
-                // What it said itself tells more than an answer without a reason.
-                None | Some(Stop::Steer) => TerminalOutcome::Failed {
-                    failure: failure
-                        .or_else(|| turn.hint.take())
-                        .unwrap_or_else(|| self.failure(error)),
-                },
-            },
+            // What it said itself tells more than an answer without a reason.
+            Err(error) => stopped.unwrap_or_else(|| TerminalOutcome::Failed {
+                failure: failure
+                    .or_else(|| turn.own.hint.take())
+                    .unwrap_or_else(|| self.failure(error)),
+            }),
         };
         let disposition = if result.is_ok() {
             Disposition::Reusable
@@ -2151,7 +1916,7 @@ impl State {
             return out;
         };
         if let (None, Some(unread)) = (self.stop(), self.dialect.unread()) {
-            out.extend(self.say(NoticeLevel::Warning, unread, now));
+            out.extend(self.book.notice(NoticeLevel::Warning, unread, now));
         }
         let limit = match value["stopReason"].as_str() {
             Some("max_tokens") => Some(CUT_OFF),
@@ -2159,7 +1924,7 @@ impl State {
             _ => None,
         };
         if let Some(limit) = limit {
-            out.extend(self.say(NoticeLevel::Warning, limit, now));
+            out.extend(self.book.notice(NoticeLevel::Warning, limit, now));
         }
         out
     }
@@ -2172,59 +1937,30 @@ impl State {
 
     pub fn process_ended(&mut self, now: i64) -> Vec<EngineOutput> {
         let mut out = self.process_gone(now);
-        let Some(turn) = self.turn.take() else {
+        let Some(turn) = self.book.turn.take() else {
             return out;
         };
-        let outcome = match turn.stop {
-            Some(Stop::Cancel) => TerminalOutcome::Cancelled,
-            Some(Stop::Interrupt | Stop::Force) => TerminalOutcome::Interrupted,
-            None | Some(Stop::Steer) => TerminalOutcome::Failed {
-                failure: Failure::new(FailureClass::TransportError, STOPPED_BEFORE_ANSWER),
-            },
-        };
+        let outcome = turn.stopped().unwrap_or_else(|| TerminalOutcome::Failed {
+            failure: Failure::new(FailureClass::TransportError, STOPPED_BEFORE_ANSWER),
+        });
         out.extend(self.finish(turn, outcome, Disposition::Broken, now));
         out
     }
 
     pub fn failed_to_start(&mut self, message: &str, now: i64) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.take() else {
+        let Some(turn) = self.book.turn.take() else {
             return Vec::new();
         };
-        let outcome = match turn.stop {
-            Some(Stop::Cancel) => TerminalOutcome::Cancelled,
-            Some(Stop::Interrupt | Stop::Force) => TerminalOutcome::Interrupted,
-            None | Some(Stop::Steer) => TerminalOutcome::Failed {
-                failure: Failure::new(FailureClass::TransportError, message),
-            },
-        };
+        let outcome = turn.stopped().unwrap_or_else(|| TerminalOutcome::Failed {
+            failure: Failure::new(FailureClass::TransportError, message),
+        });
         self.finish(turn, outcome, Disposition::Broken, now)
-    }
-
-    pub fn notice(&mut self, message: &str, now: i64) -> Vec<EngineOutput> {
-        self.say(NoticeLevel::Info, message, now)
-    }
-
-    fn say(&mut self, level: NoticeLevel, message: &str, now: i64) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut() else {
-            return Vec::new();
-        };
-        let (id, upsert) = turn.store.begin(
-            ItemBody::Notice {
-                level,
-                message: message.to_owned(),
-            },
-            None,
-            None,
-            now,
-        );
-        let mut out: Vec<EngineOutput> = upsert.into_iter().collect();
-        out.extend(turn.store.complete(&id, ItemStatus::Completed, now));
-        out
     }
 
     #[cfg(test)]
     pub(crate) fn open_items(&self) -> std::collections::HashSet<ItemId> {
-        self.turn
+        self.book
+            .turn
             .as_ref()
             .map(|turn| {
                 turn.store

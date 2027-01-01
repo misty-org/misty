@@ -5,7 +5,7 @@ use crate::engine::harness::{EngineSession, Selection};
 use crate::engine::items::InputIntent;
 use crate::engine::modes::MistyMode;
 use crate::engine::transport::CommandSpec;
-use crate::engine::transport::Spawned;
+use crate::engine::transport::{ProcessControl, Spawned, Spawner};
 use std::ffi::OsString;
 use std::io;
 use tokio::io::{duplex, AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
@@ -52,8 +52,10 @@ type Launched = (Result<(), AdapterError>, Vec<Value>, Option<CommandSpec>);
 async fn launched(flavor: AcpFlavor, opened: Value, mode: MistyMode, env: Env) -> Launched {
     let spawned = Arc::new(Mutex::new(None));
     let (sender, mut wires) = mpsc::unbounded_channel();
-    let adapter = AcpAdapter::new(flavor, Arc::new(Pipe(sender)), Arc::new(AskEverything));
-    let mut session = adapter.open(
+    let setup = Setup::new(Arc::new(Pipe(sender)), Arc::new(AskEverything));
+    let mut session = AcpSession::open(
+        setup,
+        flavor,
         OpenSession {
             thread: "thread".into(),
             folder: "/workspace".into(),

@@ -86,7 +86,7 @@ pub(super) async fn trusted(shared: &Arc<Shared>, hook: Option<&str>) -> Value {
         .call(
             "hooks/list",
             json!({ "cwds": [folder] }),
-            Some(Duration::from_secs(10)),
+            Duration::from_secs(10),
         )
         .await
         .unwrap_or_default();

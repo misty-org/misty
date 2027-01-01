@@ -1,7 +1,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use tokio::io::{duplex, AsyncWriteExt, DuplexStream, Lines};
+use tokio::io::{duplex, AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, Lines};
 use tokio::sync::{mpsc, Notify};
 
 use super::*;
@@ -9,7 +9,7 @@ use crate::engine::gate::{Gate, GateAsk, GateVerdict};
 use crate::engine::harness::{RuntimePolicy, Selection};
 use crate::engine::items::InputIntent;
 use crate::engine::modes::MistyMode;
-use crate::engine::transport::{CommandSpec, Spawned};
+use crate::engine::transport::{CommandSpec, ProcessControl, Spawned, Spawner};
 
 const TOKEN: &str = "Bearer run-token-1";
 
@@ -64,7 +64,10 @@ fn session_in(
     mcp: Value,
 ) -> (ClaudeSession, mpsc::UnboundedReceiver<Started>) {
     let (sender, started) = mpsc::unbounded_channel();
-    let session = ClaudeAdapter::new(Arc::new(Pipe(sender)), Arc::new(Ask)).open(
+    let session = ClaudeSession::open(
+        Setup::new(Arc::new(Pipe(sender)), Arc::new(Ask)),
+        Vec::new(),
+        None,
         OpenSession {
             thread: "thread".into(),
             folder,

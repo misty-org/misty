@@ -82,7 +82,13 @@ impl State {
             .outlived
             .named("subagent", native)
             .map(|item| &item.id)
-            .or_else(|| self.turn.as_ref()?.store.id_for_native("subagent", native))?;
+            .or_else(|| {
+                self.book
+                    .turn
+                    .as_ref()?
+                    .store
+                    .id_for_native("subagent", native)
+            })?;
         let thread = self
             .agents
             .rows
@@ -141,7 +147,7 @@ impl State {
     fn forget_gone(&mut self) {
         let agents = &mut self.agents;
         let outlived = &self.outlived;
-        let store = self.turn.as_ref().map(|turn| &turn.store);
+        let store = self.book.turn.as_ref().map(|turn| &turn.store);
         agents.rows.retain(|_, row| {
             outlived.get(row).is_some() || store.is_some_and(|store| store.get(row).is_some())
         });
@@ -242,7 +248,9 @@ impl State {
             return;
         };
         let thread = started.thread;
-        if self.turn.is_none() || !matches!(thread.source, wire::SessionSource::SubAgent { .. }) {
+        if self.book.turn.is_none()
+            || !matches!(thread.source, wire::SessionSource::SubAgent { .. })
+        {
             return;
         }
         let ours = thread.parent_thread_id.as_ref().is_none_or(|parent| {
@@ -278,7 +286,7 @@ impl State {
         parent: Option<ItemId>,
         now: i64,
     ) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
         let (id, upsert) = turn.store.begin(
@@ -309,7 +317,7 @@ impl State {
         prompt: Option<&str>,
         now: i64,
     ) -> Option<EngineOutput> {
-        let turn = self.turn.as_mut()?;
+        let turn = self.book.turn.as_mut()?;
         let kept = turn.store.get(row)?;
         let same_prompt = match (&kept.body, prompt) {
             (ItemBody::Subagent { prompt: kept, .. }, Some(prompt)) => kept == prompt,
@@ -372,6 +380,7 @@ impl State {
             }
             for (key, thread) in keys {
                 let own = self
+                    .book
                     .turn
                     .as_ref()
                     .and_then(|turn| turn.store.id_for_native("subagent", &key))
@@ -395,7 +404,7 @@ impl State {
                     }
                 }
                 if failed {
-                    if let Some(turn) = self.turn.as_mut() {
+                    if let Some(turn) = self.book.turn.as_mut() {
                         if let Some(row) = turn.store.id_for_native("subagent", &key).cloned() {
                             out.extend(turn.store.complete(&row, ItemStatus::Failed, now));
                         }
@@ -450,7 +459,7 @@ impl State {
             Told::Unknown => return None,
         };
         let row = self.agents.rows.get(thread)?.clone();
-        let store = &mut self.turn.as_mut()?.store;
+        let store = &mut self.book.turn.as_mut()?.store;
         let kept = store.get(&row)?;
         let over = kept.status.is_terminal();
         let ItemBody::Subagent {
@@ -494,7 +503,8 @@ impl State {
 
     /// The first step of a helper that has no thread yet.
     fn unnamed_row(&self, parent: Option<&ItemId>) -> Option<ItemId> {
-        self.turn
+        self.book
+            .turn
             .as_ref()?
             .store
             .items()
@@ -533,7 +543,7 @@ impl State {
                 Kind::Completed => ItemStatus::Completed,
                 _ => return Vec::new(),
             };
-            let Some(turn) = self.turn.as_mut() else {
+            let Some(turn) = self.book.turn.as_mut() else {
                 return Vec::new();
             };
             let open = turn
@@ -644,7 +654,7 @@ impl State {
                 let status = ended_as(params);
                 let result = self.last_words(params, thread);
                 self.agents.turns.remove(thread);
-                let Some(turn) = self.turn.as_mut() else {
+                let Some(turn) = self.book.turn.as_mut() else {
                     return Vec::new();
                 };
                 let mut out: Vec<EngineOutput> = turn
@@ -747,7 +757,7 @@ impl State {
     }
 
     fn wake_row(&mut self, row: &ItemId, now: i64) -> Option<EngineOutput> {
-        let store = &mut self.turn.as_mut()?.store;
+        let store = &mut self.book.turn.as_mut()?.store;
         if store.get(row)?.status == ItemStatus::Running {
             return None;
         }
@@ -765,7 +775,7 @@ impl State {
     }
 
     fn row_progress(&mut self, row: &ItemId, words: String, now: i64) -> Option<EngineOutput> {
-        let store = &mut self.turn.as_mut()?.store;
+        let store = &mut self.book.turn.as_mut()?.store;
         match &store.get(row)?.body {
             ItemBody::Subagent { progress, .. } if progress.as_ref() != Some(&words) => {}
             _ => return None,

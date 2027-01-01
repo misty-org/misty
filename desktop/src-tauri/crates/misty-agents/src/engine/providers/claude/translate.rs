@@ -6,14 +6,14 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 
 use crate::engine::approvals::{
-    once_only_options, only_once, ApprovalAnswer, ApprovalDecision, AskContext, Grant, Grants,
+    declined_message, once_only_options, only_once, ApprovalDecision, AskContext, Grant, Grants,
     RequestKind,
 };
 use crate::engine::engine::EngineKind;
 use crate::engine::gate::{GateAsk, GateVerdict};
 use crate::engine::harness::{PlanDecision, RequestAnswer, TurnInput};
 use crate::engine::hosted::classify_claude_task_kind;
-use crate::engine::ids::{derive_request_id, ItemId, NativeRef, RequestId, ThreadId, TurnId};
+use crate::engine::ids::{ItemId, NativeRef, RequestId, ThreadId, TurnId};
 use crate::engine::item_store::ItemStore;
 use crate::engine::items::{
     Attachment, InputIntent, Item, ItemBody, ItemStatus, NoticeLevel, PlanReviewState, Question,
@@ -22,11 +22,11 @@ use crate::engine::items::{
 use crate::engine::outlived::{can_outlive, Outlived};
 use crate::engine::output::{
     DeltaField, Disposition, EngineOutput, Failure, FailureClass, McpReport, McpServerStatus,
-    Retry, SessionRecord, StartupPhase, SteerStatus, TerminalOutcome, TurnRecord, TurnStatus,
-    TurnTerminal,
+    Retry, SessionRecord, StartupPhase, SteerStatus, TerminalOutcome,
 };
 use crate::engine::pictures;
 use crate::engine::redact::{clip, plain};
+use crate::engine::turn_book::{OpenTurn, Stop, TurnBook};
 use crate::engine::usage::{LimitWindow, TokenUsage};
 
 use super::answers;
@@ -47,13 +47,6 @@ pub const STOPPED_BEFORE_ANSWER: &str = "The engine stopped before it answered."
 const MOST_HELD: usize = 500;
 const REASON_CAP: usize = 1_000;
 const QUOTE_CAP: usize = 600;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Stop {
-    Interrupt,
-    Cancel,
-    Force,
-}
 
 #[derive(Debug)]
 pub enum Effect {
@@ -180,46 +173,24 @@ struct Tail {
     ending: Option<(ItemStatus, Option<i32>)>,
 }
 
-struct Turn {
-    record: TurnRecord,
-    store: ItemStore,
+#[derive(Default)]
+pub struct Own {
     blocks: HashMap<(String, u64), Block>,
     streamed: HashSet<String>,
     current: HashMap<String, String>,
-    stop: Option<Stop>,
     plan_approved: bool,
-    wrote: bool,
     calls: Vec<(String, [u64; 4])>,
     last_compaction_item: Option<ItemId>,
     compacting: Option<ItemId>,
-    retrying: Option<ItemId>,
     /// How much of the context the last call of Claude itself filled, without its helpers.
     context: Option<u64>,
     last_error: Option<String>,
     thought: Option<Thought>,
 }
 
-impl Turn {
-    fn new(record: TurnRecord, store: ItemStore) -> Self {
-        Self {
-            record,
-            store,
-            blocks: HashMap::new(),
-            streamed: HashSet::new(),
-            current: HashMap::new(),
-            stop: None,
-            plan_approved: false,
-            wrote: false,
-            calls: Vec::new(),
-            last_compaction_item: None,
-            compacting: None,
-            retrying: None,
-            context: None,
-            last_error: None,
-            thought: None,
-        }
-    }
+type Turn = OpenTurn<Own>;
 
+impl Turn {
     fn compaction(&self) -> Option<&Item> {
         self.store
             .items()
@@ -245,13 +216,10 @@ impl Turn {
 }
 
 pub struct State {
-    thread: ThreadId,
+    pub book: TurnBook<Own>,
     native_session: Option<String>,
     model: Option<String>,
     effort: Option<String>,
-    turn: Option<Turn>,
-    last: Option<(TurnId, Option<String>)>,
-    more: u32,
     tools: HashMap<String, ItemId>,
     tool_names: HashMap<String, String>,
     tool_inputs: HashMap<String, Value>,
@@ -261,7 +229,6 @@ pub struct State {
     subagents: HashMap<String, ItemId>,
     tasks: HashMap<String, String>,
     pending: HashMap<RequestId, Pending>,
-    natives: HashMap<String, RequestId>,
     asking: HashMap<String, Asking>,
     steers: HashMap<String, ItemId>,
     grants: Grants,
@@ -287,7 +254,6 @@ pub struct State {
     limits: Limits,
     /// Whether this version of Claude Code tells what becomes of a message.
     tells_messages: bool,
-    request_ordinal: u32,
     spent: f64,
     /// Where pictures of steps go. Without it none are kept.
     pictures: Option<PathBuf>,
@@ -555,14 +521,14 @@ fn note_call(turn: &mut Turn, message: &str, usage: &Value, main: bool) {
     if !usage.is_object() {
         return;
     }
-    let at = match turn.calls.iter().position(|(id, _)| id == message) {
+    let at = match turn.own.calls.iter().position(|(id, _)| id == message) {
         Some(at) => at,
         None => {
-            turn.calls.push((message.to_owned(), [0; 4]));
-            turn.calls.len() - 1
+            turn.own.calls.push((message.to_owned(), [0; 4]));
+            turn.own.calls.len() - 1
         }
     };
-    let buckets = &mut turn.calls[at].1;
+    let buckets = &mut turn.own.calls[at].1;
     for (slot, key) in [
         "input_tokens",
         "cache_read_input_tokens",
@@ -580,13 +546,13 @@ fn note_call(turn: &mut Turn, message: &str, usage: &Value, main: bool) {
         .saturating_add(buckets[1])
         .saturating_add(buckets[2]);
     if main && used > 0 {
-        turn.context = Some(used);
+        turn.own.context = Some(used);
     }
 }
 
 fn turn_usage(turn: &Turn) -> Option<TokenUsage> {
     let mut sum = [0u64; 4];
-    for (_, buckets) in &turn.calls {
+    for (_, buckets) in &turn.own.calls {
         for (total, count) in sum.iter_mut().zip(buckets) {
             *total = total.saturating_add(*count);
         }
@@ -595,20 +561,17 @@ fn turn_usage(turn: &Turn) -> Option<TokenUsage> {
     if usage.total == 0 {
         return None;
     }
-    usage.context_used = turn.context;
+    usage.context_used = turn.own.context;
     Some(usage)
 }
 
 impl State {
     pub fn new(thread: ThreadId, native_session: Option<String>) -> Self {
         Self {
-            thread,
+            book: TurnBook::new(thread),
             native_session,
             model: None,
             effort: None,
-            turn: None,
-            last: None,
-            more: 0,
             tools: HashMap::new(),
             tool_names: HashMap::new(),
             tool_inputs: HashMap::new(),
@@ -617,7 +580,6 @@ impl State {
             subagents: HashMap::new(),
             tasks: HashMap::new(),
             pending: HashMap::new(),
-            natives: HashMap::new(),
             asking: HashMap::new(),
             steers: HashMap::new(),
             grants: Grants::default(),
@@ -636,7 +598,6 @@ impl State {
             limits: Limits::default(),
             tells_messages: false,
             spent: 0.0,
-            request_ordinal: 0,
             pictures: None,
             watched: Watched::default(),
         }
@@ -673,27 +634,11 @@ impl State {
         Some(EngineOutput::BackgroundWork { pending })
     }
 
-    pub fn turn_open(&self) -> Option<&TurnId> {
-        self.turn.as_ref().map(|turn| &turn.record.turn_id)
-    }
-
-    pub fn turn_sender(&self) -> Option<&str> {
-        self.turn.as_ref()?.record.sender.as_deref()
-    }
-
-    pub fn set_stop(&mut self, stop: Stop) {
-        if let Some(turn) = self.turn.as_mut() {
-            if turn.stop != Some(Stop::Force) {
-                turn.stop = Some(stop);
-            }
-        }
-    }
-
     pub fn reset_process(&mut self) {
         self.spent = 0.0;
-        if let Some(turn) = self.turn.as_mut() {
-            turn.blocks.clear();
-            turn.current.clear();
+        if let Some(turn) = self.book.turn.as_mut() {
+            turn.own.blocks.clear();
+            turn.own.current.clear();
         }
         self.asking.clear();
         self.step_calls.clear();
@@ -708,7 +653,7 @@ impl State {
     /// The guard isn't asked. The person hears it once.
     pub fn unguarded(&mut self, now: i64) -> Vec<EngineOutput> {
         // Without a turn there is nowhere to say it yet. The first command nobody saw says it then.
-        if self.turn.is_none() || std::mem::replace(&mut self.watched.told, true) {
+        if self.book.turn.is_none() || std::mem::replace(&mut self.watched.told, true) {
             return Vec::new();
         }
         self.tell(
@@ -744,12 +689,7 @@ impl State {
                 serde_json::json!({}),
             ))];
         }
-        let turn = self
-            .turn
-            .as_ref()
-            .map(|turn| turn.record.turn_id.clone())
-            .or_else(|| self.last.as_ref().map(|last| last.0.clone()))
-            .unwrap_or_else(|| TurnId::new(""));
+        let turn = self.book.latest().cloned();
         self.watched
             .looking
             .insert(native.to_owned(), step.to_owned());
@@ -757,8 +697,8 @@ impl State {
             native: native.to_owned(),
             ask: GateAsk {
                 engine: EngineKind::Claude,
-                thread: self.thread.clone(),
-                turn,
+                thread: self.book.thread.clone(),
+                turn: turn.unwrap_or_else(|| TurnId::new("")),
                 kind,
                 tool: tool.to_owned(),
                 input: wanted,
@@ -784,7 +724,7 @@ impl State {
 
     fn session_record(&self, phase: StartupPhase, mcp: Option<McpReport>) -> EngineOutput {
         EngineOutput::SessionUpdated(SessionRecord {
-            thread_id: self.thread.clone(),
+            thread_id: self.book.thread.clone(),
             native_session_id: self.native_session.clone(),
             model: self.model.clone(),
             effort: self.effort.clone(),
@@ -795,39 +735,8 @@ impl State {
         })
     }
 
-    fn turn_record(&self) -> Option<EngineOutput> {
-        self.turn
-            .as_ref()
-            .map(|turn| EngineOutput::TurnUpdated(turn.record.clone()))
-    }
-
     pub fn begin_turn(&mut self, input: &TurnInput, now: i64) -> Vec<EngineOutput> {
-        let mut record = TurnRecord::new(
-            self.thread.clone(),
-            input.turn.clone(),
-            Some(input.sender.clone()),
-        );
-        record.status = TurnStatus::Running;
-        record.started_at_ms = Some(now);
-        let mut store = ItemStore::new(self.thread.clone(), input.turn.clone());
-        let mut out = vec![EngineOutput::TurnUpdated(record.clone())];
-        let (id, upsert) = store.begin(
-            ItemBody::UserMessage {
-                text: input.text.clone(),
-                attachments: input.attachments.clone(),
-                intent: input.intent,
-                sender: Some(input.sender.clone()),
-            },
-            None,
-            None,
-            now,
-        );
-        out.extend(upsert);
-        out.extend(store.complete(&id, ItemStatus::Completed, now));
-        self.turn = Some(Turn::new(record, store));
-        self.last = Some((input.turn.clone(), Some(input.sender.clone())));
-        self.more = 0;
-        out
+        self.book.begin(input, None, Own::default(), now)
     }
 
     pub fn steered(
@@ -838,22 +747,17 @@ impl State {
         uuid: &str,
         now: i64,
     ) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
-        let (id, upsert) = turn.store.begin(
-            ItemBody::UserMessage {
-                text: text.to_owned(),
-                attachments: attachments.to_vec(),
-                intent: InputIntent::Steer,
-                sender: Some(sender.to_owned()),
-            },
+        let (id, mut out) = turn.message(
+            text,
+            attachments,
+            InputIntent::Steer,
+            Some(sender.to_owned()),
             Some(NativeRef::Strong(uuid.to_owned())),
-            None,
             now,
         );
-        let mut out: Vec<EngineOutput> = upsert.into_iter().collect();
-        out.extend(turn.store.complete(&id, ItemStatus::Completed, now));
         out.push(EngineOutput::SteerUpdated {
             message_item: id.clone(),
             status: SteerStatus::Pending,
@@ -862,43 +766,11 @@ impl State {
         out
     }
 
-    pub fn interrupt_unanswered(&mut self, now: i64) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut() else {
-            return Vec::new();
-        };
-        let by = turn.record.sender.clone().unwrap_or_default();
-        let (id, upsert) = turn.store.begin(
-            ItemBody::InterruptRequest {
-                by_user: by,
-                unresponsive_at_ms: Some(now),
-            },
-            None,
-            None,
-            now,
-        );
-        let mut out: Vec<EngineOutput> = upsert.into_iter().collect();
-        out.extend(
-            turn.store
-                .update(&id, now, |item| item.status = ItemStatus::Waiting),
-        );
-        out
-    }
-
-    fn ensure_turn(&mut self, now: i64) -> Vec<EngineOutput> {
-        if self.turn.is_some() {
-            return Vec::new();
+    fn ensure_turn(&mut self, now: i64) -> Option<EngineOutput> {
+        if self.book.turn.is_some() {
+            return None;
         }
-        let Some((last, sender)) = self.last.clone() else {
-            return Vec::new();
-        };
-        self.more += 1;
-        let id = TurnId(format!("{last}+{}", self.more));
-        let mut record = TurnRecord::new(self.thread.clone(), id.clone(), sender);
-        record.status = TurnStatus::Running;
-        record.started_at_ms = Some(now);
-        let store = ItemStore::new(self.thread.clone(), id);
-        self.turn = Some(Turn::new(record.clone(), store));
-        vec![EngineOutput::TurnUpdated(record)]
+        Some(self.book.go_on(Own::default(), now)?.told())
     }
 
     pub fn on_frame(&mut self, value: &Value, now: i64) -> Vec<Effect> {
@@ -930,16 +802,16 @@ impl State {
             return Vec::new();
         };
         let here = |turn: &Turn| turn.store.get(&parent).is_some();
-        if self.turn.as_ref().is_some_and(here) {
+        if self.book.turn.as_ref().is_some_and(here) {
             return self.heard(value, now);
         }
         let Some(at) = self.old.iter().position(here) else {
             return Vec::new();
         };
         let old = self.old.remove(at);
-        let open = self.turn.replace(old);
+        let open = self.book.turn.replace(old);
         let mut out = self.heard(value, now);
-        if let Some(old) = std::mem::replace(&mut self.turn, open) {
+        if let Some(old) = std::mem::replace(&mut self.book.turn, open) {
             self.old.insert(at, old);
         }
         // The turn that is open now has a count of its own.
@@ -958,7 +830,7 @@ impl State {
                 out
             }
             Some("assistant") => {
-                let mut out = self.ensure_turn(now);
+                let mut out = Vec::from_iter(self.ensure_turn(now));
                 out.extend(self.on_assistant(value, now));
                 out
             }
@@ -973,9 +845,9 @@ impl State {
             "stream_event" | "assistant" | "user" => self.said(value, now),
             "result" => self.on_result(value, now),
             // The chat was cleared, so nothing fills the context anymore.
-            "conversation_reset" => match self.turn.as_mut() {
+            "conversation_reset" => match self.book.turn.as_mut() {
                 Some(turn) => {
-                    turn.context = Some(0);
+                    turn.own.context = Some(0);
                     let mut usage = turn_usage(turn).unwrap_or_default();
                     usage.context_used = Some(0);
                     vec![EngineOutput::UsageUpdated(usage)]
@@ -1068,39 +940,20 @@ impl State {
                 out.push(self.session_record(StartupPhase::Ready, mcp));
             }
             "api_retry" => {
-                if let Some(turn) = self.turn.as_mut() {
-                    let attempt = value["attempt"].as_u64().unwrap_or(0) as u32;
-                    let max = value["max_retries"].as_u64().map(|max| max as u32);
-                    let status = value["error_status"].as_u64();
-                    let detail = text_of(value, "error").filter(|error| error != "unknown");
-                    let message = match (status, detail) {
-                        (Some(code), _) => format!("API error (HTTP {code})"),
-                        (None, Some(detail)) => format!("API error: {detail}"),
-                        (None, None) => "API error".to_owned(),
-                    };
-                    let delay = value["retry_delay_ms"].as_i64().unwrap_or(0);
-                    let failure = Failure::new(FailureClass::ProviderError, &message);
-                    let retry = Some(Retry {
-                        attempt,
-                        max_attempts: max,
-                        at_ms: Some(now + delay),
-                    });
-                    match turn.retrying.clone() {
-                        Some(id) => out.extend(turn.store.update(&id, now, |item| {
-                            item.body = ItemBody::Error { failure, retry };
-                        })),
-                        None => {
-                            let (id, upsert) = turn.store.begin(
-                                ItemBody::Error { failure, retry },
-                                None,
-                                None,
-                                now,
-                            );
-                            out.extend(upsert);
-                            turn.retrying = Some(id);
-                        }
-                    }
-                }
+                let status = value["error_status"].as_u64();
+                let detail = text_of(value, "error").filter(|error| error != "unknown");
+                let message = match (status, detail) {
+                    (Some(code), _) => format!("API error (HTTP {code})"),
+                    (None, Some(detail)) => format!("API error: {detail}"),
+                    (None, None) => "API error".to_owned(),
+                };
+                let failure = Failure::new(FailureClass::ProviderError, &message);
+                let retry = Retry {
+                    attempt: value["attempt"].as_u64().unwrap_or(0) as u32,
+                    max_attempts: value["max_retries"].as_u64().map(|max| max as u32),
+                    at_ms: Some(now + value["retry_delay_ms"].as_i64().unwrap_or(0)),
+                };
+                out.extend(self.book.retrying(failure, retry, now));
             }
             "status" => out.extend(self.on_status(value, now)),
             "compact_boundary" => {
@@ -1139,13 +992,13 @@ impl State {
 
     /// What a compaction freed comes later, on its own.
     fn on_status(&mut self, value: &Value, now: i64) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
         if parent_name(value).is_some() {
             return Vec::new();
         }
-        let running = turn.compacting.clone().filter(|id| {
+        let running = turn.own.compacting.clone().filter(|id| {
             turn.store
                 .get(id)
                 .is_some_and(|item| !item.status.is_terminal())
@@ -1164,7 +1017,7 @@ impl State {
                 None,
                 now,
             );
-            turn.compacting = Some(id);
+            turn.own.compacting = Some(id);
             return upsert.into_iter().collect();
         }
         let Some(id) = running else {
@@ -1187,7 +1040,7 @@ impl State {
                 .into_iter()
                 .collect();
         }
-        turn.compacting = None;
+        turn.own.compacting = None;
         // Claude calls one that the person stopped failed too.
         let stopped = turn.stop.is_some();
         let why = text_of(value, "compact_error").filter(|_| !stopped);
@@ -1217,11 +1070,11 @@ impl State {
         let number = |a: &str, b: &str| meta.get(a).or_else(|| meta.get(b)).and_then(Value::as_u64);
         let before = number("pre_tokens", "preTokens");
         let after = number("post_tokens", "postTokens");
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
         let mut out = Vec::new();
-        let id = match turn.compacting.take() {
+        let id = match turn.own.compacting.take() {
             Some(id) => id,
             None => {
                 let (id, upsert) = turn.store.begin(
@@ -1250,9 +1103,9 @@ impl State {
             }
             item.finish(ItemStatus::Completed, now);
         }));
-        turn.last_compaction_item = Some(id);
+        turn.own.last_compaction_item = Some(id);
         if let Some(after) = after.filter(|after| *after > 0) {
-            turn.context = Some(after);
+            turn.own.context = Some(after);
             out.extend(turn_usage(turn).map(EngineOutput::UsageUpdated));
         }
         out
@@ -1295,7 +1148,7 @@ impl State {
             .find(|pane| pane["id"].as_str() == Some(asks.as_str()))
             .and_then(|pane| text_of(pane, "plugin"))
             .unwrap_or(asks);
-        let Some(turn) = self.turn.take() else {
+        let Some(turn) = self.book.turn.take() else {
             return Vec::new();
         };
         let failure = Failure::new(
@@ -1345,7 +1198,8 @@ impl State {
     /// A step wherever it stands: in the open turn, or in one that ended before it.
     fn step(&self, id: &ItemId) -> Option<&Item> {
         self.outlived.get(id).or_else(|| {
-            self.turn
+            self.book
+                .turn
                 .iter()
                 .chain(&self.old)
                 .find_map(|turn| turn.store.get(id))
@@ -1353,7 +1207,8 @@ impl State {
     }
 
     fn store_of(&mut self, id: &ItemId) -> Option<&mut ItemStore> {
-        self.turn
+        self.book
+            .turn
             .iter_mut()
             .chain(&mut self.old)
             .map(|turn| &mut turn.store)
@@ -1615,6 +1470,7 @@ impl State {
         let known = self.subagents.get(&native).cloned();
         let standing = known.filter(|id| {
             let here = self
+                .book
                 .turn
                 .as_ref()
                 .is_some_and(|turn| turn.store.get(id).is_some());
@@ -1623,7 +1479,7 @@ impl State {
                 .is_some_and(|item| !started || !item.status.is_terminal())
         });
         // One that is over is told about only once more, and that starts nothing.
-        if standing.is_none() && !started && self.turn.is_none() {
+        if standing.is_none() && !started && self.book.turn.is_none() {
             return Vec::new();
         }
         let mut out = Vec::new();
@@ -1632,7 +1488,7 @@ impl State {
             None if !started && self.subagents.contains_key(&native) => return Vec::new(),
             None => {
                 out.extend(self.ensure_turn(now));
-                let Some(turn) = self.turn.as_mut() else {
+                let Some(turn) = self.book.turn.as_mut() else {
                     return out;
                 };
                 let name = text_of(value, "task_id")
@@ -1724,17 +1580,11 @@ impl State {
             .cloned()
     }
 
-    /// Claude answers again, so it no longer waits to try once more.
-    fn answers_again(&mut self, now: i64) -> Option<EngineOutput> {
-        let turn = self.turn.as_mut()?;
-        let id = turn.retrying.take()?;
-        turn.store.complete(&id, ItemStatus::Completed, now)
-    }
-
     fn thought(&mut self, message: &str, text: &str) {
-        if let Some(turn) = self.turn.as_mut() {
-            turn.thought = Some(Thought {
+        if let Some(turn) = self.book.turn.as_mut() {
+            turn.own.thought = Some(Thought {
                 second: turn
+                    .own
                     .thought
                     .as_ref()
                     .is_some_and(|before| before.message == message),
@@ -1746,10 +1596,10 @@ impl State {
 
     /// The newest models write what they tell the person before a tool call as a second thought. It is shown as said.
     fn said_as_thought(&mut self, message: &str, tool: bool, now: i64) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
-        let Some(thought) = turn.thought.take() else {
+        let Some(thought) = turn.own.thought.take() else {
             return Vec::new();
         };
         if !tool
@@ -1787,18 +1637,18 @@ impl State {
         match event["type"].as_str() {
             Some("message_start") => {
                 if main {
-                    out.extend(self.answers_again(now));
+                    out.extend(self.book.end_retry(now));
                 }
                 if let (Some(turn), Some(id)) =
-                    (self.turn.as_mut(), event["message"]["id"].as_str())
+                    (self.book.turn.as_mut(), event["message"]["id"].as_str())
                 {
                     note_call(turn, id, &event["message"]["usage"], main);
-                    turn.current.insert(scope, id.to_owned());
+                    turn.own.current.insert(scope, id.to_owned());
                 }
             }
             Some("message_delta") => {
-                if let Some(turn) = self.turn.as_mut() {
-                    if let Some(id) = turn.current.get(&scope).cloned() {
+                if let Some(turn) = self.book.turn.as_mut() {
+                    if let Some(id) = turn.own.current.get(&scope).cloned() {
                         note_call(turn, &id, &event["usage"], main);
                         out.extend(turn_usage(turn).map(EngineOutput::UsageUpdated));
                     }
@@ -1810,16 +1660,17 @@ impl State {
                 };
                 if main && block["type"].as_str() != Some("thinking") {
                     let message = self
+                        .book
                         .turn
                         .as_ref()
-                        .and_then(|turn| turn.current.get(&scope).cloned())
+                        .and_then(|turn| turn.own.current.get(&scope).cloned())
                         .unwrap_or_default();
                     let tool = results::is_call(block["type"].as_str());
                     out.extend(self.said_as_thought(&message, tool, now));
                 }
                 match block["type"].as_str() {
                     Some("text") | Some("thinking") => {
-                        let Some(turn) = self.turn.as_mut() else {
+                        let Some(turn) = self.book.turn.as_mut() else {
                             return out;
                         };
                         let thinking = block["type"].as_str() == Some("thinking");
@@ -1836,10 +1687,10 @@ impl State {
                         };
                         let (id, upsert) = turn.store.begin(body, None, parent, now);
                         out.extend(upsert);
-                        if let Some(message) = turn.current.get(&scope) {
-                            turn.streamed.insert(message.clone());
+                        if let Some(message) = turn.own.current.get(&scope) {
+                            turn.own.streamed.insert(message.clone());
                         }
-                        turn.blocks.insert(
+                        turn.own.blocks.insert(
                             (scope, index),
                             if thinking {
                                 Block::Thinking(id)
@@ -1855,8 +1706,8 @@ impl State {
                         if let Some(native) = id.as_deref() {
                             out.extend(self.begin_tool(native, &name, &input, parent, now));
                         }
-                        if let Some(turn) = self.turn.as_mut() {
-                            turn.blocks.insert(
+                        if let Some(turn) = self.book.turn.as_mut() {
+                            turn.own.blocks.insert(
                                 (scope, index),
                                 Block::Tool {
                                     name,
@@ -1874,23 +1725,25 @@ impl State {
                     return out;
                 };
                 let delta = &event["delta"];
-                let Some(turn) = self.turn.as_mut() else {
+                let Some(turn) = self.book.turn.as_mut() else {
                     return out;
                 };
-                let (id, field, chunk) =
-                    match (turn.blocks.get_mut(&(scope, index)), delta["type"].as_str()) {
-                        (Some(Block::Text(id)), Some("text_delta")) => {
-                            (id.clone(), DeltaField::Text, &delta["text"])
-                        }
-                        (Some(Block::Thinking(id)), Some("thinking_delta")) => {
-                            (id.clone(), DeltaField::Reasoning, &delta["thinking"])
-                        }
-                        (Some(Block::Tool { json, .. }), Some("input_json_delta")) => {
-                            json.push_str(delta["partial_json"].as_str().unwrap_or(""));
-                            return out;
-                        }
-                        _ => return out,
-                    };
+                let (id, field, chunk) = match (
+                    turn.own.blocks.get_mut(&(scope, index)),
+                    delta["type"].as_str(),
+                ) {
+                    (Some(Block::Text(id)), Some("text_delta")) => {
+                        (id.clone(), DeltaField::Text, &delta["text"])
+                    }
+                    (Some(Block::Thinking(id)), Some("thinking_delta")) => {
+                        (id.clone(), DeltaField::Reasoning, &delta["thinking"])
+                    }
+                    (Some(Block::Tool { json, .. }), Some("input_json_delta")) => {
+                        json.push_str(delta["partial_json"].as_str().unwrap_or(""));
+                        return out;
+                    }
+                    _ => return out,
+                };
                 out.extend(self.add(&id, field, chunk.as_str().unwrap_or(""), now));
             }
             Some("content_block_stop") => {
@@ -1898,14 +1751,16 @@ impl State {
                     return out;
                 };
                 let message = self
+                    .book
                     .turn
                     .as_ref()
-                    .and_then(|turn| turn.current.get(&scope).cloned())
+                    .and_then(|turn| turn.own.current.get(&scope).cloned())
                     .filter(|_| main);
                 let block = self
+                    .book
                     .turn
                     .as_mut()
-                    .and_then(|turn| turn.blocks.remove(&(scope, index)));
+                    .and_then(|turn| turn.own.blocks.remove(&(scope, index)));
                 match block {
                     Some(Block::Text(id)) => {
                         out.extend(self.end(&id, ItemStatus::Completed, now));
@@ -1954,13 +1809,14 @@ impl State {
         }
         if self.tools.contains_key(native)
             && self
+                .book
                 .turn
                 .as_ref()
                 .is_some_and(|turn| turn.store.get(&self.tools[native]).is_some())
         {
             return out;
         }
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return out;
         };
         self.tool_names.insert(native.to_owned(), name.to_owned());
@@ -2098,14 +1954,14 @@ impl State {
             out.push(self.session_record(StartupPhase::Ready, None));
         }
         if main {
-            out.extend(self.answers_again(now));
+            out.extend(self.book.end_retry(now));
             let rate = &value["api_error_params"]["rate_limit_info"];
             if rate.is_object() {
                 // The turn's own end tells about it.
                 let _ = self.limits.note(rate, now);
             }
-            if let Some(turn) = self.turn.as_mut() {
-                turn.last_error = text_of(value, "error");
+            if let Some(turn) = self.book.turn.as_mut() {
+                turn.own.last_error = text_of(value, "error");
             }
             if value.get("local_command_source").is_some() {
                 if let Some(said) = self.compact_said(&message["content"], now) {
@@ -2115,15 +1971,16 @@ impl State {
             }
         }
         let parent = self.parent_of(value);
-        if let (Some(turn), Some(uuid)) = (self.turn.as_mut(), value["uuid"].as_str()) {
+        if let (Some(turn), Some(uuid)) = (self.book.turn.as_mut(), value["uuid"].as_str()) {
             if parent.is_none() && !turn.record.native.message_ids.iter().any(|id| id == uuid) {
                 turn.record.native.message_ids.push(uuid.to_owned());
             }
         }
         let streamed = message["id"].as_str().is_some_and(|id| {
-            self.turn
+            self.book
+                .turn
                 .as_ref()
-                .is_some_and(|turn| turn.streamed.contains(id))
+                .is_some_and(|turn| turn.own.streamed.contains(id))
         });
         let message_id = message["id"].as_str().unwrap_or("");
         for block in message["content"].as_array().into_iter().flatten() {
@@ -2140,7 +1997,7 @@ impl State {
                     if text.trim().is_empty() {
                         continue;
                     }
-                    if let Some(turn) = self.turn.as_mut() {
+                    if let Some(turn) = self.book.turn.as_mut() {
                         let (id, upsert) = turn.store.begin(
                             ItemBody::Reasoning {
                                 text: text.to_owned(),
@@ -2170,7 +2027,7 @@ impl State {
                     if text.trim().is_empty() {
                         continue;
                     }
-                    if let Some(turn) = self.turn.as_mut() {
+                    if let Some(turn) = self.book.turn.as_mut() {
                         let (id, upsert) = turn.store.begin(
                             ItemBody::AssistantMessage {
                                 text: text.to_owned(),
@@ -2240,7 +2097,11 @@ impl State {
 
     /// What /compact printed is about the chat, not an answer. Its own row says the same when there is one.
     fn compact_said(&mut self, content: &Value, now: i64) -> Option<Vec<EngineOutput>> {
-        let turn = self.turn.as_ref().filter(|turn| turn.asks_to_compact())?;
+        let turn = self
+            .book
+            .turn
+            .as_ref()
+            .filter(|turn| turn.asks_to_compact())?;
         if turn.compaction().is_some() {
             return Some(Vec::new());
         }
@@ -2261,8 +2122,8 @@ impl State {
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
             {
-                if let Some(turn) = self.turn.as_mut() {
-                    if let Some(compaction_id) = turn.last_compaction_item.take() {
+                if let Some(turn) = self.book.turn.as_mut() {
+                    if let Some(compaction_id) = turn.own.last_compaction_item.take() {
                         out.extend(turn.store.update(&compaction_id, now, |item| {
                             if let ItemBody::Compaction { summary, .. } = &mut item.body {
                                 *summary = Some(summary_text.to_owned());
@@ -2338,7 +2199,11 @@ impl State {
             }
         }
         self.stop_reading(native);
-        let stopping = self.turn.as_ref().is_some_and(|turn| turn.stop.is_some());
+        let stopping = self
+            .book
+            .turn
+            .as_ref()
+            .is_some_and(|turn| turn.stop.is_some());
         let cut = results::cut_short(value, native, stopping);
         let status = cut.unwrap_or(if failed {
             ItemStatus::Failed
@@ -2358,7 +2223,7 @@ impl State {
         };
         let shown = pictures::answered(
             self.pictures.as_deref(),
-            &format!("claude:{}:{native}", self.thread),
+            &format!("claude:{}:{native}", self.book.thread),
             block["content"]
                 .as_array()
                 .map(Vec::as_slice)
@@ -2477,7 +2342,7 @@ impl State {
         parent: Option<ItemId>,
         now: i64,
     ) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut() else {
+        let Some(turn) = self.book.turn.as_mut() else {
             return Vec::new();
         };
         let mut out = Vec::new();
@@ -2541,7 +2406,7 @@ impl State {
             && value["is_error"].as_bool() != Some(true);
         let reason = value["terminal_reason"].as_str().unwrap_or("");
         let aborted = matches!(reason, "aborted_tools" | "aborted_streaming");
-        let goes_on = self.turn.as_ref().is_some_and(|turn| {
+        let goes_on = self.book.turn.as_ref().is_some_and(|turn| {
             // Claude stopped only to read a message that came in between.
             (only_tells && !turn.record.turn_id.as_str().contains('+'))
                 || (aborted
@@ -2554,7 +2419,7 @@ impl State {
         if goes_on {
             return out;
         }
-        let Some(mut turn) = self.turn.take() else {
+        let Some(mut turn) = self.book.turn.take() else {
             return out;
         };
         for denial in value["permission_denials"].as_array().into_iter().flatten() {
@@ -2611,8 +2476,8 @@ impl State {
         }
         let usage = usage_of(value).map(|mut usage| {
             // The result adds up every call, and the last one alone says how full the context is.
-            if turn.context.is_some() {
-                usage.context_used = turn.context;
+            if turn.own.context.is_some() {
+                usage.context_used = turn.own.context;
             }
             if let Some(window) = window_of(value, self.model.as_deref()) {
                 usage.context_window = Some(window);
@@ -2630,11 +2495,7 @@ impl State {
         if let Some(usage) = usage {
             out.push(EngineOutput::UsageUpdated(usage));
         }
-        let stopped = match turn.stop {
-            Some(Stop::Cancel) => Some(TerminalOutcome::Cancelled),
-            Some(Stop::Interrupt | Stop::Force) => Some(TerminalOutcome::Interrupted),
-            None => None,
-        };
+        let stopped = turn.stopped();
         let outcome = if aborted {
             stopped.unwrap_or(TerminalOutcome::Interrupted)
         } else if !failed {
@@ -2651,7 +2512,7 @@ impl State {
     fn failure_of(&self, turn: &Turn, value: &Value, now: i64) -> Failure {
         let status = value["api_error_status"].as_u64();
         let reason = value["terminal_reason"].as_str().unwrap_or("");
-        let last = turn.last_error.as_deref();
+        let last = turn.own.last_error.as_deref();
         // The same error with a 403 means that signing in again doesn't help.
         if last == Some("authentication_failed") && status != Some(403) {
             return Failure::new(
@@ -2704,7 +2565,7 @@ impl State {
 
     /// Says which messages Claude never read before the turn stopped.
     fn unread(&mut self, now: i64) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_ref() else {
+        let Some(turn) = self.book.turn.as_ref() else {
             return Vec::new();
         };
         let mut left: Vec<(u32, String, ItemId, String)> = self
@@ -2781,7 +2642,7 @@ impl State {
         usage: Option<TokenUsage>,
         now: i64,
     ) -> Vec<EngineOutput> {
-        self.turn = Some(turn);
+        self.book.turn = Some(turn);
         let mut out = Vec::new();
         if outcome != TerminalOutcome::Completed {
             out.extend(self.unread(now));
@@ -2790,10 +2651,10 @@ impl State {
         if disposition == Disposition::Broken {
             out.extend(self.work_lost(now));
         }
-        let Some(mut turn) = self.turn.take() else {
+        let Some(mut turn) = self.book.turn.take() else {
             return out;
         };
-        if let Some(id) = turn.compacting.take() {
+        if let Some(id) = turn.own.compacting.take() {
             let running = turn
                 .store
                 .get(&id)
@@ -2824,24 +2685,12 @@ impl State {
             .map(|(id, _)| id.clone())
             .collect();
         for id in dropped {
-            if let Some(pending) = self.pending.remove(&id) {
-                self.natives.remove(pending.native());
-            }
+            self.pending.remove(&id);
         }
-        turn.record.status = outcome.turn_status();
-        turn.record.ended_at_ms = Some(now);
-        turn.record.waiting_on = None;
         if usage.is_some() {
             turn.record.usage = usage;
         }
-        out.push(EngineOutput::TurnUpdated(turn.record.clone()));
-        out.push(EngineOutput::Terminal(TurnTerminal {
-            thread_id: self.thread.clone(),
-            turn_id: turn.record.turn_id.clone(),
-            outcome,
-            disposition,
-            prompt_dropped: false,
-        }));
+        out.extend(turn.close(outcome, disposition, false, now));
         let outlived = &self.outlived;
         let keeps = |turn: &Turn| {
             turn.store
@@ -2868,21 +2717,17 @@ impl State {
 
     pub fn process_ended(&mut self, now: i64) -> Vec<EngineOutput> {
         self.asking.clear();
-        let Some(turn) = self.turn.take() else {
+        let Some(turn) = self.book.turn.take() else {
             return self.work_lost(now);
         };
-        let outcome = match turn.stop {
-            Some(Stop::Cancel) => TerminalOutcome::Cancelled,
-            Some(Stop::Interrupt | Stop::Force) => TerminalOutcome::Interrupted,
-            None => TerminalOutcome::Failed {
-                failure: Failure::new(FailureClass::TransportError, STOPPED_BEFORE_ANSWER),
-            },
-        };
+        let outcome = turn.stopped().unwrap_or_else(|| TerminalOutcome::Failed {
+            failure: Failure::new(FailureClass::TransportError, STOPPED_BEFORE_ANSWER),
+        });
         self.finish(turn, outcome, Disposition::Broken, None, now)
     }
 
     pub fn failed_to_send(&mut self, message: &str, now: i64) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.take() else {
+        let Some(turn) = self.book.turn.take() else {
             return Vec::new();
         };
         let outcome = TerminalOutcome::Failed {
@@ -2891,34 +2736,8 @@ impl State {
         self.finish(turn, outcome, Disposition::Broken, None, now)
     }
 
-    fn waiting(&mut self, request: &RequestId) -> Option<EngineOutput> {
-        let turn = self.turn.as_mut()?;
-        turn.record.status = TurnStatus::Waiting;
-        turn.record.waiting_on = Some(request.clone());
-        self.turn_record()
-    }
-
     fn resumed(&mut self) -> Option<EngineOutput> {
-        let turn = self.turn.as_mut()?;
-        if turn.record.status != TurnStatus::Waiting {
-            return None;
-        }
-        let open = self.pending.keys().next().cloned();
-        turn.record.waiting_on = open.clone();
-        if open.is_none() {
-            turn.record.status = TurnStatus::Running;
-        }
-        self.turn_record()
-    }
-
-    fn next_request(&mut self, native: &str) -> Option<RequestId> {
-        let turn = self.turn.as_ref()?;
-        self.request_ordinal += 1;
-        Some(derive_request_id(
-            &turn.record.turn_id,
-            Some(native),
-            self.request_ordinal,
-        ))
+        self.book.resumed(self.pending.keys().next().cloned())
     }
 
     fn on_control_request(&mut self, value: &Value, now: i64) -> Vec<Effect> {
@@ -2963,7 +2782,7 @@ impl State {
                         )));
                         return effects;
                     }
-                    let Some(turn) = self.turn.as_ref() else {
+                    let Some(turn) = self.book.turn.as_ref() else {
                         effects.push(Effect::Write(answers::control_response(
                             native,
                             answers::deny(answers::DENIED),
@@ -2972,13 +2791,13 @@ impl State {
                     };
                     let ask = GateAsk {
                         engine: EngineKind::Claude,
-                        thread: self.thread.clone(),
+                        thread: self.book.thread.clone(),
                         turn: turn.record.turn_id.clone(),
                         kind,
                         tool: tool.clone(),
                         input: input.clone(),
                         rule: rule.clone().filter(|_| !once_only),
-                        plan_approved: turn.plan_approved,
+                        plan_approved: turn.own.plan_approved,
                     };
                     let reason = reason_of(request, &summary(&tool, &input));
                     self.asking.insert(
@@ -3009,7 +2828,7 @@ impl State {
                 let consent_only =
                     consent_only(request.get("requested_schema"), request["mode"].as_str());
                 let input = json!({ "message": message, "consentOnly": consent_only });
-                let Some(turn) = self.turn.as_ref() else {
+                let Some(turn) = self.book.turn.as_ref() else {
                     effects.push(Effect::Write(answers::control_response(
                         native,
                         answers::elicitation(false),
@@ -3018,13 +2837,13 @@ impl State {
                 };
                 let ask = GateAsk {
                     engine: EngineKind::Claude,
-                    thread: self.thread.clone(),
+                    thread: self.book.thread.clone(),
                     turn: turn.record.turn_id.clone(),
                     kind: RequestKind::McpElicitation,
                     tool: server.clone(),
                     input: input.clone(),
                     rule: None,
-                    plan_approved: turn.plan_approved,
+                    plan_approved: turn.own.plan_approved,
                 };
                 self.asking.insert(
                     native.to_owned(),
@@ -3058,55 +2877,48 @@ impl State {
     fn ask_context(&self, kind: RequestKind, rule: Option<String>) -> AskContext {
         AskContext {
             engine: EngineKind::Claude,
-            thread: self.thread.clone(),
+            thread: self.book.thread.clone(),
             kind,
             rule,
         }
     }
 
     fn ask_question(&mut self, native: &str, input: Value, now: i64) -> Vec<Effect> {
-        let Some(request) = self.next_request(native) else {
+        let Some((request, turn)) = self.book.next_request(native) else {
             return vec![Effect::Write(answers::control_response(
                 native,
                 answers::deny(answers::DENIED),
             ))];
         };
-        let Some(turn) = self.turn.as_mut() else {
-            return Vec::new();
-        };
-        let (item, upsert) = turn.store.begin(
+        let (item, out) = turn.ask(
+            &request,
             ItemBody::InputRequest {
                 request_id: request.clone(),
                 questions: questions_of(&input),
                 answers: None,
                 by_user: None,
             },
-            Some(NativeRef::Strong(native.to_owned())),
+            NativeRef::Strong(native.to_owned()),
             None,
             now,
         );
-        let mut out: Vec<EngineOutput> = upsert.into_iter().collect();
         self.pending.insert(
-            request.clone(),
+            request,
             Pending::Question {
                 native: native.to_owned(),
                 input,
                 item,
             },
         );
-        self.natives.insert(native.to_owned(), request.clone());
-        out.extend(self.waiting(&request));
         out.into_iter().map(Effect::Out).collect()
     }
 
     fn propose_plan(&mut self, native: &str, input: Value, now: i64) -> Vec<Effect> {
-        let Some(request) = self.next_request(native) else {
+        let Some((request, turn)) = self.book.next_request(native) else {
             return Vec::new();
         };
-        let Some(turn) = self.turn.as_mut() else {
-            return Vec::new();
-        };
-        let (item, upsert) = turn.store.begin(
+        let (item, out) = turn.ask(
+            &request,
             ItemBody::ProposedPlan {
                 plan_id: format!("claude/{native}"),
                 markdown: input["plan"].as_str().unwrap_or("").to_owned(),
@@ -3115,25 +2927,18 @@ impl State {
                     request_id: request.clone(),
                 },
             },
-            Some(NativeRef::Strong(native.to_owned())),
+            NativeRef::Strong(native.to_owned()),
             None,
             now,
         );
-        let mut out: Vec<EngineOutput> = upsert.into_iter().collect();
-        out.extend(
-            turn.store
-                .update(&item, now, |item| item.status = ItemStatus::Waiting),
-        );
         self.pending.insert(
-            request.clone(),
+            request,
             Pending::Plan {
                 native: native.to_owned(),
                 input,
                 item,
             },
         );
-        self.natives.insert(native.to_owned(), request.clone());
-        out.extend(self.waiting(&request));
         out.into_iter().map(Effect::Out).collect()
     }
 
@@ -3159,22 +2964,20 @@ impl State {
             GateVerdict::Deny(_) if asking.elicitation => answer(answers::elicitation(false)),
             GateVerdict::Deny(message) => answer(answers::deny(&message)),
             GateVerdict::Ask | GateVerdict::Hold(_) => {
-                let Some(request) = self.next_request(native) else {
+                let target = asking
+                    .tool_use
+                    .as_deref()
+                    .and_then(|tool_use| self.tools.get(tool_use))
+                    .cloned();
+                let Some((request, turn)) = self.book.next_request(native) else {
                     return answer(if asking.elicitation {
                         answers::elicitation(false)
                     } else {
                         answers::deny(answers::DENIED)
                     });
                 };
-                let target = asking
-                    .tool_use
-                    .as_deref()
-                    .and_then(|tool_use| self.tools.get(tool_use))
-                    .cloned();
-                let Some(turn) = self.turn.as_mut() else {
-                    return Vec::new();
-                };
-                let (item, upsert) = turn.store.begin(
+                let (item, out) = turn.ask(
+                    &request,
                     ItemBody::ApprovalRequest {
                         request_id: request.clone(),
                         kind: asking.kind,
@@ -3197,13 +3000,12 @@ impl State {
                         )),
                         answer: None,
                     },
-                    Some(NativeRef::Strong(native.to_owned())),
+                    NativeRef::Strong(native.to_owned()),
                     None,
                     now,
                 );
-                let mut out: Vec<EngineOutput> = upsert.into_iter().collect();
                 self.pending.insert(
-                    request.clone(),
+                    request,
                     Pending::Approval {
                         native: native.to_owned(),
                         input: asking.input,
@@ -3215,22 +3017,22 @@ impl State {
                         once_only: asking.once_only,
                     },
                 );
-                self.natives.insert(native.to_owned(), request.clone());
-                out.extend(self.waiting(&request));
                 out.into_iter().map(Effect::Out).collect()
             }
         }
     }
 
     fn cancel_native(&mut self, native: &str, now: i64) -> Vec<EngineOutput> {
-        let Some(request) = self.natives.remove(native) else {
+        let mut named = self.pending.iter();
+        let named = named.find(|(_, pending)| pending.native() == native);
+        let Some(request) = named.map(|(id, _)| id.clone()) else {
             return Vec::new();
         };
         let Some(pending) = self.pending.remove(&request) else {
             return Vec::new();
         };
         let mut out = Vec::new();
-        if let Some(turn) = self.turn.as_mut() {
+        if let Some(turn) = self.book.turn.as_mut() {
             out.extend(
                 turn.store
                     .complete(pending.item(), ItemStatus::Cancelled, now),
@@ -3240,171 +3042,65 @@ impl State {
         out
     }
 
-    pub fn request_for_native(&self, native: &str) -> Option<RequestId> {
-        self.natives.get(native).cloned()
-    }
-
     pub fn answer(
         &mut self,
         request: &RequestId,
-        answer: RequestAnswer,
+        mut answer: RequestAnswer,
         by: &str,
         now: i64,
     ) -> Result<Vec<Effect>, &'static str> {
         let pending = self.pending.get(request).cloned().ok_or("unknown")?;
-        let mut out: Vec<Effect> = Vec::new();
-        let write = |native: &str, response: Value| {
-            Effect::Write(answers::control_response(native, response))
-        };
-        match (&pending, answer) {
+        let mut lasting = None;
+        let response = match (&pending, &mut answer) {
             (
                 Pending::Approval {
-                    native,
                     input,
                     suggestions,
-                    item,
                     kind,
                     rule,
                     elicitation,
                     once_only,
+                    ..
                 },
                 RequestAnswer::Approval(decision),
             ) => {
-                let decision = if *once_only {
-                    only_once(decision)
-                } else {
-                    decision
-                };
-                let response = if *elicitation {
+                if *once_only {
+                    *decision = only_once(decision.clone());
+                }
+                let context = self.ask_context(*kind, rule.clone());
+                lasting = self.grants.record(&context, decision, now);
+                if *elicitation {
                     answers::elicitation(decision.allows())
                 } else {
-                    answers::approval(&decision, input, suggestions)
-                };
-                out.push(write(native, response));
-                if let Some(grant) =
-                    self.grants
-                        .record(&self.ask_context(*kind, rule.clone()), &decision, now)
-                {
-                    if decision == ApprovalDecision::AllowAlways {
-                        out.push(Effect::Granted(grant));
-                    }
-                }
-                if decision == ApprovalDecision::Cancel {
-                    self.set_stop(Stop::Cancel);
-                }
-                let recorded = ApprovalAnswer {
-                    decision: decision.clone(),
-                    by_user: by.to_owned(),
-                    at_ms: now,
-                };
-                if let Some(turn) = self.turn.as_mut() {
-                    out.extend(
-                        turn.store
-                            .update(item, now, |item| {
-                                if let ItemBody::ApprovalRequest { answer, .. } = &mut item.body {
-                                    *answer = Some(recorded.clone());
-                                }
-                                item.finish(ItemStatus::Completed, now);
-                            })
-                            .map(Effect::Out),
-                    );
+                    answers::approval(decision, input, suggestions)
                 }
             }
-            (
-                Pending::Question {
-                    native,
-                    input,
-                    item,
-                },
-                RequestAnswer::Input(answers_value),
-            ) => {
-                out.push(write(
-                    native,
-                    answers::question(input, answers_value.clone()),
-                ));
-                let by = by.to_owned();
-                if let Some(turn) = self.turn.as_mut() {
-                    out.extend(
-                        turn.store
-                            .update(item, now, |item| {
-                                if let ItemBody::InputRequest {
-                                    answers, by_user, ..
-                                } = &mut item.body
-                                {
-                                    *answers = Some(answers_value.clone());
-                                    *by_user = Some(by.clone());
-                                }
-                                item.finish(ItemStatus::Completed, now);
-                            })
-                            .map(Effect::Out),
-                    );
-                }
+            (Pending::Question { input, .. }, RequestAnswer::Input(given)) => {
+                answers::question(input, given.clone())
             }
-            (Pending::Question { native, item, .. }, RequestAnswer::Approval(decision))
-                if !decision.allows() =>
-            {
-                out.push(write(
-                    native,
-                    answers::deny(&crate::engine::approvals::declined_message(decision.note())),
-                ));
-                if decision == ApprovalDecision::Cancel {
-                    self.set_stop(Stop::Cancel);
-                }
-                if let Some(turn) = self.turn.as_mut() {
-                    out.extend(
-                        turn.store
-                            .complete(item, ItemStatus::Cancelled, now)
-                            .map(Effect::Out),
-                    );
-                }
+            (Pending::Question { .. }, RequestAnswer::Approval(decision)) if !decision.allows() => {
+                answers::deny(&declined_message(decision.note()))
             }
-            (
-                Pending::Plan {
-                    native,
-                    input,
-                    item,
-                },
-                RequestAnswer::Plan(decision),
-            ) => {
-                let by = by.to_owned();
-                let (response, review) = match &decision {
-                    PlanDecision::Approve => (
-                        answers::allow(input),
-                        PlanReviewState::Approved {
-                            by_user: Some(by.clone()),
-                        },
-                    ),
-                    PlanDecision::KeepPlanning { note } => (
-                        answers::keep_planning(note.as_deref()),
-                        PlanReviewState::KeepPlanning {
-                            note: note.clone(),
-                            by_user: Some(by.clone()),
-                        },
-                    ),
-                };
-                out.push(write(native, response));
-                if let Some(turn) = self.turn.as_mut() {
-                    if decision == PlanDecision::Approve {
-                        turn.plan_approved = true;
-                    }
-                    out.extend(
-                        turn.store
-                            .update(item, now, |item| {
-                                if let ItemBody::ProposedPlan { review: kept, .. } = &mut item.body
-                                {
-                                    *kept = review.clone();
-                                }
-                                item.finish(ItemStatus::Completed, now);
-                            })
-                            .map(Effect::Out),
-                    );
+            (Pending::Plan { input, .. }, RequestAnswer::Plan(PlanDecision::Approve)) => {
+                if let Some(turn) = self.book.turn.as_mut() {
+                    turn.own.plan_approved = true;
                 }
+                answers::allow(input)
+            }
+            (Pending::Plan { .. }, RequestAnswer::Plan(PlanDecision::KeepPlanning { note })) => {
+                answers::keep_planning(note.as_deref())
             }
             _ => return Err("mismatch"),
+        };
+        if answer == RequestAnswer::Approval(ApprovalDecision::Cancel) {
+            self.book.set_stop(Stop::Cancel);
         }
         self.pending.remove(request);
-        self.natives.remove(pending.native());
-        out.extend(self.resumed().map(Effect::Out));
+        let said = answers::control_response(pending.native(), response);
+        let mut out = vec![Effect::Write(said)];
+        out.extend(lasting.map(Effect::Granted));
+        let card = self.book.answered(pending.item(), &answer, by, now);
+        out.extend(card.into_iter().chain(self.resumed()).map(Effect::Out));
         Ok(out)
     }
 
@@ -3419,29 +3115,11 @@ impl State {
         native: Option<NativeRef>,
         now: i64,
     ) -> Vec<EngineOutput> {
-        let Some(turn) = self.turn.as_mut().filter(|_| !message.is_empty()) else {
+        let Some(turn) = self.book.turn.as_mut().filter(|_| !message.is_empty()) else {
             return Vec::new();
         };
-        let (id, Some(upsert)) = turn.store.begin(
-            ItemBody::Notice {
-                level,
-                message: message.to_owned(),
-            },
-            native,
-            None,
-            now,
-        ) else {
-            return Vec::new();
-        };
-        let mut out = vec![upsert];
-        out.extend(turn.store.complete(&id, ItemStatus::Completed, now));
-        out
-    }
-
-    pub fn mark_wrote(&mut self) {
-        if let Some(turn) = self.turn.as_mut() {
-            turn.wrote = true;
-        }
+        let message = message.to_owned();
+        turn.add(ItemBody::Notice { level, message }, native, now).1
     }
 }
 

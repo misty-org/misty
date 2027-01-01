@@ -17,7 +17,7 @@ pub async fn steer(shared: &Shared, session: &str, blocks: &[Value]) -> bool {
     if lock(&shared.agent)["agentCapabilities"]["_meta"]["fx"]["steering"] != true {
         return false;
     }
-    let id = shared.next_id();
+    let id = shared.process.next_id();
     let before = {
         let mut prompt = lock(&shared.prompt);
         if prompt.is_none() {
@@ -30,7 +30,7 @@ pub async fn steer(shared: &Shared, session: &str, blocks: &[Value]) -> bool {
     params["_meta"] = json!({ "fx": { "steer": true } });
     *lock(&shared.steer_prompt) = Some((id.to_string(), plain));
     let line = rpc::request(id, "session/prompt", params);
-    let sent = shared.lines.send(line).await.is_ok();
+    let sent = shared.process.lines.send(line).await.is_ok();
     if !sent {
         *lock(&shared.prompt) = before;
     }
@@ -44,11 +44,12 @@ pub fn sent_again(shared: &Arc<Shared>, key: &str, result: &Result<Value, rpc::R
     let Some((_, params)) = steer.filter(|_| refused) else {
         return false;
     };
-    let id = shared.next_id();
+    let id = shared.process.next_id();
     *lock(&shared.prompt) = Some(id.to_string());
     let shared = Arc::clone(shared);
     tokio::spawn(async move {
         let _ = shared
+            .process
             .lines
             .send(rpc::request(id, "session/prompt", params))
             .await;

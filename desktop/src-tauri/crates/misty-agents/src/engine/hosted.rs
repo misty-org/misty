@@ -18,13 +18,14 @@ use crate::engine::harness::{
 use crate::engine::ids::{RequestId, ThreadId, TurnId};
 use crate::engine::lock;
 use crate::engine::output::OutputSink;
-use crate::engine::providers::acp::{AcpAdapter, AcpSession};
+use crate::engine::process::Setup;
+use crate::engine::providers::acp::AcpSession;
 use crate::engine::providers::claude::results::noted;
-use crate::engine::providers::claude::{ClaudeAdapter, ClaudeSession};
+use crate::engine::providers::claude::ClaudeSession;
 use crate::engine::providers::codex::protocol::CodexGoalStatus;
-use crate::engine::providers::codex::{CodexAdapter, CodexSession};
-use crate::engine::providers::jsonl::{JsonlAdapter, JsonlSession};
-use crate::engine::providers::muse::{MuseAdapter, MuseSession};
+use crate::engine::providers::codex::CodexSession;
+use crate::engine::providers::jsonl::JsonlSession;
+use crate::engine::providers::muse::MuseSession;
 use crate::engine::redact::{keep_tail, redact_secrets};
 use crate::engine::transport::Spawner;
 use crate::engine::turn_runner::{
@@ -574,6 +575,68 @@ impl TrackedBackground {
             .find(|task| task.id == id || task.tool_use_id.as_deref() == Some(id))
     }
 
+    /// Adds or renews one of Claude Code's tasks, and gives its ID. `starts` when the news is about this task alone.
+    fn learn_task(&mut self, told: &Value, starts: bool, now: i64) -> Option<String> {
+        let id = str_field(told, &["task_id", "id"])?;
+        let named = str_field(told, &["tool_use_id", "toolUseId"]);
+        let tool_use_id = match starts {
+            true => named,
+            false => named.or_else(|| self.task_to_tool.get(&id).cloned()),
+        };
+        if let Some(tool) = tool_use_id.as_ref() {
+            self.task_to_tool.insert(id.clone(), tool.clone());
+            self.tool_to_task.insert(tool.clone(), id.clone());
+        }
+        let call = tool_use_id
+            .as_ref()
+            .and_then(|tool| self.tool_inputs.get(tool));
+        let task_type = str_field(told, &["task_type", "type"]).unwrap_or_default();
+        let kind = classify_claude_task_kind(&task_type, call.map(|call| call.0.as_str()));
+        let command = str_field(told, &["command"])
+            .or_else(|| call.and_then(|call| str_field(&call.1, &["command"])));
+        let second_name = if starts { "prompt" } else { "title" };
+        let label = str_field(told, &["description", second_name])
+            .or_else(|| command.clone())
+            .unwrap_or_else(|| id.clone());
+        let pid = told["pid"].as_u64().and_then(|pid| u32::try_from(pid).ok());
+        let agent_type = str_field(told, &["subagent_type", "agent_type"]);
+        let child_session_id = extract_child_session_id(told, self.parent_session_id.as_deref());
+        let Some(task) = self.find_task_mut(&id) else {
+            self.tasks.push(TrackedBackgroundTask {
+                id: id.clone(),
+                tool_use_id,
+                kind: kind.to_owned(),
+                label,
+                command,
+                pid,
+                status: "running".into(),
+                started_at_ms: now,
+                agent_type,
+                child_session_id,
+                ..Default::default()
+            });
+            return Some(id);
+        };
+        task.id = id.clone();
+        if starts {
+            task.kind = kind.to_owned();
+            task.tool_use_id = tool_use_id.or(task.tool_use_id.take());
+        } else {
+            task.tool_use_id = task.tool_use_id.take().or(tool_use_id);
+            if task.status != "stopped" {
+                task.status = "running".into();
+            }
+        }
+        if !label.is_empty() {
+            task.label = label;
+        }
+        task.command = command.or(task.command.take());
+        task.pid = pid.or(task.pid);
+        task.agent_type = agent_type.or(task.agent_type.take());
+        task.child_session_id = child_session_id.or(task.child_session_id.take());
+        Some(id)
+    }
+
     fn observe(&mut self, engine: EngineKind, frame: &Value) {
         match engine {
             EngineKind::Claude => self.observe_claude(frame),
@@ -592,77 +655,9 @@ impl TrackedBackground {
                     }
                 }
                 Some("background_tasks_changed") => {
-                    let listed = frame["tasks"].as_array().cloned().unwrap_or_default();
-                    let mut live_ids = Vec::with_capacity(listed.len());
-                    for item in &listed {
-                        let Some(task_id) = str_field(item, &["task_id", "id"]) else {
-                            continue;
-                        };
-                        live_ids.push(task_id.clone());
-                        let tool_use_id = str_field(item, &["tool_use_id", "toolUseId"])
-                            .or_else(|| self.task_to_tool.get(&task_id).cloned());
-                        if let Some(tu) = tool_use_id.as_ref() {
-                            self.task_to_tool.insert(task_id.clone(), tu.clone());
-                            self.tool_to_task.insert(tu.clone(), task_id.clone());
-                        }
-                        let (tool_name, tool_input) = tool_use_id
-                            .as_deref()
-                            .and_then(|tu| self.tool_inputs.get(tu))
-                            .map(|(n, i)| (Some(n.as_str()), Some(i)))
-                            .unwrap_or((None, None));
-                        let task_type = str_field(item, &["task_type", "type"]).unwrap_or_default();
-                        let kind = classify_claude_task_kind(&task_type, tool_name).to_owned();
-                        let command = str_field(item, &["command"])
-                            .or_else(|| tool_input.and_then(|i| str_field(i, &["command"])));
-                        let label = str_field(item, &["description", "title"])
-                            .or_else(|| command.clone())
-                            .unwrap_or_else(|| task_id.clone());
-                        let pid = item
-                            .get("pid")
-                            .and_then(Value::as_u64)
-                            .and_then(|p| u32::try_from(p).ok());
-                        let agent_type = str_field(item, &["subagent_type", "agent_type"]);
-                        let child_session =
-                            extract_child_session_id(item, self.parent_session_id.as_deref());
-                        if let Some(existing) = self.find_task_mut(&task_id) {
-                            existing.id = task_id.clone();
-                            if existing.tool_use_id.is_none() {
-                                existing.tool_use_id = tool_use_id;
-                            }
-                            if !label.is_empty() {
-                                existing.label = label;
-                            }
-                            if command.is_some() {
-                                existing.command = command;
-                            }
-                            if pid.is_some() {
-                                existing.pid = pid;
-                            }
-                            if agent_type.is_some() {
-                                existing.agent_type = agent_type;
-                            }
-                            if child_session.is_some() {
-                                existing.child_session_id = child_session;
-                            }
-                            if existing.status != "stopped" {
-                                existing.status = "running".into();
-                            }
-                        } else {
-                            self.tasks.push(TrackedBackgroundTask {
-                                id: task_id,
-                                tool_use_id,
-                                kind,
-                                label,
-                                command,
-                                pid,
-                                status: "running".into(),
-                                output_tail: String::new(),
-                                started_at_ms: now,
-                                ended_at_ms: None,
-                                agent_type,
-                                child_session_id: child_session,
-                            });
-                        }
+                    let mut live_ids = Vec::new();
+                    for item in frame["tasks"].as_array().into_iter().flatten() {
+                        live_ids.extend(self.learn_task(item, false, now));
                     }
                     for task in &mut self.tasks {
                         if task.status == "running" && !live_ids.iter().any(|id| id == &task.id) {
@@ -672,70 +667,7 @@ impl TrackedBackground {
                     }
                 }
                 Some("task_started") => {
-                    let Some(task_id) = str_field(frame, &["task_id", "id"]) else {
-                        return;
-                    };
-                    let tool_use_id = str_field(frame, &["tool_use_id", "toolUseId"]);
-                    if let Some(tu) = tool_use_id.as_ref() {
-                        self.task_to_tool.insert(task_id.clone(), tu.clone());
-                        self.tool_to_task.insert(tu.clone(), task_id.clone());
-                    }
-                    let (tool_name, tool_input) = tool_use_id
-                        .as_deref()
-                        .and_then(|tu| self.tool_inputs.get(tu))
-                        .map(|(n, i)| (Some(n.as_str()), Some(i)))
-                        .unwrap_or((None, None));
-                    let task_type = str_field(frame, &["task_type", "type"]).unwrap_or_default();
-                    let kind = classify_claude_task_kind(&task_type, tool_name).to_owned();
-                    let command = str_field(frame, &["command"])
-                        .or_else(|| tool_input.and_then(|i| str_field(i, &["command"])));
-                    let label = str_field(frame, &["description", "prompt"])
-                        .or_else(|| command.clone())
-                        .unwrap_or_else(|| task_id.clone());
-                    let pid = frame
-                        .get("pid")
-                        .and_then(Value::as_u64)
-                        .and_then(|p| u32::try_from(p).ok());
-                    let agent_type = str_field(frame, &["subagent_type", "agent_type"]);
-                    let child_session =
-                        extract_child_session_id(frame, self.parent_session_id.as_deref());
-                    if let Some(existing) = self.find_task_mut(&task_id) {
-                        existing.id = task_id;
-                        if tool_use_id.is_some() {
-                            existing.tool_use_id = tool_use_id;
-                        }
-                        existing.kind = kind;
-                        if !label.is_empty() {
-                            existing.label = label;
-                        }
-                        if command.is_some() {
-                            existing.command = command;
-                        }
-                        if pid.is_some() {
-                            existing.pid = pid;
-                        }
-                        if agent_type.is_some() {
-                            existing.agent_type = agent_type;
-                        }
-                        if child_session.is_some() {
-                            existing.child_session_id = child_session;
-                        }
-                    } else {
-                        self.tasks.push(TrackedBackgroundTask {
-                            id: task_id,
-                            tool_use_id,
-                            kind,
-                            label,
-                            command,
-                            pid,
-                            status: "running".into(),
-                            output_tail: String::new(),
-                            started_at_ms: now,
-                            ended_at_ms: None,
-                            agent_type,
-                            child_session_id: child_session,
-                        });
-                    }
+                    self.learn_task(frame, true, now);
                 }
                 Some("task_progress") => {
                     let Some(task_id) = str_field(frame, &["task_id", "tool_use_id"]) else {
@@ -986,18 +918,14 @@ impl TrackedBackground {
                     if starts && !is_known {
                         self.tasks.push(TrackedBackgroundTask {
                             id: format!("agent:{child}"),
-                            tool_use_id: None,
                             kind: "subagent".into(),
                             label: str_field(item, &["agentPath"])
                                 .unwrap_or_else(|| "Codex subagent".to_owned()),
-                            command: None,
-                            pid: None,
                             status: "running".into(),
-                            output_tail: String::new(),
                             started_at_ms: now,
-                            ended_at_ms: None,
                             agent_type: Some("codex".into()),
                             child_session_id: Some(child),
+                            ..Default::default()
                         });
                     }
                     return;
@@ -1032,17 +960,14 @@ impl TrackedBackground {
                     } else {
                         self.tasks.push(TrackedBackgroundTask {
                             id,
-                            tool_use_id: None,
                             kind: "subagent".into(),
                             label,
-                            command: None,
-                            pid: None,
                             status: if failed { "failed" } else { "running" }.into(),
-                            output_tail: String::new(),
                             started_at_ms: now,
                             ended_at_ms: failed.then_some(now),
                             agent_type: Some("codex".into()),
                             child_session_id: first_child,
+                            ..Default::default()
                         });
                     }
                 }
@@ -1085,7 +1010,6 @@ impl TrackedBackground {
                         str_field(params, &["command", "label"]).unwrap_or_else(|| id.clone());
                     self.tasks.push(TrackedBackgroundTask {
                         id,
-                        tool_use_id: None,
                         kind: "command".into(),
                         label: label.clone(),
                         command: str_field(params, &["command"]),
@@ -1093,9 +1017,7 @@ impl TrackedBackground {
                         status: "running".into(),
                         output_tail,
                         started_at_ms: now,
-                        ended_at_ms: None,
-                        agent_type: None,
-                        child_session_id: None,
+                        ..Default::default()
                     });
                 }
             }
@@ -1169,7 +1091,6 @@ impl TrackedBackground {
                     append_tail(&mut tail, &output);
                     snapshot.tasks.push(TrackedBackgroundTask {
                         id,
-                        tool_use_id: None,
                         kind: "command".into(),
                         label,
                         command,
@@ -1177,9 +1098,7 @@ impl TrackedBackground {
                         status,
                         output_tail: tail,
                         started_at_ms: now,
-                        ended_at_ms: None,
-                        agent_type: None,
-                        child_session_id: None,
+                        ..Default::default()
                     });
                 }
             }
@@ -1343,21 +1262,19 @@ impl<S: Session> Driver for Hosted<S> {
     }
 }
 
-fn observer_of(
-    spec: &HostedSpec,
-    frames: Option<FrameSink>,
-    tracker: Arc<Mutex<TrackedBackground>>,
-) -> Option<FrameSink> {
-    let engine = spec.engine;
-    let wanted = spec.observe.clone();
-    Some(Arc::new(move |frame: &Value| {
-        lock(&tracker).observe(engine, frame);
-        if let Some(frames) = frames.as_ref() {
-            if observes(&wanted, frame) {
-                frames(frame);
-            }
-        }
-    }))
+impl<S: Session> Hosted<S> {
+    fn start(
+        core: Arc<RunnerCore>,
+        session: S,
+        skills: Arc<Mutex<Vec<(String, String)>>>,
+        tracker: Arc<Mutex<TrackedBackground>>,
+    ) -> Arc<dyn Driver> {
+        Arc::new(Self {
+            runner: TurnRunner::new(core, session),
+            skills,
+            tracker,
+        })
+    }
 }
 
 pub fn open(spec: &HostedSpec, hooks: Hooks) -> Arc<dyn Driver> {
@@ -1374,104 +1291,53 @@ pub fn open(spec: &HostedSpec, hooks: Hooks) -> Arc<dyn Driver> {
     let core = RunnerCore::new(spec.runner_config(), out);
     core.set_waker(waker);
     let tracker = Arc::new(Mutex::new(TrackedBackground::new(spec.engine)));
-    let observer = observer_of(spec, frames, Arc::clone(&tracker));
     let skills: Arc<Mutex<Vec<(String, String)>>> = Arc::default();
-    let open = spec.open_session();
+    let mut setup = Setup::new(spawner, gate);
+    setup.writable = spec.writable.clone();
+    if let Some(timeout) = spec.interrupt_timeout() {
+        setup.interrupt_timeout = timeout;
+    }
+    let (engine, wanted) = (spec.engine, spec.observe.clone());
+    let tracked = Arc::clone(&tracker);
+    setup.observer = Some(Arc::new(move |frame: &Value| {
+        lock(&tracked).observe(engine, frame);
+        if let Some(frames) = frames.as_ref().filter(|_| observes(&wanted, frame)) {
+            frames(frame);
+        }
+    }));
+    let (input, out) = (spec.open_session(), core.sink());
     let lockdown = BotLockdownConfig::from_thread_config(&spec.thread_config);
     match spec.engine {
         EngineKind::Claude => {
-            let mut adapter =
-                ClaudeAdapter::new(spawner, gate).with_reported_modes(spec.reported_modes.clone());
-            if let Some(lockdown) = lockdown {
-                adapter = adapter.with_bot_lockdown(lockdown);
-            }
-            if let Some(observer) = observer {
-                adapter = adapter.with_observer(observer);
-            }
-            if let Some(timeout) = spec.interrupt_timeout() {
-                adapter = adapter.with_interrupt_timeout(timeout);
-            }
-            let session = adapter.open(open, core.sink());
-            Arc::new(Hosted {
-                runner: TurnRunner::new(core, session),
-                skills,
-                tracker,
-            })
+            let reported = spec.reported_modes.clone();
+            let session = ClaudeSession::open(setup, reported, lockdown, input, out);
+            Hosted::start(core, session, skills, tracker)
         }
         EngineKind::Codex => {
+            let config = spec.thread_config.clone();
             let kept = Arc::clone(&skills);
-            let mut adapter = CodexAdapter::new(spawner, gate)
-                .with_thread_config(spec.thread_config.clone())
-                .with_skills(Arc::new(move |text: &str| {
-                    let wanted = skills_wanted(text);
-                    lock(&kept)
-                        .iter()
-                        .filter(|(name, _)| wanted.contains(&name.as_str()))
-                        .cloned()
-                        .collect()
-                }));
-            if let Some(lockdown) = lockdown {
-                adapter = adapter.with_bot_lockdown(lockdown);
-            }
-            if let Some(observer) = observer {
-                adapter = adapter.with_observer(observer);
-            }
-            if let Some(timeout) = spec.interrupt_timeout() {
-                adapter = adapter.with_interrupt_timeout(timeout);
-            }
-            let session = adapter.open(open, core.sink());
-            Arc::new(Hosted {
-                runner: TurnRunner::new(core, session),
-                skills,
-                tracker,
-            })
+            let named = Arc::new(move |text: &str| {
+                let wanted = skills_wanted(text);
+                lock(&kept)
+                    .iter()
+                    .filter(|(name, _)| wanted.contains(&name.as_str()))
+                    .cloned()
+                    .collect()
+            });
+            let session = CodexSession::open(setup, named, config, lockdown, input, out);
+            Hosted::start(core, session, skills, tracker)
         }
         EngineKind::MUSE => {
-            let mut adapter = MuseAdapter::new(spawner, gate).with_writable(spec.writable.clone());
-            if let Some(observer) = observer {
-                adapter = adapter.with_observer(observer);
-            }
-            if let Some(timeout) = spec.interrupt_timeout() {
-                adapter = adapter.with_interrupt_timeout(timeout);
-            }
-            let session = adapter.open(open, core.sink());
-            Arc::new(Hosted {
-                runner: TurnRunner::new(core, session),
-                skills,
-                tracker,
-            })
+            let session = MuseSession::open(setup, input, out);
+            Hosted::start(core, session, skills, tracker)
         }
         EngineKind::PI | EngineKind::AMP => {
-            let mut adapter =
-                JsonlAdapter::new(spec.engine, spawner).with_gate(gate, spec.writable.clone());
-            if let Some(observer) = observer {
-                adapter = adapter.with_observer(observer);
-            }
-            if let Some(timeout) = spec.interrupt_timeout() {
-                adapter = adapter.with_interrupt_timeout(timeout);
-            }
-            let session = adapter.open(open, core.sink());
-            Arc::new(Hosted {
-                runner: TurnRunner::new(core, session),
-                skills,
-                tracker,
-            })
+            let session = JsonlSession::open(setup, spec.engine, input, out);
+            Hosted::start(core, session, skills, tracker)
         }
         EngineKind::Acp(flavor) => {
-            let mut adapter =
-                AcpAdapter::new(flavor, spawner, gate).with_writable(spec.writable.clone());
-            if let Some(observer) = observer {
-                adapter = adapter.with_observer(observer);
-            }
-            if let Some(timeout) = spec.interrupt_timeout() {
-                adapter = adapter.with_interrupt_timeout(timeout);
-            }
-            let session = adapter.open(open, core.sink());
-            Arc::new(Hosted {
-                runner: TurnRunner::new(core, session),
-                skills,
-                tracker,
-            })
+            let session = AcpSession::open(setup, flavor, input, out);
+            Hosted::start(core, session, skills, tracker)
         }
     }
 }

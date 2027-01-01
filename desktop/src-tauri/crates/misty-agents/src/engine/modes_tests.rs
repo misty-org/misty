@@ -196,14 +196,14 @@ fn native_controls_per_engine() {
         native(EngineKind::MUSE, MistyMode::Supervised, &muse, &[], &[]),
         Some(NativeMode::Asking {
             asks: true,
-            value: None
+            value: Some(":ask-me".into())
         })
     );
     assert_eq!(
         native(EngineKind::MUSE, MistyMode::FullAccess, &muse, &[], &[]),
         Some(NativeMode::Asking {
             asks: false,
-            value: None
+            value: Some(":unrestricted".into())
         })
     );
     assert_eq!(

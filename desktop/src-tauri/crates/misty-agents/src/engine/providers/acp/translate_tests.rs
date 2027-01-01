@@ -1,5 +1,6 @@
 use super::*;
 use crate::engine::engine::AcpFlavor;
+use crate::engine::output::{TurnStatus, TurnTerminal};
 
 fn state(flavor: AcpFlavor) -> State {
     let mut state = State::new(
@@ -188,7 +189,10 @@ fn a_card_waits_with_no_timeout_until_answered() {
     let mut state = state(AcpFlavor::Generic);
     let request = card(&mut state, 1, "ls");
     assert!(state.has_request(&request));
-    assert!(!state.notice("still here", i64::MAX / 2).is_empty());
+    assert!(!state
+        .book
+        .notice(NoticeLevel::Info, "still here", i64::MAX / 2)
+        .is_empty());
     assert!(state.has_request(&request));
 }
 
@@ -286,7 +290,7 @@ fn a_dead_process_settles_every_open_row_and_card() {
     ));
     assert_eq!(terminal.disposition, Disposition::Broken);
     assert!(state.open_items().is_empty());
-    assert!(state.turn_open().is_none());
+    assert!(state.book.turn_open().is_none());
 }
 
 #[test]
@@ -887,7 +891,7 @@ fn a_helper_in_the_background_outlives_its_turn_and_ends_where_it_stands() {
     assert_eq!((ended.id, ended.turn_id), (helper, TurnId::from("t1")));
     assert_eq!(ended.status, ItemStatus::Completed);
     assert_eq!(background(&out), [0]);
-    assert!(state.turn_open().is_none());
+    assert!(state.book.turn_open().is_none());
 }
 
 #[test]

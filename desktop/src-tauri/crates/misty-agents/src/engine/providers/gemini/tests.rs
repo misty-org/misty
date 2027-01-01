@@ -4,7 +4,8 @@ use crate::engine::gate::AskEverything;
 use crate::engine::harness::{EngineSession, NativeSession};
 use crate::engine::items::InputIntent;
 use crate::engine::output::{EngineOutput, FailureClass, TerminalOutcome};
-use crate::engine::providers::acp::AcpAdapter;
+use crate::engine::process::Setup;
+use crate::engine::providers::acp::AcpSession;
 use crate::engine::transport::{ProcessControl, Spawned, Spawner};
 use futures_util::future::BoxFuture;
 use std::io;
@@ -91,13 +92,11 @@ async fn exchange(
     crate::engine::providers::acp::AcpSession,
 ) {
     let (sender, mut wires) = mpsc::unbounded_channel();
-    let adapter = AcpAdapter::new(
-        AcpFlavor::Gemini,
-        Arc::new(Pipe(sender)),
-        Arc::new(AskEverything),
-    );
+    let host = Setup::new(Arc::new(Pipe(sender)), Arc::new(AskEverything));
     let (sink, outputs) = mpsc::unbounded_channel();
-    let mut session = adapter.open(
+    let mut session = AcpSession::open(
+        host,
+        AcpFlavor::Gemini,
         open,
         Arc::new(move |item| {
             let _ = sink.send(item);

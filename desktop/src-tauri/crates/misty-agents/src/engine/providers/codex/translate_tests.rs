@@ -261,7 +261,7 @@ fn a_subagents_items_sit_under_its_spawn_and_its_end_settles_it() {
     assert!(
         matches!(&ended[0].body, ItemBody::Subagent { result: Some(said), .. } if said == "found it")
     );
-    assert!(state.turn_open().is_some());
+    assert!(state.book.turn_open().is_some());
 }
 
 #[test]
@@ -404,9 +404,9 @@ fn a_plan_keeps_its_turn_open_until_answered_and_a_stop_then_ends_it() {
         EngineOutput::TurnUpdated(record) if record.status == TurnStatus::Waiting
     )));
     assert!(state.between());
-    assert_eq!(state.turn_open(), Some(&TurnId::from("t1")));
+    assert_eq!(state.book.turn_open(), Some(&TurnId::from("t1")));
     assert_eq!(state.native_turn(), None);
-    state.set_stop(Stop::Interrupt);
+    state.book.set_stop(Stop::Interrupt);
     let stopped = state.end_held(4);
     assert!(stopped.iter().any(|output| matches!(
         output,
@@ -417,7 +417,7 @@ fn a_plan_keeps_its_turn_open_until_answered_and_a_stop_then_ends_it() {
         EngineOutput::ItemUpserted(item)
             if item.kind() == "proposed_plan" && item.status == ItemStatus::Cancelled
     )));
-    assert_eq!(state.turn_open(), None);
+    assert_eq!(state.book.turn_open(), None);
 }
 
 #[test]
@@ -429,7 +429,7 @@ fn a_changed_patch_cannot_receive_the_previous_approval() {
         kind: wire::PatchChangeKind::Add,
         diff: "first".into(),
     }]);
-    let (id, _) = state.turn.as_mut().unwrap().store.begin(
+    let (id, _) = state.book.turn.as_mut().unwrap().store.begin(
         body,
         Some(NativeRef::Strong("patch".into())),
         None,
@@ -454,11 +454,17 @@ fn a_changed_patch_cannot_receive_the_previous_approval() {
             _ => None,
         })
         .unwrap();
-    state.turn.as_mut().unwrap().store.update(&id, 5, |item| {
-        if let ItemBody::FileChange { changes, .. } = &mut item.body {
-            changes[0].diff = Some("second".into());
-        }
-    });
+    state
+        .book
+        .turn
+        .as_mut()
+        .unwrap()
+        .store
+        .update(&id, 5, |item| {
+            if let ItemBody::FileChange { changes, .. } = &mut item.body {
+                changes[0].diff = Some("second".into());
+            }
+        });
     assert!(state
         .answer(
             &request,
@@ -606,7 +612,7 @@ fn a_command_that_goes_on_outlives_its_turn() {
     assert_eq!(done[0].turn_id, TurnId::from("t1"));
     assert_eq!(done[0].status, ItemStatus::Completed);
     assert!(late.contains(&Effect::Out(EngineOutput::BackgroundWork { pending: 0 })));
-    assert_eq!(state.turn_open(), None);
+    assert_eq!(state.book.turn_open(), None);
 }
 
 #[test]
@@ -682,7 +688,7 @@ fn a_stop_ends_what_the_turn_started() {
     let id = items(&step(&mut state, "item/started", command("inProgress"), 2))[0]
         .id
         .clone();
-    state.set_stop(Stop::Interrupt);
+    state.book.set_stop(Stop::Interrupt);
     let ended = end(&mut state, "interrupted", Value::Null, 3);
     assert!(items(&ended)
         .iter()
@@ -744,7 +750,7 @@ fn an_overloaded_codex_is_asked_again_in_the_same_turn() {
         attempt: 1,
         after_ms: 2_000
     }));
-    assert_eq!(state.turn_open(), Some(&TurnId::from("t1")));
+    assert_eq!(state.book.turn_open(), Some(&TurnId::from("t1")));
     assert_eq!(state.native_turn(), None);
     assert!(state.between());
     assert_eq!(state.take_again(&TurnId::from("t1"), 2), None);
@@ -780,7 +786,7 @@ fn a_steer_waits_until_codex_has_it() {
     let known = state.steered("early", &[], "ana", "s2", 5);
     assert_eq!(status(&known), Some(SteerStatus::Completed));
     state.steered("late", &[], "ana", "s3", 6);
-    state.set_stop(Stop::Interrupt);
+    state.book.set_stop(Stop::Interrupt);
     let ended = effect_outputs(&end(&mut state, "interrupted", Value::Null, 7));
     assert_eq!(status(&ended), Some(SteerStatus::Cancelled));
 }
@@ -813,12 +819,12 @@ fn a_prompt_codex_never_took_is_told() {
         })
     };
     let mut state = running(false);
-    state.set_stop(Stop::Interrupt);
+    state.book.set_stop(Stop::Interrupt);
     let ended = end(&mut state, "interrupted", Value::Null, 2);
     assert_eq!(dropped(&ended), Some(true));
     let mut state = running(false);
     step(&mut state, "item/started", command("inProgress"), 2);
-    state.set_stop(Stop::Interrupt);
+    state.book.set_stop(Stop::Interrupt);
     let ended = end(&mut state, "interrupted", Value::Null, 3);
     assert_eq!(dropped(&ended), Some(false));
 }
@@ -871,14 +877,14 @@ fn a_turn_codex_starts_itself_goes_on_in_the_last_one() {
         3,
     );
     assert!(stale.is_empty());
-    assert_eq!(state.turn_open(), None);
+    assert_eq!(state.book.turn_open(), None);
     tell(
         &mut state,
         "turn/started",
         json!({ "threadId": "main", "turn": { "id": "n2", "items": [], "status": "inProgress" } }),
         4,
     );
-    assert_eq!(state.turn_open(), Some(&TurnId::from("t1+1")));
+    assert_eq!(state.book.turn_open(), Some(&TurnId::from("t1+1")));
     assert_eq!(state.native_turn(), Some("n2"));
 }
 

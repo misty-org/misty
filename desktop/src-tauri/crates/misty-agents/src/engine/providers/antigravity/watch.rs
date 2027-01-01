@@ -208,7 +208,8 @@ async fn watch(
             lock(&news).extend(told);
             tell(&shared, &Value::Null);
         }
-        let over = shared.state(|state| state.turn_open().is_none() && state.background() == 0);
+        let over =
+            shared.state(|state| state.book.turn_open().is_none() && state.background() == 0);
         if over {
             work.forget();
         }
@@ -222,7 +223,7 @@ async fn about_prompt(shared: &Arc<Shared>, work: &mut Work, told: Vec<News>) ->
     if work.stuck && !runs {
         let held =
             lock(&shared.held_prompt).is_some() && work.jobs.is_empty() && work.commands.is_empty();
-        let free = shared.state(|state| state.turn_open().is_none());
+        let free = shared.state(|state| state.book.turn_open().is_none());
         if held && free {
             let params = json!({ "sessionId": work.root });
             let _ = shared.notify("session/cancel", params).await;

@@ -17,6 +17,7 @@ use crate::engine::harness::{
 use crate::engine::items::{ItemBody, Question};
 use crate::engine::modes::{MistyMode, NativeMode};
 use crate::engine::output::Failure;
+use crate::engine::process::Output;
 use crate::engine::providers;
 use crate::engine::transport::CommandSpec;
 
@@ -389,7 +390,7 @@ pub trait Agent: Sync {
         Box::new(Plain)
     }
     /// Whether this line means that it can't go on. It is then stopped, after `shared` was told why.
-    fn gives_up(&self, _shared: &Shared, _generation: u64, _line: &str) -> bool {
+    fn gives_up(&self, _shared: &Shared, _output: &Output, _line: &str) -> bool {
         false
     }
     /// Takes out of a line what nobody may keep.

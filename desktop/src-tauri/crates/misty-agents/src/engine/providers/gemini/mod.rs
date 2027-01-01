@@ -1,6 +1,5 @@
 // Misty keeps this local adapter supervised and never writes GEMINI.md.
 use std::ffi::OsString;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use serde_json::{json, Value};
@@ -11,6 +10,7 @@ use crate::engine::harness::{SteerError, SteerInput, Trust};
 use crate::engine::items::Attachment;
 use crate::engine::modes::MistyMode;
 use crate::engine::modes::NativeMode;
+use crate::engine::process::Output;
 use crate::engine::providers::acp::agent::{initialize_params, Agent, Chosen, Opened};
 use crate::engine::providers::acp::prompt_blocks;
 use crate::engine::providers::acp::{
@@ -114,13 +114,12 @@ fn sign_in_required(line: &str) -> bool {
     line.starts_with("https://accounts.google.com/o/oauth2/v2/auth?")
 }
 
-fn refuse_sign_in(shared: &Shared, generation: u64) {
-    if shared.generation.load(Ordering::SeqCst) != generation {
+fn refuse_sign_in(shared: &Shared, output: &Output) {
+    if !shared.process.is_latest(output) {
         return;
     }
-    for (_, waiter) in lock(&shared.waiters).drain() {
-        let _ = waiter.send(Err(rpc::RpcError::new(401, SIGN_IN)));
-    }
+    let refused = json!({ "error": { "code": 401, "message": SIGN_IN } });
+    shared.process.answer_all(&refused);
     if lock(&shared.prompt).take().is_some() {
         shared.cancel_steer_pause();
         let result = Err(rpc::RpcError::new(401, SIGN_IN));
@@ -382,10 +381,10 @@ impl Agent for Gemini {
             .map_err(|error| SteerError::Declined(error.to_string()))?;
         Ok(blocks)
     }
-    fn gives_up(&self, shared: &Shared, generation: u64, line: &str) -> bool {
+    fn gives_up(&self, shared: &Shared, output: &Output, line: &str) -> bool {
         let signs_in = sign_in_required(line);
         if signs_in {
-            refuse_sign_in(shared, generation);
+            refuse_sign_in(shared, output);
         }
         signs_in
     }

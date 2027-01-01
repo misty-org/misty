@@ -12,137 +12,59 @@ mod wire;
 
 pub use about::Muse;
 
-use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use misty_core::clock::now_ms;
-use serde_json::Value;
 
-use crate::engine::approvals::may_steer_or_stop;
-use crate::engine::gate::SharedGate;
 use crate::engine::harness::{
-    is_agent_command, AdapterError, EngineSession, ForkInput, InterruptError, NativeSession,
-    OpenSession, RequestAnswer, RollbackTarget, Snapshot, SteerError, SteerInput, TurnInput,
+    AdapterError, EngineSession, ForkInput, InterruptError, NativeSession, OpenSession,
+    RequestAnswer, RollbackTarget, Snapshot, SteerError, SteerInput, TurnInput,
 };
 use crate::engine::ids::{RequestId, TurnId};
 use crate::engine::output::OutputSink;
-use crate::engine::transport::Spawner;
+use crate::engine::process::{wait_until, CallError, Setup};
+use crate::engine::turn_book::Stop;
 
-use process::{
-    ensure_process, interrupt_native, run_effects, send_turn, shut, tell, CallError, Shared,
-};
-use translate::{Effect, State, Stop};
-
-pub const INTERRUPT_TIMEOUT: Duration = Duration::from_secs(10);
+use process::{ensure_process, failure_of, interrupt_native, run_effects, send_turn, tell, Shared};
+use translate::{Effect, State};
 
 const COMPACT: &str = "/compact";
-
-pub type Observer = Arc<dyn Fn(&Value) + Send + Sync>;
-
-#[derive(Clone)]
-pub struct MuseAdapter {
-    spawner: Arc<dyn Spawner>,
-    gate: SharedGate,
-    observer: Option<Observer>,
-    writable: Vec<PathBuf>,
-    interrupt_timeout: Duration,
-}
-
-impl MuseAdapter {
-    pub fn new(spawner: Arc<dyn Spawner>, gate: SharedGate) -> Self {
-        Self {
-            spawner,
-            gate,
-            observer: None,
-            writable: Vec::new(),
-            interrupt_timeout: INTERRUPT_TIMEOUT,
-        }
-    }
-
-    pub fn with_observer(mut self, observer: Observer) -> Self {
-        self.observer = Some(observer);
-        self
-    }
-
-    /// The folders beside the chat's own where edits may be accepted without asking.
-    pub fn with_writable(mut self, writable: Vec<PathBuf>) -> Self {
-        self.writable = writable;
-        self
-    }
-
-    pub fn with_interrupt_timeout(mut self, timeout: Duration) -> Self {
-        self.interrupt_timeout = timeout;
-        self
-    }
-
-    pub fn open(&self, input: OpenSession, out: OutputSink) -> MuseSession {
-        let session = input
-            .resume
-            .as_ref()
-            .filter(|native| !native.session_id.is_empty())
-            .map(|native| native.session_id.clone());
-        let mut write_roots = vec![input.folder.clone()];
-        for dir in &self.writable {
-            let dir = input.folder.join(dir);
-            if !write_roots.contains(&dir) {
-                write_roots.push(dir);
-            }
-        }
-        let state = State::new(input.thread.clone(), session);
-        MuseSession {
-            shared: Arc::new(Shared::new(
-                out,
-                Arc::clone(&self.spawner),
-                Arc::clone(&self.gate),
-                self.observer.clone(),
-                write_roots,
-                state,
-                input,
-            )),
-            interrupt_timeout: self.interrupt_timeout,
-        }
-    }
-}
 
 #[derive(Clone)]
 pub struct MuseSession {
     shared: Arc<Shared>,
-    interrupt_timeout: Duration,
 }
 
 impl MuseSession {
+    pub fn open(setup: Setup, input: OpenSession, out: OutputSink) -> Self {
+        Self {
+            shared: Arc::new(Shared::new(setup, input, out)),
+        }
+    }
+
     pub fn native_session(&self) -> Option<String> {
         self.shared
             .state(|state| state.session().map(str::to_owned))
     }
 
     pub fn open_turn(&self) -> Option<TurnId> {
-        self.shared.state(|state| state.turn_open().cloned())
+        self.shared.state(|state| state.book.turn_open().cloned())
     }
 
     pub async fn running(&self) -> bool {
-        self.shared.running().await
+        self.shared.process.is_running().await
     }
 
-    async fn wait_for<F: Fn(&State) -> bool>(&self, done: F, wait: Duration) -> bool {
-        let deadline = tokio::time::Instant::now() + wait;
-        loop {
-            let notified = self.shared.progress.notified();
-            if self.shared.state(|state| done(state)) {
-                return true;
-            }
-            if tokio::time::timeout_at(deadline, notified).await.is_err() {
-                return self.shared.state(|state| done(state));
-            }
-        }
+    async fn wait_for(&self, done: impl Fn(&State) -> bool) -> bool {
+        let done = || self.shared.state(|state| done(state));
+        wait_until(&self.shared.progress, self.shared.interrupt_timeout, done).await
     }
 
     fn unanswered(&self) -> InterruptError {
         let outputs = self
             .shared
-            .state(|state| state.interrupt_unanswered(now_ms()));
+            .state(|state| state.book.interrupt_unanswered(now_ms()));
         self.shared.emit(outputs);
         InterruptError::Timeout
     }
@@ -167,6 +89,7 @@ impl EngineSession for MuseSession {
                 .shared
                 .state(|state| {
                     state
+                        .book
                         .turn_open()
                         .is_none()
                         .then(|| state.begin_turn(&input, native.clone(), now_ms()))
@@ -187,10 +110,10 @@ impl EngineSession for MuseSession {
             let refused_before_prompt = matches!(error, CallError::Refused { .. });
             let outputs = self
                 .shared
-                .state(|state| state.failed_to_start(error.failure(), now_ms()));
+                .state(|state| state.failed_to_start(failure_of(&error), now_ms()));
             self.shared.emit(outputs);
             if !refused_before_prompt {
-                shut(&self.shared).await;
+                self.shared.process.close().await;
             }
             Err(AdapterError::TurnStart {
                 refused_before_prompt,
@@ -201,36 +124,18 @@ impl EngineSession for MuseSession {
 
     fn steer(&mut self, input: SteerInput) -> BoxFuture<'_, Result<(), SteerError>> {
         Box::pin(async move {
-            let (open, sender, compacting) = self.shared.state(|state| {
-                (
-                    state.turn_open().cloned(),
-                    state.turn_sender().map(str::to_owned),
-                    state.compacting(),
-                )
-            });
-            if open.as_ref() != Some(&input.turn) {
-                return Err(SteerError::NotActive);
-            }
-            if !may_steer_or_stop(sender.as_deref().unwrap_or(""), &input.sender) {
-                return Err(SteerError::Declined(
-                    "Only the person who sent this turn can steer it.".into(),
-                ));
-            }
-            if is_agent_command(&input.text) {
-                return Err(SteerError::Declined(
-                    "A command needs a turn of its own.".into(),
-                ));
-            }
+            let compacting = self.shared.state(|state| {
+                let (turn, text) = (&input.turn, &input.text);
+                state.book.may_steer(turn, text, &input.sender)?;
+                Ok(state.compacting())
+            })?;
             if compacting {
                 return Err(SteerError::Declined(
                     "Muse is shortening this chat. Send the message after that.".into(),
                 ));
             }
             let accepted = self
-                .wait_for(
-                    |state| state.accepted() || state.turn_open() != Some(&input.turn),
-                    self.interrupt_timeout,
-                )
+                .wait_for(|state| state.accepted() || state.book.turn_open() != Some(&input.turn))
                 .await;
             if !accepted || self.open_turn().as_ref() != Some(&input.turn) {
                 return Err(SteerError::NotActive);
@@ -264,19 +169,15 @@ impl EngineSession for MuseSession {
             if self.open_turn().as_ref() != Some(&turn) {
                 return Err(InterruptError::NotActive);
             }
-            self.shared.state(|state| state.set_stop(Stop::Interrupt));
+            self.shared
+                .state(|state| state.book.set_stop(Stop::Interrupt));
             // Muse has no way to stop shortening a chat, so its server is closed.
             if self.shared.state(|state| state.compacting()) {
-                shut(&self.shared).await;
+                self.shared.process.close().await;
                 return Ok(());
             }
-            let over = |state: &State| state.turn_open() != Some(&turn);
-            let ready = self
-                .wait_for(
-                    |state| state.accepted() || over(state),
-                    self.interrupt_timeout,
-                )
-                .await;
+            let over = |state: &State| state.book.turn_open() != Some(&turn);
+            let ready = self.wait_for(|state| state.accepted() || over(state)).await;
             if self.shared.state(|state| over(state)) {
                 return Ok(());
             }
@@ -286,12 +187,12 @@ impl EngineSession for MuseSession {
             let natives = self.shared.state(|state| state.native_turns());
             for native in &natives {
                 if let Err(CallError::Stopped(why)) =
-                    interrupt_native(&self.shared, native, self.interrupt_timeout).await
+                    interrupt_native(&self.shared, native, self.shared.interrupt_timeout).await
                 {
                     return Err(InterruptError::Transport(why));
                 }
             }
-            if self.wait_for(over, self.interrupt_timeout).await {
+            if self.wait_for(over).await {
                 Ok(())
             } else {
                 Err(self.unanswered())
@@ -301,8 +202,8 @@ impl EngineSession for MuseSession {
 
     fn force_stop(&mut self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
-            self.shared.state(|state| state.set_stop(Stop::Force));
-            process::kill(&self.shared).await;
+            self.shared.state(|state| state.book.set_stop(Stop::Force));
+            self.shared.process.kill().await;
         })
     }
 
@@ -349,7 +250,7 @@ impl EngineSession for MuseSession {
                     "Muse can't go back to an earlier message".into(),
                 ));
             }
-            shut(&self.shared).await;
+            self.shared.process.close().await;
             self.shared.state(State::forget_session);
             Ok(Snapshot {
                 native: None,
@@ -368,6 +269,6 @@ impl EngineSession for MuseSession {
     }
 
     fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
-        Box::pin(async move { shut(&self.shared).await })
+        Box::pin(async move { self.shared.process.close().await })
     }
 }

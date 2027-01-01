@@ -10,7 +10,7 @@ use crate::engine::ids::{ItemId, NativeRef, TurnId};
 use crate::engine::item_store::ItemStore;
 use crate::engine::items::{Item, ItemBody, ItemStatus};
 use crate::engine::outlived::Outlived;
-use crate::engine::output::{EngineOutput, TurnRecord, TurnStatus};
+use crate::engine::output::EngineOutput;
 use crate::engine::providers::jsonl::translate::{State, TurnState};
 
 /// The line in which Pi's subagents say how each run in the background is doing.
@@ -150,13 +150,10 @@ impl State {
         self.background.may_wake = false;
         self.stopped = false;
         let id = TurnId::from(format!("{last}+{}", self.background.more));
-        let mut record = TurnRecord::new(self.thread.clone(), id.clone(), Some(sender.clone()));
-        record.status = TurnStatus::Running;
-        record.started_at_ms = Some(now_ms);
-        let mut turn = TurnState::new(id, sender, now_ms);
+        let mut turn = TurnState::new(&self.thread, id, sender, now_ms);
         turn.pi.prompt_read = true;
+        let mut out = vec![turn.told()];
         self.turn = Some(turn);
-        let mut out = vec![EngineOutput::TurnUpdated(record)];
         out.extend(self.background.background());
         out
     }

@@ -6,13 +6,15 @@ use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use super::translate::State;
-use super::{build_command, JsonlAdapter};
+use super::{build_command, JsonlSession};
 use crate::engine::engine::EngineKind;
+use crate::engine::gate::AskEverything;
 use crate::engine::harness::{EngineSession, OpenSession, RuntimePolicy, Selection, TurnInput};
 use crate::engine::ids::{ThreadId, TurnId};
 use crate::engine::items::{FileChangeKind, InputIntent, Item, ItemBody, ItemStatus};
 use crate::engine::modes::MistyMode;
 use crate::engine::output::{DeltaField, EngineOutput, TerminalOutcome};
+use crate::engine::process::Setup;
 use crate::engine::providers::pi::Effect;
 use crate::engine::transport::{CommandSpec, ProcessControl, Spawned, Spawner};
 
@@ -37,7 +39,7 @@ fn amp_stream_json_replay_emits_session_deltas_tools_usage_and_terminal() {
         r#"{"type":"result","subtype":"success","session_id":"cur-sess-1","usage":{"input_tokens":120,"output_tokens":45},"total_cost_usd":0.002}"#,
     ];
     for (idx, line) in lines.iter().enumerate() {
-        all.extend(state.on_line(line, 1001 + idx as i64));
+        all.extend(state.on_message(&serde_json::from_str(line).unwrap(), 1001 + idx as i64));
     }
 
     assert_eq!(state.native_session(), Some("cur-sess-1"));
@@ -88,7 +90,7 @@ fn pi_rpc_replay_translates_message_updates_tools_and_agent_end() {
         r#"{"type":"agent_end","usage":{"inputTokens":80,"outputTokens":20}}"#,
     ];
     for (idx, line) in lines.iter().enumerate() {
-        all.extend(state.on_line(line, 2001 + idx as i64));
+        all.extend(state.on_message(&serde_json::from_str(line).unwrap(), 2001 + idx as i64));
     }
 
     assert_eq!(state.native_session(), Some("pi-sess-7"));
@@ -119,7 +121,7 @@ fn pi_state() -> State {
 fn told(state: &mut State, lines: &[Value]) -> Vec<EngineOutput> {
     lines
         .iter()
-        .flat_map(|line| state.on_line(&line.to_string(), 2))
+        .flat_map(|line| state.on_message(line, 2))
         .collect()
 }
 
@@ -605,7 +607,7 @@ async fn amp_gets_its_prompt_and_runs_a_whole_turn() {
             r#"{"type":"result","subtype":"success","session_id":"s-live"}"#.into(),
         ],
     });
-    let adapter = JsonlAdapter::new(EngineKind::AMP, spawner);
+    let setup = Setup::new(spawner, Arc::new(AskEverything));
     let captured = Arc::new(Mutex::new(Vec::new()));
     let sink_captured = Arc::clone(&captured);
     let (done_tx, mut done_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -617,7 +619,7 @@ async fn amp_gets_its_prompt_and_runs_a_whole_turn() {
         }
     });
     let open = session_in("/tmp", MistyMode::AcceptEdits);
-    let mut session = adapter.open(open, sink);
+    let mut session = JsonlSession::open(setup, EngineKind::AMP, open, sink);
     session
         .start_turn(TurnInput {
             turn: TurnId::from("t-live-1"),
