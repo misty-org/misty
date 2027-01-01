@@ -1,6 +1,6 @@
-use super::RUNTIME;
+use super::call_at;
 use crate::browser::agent_pages::page::{frames::Frame, AgentPage};
-use serde_json::{json, Value};
+use serde_json::json;
 use std::{
     collections::HashMap,
     sync::{
@@ -12,7 +12,7 @@ use std::{
 mod splice;
 #[cfg(test)]
 use splice::shown_url;
-pub(super) use splice::{merge_skills, splice_trees};
+pub(super) use splice::splice_trees;
 
 const MAX_FRAMES: usize = 6;
 const FRAME_TREE_CHARS: usize = 6_000;
@@ -25,7 +25,6 @@ const SLOTS: usize = 9;
 pub(super) struct FrameRead {
     pub url: String,
     pub text: String,
-    pub skills: Vec<Value>,
 }
 
 #[derive(Clone, Debug)]
@@ -86,7 +85,10 @@ fn remember_document(tab: &str, slot: u64, document: &str) {
     }
 }
 
+/// The frame that a ref came from, and the document that was in it. Nothing for a ref of the page itself.
 pub(super) fn frame_of(tab: &str, reference: &str) -> Option<(u64, String)> {
+    let reference = reference.trim();
+    let reference = reference.strip_prefix("ref=").unwrap_or(reference);
     let number: u64 = reference.strip_prefix('e')?.parse().ok()?;
     let slot = number / REF_RANGE;
     if slot == 0 {
@@ -95,26 +97,6 @@ pub(super) fn frame_of(tab: &str, reference: &str) -> Option<(u64, String)> {
     let all = slots().lock().ok()?;
     let entry = all.get(tab)?.get(slot as usize - 1)?.as_ref()?;
     Some((entry.frame, entry.document.clone()))
-}
-
-async fn call_in_frame(
-    view: &AgentPage,
-    frame: u64,
-    operation: &str,
-    args: Value,
-) -> Option<Value> {
-    let invocation = format!(
-        "const args = {}; const page = globalThis.__mistyAgentPageV1;",
-        serde_json::to_string(&args).ok()?
-    );
-    let operation = serde_json::to_string(operation).ok()?;
-    let body = format!(
-        "{RUNTIME}\n{invocation}\nif (innerWidth < 80 || innerHeight < 40) return JSON.stringify({{ ok: false, hidden: true }});\nreturn JSON.stringify(await page.call({operation}, args));"
-    );
-    let raw = view.beside(Some(frame), body).await.ok()?;
-    serde_json::from_str::<Value>(&raw)
-        .ok()
-        .filter(|value| value["ok"] == true)
 }
 
 fn recent(mut frames: Vec<Frame>) -> Vec<Frame> {
@@ -135,7 +117,7 @@ pub(super) async fn trees(view: &AgentPage) -> Vec<FrameRead> {
         let args = json!({"candidateId": uuid::Uuid::new_v4().to_string(), "maxChars": FRAME_TREE_CHARS, "maxRefs": FRAME_REFS, "refBase": slot * REF_RANGE + 1});
         let tab = tab.clone();
         async move {
-            let value = call_in_frame(view, frame.id, "snapshot", args).await?;
+            let value = call_at(view, Some(frame.id), "snapshot", args).await.ok()?;
             if let Some(document) = value["documentId"].as_str() {
                 remember_document(&tab, slot, document);
             }
@@ -144,7 +126,6 @@ pub(super) async fn trees(view: &AgentPage) -> Vec<FrameRead> {
                 || FrameRead {
                     url: value["url"].as_str().unwrap_or(&frame.url).to_owned(),
                     text,
-                    skills: value["skills"].as_array().cloned().unwrap_or_default(),
                 },
             )
         }
@@ -160,18 +141,6 @@ pub(super) async fn trees(view: &AgentPage) -> Vec<FrameRead> {
         }
     }
     out
-}
-
-pub(super) async fn shows(view: &AgentPage, condition: &Value) -> bool {
-    let frames = recent(view.frames().await);
-    let checks = frames
-        .iter()
-        .map(|frame| call_in_frame(view, frame.id, "waitCheck", condition.clone()));
-    futures_util::future::join_all(checks)
-        .await
-        .into_iter()
-        .flatten()
-        .any(|check| check["met"] == true)
 }
 
 #[cfg(test)]

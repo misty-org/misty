@@ -5,11 +5,8 @@ pub(in crate::browser) fn apply_agent_input_lock(page: &AgentPage, locked: bool)
     if !locked {
         page.run("window[Symbol.for('misty.browser.agent.cursor')]?.hide()");
     }
-    page.run(format!(
-        "({})({locked}, window, 0, true)",
-        "",
-    ));
 }
+
 #[tauri::command]
 pub fn browser_agent_set_locked(
     caller: Webview,

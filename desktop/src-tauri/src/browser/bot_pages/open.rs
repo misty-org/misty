@@ -21,7 +21,7 @@ use url::Url;
 use super::{
     about, blocked, check, links, pages, sign_in, site_of, tick, BotPage, Step, CLOSED, ENDED,
 };
-use crate::browser::agent_pages::page::{start_script, AgentPage};
+use crate::browser::agent_pages::page::AgentPage;
 use crate::browser::agent_pages::page_agent::call;
 use crate::browser::{app_windows, bot_browser, cef_bridge, PARKED_POSITION};
 
@@ -366,7 +366,7 @@ async fn make<'a>(
         scope_id: format!("bot:{}:{}", step.bot_id, step.job_id),
         headless: true,
         is_agent_tab: true,
-        start_script: start_script(),
+        start_script: String::new(),
     };
     forget_sign_in_state(&chromium, step, open_web, url);
     chromium.bot_network_lock.register_tab(&tab, policy);
@@ -503,13 +503,7 @@ async fn go(step: &Step, view: &AgentPage, url: &Url) -> Result<Landed, String> 
 pub(in crate::browser) async fn sent_to(view: &AgentPage, url: &Url) -> Result<Landed, String> {
     let before = view.url().map_err(|_| CLOSED.to_owned())?;
     let mark = uuid::Uuid::new_v4().to_string();
-    let marked = view
-        .evaluate(format!(
-            "globalThis.__mistyNavMark = {}; true",
-            serde_json::to_string(&mark).unwrap_or_else(|_| "\"\"".to_owned())
-        ))
-        .await
-        .is_ok();
+    let marked = call(view, "mark", json!({ "token": mark })).await.is_ok();
     view.navigate(url);
     let within_page = url.fragment().is_some()
         && links::without_fragment(url) == links::without_fragment(&before);
@@ -535,13 +529,7 @@ pub(in crate::browser) async fn landed(
         let tab = CefBrowserManager::global()
             .and_then(|chromium| chromium.tabs.get(view.id()))
             .ok_or(CLOSED)?;
-        let found = view
-            .evaluate(
-                "({ url: location.href || '', ready: document.readyState === 'interactive' || document.readyState === 'complete', mark: globalThis.__mistyNavMark || null, challenge: Boolean(document.querySelector('#challenge-running, #cf-challenge-running')) })"
-                    .to_owned(),
-            )
-            .await
-            .unwrap_or_default();
+        let found = call(view, "waitCheck", json!({})).await.unwrap_or_default();
         let at = found["url"].as_str().unwrap_or("");
         if at.starts_with("chrome-error:") {
             return Err(NOT_OPENED.to_owned());

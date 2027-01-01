@@ -1,7 +1,5 @@
 pub mod action_confirm;
-pub(crate) mod agent;
-pub(crate) mod agent_actions;
-pub(crate) mod agent_grants;
+pub(crate) mod agent_ring;
 pub(crate) mod agent_support;
 pub(crate) mod agent_tab_close;
 pub(crate) mod agent_tone;

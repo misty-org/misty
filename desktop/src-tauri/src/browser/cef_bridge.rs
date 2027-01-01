@@ -55,7 +55,7 @@ fn native_parent_handle(_window: &Window) -> Result<misty_cef::NativeWindowHandl
 /// Attach Misty's `CefBrowserManager` to the process-wide CEF runtime owned by
 /// `tauri-runtime-cef`. Must be called once during Tauri `setup`, after CEF is initialized.
 pub fn attach(app: &AppHandle, manager: Arc<CefBrowserManager>) {
-    misty_cef::live::set_media_script("");
+    misty_cef::live::set_media_script(include_str!("page_media/page_media.js"));
     crate::browser::cef_commands::attach_tauri_event_sink(app.clone(), &manager);
     attach_shortcuts(app.clone(), &manager);
     if let Err(error) = manager.attach_to_runtime() {

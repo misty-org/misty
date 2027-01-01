@@ -409,7 +409,6 @@ async fn cold_restart_adoption_requires_matching_account_global_scope_and_folder
             created: false,
             running: true,
             title: Some("zsh".into()),
-            resume_command: None,
             agent: None,
             state: misty_core::protocol::AgentState::Idle,
             custom_label: None,

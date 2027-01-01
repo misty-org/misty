@@ -24,14 +24,6 @@
       "types": "./src/workflows/index.ts",
       "default": "./src/workflows/index.ts"
     },
-    "./browser": {
-      "types": "./src/browser-harness/src/index.ts",
-      "default": "./src/browser-harness/src/index.ts"
-    },
-    "./browser/sdk": {
-      "types": "./src/browser-harness/sdk/session.ts",
-      "default": "./src/browser-harness/sdk/session.ts"
-    },
     "./*": {
       "types": "./src/*.ts",
       "default": "./src/*.ts"

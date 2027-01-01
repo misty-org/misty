@@ -53,7 +53,7 @@ Under the MIT License (text at the end of this section)
     Chat layout.
   browser-use (https://github.com/browser-use/browser-use)
     Copyright (c) 2024 Gregor Zunic
-    What a browser step changed on a page. packages/runtime/agent/browser-harness is its harness; see the LICENSE there.
+    What a browser step changed on a page.
   page-agent (https://github.com/alibaba/page-agent)
     Copyright (c) 2026 SimonLuvRamen
     Copyright (c) 2026 Alibaba Group Holding Limited
@@ -64,7 +64,7 @@ Under the MIT License (text at the end of this section)
     recipe. Neither cua-spacesd nor its vision add-on is part of Misty.
   dom-accessibility-api (https://github.com/eps1lon/dom-accessibility-api)
     Copyright (c) 2020 Sebastian Silbermann
-    Bundled into the page runtime.
+    Bundled into the page script (desktop/src-tauri/page-script).
   WezTerm / portable-pty & wezterm-term (https://github.com/wezterm/wezterm)
     Copyright (c) 2018 Wez Furlong
     desktop/src-tauri/crates/misty-core/src/pty and the terminal engine in misty-agents.

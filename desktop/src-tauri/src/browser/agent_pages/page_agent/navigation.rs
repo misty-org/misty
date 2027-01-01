@@ -10,7 +10,9 @@ pub(in crate::browser) async fn first_load(app: &AppHandle, id: &str) -> bool {
                 .map(|url| url.as_str() == "about:blank")
                 .unwrap_or(true);
             let check = call(&view, "waitCheck", json!({})).await.ok();
-            let ready = check.as_ref().is_some_and(|check| check["ready"] == true);
+            let ready = check
+                .as_ref()
+                .is_some_and(|check| check["complete"] == true);
             let challenge = check
                 .as_ref()
                 .is_some_and(|check| check["challenge"] == true);

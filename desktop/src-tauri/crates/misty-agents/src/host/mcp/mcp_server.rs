@@ -1636,7 +1636,6 @@ impl HostMcpServer {
                     &config.provider,
                     config.daily_minutes_limit,
                     config.daily_usd_limit_cents,
-                    None,
                 ) {
                     return unavailable(&full_name, &limit_msg);
                 }

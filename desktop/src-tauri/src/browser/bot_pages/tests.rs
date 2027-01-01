@@ -369,8 +369,13 @@ fn a_step_reads_what_its_schema_asks_for() {
                     named("tabId")
                 }
                 Act::Find => named("tabId").and(named("query")),
-                Act::Click => named("tabId").and(named("selector")),
-                Act::Close | Act::Read | Act::Snapshot | Act::Visual | Act::Pdf => named("tabId"),
+                Act::Click
+                | Act::Type
+                | Act::Close
+                | Act::Read
+                | Act::Snapshot
+                | Act::Visual
+                | Act::Pdf => named("tabId"),
                 Act::DownloadsList => Ok(()),
                 Act::SignIn => named("url").and(named("why")),
             }

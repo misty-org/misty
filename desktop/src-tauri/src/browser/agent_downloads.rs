@@ -75,6 +75,7 @@ fn finish(session: &mut BrowserSession, id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Utc;
 
     fn record(id: &str, state: DownloadState) -> DownloadRecord {
         DownloadRecord {

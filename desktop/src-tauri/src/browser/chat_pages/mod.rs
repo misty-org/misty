@@ -18,7 +18,7 @@ use tauri::AppHandle;
 use url::Url;
 
 use super::bot_browser::validate_id;
-use super::bot_pages::{act, open::web_address, read, sign_in, FOLLOWS_CLICK};
+use super::bot_pages::{act, open::web_address, read, sign_in, with, FOLLOWS_CLICK};
 use crate::agents::run_control::browser_log::{self, LogEntryIn};
 use crate::agents::run_control::take_over;
 use crate::agents::run_control::windows::emit_to_own;
@@ -105,7 +105,8 @@ pub(crate) async fn run(app: &AppHandle, mut step: Step) -> Result<Value, String
         BrowserHostAction::Pdf => pdf(app, &step).await,
         BrowserHostAction::DownloadsList => Ok(downloads(&step)),
         BrowserHostAction::Scroll => scroll(app, &step).await,
-        BrowserHostAction::Click => click::click(app, &step).await,
+        BrowserHostAction::Click => click::touch(app, &step, false).await,
+        BrowserHostAction::Type => click::touch(app, &step, true).await,
         BrowserHostAction::Wait => wait(app, &step).await,
         BrowserHostAction::SignIn => {
             Err("Only a Bot asks its owner to sign in to a website.".to_owned())
@@ -149,8 +150,9 @@ async fn log(
         run_id: step.run_id.clone(),
         scope_id: tab,
         operation: format!("browser.{}", action.as_action_str()),
-        target: Some(said("clicked"))
-            .filter(|name| !name.is_empty())
+        target: [said("clicked"), said("typed")]
+            .into_iter()
+            .find(|name| !name.is_empty())
             .unwrap_or_else(|| asked.to_owned()),
         url: said("url"),
         title: said("title"),
@@ -344,13 +346,6 @@ fn about(tab: &str, view: &AgentPage) -> Value {
         "url": view.url().map(|url| url.to_string()).unwrap_or_default(),
         "title": view.title(),
     })
-}
-
-fn with(mut answer: Value, more: Value) -> Value {
-    if let (Some(answer), Value::Object(more)) = (answer.as_object_mut(), more) {
-        answer.extend(more);
-    }
-    answer
 }
 
 enum Reading {

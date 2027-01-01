@@ -74,32 +74,6 @@ pub struct BrowserNavigateRequest {
     pub url: String,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BrowserAgentGrantRequest {
-    pub id: String,
-    pub scope_id: String,
-    pub grant_id: String,
-    pub agent_id: String,
-    pub capabilities: Vec<String>,
-    pub expires_at: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BrowserAgentExecuteRequest {
-    pub scope_id: String,
-    pub grant_id: String,
-    pub agent_id: String,
-    pub operation: String,
-    #[serde(default)]
-    pub input: Value,
-    #[serde(default)]
-    pub policy_call: Option<String>,
-    #[serde(skip)]
-    pub policy: PagePolicy,
-}
-
 #[derive(Debug, Clone, Default)]
 pub struct PagePolicy {
     pub(crate) call: Option<crate::agents::run_control::tool_gate::ActiveCall>,

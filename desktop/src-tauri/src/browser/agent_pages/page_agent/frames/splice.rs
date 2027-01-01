@@ -90,16 +90,3 @@ pub(in crate::browser::agent_pages::page_agent) fn splice_trees(
     }
     out.join("\n")
 }
-
-pub(in crate::browser::agent_pages::page_agent) fn merge_skills(
-    skills: &Value,
-    frames: &[FrameRead],
-) -> Value {
-    let mut merged = skills.as_array().cloned().unwrap_or_default();
-    for skill in frames.iter().flat_map(|frame| frame.skills.iter()) {
-        if !merged.iter().any(|seen| seen["id"] == skill["id"]) {
-            merged.push(skill.clone());
-        }
-    }
-    json!(merged)
-}

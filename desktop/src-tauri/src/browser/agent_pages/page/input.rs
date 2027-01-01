@@ -2,15 +2,13 @@
 //! works while the person uses another window, and the person's own input stays locked out.
 
 use super::AgentPage;
-use crate::browser::input::native_input::{cursor_script, cursor_target, validate};
-use crate::browser::{BrowserAgentExecuteRequest, BrowserSessionState};
+use crate::browser::BrowserSessionState;
 use serde_json::{json, Value};
-use std::time::Duration;
 use tauri::Manager;
 
 #[path = "keys.rs"]
 mod keys;
-use keys::{editing_command, key, modifier_bits, mouse};
+use keys::{key, mouse};
 
 impl AgentPage {
     fn locked(&self) -> bool {
@@ -36,210 +34,60 @@ impl AgentPage {
             let _ = page.ignore_person(locked).await;
         });
     }
-}
 
-type Authorize<'a> = dyn Fn() -> Result<(), String> + Send + Sync + 'a;
-
-/// Every event is checked again right before it is sent: access can end between two clicks.
-async fn send(
-    page: &AgentPage,
-    authorize: &Authorize<'_>,
-    method: &'static str,
-    parameters: Value,
-) -> Result<(), String> {
-    authorize()?;
-    let locked = page.locked();
-    if locked {
-        page.ignore_person(false).await?;
-    }
-    let result = page.cdp(method, parameters).await;
-    if locked {
-        let _ = page.ignore_person(true).await;
-    }
-    result.map(|_| ())
-}
-
-pub(in crate::browser) async fn dispatch(
-    page: &AgentPage,
-    request: &BrowserAgentExecuteRequest,
-    input: &Value,
-    origin: &str,
-    observed: &Value,
-    generation: u64,
-) -> Result<Value, String> {
-    validate(input)?;
-    let size = page
-        .evaluate("({width: innerWidth, height: innerHeight})".to_owned())
-        .await?;
-    let side = |from: &Value, key: &str| from[key].as_f64().unwrap_or(0.0);
-    let viewport = (side(&size, "width"), side(&size, "height"));
-    let seen = &observed["viewport"];
-    if (viewport.0 - side(seen, "width")).abs() > 2.0
-        || (viewport.1 - side(seen, "height")).abs() > 2.0
-    {
-        return Err("browser_snapshot_stale: browser viewport resized before native input".into());
-    }
-    if let Some(script) = cursor_script(input, seen) {
-        page.run(script);
-        tokio::time::sleep(Duration::from_millis(
-            crate::browser::agent_pages::page_agent::CURSOR_GLIDE_MS,
-        ))
-        .await;
-    }
-    let authorize = || {
-        let state = page.app().state::<BrowserSessionState>();
-        let (id, _) = crate::browser::resolve_agent_page(page.app(), &state, request)?;
-        let now = state
-            .sessions
-            .lock()
-            .map_err(|_| "Browser state unavailable")?
-            .get(&id)
-            .map(|session| session.snapshot_generation);
-        if now != Some(generation) {
-            return Err("browser_snapshot_stale: browser navigated or observation changed before native input".into());
+    /// Sends events one after another. The lock on the person's input would keep these out too, so it is
+    /// open just that long.
+    async fn send(&self, method: &'static str, events: Vec<Value>) -> Result<(), String> {
+        let locked = self.locked();
+        if locked {
+            self.ignore_person(false).await?;
         }
-        if crate::browser::browser_page_origin(&page.url()?) != origin {
-            return Err(
-                "browser_snapshot_stale: browser origin changed before native input".into(),
-            );
-        }
-        Ok(())
-    };
-    let editable = observed["editable"].as_bool().unwrap_or(false);
-    let mut result = act(page, &authorize, input, viewport, editable).await?;
-    if let (Some((x, y)), Some(object)) = (cursor_target(input), result.as_object_mut()) {
-        object.insert("cursor".into(), json!({"x": x, "y": y}));
-    }
-    Ok(result)
-}
-
-async fn act(
-    page: &AgentPage,
-    authorize: &Authorize<'_>,
-    action: &Value,
-    viewport: (f64, f64),
-    editable: bool,
-) -> Result<Value, String> {
-    let point = |x: &str, y: &str| -> (f64, f64) {
-        let fraction = |key: &str| action[key].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
-        (
-            (fraction(x) * viewport.0).min(viewport.0 - 1.0).max(0.0),
-            (fraction(y) * viewport.1).min(viewport.1 - 1.0).max(0.0),
-        )
-    };
-    match action["kind"].as_str().unwrap_or("") {
-        "click" => {
-            let (x, y) = point("x", "y");
-            let right = action["button"] == "right";
-            let (button, held) = if right { ("right", 2) } else { ("left", 1) };
-            send(
-                page,
-                authorize,
-                "Input.dispatchMouseEvent",
-                mouse("mouseMoved", x, y, "none", 0, 0),
-            )
-            .await?;
-            for clicks in 1..=action["clickCount"].as_u64().unwrap_or(1) {
-                send(
-                    page,
-                    authorize,
-                    "Input.dispatchMouseEvent",
-                    mouse("mousePressed", x, y, button, held, clicks),
-                )
-                .await?;
-                send(
-                    page,
-                    authorize,
-                    "Input.dispatchMouseEvent",
-                    mouse("mouseReleased", x, y, button, 0, clicks),
-                )
-                .await?;
+        let mut sent = Ok(());
+        for event in events {
+            sent = self.cdp(method, event).await.map(|_| ());
+            if sent.is_err() {
+                break;
             }
         }
-        "drag" => {
-            let (from_x, from_y) = point("fromX", "fromY");
-            let (to_x, to_y) = point("toX", "toY");
-            send(
-                page,
-                authorize,
-                "Input.dispatchMouseEvent",
-                mouse("mouseMoved", from_x, from_y, "none", 0, 0),
-            )
-            .await?;
-            send(
-                page,
-                authorize,
-                "Input.dispatchMouseEvent",
-                mouse("mousePressed", from_x, from_y, "left", 1, 1),
-            )
-            .await?;
-            for step in 1..=24 {
-                let fraction = f64::from(step) / 24.0;
-                let (x, y) = (
-                    from_x + (to_x - from_x) * fraction,
-                    from_y + (to_y - from_y) * fraction,
-                );
-                send(
-                    page,
-                    authorize,
-                    "Input.dispatchMouseEvent",
-                    mouse("mouseMoved", x, y, "left", 1, 0),
-                )
-                .await?;
-                tokio::time::sleep(Duration::from_millis(12)).await;
-            }
-            send(
-                page,
-                authorize,
-                "Input.dispatchMouseEvent",
-                mouse("mouseReleased", to_x, to_y, "left", 0, 1),
-            )
-            .await?;
+        if locked && self.locked() {
+            let _ = self.ignore_person(true).await;
         }
-        "scroll" => {
-            let (x, y) = point("x", "y");
-            let mut event = mouse("mouseWheel", x, y, "none", 0, 0);
-            event["deltaX"] = action["deltaX"].clone();
-            event["deltaY"] = action["deltaY"].clone();
-            send(page, authorize, "Input.dispatchMouseEvent", event).await?;
-        }
-        "type" => {
-            let text = action["text"].as_str().unwrap_or_default();
-            send(page, authorize, "Input.insertText", json!({ "text": text })).await?;
-        }
-        "key" => {
-            let name = action["key"].as_str().unwrap_or_default();
-            let spec = key(name).ok_or("Unsupported native browser key")?;
-            let bits = modifier_bits(&action["modifiers"]);
-            let shortcut = bits & (2 | 4) != 0;
-            let mut down = json!({
-                "type": if shortcut || spec.text.is_none() { "rawKeyDown" } else { "keyDown" },
-                "key": spec.key,
-                "code": spec.code,
-                "windowsVirtualKeyCode": spec.virtual_key,
-                "modifiers": bits,
-            });
-            if !shortcut {
-                if let Some(text) = &spec.text {
-                    down["text"] = text.clone().into();
-                    down["unmodifiedText"] = text.clone().into();
-                }
-            } else if editable {
-                if let Some(command) = editing_command(name, bits) {
-                    down["commands"] = json!([command]);
-                }
-            }
-            send(page, authorize, "Input.dispatchKeyEvent", down).await?;
-            let up = json!({
-                "type": "keyUp",
-                "key": spec.key,
-                "code": spec.code,
-                "windowsVirtualKeyCode": spec.virtual_key,
-                "modifiers": bits,
-            });
-            send(page, authorize, "Input.dispatchKeyEvent", up).await?;
-        }
-        _ => return Err("Unsupported native browser action".into()),
+        sent
     }
-    Ok(json!({ "attempted": true, "verified": false, "driver": "cdp" }))
+
+    pub(in crate::browser) async fn move_mouse(&self, x: f64, y: f64) -> Result<(), String> {
+        let moved = mouse("mouseMoved", x, y, "none", 0, 0);
+        self.send("Input.dispatchMouseEvent", vec![moved]).await
+    }
+
+    pub(in crate::browser) async fn click(&self, x: f64, y: f64) -> Result<(), String> {
+        let press = mouse("mousePressed", x, y, "left", 1, 1);
+        let release = mouse("mouseReleased", x, y, "left", 0, 1);
+        self.send("Input.dispatchMouseEvent", vec![press, release])
+            .await
+    }
+
+    /// Presses one of the keys of `keys::key` where the focus is.
+    pub(in crate::browser) async fn press(&self, name: &str) -> Result<(), String> {
+        let key = key(name).ok_or("That key can't be pressed.")?;
+        let event = |kind: &str| {
+            json!({
+                "type": kind,
+                "key": key.key,
+                "code": key.code,
+                "windowsVirtualKeyCode": key.virtual_key,
+            })
+        };
+        let mut down = event(if key.text.is_some() {
+            "keyDown"
+        } else {
+            "rawKeyDown"
+        });
+        if let Some(text) = key.text {
+            down["text"] = json!(text);
+            down["unmodifiedText"] = json!(text);
+        }
+        self.send("Input.dispatchKeyEvent", vec![down, event("keyUp")])
+            .await
+    }
 }

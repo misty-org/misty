@@ -10,9 +10,9 @@ use tokio::sync::oneshot;
 use crate::agents::run_control::tool_policy::RunFacts;
 use crate::agents::run_control::windows::{emit_to_account, emit_to_own};
 use crate::browser::agent_pages::page::AgentPage;
-use crate::browser::BrowserAgentExecuteRequest;
 
-pub(in crate::browser) const KINDS: [&str; 4] = ["purchase", "delete", "send", "account"];
+/// What a page's control can do that stops for the person, as the page script names it.
+pub(in crate::browser) const KINDS: [&str; 4] = ["payment", "delete", "publish", "send"];
 
 /// A step that would change something for others in another way. It is asked about each time.
 pub(in crate::browser) const OTHER_KIND: &str = "action";
@@ -20,22 +20,6 @@ pub(in crate::browser) const OTHER_KIND: &str = "action";
 /// Payments and checkout flows are permanently blocked for agents in every mode.
 pub(in crate::browser) fn is_permanently_blocked(kind: &str) -> bool {
     kind == "payment"
-}
-
-pub(in crate::browser) fn asks(request: &BrowserAgentExecuteRequest, kind: &str) -> bool {
-    kinds_ask(request.policy.confirm_kinds.as_deref(), kind)
-}
-
-fn kinds_ask(chosen: Option<&[String]>, kind: &str) -> bool {
-    if !KINDS.contains(&kind) {
-        return false;
-    }
-    match chosen {
-        Some(kinds) if !kinds.is_empty() && kind != "payment" => {
-            kinds.iter().any(|asked| asked == kind)
-        }
-        _ => true,
-    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -55,15 +39,8 @@ pub struct SiteGrant {
     pub origin: String,
 }
 
-pub(in crate::browser) fn covered(
-    request: &BrowserAgentExecuteRequest,
-    origin: &str,
-    kind: &str,
-) -> bool {
-    granted(request.policy.grant_set.as_ref(), origin, kind)
-}
-
-fn granted(set: Option<&GrantSet>, origin: &str, kind: &str) -> bool {
+/// Whether the person settled this kind of step for exactly this website, which counts in Full access only.
+pub(in crate::browser) fn granted(set: Option<&GrantSet>, origin: &str, kind: &str) -> bool {
     let Some(set) = set else { return false };
     set.mode == "auto"
         && kind != "payment"
@@ -138,44 +115,34 @@ fn pending() -> &'static Mutex<HashMap<String, oneshot::Sender<bool>>> {
     PENDING.get_or_init(Default::default)
 }
 
-pub(in crate::browser) async fn ask(
+/// A question about a control on an agent's page. `origin` is empty when the answer can't be kept.
+pub(in crate::browser) struct PageAsk<'a> {
+    pub(in crate::browser) kind: &'a str,
+    pub(in crate::browser) control: &'a str,
+    pub(in crate::browser) site: &'a str,
+    pub(in crate::browser) origin: &'a str,
+}
+
+pub(in crate::browser) async fn ask_about_page(
     app: &AppHandle,
-    view: &AgentPage,
-    request: &BrowserAgentExecuteRequest,
-    kind: &str,
-    control: &str,
-    reason: &str,
+    facts: &RunFacts,
+    asked: PageAsk<'_>,
 ) -> Answer {
-    if is_permanently_blocked(kind) {
-        return Answer::Refused;
-    }
     let id = uuid::Uuid::new_v4().to_string();
-    let site = view
-        .url()
-        .ok()
-        .and_then(|url| url.host_str().map(str::to_owned))
-        .unwrap_or_default();
-    let origin = page_origin(view);
-    let (account, conversation_id) = request.policy.call.as_ref().map_or(("", ""), |call| {
-        (
-            call.facts.account.as_str(),
-            call.facts.conversation_id.as_str(),
-        )
-    });
     wait_for_answer(
         app,
-        account,
+        &facts.account,
         Question {
             id: &id,
-            kind,
-            control,
-            reason,
-            site: &site,
-            origin: &origin,
-            rememberable: KINDS.contains(&kind) && origin.starts_with("https://"),
-            agent_id: &request.agent_id,
-            task_id: request.input["__mistyTaskId"].as_str().unwrap_or(""),
-            conversation_id,
+            kind: asked.kind,
+            control: asked.control,
+            reason: "",
+            site: asked.site,
+            origin: asked.origin,
+            rememberable: KINDS.contains(&asked.kind) && asked.origin.starts_with("https://"),
+            agent_id: &facts.agent_id,
+            task_id: &facts.task_id,
+            conversation_id: &facts.conversation_id,
             question: None,
         },
     )
@@ -355,19 +322,6 @@ mod tests {
         assert_eq!(origin_of(&url), "https://mail.example.com:8443");
         let url = url::Url::parse("https://mail.example.com/inbox").unwrap();
         assert_eq!(origin_of(&url), "https://mail.example.com");
-    }
-
-    #[test]
-    fn an_empty_or_missing_list_cannot_turn_the_stop_off() {
-        for kind in KINDS {
-            assert!(kinds_ask(None, kind));
-            assert!(kinds_ask(Some(&[]), kind));
-        }
-        let only_send = ["send".to_owned()];
-        assert!(kinds_ask(Some(&only_send), "send"));
-        assert!(!kinds_ask(Some(&only_send), "delete"));
-        assert!(kinds_ask(Some(&only_send), "payment"));
-        assert!(!kinds_ask(None, "anything"));
     }
 
     #[test]

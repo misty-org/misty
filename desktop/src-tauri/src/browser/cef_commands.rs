@@ -424,8 +424,7 @@ fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
             );
         }
         BrowserEngineEvent::DialogHeld { tab_id } => {
-            let _ = crate::browser::agent_pages::page::dialogs_held().send(());
-            bot_pages::answer_dialog(app, &tab_id);
+            crate::browser::agent_pages::page::dialogs::answer(app, &tab_id);
         }
         BrowserEngineEvent::WebStoreAction {
             tab_id,

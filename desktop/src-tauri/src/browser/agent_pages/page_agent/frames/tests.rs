@@ -4,7 +4,6 @@ fn read(url: &str, text: &str) -> FrameRead {
     FrameRead {
         url: url.into(),
         text: text.into(),
-        skills: Vec::new(),
     }
 }
 
@@ -78,12 +77,4 @@ fn refs_route_to_their_frame_slot() {
         None,
         "an empty slot routes nowhere"
     );
-    let skills = merge_skills(
-        &json!([{"id": "grid"}]),
-        &[FrameRead {
-            skills: vec![json!({"id": "editor"}), json!({"id": "grid"})],
-            ..read("https://pad.example", "- text: x")
-        }],
-    );
-    assert_eq!(skills, json!([{"id": "grid"}, {"id": "editor"}]));
 }

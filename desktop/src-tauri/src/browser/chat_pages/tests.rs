@@ -132,19 +132,3 @@ fn a_sign_in_page_keeps_its_secrets_and_never_asks_for_a_password() {
         .unwrap()
         .contains("Never ask for a password"));
 }
-
-#[test]
-fn a_click_says_what_stopped_it() {
-    let done = |step: Value| json!({ "ran": 1, "steps": [step] });
-    assert_eq!(click::clicked(&done(json!({ "ok": true }))), Ok(()));
-    assert_eq!(
-        click::clicked(&done(
-            json!({ "ok": false, "error": "The person said no." })
-        )),
-        Err("The person said no.".to_owned())
-    );
-    let refused =
-        json!({ "status": "failure", "tool_error": { "code": "x", "message": "Too late." } });
-    assert_eq!(click::clicked(&refused), Err("Too late.".to_owned()));
-    assert!(click::clicked(&json!({})).is_err());
-}

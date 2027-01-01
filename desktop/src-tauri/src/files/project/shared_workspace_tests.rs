@@ -173,7 +173,6 @@ fn owner_scoped_turn_account_matches_plain_signed_in_account() {
         native_session: None,
         seq: 1,
         turn_from: 0,
-        request: None,
         waiting: Vec::new(),
     };
     let session = turn_session("turn-1");

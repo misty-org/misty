@@ -148,6 +148,7 @@ pub enum ActionId {
     BrowserDownloadsList,
     BrowserSearch,
     BrowserClick,
+    BrowserType,
     BrowserSignIn,
     BrowserPay,
     BrowserSubmitForm,
@@ -363,6 +364,7 @@ pub enum BrowserHostAction {
     DownloadsList,
     Search,
     Click,
+    Type,
     SignIn,
 }
 
@@ -392,6 +394,7 @@ impl BrowserHostAction {
             Self::DownloadsList => "downloads_list",
             Self::Search => "search",
             Self::Click => "click",
+            Self::Type => "type",
             Self::SignIn => "sign_in",
         }
     }
@@ -849,6 +852,7 @@ impl ActionId {
             Self::BrowserDownloadsList => Some(H::Browser(Br::DownloadsList)),
             Self::BrowserSearch => Some(H::Browser(Br::Search)),
             Self::BrowserClick => Some(H::Browser(Br::Click)),
+            Self::BrowserType => Some(H::Browser(Br::Type)),
             Self::BrowserSignIn => Some(H::Browser(Br::SignIn)),
 
             // Server REST execution

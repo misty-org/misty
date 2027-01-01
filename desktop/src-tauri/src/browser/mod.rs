@@ -1,7 +1,6 @@
 pub mod commands;
 pub mod passkeys;
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -20,9 +19,7 @@ pub(crate) use agent_pages::page_agent::{page_controls, scope_site};
 
 use pages::native_views::*;
 mod types;
-pub(crate) use agent_pages::agent::*;
-use agent_pages::agent_actions::*;
-pub use agent_pages::agent_grants::*;
+pub(in crate::browser) use agent_pages::agent_ring::*;
 pub(crate) use agent_pages::agent_support::*;
 pub use agent_pages::agent_tab_close::*;
 
@@ -68,10 +65,6 @@ fn webview_label(id: &str) -> Result<String, String> {
         .ok_or_else(|| "Browser tab identifier is invalid.".to_owned())
 }
 
-fn browser_page_origin(url: &Url) -> String {
-    url.origin().ascii_serialization()
-}
-
 fn external_url(raw: &str) -> Result<Url, String> {
     let url = Url::parse(raw).map_err(|_| "Enter a valid web address or search.".to_owned())?;
     if url.as_str() == "about:blank"
@@ -92,7 +85,6 @@ pub mod agent_pages;
 pub mod app_windows;
 pub mod bot_browser;
 pub(crate) mod bot_pages;
-pub mod cdp_bridge;
 pub mod cef_bridge;
 pub mod cef_commands;
 pub(crate) mod chat_pages;

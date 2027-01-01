@@ -8,6 +8,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use url::Url;
 
+pub(crate) mod dialogs;
 pub(in crate::browser) mod frames;
 pub(in crate::browser) mod input;
 mod view;
@@ -139,50 +140,34 @@ impl AgentPage {
     }
 
     pub(in crate::browser) fn navigate(&self, url: &Url) {
-        let url = url.to_string();
-        self.act(move |id| misty_cef::live::navigate_on_ui_thread(id, &url));
-    }
-
-    pub(super) fn back(&self) {
-        self.act(misty_cef::live::go_back_on_ui_thread);
-    }
-
-    pub(super) fn forward(&self) {
-        self.act(misty_cef::live::go_forward_on_ui_thread);
-    }
-
-    pub(super) fn reload(&self) {
-        self.act(|id| misty_cef::live::reload_on_ui_thread(id, false));
-    }
-
-    fn act(&self, work: impl FnOnce(&str) -> bool + Send + 'static) {
-        let id = self.id.clone();
+        let (id, url) = (self.id.clone(), url.to_string());
         let _ = self.app.run_on_main_thread(move || {
-            work(&id);
+            misty_cef::live::navigate_on_ui_thread(&id, &url);
         });
     }
 
-    pub(in crate::browser) async fn held_dialog(&self) -> Option<Value> {
+    async fn held_dialog(&self) -> Option<Value> {
         self.on_main(misty_cef::live::held_dialog_on_ui_thread)
             .await
             .ok()
             .flatten()
     }
 
-    pub(in crate::browser) async fn answer_dialog(
-        &self,
-        accept: bool,
-        text: Option<String>,
-    ) -> Option<Value> {
-        self.on_main(move |id| misty_cef::live::answer_dialog_on_ui_thread(id, accept, text))
-            .await
-            .ok()
-            .flatten()
+    async fn answer_dialog(&self, accept: bool) {
+        let _ = self
+            .on_main(move |id| misty_cef::live::answer_dialog_on_ui_thread(id, accept))
+            .await;
     }
 }
 
-/// A new document makes what an agent saw stale, and needs its lock and ring drawn again.
+/// A new document needs its lock and ring drawn again, and what covers it cleared away.
 pub(crate) fn note_load(app: &AppHandle, id: &str, loading: bool) {
+    if !loading && crate::browser::bot_pages::is_bot_page(id) {
+        if let Ok(page) = AgentPage::open(app, id) {
+            crate::browser::agent_pages::page_agent::answer_consent_after_load(page);
+        }
+        return;
+    }
     let state = app.state::<crate::browser::BrowserSessionState>();
     let (locked, controlled) = {
         let Ok(mut sessions) = state.sessions.lock() else {
@@ -196,7 +181,6 @@ pub(crate) fn note_load(app: &AppHandle, id: &str, loading: bool) {
         }
         session.loading = loading;
         if loading {
-            session.snapshot_generation = session.snapshot_generation.wrapping_add(1);
             return;
         }
         (
@@ -219,23 +203,6 @@ pub(crate) fn note_load(app: &AppHandle, id: &str, loading: bool) {
 
 pub(crate) fn forget(id: &str) {
     frames::forget_tab(id);
-    view::forget(id);
     world::forget(id);
-}
-
-/// Wakes whoever waits on a page the moment it opens a dialog, since a held page answers nothing.
-pub(crate) fn dialogs_held() -> &'static tokio::sync::broadcast::Sender<()> {
-    static HELD: std::sync::OnceLock<tokio::sync::broadcast::Sender<()>> =
-        std::sync::OnceLock::new();
-    HELD.get_or_init(|| tokio::sync::broadcast::channel(16).0)
-}
-
-/// What every document an agent opens runs before its own scripts: the console, network and
-/// dialog watchers the agents' tools read.
-pub(crate) fn start_script() -> String {
-    format!(
-        "{}\n{}",
-        "",
-        ""
-    )
+    dialogs::take(id);
 }

@@ -239,8 +239,8 @@ fn browser_gap(input: &GateInput<'_>, add: &mut CardAddition) -> Option<&'static
             add.open_web = true;
             Some("the open web")
         }
-        // Looking is the default everywhere, so clicking is asked for in every mode.
-        "click" => site(input.tab_url.unwrap_or_default(), true),
+        // Looking is the default everywhere, so clicking and typing are asked for in every mode.
+        "click" | "type" => site(input.tab_url.unwrap_or_default(), true),
         _ => None,
     }
 }

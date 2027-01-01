@@ -1,24 +1,20 @@
+//! Reading and using an agent's page through Misty's own script beside it (`page-script/`), which the
+//! page's scripts can neither see nor change.
+
 use crate::browser::agent_pages::page::AgentPage;
-use crate::browser::{
-    browser_target_observation, resolve_agent_page, BrowserAgentExecuteRequest, BrowserSessionState,
-};
+use crate::browser::BrowserSessionState;
 use serde_json::{json, Value};
 use std::time::Duration;
 use tauri::AppHandle;
 
+pub(in crate::browser) mod act;
 mod consent;
 pub(crate) use consent::answer_consent_after_load;
-use consent::decline_consent;
-mod execute;
+mod frames;
 mod judge;
 pub(crate) use judge::{page_controls, scope_site};
-mod frames;
-pub(in crate::browser) use execute::execute;
 mod navigation;
 pub(in crate::browser) use navigation::first_load;
-mod host;
-use host::TabHost;
-pub(crate) use host::CURSOR_GLIDE_MS;
 
 /// Checks whether an agent may act on `url`, delegating sensitive banking/crypto/payment/adult
 /// domain lists and SSRF protection directly to `misty_cef::network_guard::NetworkGuard`.
@@ -39,8 +35,11 @@ pub(in crate::browser) fn site_blocked(url: &url::Url) -> Option<String> {
     }
 }
 
-const RUNTIME: &str = "";
+/// Built from `page-script/` by `npm run build:page`.
+const SCRIPT: &str = include_str!("page_script.js");
+const MISSING: &str = "missing";
 
+/// Asks the script one thing. What it answers with "no" comes back as an error, in words for the agent.
 pub(in crate::browser) async fn call(
     page: &AgentPage,
     operation: &str,
@@ -49,27 +48,57 @@ pub(in crate::browser) async fn call(
     call_at(page, None, operation, args).await
 }
 
-fn frame_of(view: &AgentPage, reference: Option<&str>) -> Option<(u64, String)> {
-    reference.and_then(|reference| frames::frame_of(view.id(), reference))
-}
-
+/// The same in a frame of another site, one from `AgentPage::frames`.
 async fn call_at(
-    _page: &AgentPage,
-    _frame: Option<u64>,
-    _operation: &str,
-    _args: Value,
+    page: &AgentPage,
+    frame: Option<u64>,
+    operation: &str,
+    args: Value,
 ) -> Result<Value, String> {
-    Err("Page runtime removed; migrate browser actions to CDP browser-harness.".to_owned())
-}
-
-async fn with_frame_trees(view: &AgentPage, snapshot: &mut Value) {
-    let reads = frames::trees(view).await;
-    if let (false, Some(tree)) = (reads.is_empty(), snapshot["tree"].as_str()) {
-        snapshot["tree"] = json!(frames::splice_trees(tree, &reads));
-        snapshot["skills"] = frames::merge_skills(&snapshot["skills"], &reads);
+    let ask = format!(
+        "const page = globalThis.__mistyAgentPageV1;\nif (typeof page?.call !== 'function') return '{MISSING}';\nreturn JSON.stringify(await page.call('{operation}', {args}));"
+    );
+    // The script is large, and stays in a document once it was sent there.
+    let mut answer = page.beside(frame, ask.clone()).await?;
+    if answer == MISSING {
+        answer = page.beside(frame, format!("{SCRIPT}\n{ask}")).await?;
     }
+    let answer: Value =
+        serde_json::from_str(&answer).map_err(|_| "The page gave no usable answer.".to_owned())?;
+    if answer["ok"] == true {
+        return Ok(answer);
+    }
+    Err(answer["error"]
+        .as_str()
+        .unwrap_or("The page couldn't do that.")
+        .to_owned())
 }
 
-fn rejected(code: &str, message: impl Into<String>) -> Value {
-    json!({"status": "failure", "attempted": false, "tool_error": {"code": code, "message": message.into()}})
+/// Every control and text on the page, with the frames of other sites where they stand in it.
+pub(in crate::browser) async fn snapshot(
+    view: &AgentPage,
+    most_chars: usize,
+) -> Result<Value, String> {
+    let args = json!({ "candidateId": uuid::Uuid::new_v4().to_string(), "maxChars": most_chars, "maxRefs": 800 });
+    let (page, frames) = tokio::join!(call(view, "snapshot", args), frames::trees(view));
+    let mut page = page?;
+    if let (false, Some(tree)) = (frames.is_empty(), page["tree"].as_str()) {
+        page["tree"] = json!(frames::splice_trees(tree, &frames));
+    }
+    Ok(page)
+}
+
+/// Asks about what a step names, in the page or in the frame that its ref came from.
+pub(in crate::browser) async fn call_about(
+    view: &AgentPage,
+    operation: &str,
+    mut args: Value,
+) -> Result<Value, String> {
+    let frame = args["selector"]
+        .as_str()
+        .and_then(|selector| frames::frame_of(view.id(), selector));
+    if let Some((_, document)) = &frame {
+        args["documentId"] = json!(document);
+    }
+    call_at(view, frame.map(|(frame, _)| frame), operation, args).await
 }

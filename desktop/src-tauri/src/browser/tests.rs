@@ -19,19 +19,6 @@ fn browser_navigation_accepts_only_web_urls() {
 }
 
 #[test]
-fn managed_profile_observations_expose_only_logical_identity() {
-    let session = BrowserSession {
-        store_id: Some("b".repeat(64)),
-        profile: Some("a".repeat(64)),
-        ..Default::default()
-    };
-    let target =
-        browser_target_observation(&session, &Url::parse("https://example.test/").unwrap());
-    assert_eq!(target["profileId"], "a".repeat(64));
-    assert!(!target.to_string().contains(&"b".repeat(64)));
-}
-
-#[test]
 fn browser_bounds_do_not_require_creation_fields() {
     let request: BrowserWebviewBoundsRequest = serde_json::from_value(json!({
         "id": "tab-123",
@@ -45,35 +32,4 @@ fn browser_bounds_do_not_require_creation_fields() {
     let (_, size) = logical_bounds(request.x, request.y, request.width, request.height);
     assert_eq!(size.width, 800.0);
     assert_eq!(size.height, 600.0);
-}
-
-#[test]
-fn grants_are_agent_capability_and_expiry_scoped() {
-    let mut session = BrowserSession::default();
-    session.grants.insert(
-        "grant".to_owned(),
-        BrowserGrant {
-            agent_id: "agent-a".to_owned(),
-            capabilities: HashSet::from(["browser.inspect".to_owned()]),
-            expires_at: Utc::now() + chrono::Duration::minutes(5),
-        },
-    );
-    let mut request = BrowserAgentExecuteRequest {
-        scope_id: "scope".to_owned(),
-        grant_id: "grant".to_owned(),
-        agent_id: "agent-a".to_owned(),
-        operation: "browser.inspect".to_owned(),
-        input: Value::Null,
-        policy_call: None,
-        policy: PagePolicy::default(),
-    };
-    assert!(validate_browser_grant(&mut session, &request).is_ok());
-    request.agent_id = "agent-b".to_owned();
-    assert!(validate_browser_grant(&mut session, &request).is_err());
-    request.agent_id = "agent-a".to_owned();
-    request.operation = "browser.click".to_owned();
-    assert!(validate_browser_grant(&mut session, &request).is_err());
-    session.grants.get_mut("grant").unwrap().expires_at = Utc::now();
-    request.operation = "browser.inspect".to_owned();
-    assert!(validate_browser_grant(&mut session, &request).is_err());
 }

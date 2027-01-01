@@ -143,7 +143,7 @@ pub async fn browser_webview_create(
             headless: request.parked,
             is_agent_tab: agent,
             start_script: if agent {
-                crate::browser::agent_pages::page::start_script()
+                String::new()
             } else {
                 include_str!("../../webstore_page.js").to_owned()
             },

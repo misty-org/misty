@@ -15,11 +15,6 @@ pub(super) fn record_request(
     {
         session.origin_space_id = request.origin_space_id.clone();
         session.agent_run_id = request.agent_run_id.clone();
-        // A chat's page is never lent the person's sign-ins.
-        session.person_store = request
-            .person_store
-            .clone()
-            .filter(|_| !crate::browser::chat_pages::is_scope(&request.scope_id));
         if store_id.is_some() {
             session.store_id = store_id;
         }

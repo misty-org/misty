@@ -6583,6 +6583,7 @@
         "additionalProperties": false,
         "properties": {
           "selector": {
+            "description": "A ref from browser_snapshot, such as e12, or a CSS selector",
             "type": "string"
           },
           "tabId": {
@@ -6839,6 +6840,7 @@
         "additionalProperties": false,
         "properties": {
           "selector": {
+            "description": "A ref from browser_snapshot, such as e12, or a CSS selector",
             "type": "string"
           },
           "tabId": {
@@ -7015,9 +7017,11 @@
         "additionalProperties": false,
         "properties": {
           "label": {
+            "description": "What the control says, when there is no ref for it",
             "type": "string"
           },
           "selector": {
+            "description": "A ref from browser_snapshot, such as e12, or a CSS selector",
             "type": "string"
           },
           "tabId": {
@@ -7026,8 +7030,7 @@
           }
         },
         "required": [
-          "tabId",
-          "selector"
+          "tabId"
         ],
         "type": "object"
       },
@@ -7039,13 +7042,92 @@
       "private_rule": false,
       "read_sensitivity": "outside",
       "required_fields": [
-        "tabId",
-        "selector"
+        "tabId"
       ],
       "safety": "write",
       "starts_more": false,
-      "summary": "Click a non-destructive button or link on a webpage with clicking enabled",
+      "summary": "Click a button or link on a webpage, named by a ref from browser_snapshot, a CSS selector or its label. Misty asks the owner before a click that sends, deletes or publishes, and never pays",
       "title": "Click webpage element",
+      "undo": "none"
+    },
+    {
+      "action": "type",
+      "allowed_fields": [
+        "tabId",
+        "selector",
+        "label",
+        "text",
+        "key"
+      ],
+      "ask_read_only": false,
+      "audience": "external",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "browser",
+      "execution": "host_browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "id": "BrowserType",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "Pressed after the text, in the same field. Without a field it goes to what has the focus",
+            "enum": [
+              "Enter",
+              "Escape",
+              "Tab",
+              "Space",
+              "Backspace",
+              "Delete",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Home",
+              "End",
+              "PageUp",
+              "PageDown"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "description": "What the control says, when there is no ref for it",
+            "type": "string"
+          },
+          "selector": {
+            "description": "A ref from browser_snapshot, such as e12, or a CSS selector",
+            "type": "string"
+          },
+          "tabId": {
+            "description": "From browser_open",
+            "type": "string"
+          },
+          "text": {
+            "description": "What the field holds afterwards, or the option to choose in a list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tabId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "tabId"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Write text in a field of a webpage in place of what it holds, choose from a list, or press a key there. Never for passwords, codes or payment details. Enter in a form counts as sending it",
+      "title": "Type on webpage",
       "undo": "none"
     },
     {

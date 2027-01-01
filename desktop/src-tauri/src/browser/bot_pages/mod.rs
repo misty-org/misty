@@ -113,7 +113,8 @@ pub(crate) async fn run(app: &AppHandle, mut step: Step) -> Result<Value, String
         BrowserHostAction::Pdf => read::pdf(app, &step).await,
         BrowserHostAction::DownloadsList => Ok(read::downloads(&step)),
         BrowserHostAction::Scroll => act::scroll(app, &step).await,
-        BrowserHostAction::Click => act::click(app, &step).await,
+        BrowserHostAction::Click => act::touch(app, &step, false).await,
+        BrowserHostAction::Type => act::touch(app, &step, true).await,
         BrowserHostAction::Wait => act::wait(app, &step).await,
         // The background program asks the owner, who signs in on a page of their own.
         BrowserHostAction::SignIn => Err("Ask for a sign-in with browser_sign_in.".to_owned()),
@@ -266,6 +267,14 @@ fn about(view: &AgentPage) -> Value {
     })
 }
 
+/// Adds what a step found to the answer about its page.
+pub(in crate::browser) fn with(mut answer: Value, more: Value) -> Value {
+    if let (Some(answer), Value::Object(more)) = (answer.as_object_mut(), more) {
+        answer.extend(more);
+    }
+    answer
+}
+
 /// Forgets a page that closed, whoever closed it.
 pub(crate) fn closed(tab: &str) {
     pages().open.remove(tab);
@@ -323,24 +332,6 @@ pub(crate) fn follow_popup(app: &AppHandle, tab: &str, address: &str) {
         // Chromium is still in the middle of asking, so the page moves on a moment later.
         tauri::async_runtime::spawn(async move { view.navigate(&url) });
     }
-}
-
-/// Answers a dialog a Bot's page opened, since the page does nothing until then. Leaving a page is
-/// accepted. A question the page asks is declined.
-pub(crate) fn answer_dialog(app: &AppHandle, tab: &str) {
-    if !is_bot_page(tab) {
-        return;
-    }
-    let Ok(view) = AgentPage::open(app, tab) else {
-        return;
-    };
-    tauri::async_runtime::spawn(async move {
-        let leaving = view
-            .held_dialog()
-            .await
-            .is_some_and(|dialog| dialog["kind"] == "beforeunload");
-        view.answer_dialog(leaving, None).await;
-    });
 }
 
 #[cfg(test)]

@@ -94,24 +94,15 @@ pub fn held_dialog_on_ui_thread(tab_id: &str) -> Option<serde_json::Value> {
     })
 }
 
-pub fn answer_dialog_on_ui_thread(
-    tab_id: &str,
-    accept: bool,
-    text: Option<String>,
-) -> Option<serde_json::Value> {
-    let held = DIALOGS.with(|map| map.borrow_mut().remove(tab_id))?;
-    let accepted = accept || held.kind == "alert";
-    let mut answer = serde_json::json!({
-        "kind": held.kind, "message": held.message, "accepted": accepted,
-    });
-    let given =
-        (held.kind == "prompt" && accept).then(|| text.or(held.default_text).unwrap_or_default());
-    if let Some(given) = &given {
-        answer["text"] = given.as_str().into();
-    }
-    let given = given.map(|text| CefString::from(text.as_str()));
-    held.callback.cont(i32::from(accepted), given.as_ref());
-    Some(answer)
+/// Answers it. A prompt that is accepted keeps what the page proposed.
+pub fn answer_dialog_on_ui_thread(tab_id: &str, accept: bool) {
+    let Some(held) = DIALOGS.with(|map| map.borrow_mut().remove(tab_id)) else {
+        return;
+    };
+    let text = held.default_text.filter(|_| accept);
+    let text = text.map(|text| CefString::from(text.as_str()));
+    held.callback
+        .cont(i32::from(accept || held.kind == "alert"), text.as_ref());
 }
 
 const FRAMES: &str = r#"{"autoAttach":true,"waitForDebuggerOnStart":false,"flatten":true,"filter":[{"type":"iframe"}]}"#;
@@ -173,40 +164,7 @@ fn handle_media_binding(tab_id: &str, params: Option<&[u8]>) {
     });
 }
 
-/// Frames from other sites run in processes of their own, each with its own CDP session.
-/// A raw CDP event observed on a live CEF tab.
-#[derive(Clone, Debug)]
-pub struct CdpEvent {
-    pub tab_id: String,
-    pub method: String,
-    pub params: serde_json::Value,
-}
-
-static CDP_EVENTS: std::sync::OnceLock<tokio::sync::broadcast::Sender<CdpEvent>> =
-    std::sync::OnceLock::new();
-
-fn cdp_events_tx() -> &'static tokio::sync::broadcast::Sender<CdpEvent> {
-    CDP_EVENTS.get_or_init(|| tokio::sync::broadcast::channel(512).0)
-}
-
-/// Subscribe to raw CDP events observed on live CEF tabs.
-/// Callers must filter by their own authorized `tab_id`s before forwarding.
-pub fn subscribe_cdp_events() -> tokio::sync::broadcast::Receiver<CdpEvent> {
-    cdp_events_tx().subscribe()
-}
-
 pub(crate) fn note_cdp_event(tab_id: &str, method: &str, params: Option<&[u8]>) {
-    let parsed_params =
-        params.and_then(|bytes| serde_json::from_slice::<serde_json::Value>(bytes).ok());
-    if let Some(tx) = CDP_EVENTS.get() {
-        let _ = tx.send(CdpEvent {
-            tab_id: tab_id.to_owned(),
-            method: method.to_owned(),
-            params: parsed_params
-                .clone()
-                .unwrap_or_else(|| serde_json::json!({})),
-        });
-    }
     if method == "Runtime.bindingCalled" {
         handle_media_binding(tab_id, params);
         handle_webstore_binding(tab_id, params);
@@ -218,7 +176,10 @@ pub(crate) fn note_cdp_event(tab_id: &str, method: &str, params: Option<&[u8]>) 
     ) {
         return;
     }
-    let Some(params) = parsed_params else {
+    // Frames from other sites run in processes of their own, each with its own CDP session.
+    let Some(params) =
+        params.and_then(|bytes| serde_json::from_slice::<serde_json::Value>(bytes).ok())
+    else {
         return;
     };
     let Some(session) = params["sessionId"].as_str().map(str::to_owned) else {

@@ -43,6 +43,8 @@ use super::{
 /// Wait up to 30 minutes for the owner to sign in to a website themselves.
 const SIGN_IN_WAIT: Duration = Duration::from_secs(30 * 60);
 const APP_CALL_TIMEOUT: Duration = Duration::from_secs(180);
+/// A click or typing may wait three minutes for the person's answer, and then for the page.
+const PAGE_CALL_TIMEOUT: Duration = Duration::from_secs(240);
 
 fn now_iso() -> String {
     let ms = SystemTime::now()
@@ -1889,7 +1891,7 @@ impl HostMcpServer {
 
             let structured = control
                 .app_calls()
-                .ask_structured(&control.clients, &ask, APP_CALL_TIMEOUT)
+                .ask_structured(&control.clients, &ask, PAGE_CALL_TIMEOUT)
                 .await?;
             let images = structured
                 .images
@@ -1909,7 +1911,7 @@ impl HostMcpServer {
         })?;
         let value = &mut output.data;
 
-        // Track tab URLs for `GateInput.tab_url` (used by `browser.click`) and outside-web taint!
+        // Track tab URLs for `GateInput.tab_url` (used by `browser.click` and `browser.type`) and outside-web taint!
         match action {
             BrowserHostAction::Close => {
                 let tid = str_field(args, "tabId");
@@ -1926,7 +1928,8 @@ impl HostMcpServer {
             | BrowserHostAction::Wait
             | BrowserHostAction::Pdf
             | BrowserHostAction::Search
-            | BrowserHostAction::Click => {
+            | BrowserHostAction::Click
+            | BrowserHostAction::Type => {
                 let tid = value["tabId"]
                     .as_str()
                     .or_else(|| args["tabId"].as_str())

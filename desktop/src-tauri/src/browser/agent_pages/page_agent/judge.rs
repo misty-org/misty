@@ -1,4 +1,4 @@
-use super::{call_at, frame_of, AgentPage, BrowserSessionState};
+use super::{call_at, frames::frame_of, AgentPage, BrowserSessionState};
 use crate::agents::run_control::tool_question::{Control, Controls};
 use serde_json::json;
 use tauri::{AppHandle, Manager};
@@ -28,7 +28,7 @@ pub(crate) async fn page_controls(app: &AppHandle, scope: &str, refs: &[String])
         return controls;
     };
     for reference in refs {
-        let frame = frame_of(&view, Some(reference)).map(|(frame, _)| frame);
+        let frame = frame_of(view.id(), reference).map(|(frame, _)| frame);
         let Ok(found) = call_at(&view, frame, "describeRef", json!({"ref": reference})).await
         else {
             continue;

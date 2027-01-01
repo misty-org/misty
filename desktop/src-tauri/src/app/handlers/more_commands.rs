@@ -85,8 +85,6 @@ macro_rules! with_more_commands {
             crate::browser::commands::browser_devtools_toggle,
             crate::browser::commands::browser_agent_pacing_get,
             crate::browser::commands::browser_agent_pacing_set,
-            crate::browser::commands::browser_cdp_bridge_start,
-            crate::browser::commands::browser_cdp_bridge_stop,
             crate::browser::commands::browser_webstore_sync_state,
             crate::app::permission_commands::sandbox_permissions_list,
             crate::app::permission_commands::sandbox_permission_set,

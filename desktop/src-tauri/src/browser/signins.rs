@@ -3,7 +3,6 @@
 //! Agents browse in a profile of their own. For a site the person allowed, its sign-in is carried
 //! over just before an agent's page goes there, so it is as fresh as the person's own.
 
-use crate::browser::BrowserSessionState;
 use misty_cef::cookies::{self, SiteCookie};
 use misty_cef::CefBrowserManager;
 use rusqlite::{params, Connection};
@@ -169,16 +168,6 @@ async fn take_back(app: &AppHandle, store: &str, site: String) -> Result<(), Str
     .await
 }
 
-fn store_of_page(app: &AppHandle, id: &str) -> Option<String> {
-    app.state::<BrowserSessionState>()
-        .sessions
-        .lock()
-        .ok()?
-        .get(id)?
-        .person_store
-        .clone()
-}
-
 /// Before an agent's page goes somewhere: if the person allowed that site, it arrives signed in.
 pub(crate) async fn prepare(app: &AppHandle, store: Option<&str>, url: &Url) {
     let Some((store, site)) = store.zip(url.host_str().and_then(site_of)) else {
@@ -190,17 +179,6 @@ pub(crate) async fn prepare(app: &AppHandle, store: Option<&str>, url: &Url) {
     if known {
         let _ = carry(app, store, site).await;
     }
-}
-
-/// Says which cookies in an agent's page belong to the person.
-pub(crate) fn lent_to(app: &AppHandle, id: &str) -> impl Fn(&str) -> bool {
-    let sites = store_of_page(app, id)
-        .and_then(|store| {
-            let connection = crate::browser::web_history::history().ok()?;
-            allowed(&connection, &store).ok()
-        })
-        .unwrap_or_default();
-    move |domain| site_of(domain).is_some_and(|site| sites.contains(&site))
 }
 
 fn tell(app: &AppHandle, store: &str) {

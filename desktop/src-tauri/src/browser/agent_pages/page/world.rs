@@ -77,7 +77,7 @@ impl AgentPage {
             .ok_or_else(|| "The page has no document yet.".to_owned())
     }
 
-    async fn main_world(&self) -> Result<i64, String> {
+    pub(super) async fn main_world(&self) -> Result<i64, String> {
         let tree = self.cdp("Page.getFrameTree", json!({})).await?;
         let frame = &tree["frameTree"]["frame"];
         let (Some(frame), Some(document)) = (frame["id"].as_str(), frame["loaderId"].as_str())

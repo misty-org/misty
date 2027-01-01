@@ -120,6 +120,65 @@ impl AgentPage {
     }
 }
 
+impl AgentPage {
+    /// The website a frame is on.
+    pub(in crate::browser) fn frame_host(&self, id: u64) -> Option<String> {
+        let tabs = tabs().lock().ok()?;
+        let entry = tabs
+            .get(self.id())?
+            .frames
+            .iter()
+            .find(|entry| entry.id == id)?;
+        url::Url::parse(&entry.found.url)
+            .ok()?
+            .host_str()
+            .map(str::to_owned)
+    }
+
+    /// Where a point in a frame lies on the page, if the page shows the frame there and nothing over it.
+    pub(in crate::browser) async fn from_frame(
+        &self,
+        id: u64,
+        (x, y): (f64, f64),
+    ) -> Result<(f64, f64), String> {
+        const NESTED: &str = "That control is in a frame inside another website's frame, where Misty can't click. Ask the person to do this step.";
+        const COVERED: &str = "The page covers or hides the frame that control is in. Close or scroll past what is over it first.";
+        let target = target(self.id(), id).ok_or("The frame is gone. Take a new snapshot.")?;
+        let owner = self
+            .cdp("DOM.getFrameOwner", json!({ "frameId": target.frame }))
+            .await
+            .map_err(|_| NESTED)?;
+        let context = self.main_world().await?;
+        let element = self
+            .cdp(
+                "DOM.resolveNode",
+                json!({ "backendNodeId": owner["backendNodeId"], "executionContextId": context }),
+            )
+            .await
+            .map_err(|_| NESTED)?;
+        let point = self
+            .cdp(
+                "Runtime.callFunctionOn",
+                json!({
+                    "objectId": element["object"]["objectId"],
+                    "functionDeclaration": "function (x, y) { return globalThis.__mistyAgentPageV1.framePoint(this, x, y); }",
+                    "arguments": [{ "value": x }, { "value": y }],
+                    "returnByValue": true,
+                }),
+            )
+            .await?;
+        let point = &point["result"]["value"];
+        match (
+            point["ok"] == true,
+            point["x"].as_f64(),
+            point["y"].as_f64(),
+        ) {
+            (true, Some(x), Some(y)) => Ok((x, y)),
+            _ => Err(COVERED.to_owned()),
+        }
+    }
+}
+
 pub(super) fn target(tab: &str, id: u64) -> Option<Target> {
     tabs()
         .lock()

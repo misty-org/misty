@@ -9,47 +9,15 @@ use misty_core::files::fs;
 use serde_json::{json, Value};
 use tauri::AppHandle;
 
-use super::{about, check, links, ready, BotPage, Step};
+use super::{about, check, links, ready, with, BotPage, Step};
 use crate::browser::agent_pages::page::AgentPage;
-use crate::browser::agent_pages::page_agent::call;
+use crate::browser::agent_pages::page_agent::{self, call, call_about};
 
 const MOST_TEXT: usize = 40_000;
 const MOST_TREE: usize = 24_000;
 /// What a picture may take as base64. The whole answer has to fit in one 2 MB message.
 pub(crate) const MOST_PICTURE: usize = 1_200_000;
 const JPEG: &str = "data:image/jpeg;base64,";
-
-/// Finds what a step names: a ref from a snapshot, such as e12, or a CSS selector.
-pub(super) const PICK: &str = r#"
-const pick = (selector) => {
-    const ref = /^(?:ref=)?(e\d{1,7})$/.exec(selector.trim());
-    if (ref) {
-        const el = globalThis.__mistyAgentPageV1?.state?.refs.get(ref[1])?.el;
-        return el?.isConnected ? el : null;
-    }
-    return document.querySelector(selector);
-};
-"#;
-
-/// Runs a script of Misty's own beside the page. It answers with JSON that says `ok`.
-pub(in crate::browser) async fn ask(
-    view: &AgentPage,
-    args: Value,
-    body: &str,
-) -> Result<Value, String> {
-    let answer = view
-        .beside(None, format!("const args = {args};\n{PICK}\n{body}"))
-        .await?;
-    let answer: Value =
-        serde_json::from_str(&answer).map_err(|_| "The page gave no usable answer.".to_owned())?;
-    if answer["ok"] == true {
-        return Ok(answer);
-    }
-    Err(answer["error"]
-        .as_str()
-        .unwrap_or("The page couldn't do that.")
-        .to_owned())
-}
 
 /// Checks the page once more after it was read, so what a sign-in page showed meanwhile is dropped.
 async fn seen(
@@ -63,15 +31,12 @@ async fn seen(
     if let Some(answer) = check(app, step, view, page).await? {
         return Ok(answer);
     }
-    let mut answer = about(view);
+    let answer = about(view);
     if answer["url"] != before["url"] {
         return Err("The page moved on while it was read. Read it again.".to_owned());
     }
-    if let (Some(answer), Value::Object(more)) = (answer.as_object_mut(), more) {
-        answer.extend(more);
-    }
     links::remember(step, view).await;
-    Ok(answer)
+    Ok(with(answer, more))
 }
 
 pub(super) async fn text(app: &AppHandle, step: &Step) -> Result<Value, String> {
@@ -87,28 +52,11 @@ pub(super) async fn text(app: &AppHandle, step: &Step) -> Result<Value, String> 
 /// What a page says, or one part of it with the links in it.
 pub(in crate::browser) async fn text_of(view: &AgentPage, selector: &str) -> Result<Value, String> {
     if selector.is_empty() {
-        let script = format!(
-            "(() => {{ const t = (document.body?.innerText || document.documentElement?.innerText || '').trim(); return {{ text: t.slice(0, {MOST_TEXT}), truncated: t.length > {MOST_TEXT} }}; }})()"
-        );
-        let found = view.evaluate(script).await?;
-        return Ok(json!({
-            "text": found["text"].as_str().unwrap_or(""),
-            "truncated": found["truncated"] == true,
-        }));
+        let found = call(view, "markdown", json!({ "maxChars": MOST_TEXT })).await?;
+        return Ok(json!({ "text": found["markdown"], "truncated": found["truncated"] }));
     }
-    let found = ask(
-        view,
-        json!({ "selector": selector, "most": MOST_TEXT }),
-        r#"
-let el = null;
-try { el = pick(args.selector); } catch { return JSON.stringify({ ok: false, error: "That isn't a CSS selector or a ref from a snapshot." }); }
-if (!el) return JSON.stringify({ ok: false, error: "Nothing on the page matches that selector." });
-const text = el.innerText ?? el.textContent ?? "";
-const links = [...el.querySelectorAll("a[href]")].slice(0, 100).map((link) => ({ text: (link.innerText ?? "").trim().slice(0, 120), url: link.href }));
-return JSON.stringify({ ok: true, text: text.slice(0, args.most), truncated: text.length > args.most, links });
-"#,
-    )
-    .await?;
+    let part = json!({ "selector": selector, "maxChars": MOST_TEXT });
+    let found = call_about(view, "part", part).await?;
     Ok(json!({ "text": found["text"], "truncated": found["truncated"], "links": found["links"] }))
 }
 
@@ -124,38 +72,8 @@ pub(super) async fn snapshot(app: &AppHandle, step: &Step) -> Result<Value, Stri
 
 /// What is on a page, with a ref for everything that can be used.
 pub(in crate::browser) async fn tree_of(view: &AgentPage) -> Result<Value, String> {
-    let script = format!(
-        r#"(() => {{
-  const refs = new Map();
-  let n = 0;
-  const lines = [];
-  const visible = (el) => {{
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  }};
-  const els = document.querySelectorAll('a[href],button,input,select,textarea,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=radio],h1,h2,h3,piece,square');
-  for (const el of els) {{
-    if (!visible(el)) continue;
-    if (n >= 800) break;
-    const tag = el.tagName.toLowerCase();
-    const role = el.getAttribute('role') || '';
-    const label = (el.getAttribute('aria-label') || el.innerText || el.textContent || el.getAttribute('title') || el.getAttribute('placeholder') || el.getAttribute('value') || '').replace(/\s+/g, ' ').trim().slice(0, 100);
-    const id = 'e' + (++n);
-    refs.set(id, {{ el }});
-    const extra = tag === 'a' && el.getAttribute('href') ? ` href="${{el.getAttribute('href').slice(0, 120)}}"` : '';
-    const rolePart = role ? ` role=${{role}}` : '';
-    lines.push(`[${{id}}] ${{tag}}${{rolePart}}${{extra}}${{label ? ' "' + label + '"' : ''}}`);
-  }}
-  globalThis.__mistyAgentPageV1 = {{ state: {{ refs }} }};
-  const full = lines.join('\n');
-  return {{ ok: true, tree: full.slice(0, {MOST_TREE}), truncated: full.length > {MOST_TREE} }};
-}})()"#
-    );
-    let found = view.evaluate(script).await?;
-    if found["ok"] != true {
-        return Err("The page couldn't be read. Try again.".to_owned());
-    }
-    Ok(json!({ "tree": found["tree"], "truncated": found["truncated"] == true }))
+    let found = page_agent::snapshot(view, MOST_TREE).await?;
+    Ok(json!({ "tree": found["tree"], "truncated": found["truncated"] }))
 }
 
 pub(super) async fn find(app: &AppHandle, step: &Step) -> Result<Value, String> {
@@ -168,41 +86,16 @@ pub(super) async fn find(app: &AppHandle, step: &Step) -> Result<Value, String> 
         Err(answer) => return Ok(answer),
     };
     let before = about(&view);
-    // What is found is scrolled to, which counts as touching the page.
-    if let Some(chromium) = CefBrowserManager::global() {
-        chromium.bot_network_lock.record_interaction(view.id());
-    }
     let more = matches_of(&view, query).await?;
     seen(app, step, &view, &page, &before, more).await
 }
 
 /// What on a page fits a description.
 pub(in crate::browser) async fn matches_of(view: &AgentPage, query: &str) -> Result<Value, String> {
-    let q = serde_json::to_string(query).unwrap_or_else(|_| "\"\"".to_owned());
-    let script = format!(
-        r#"(() => {{
-  const needle = String({q}).trim().toLowerCase();
-  const refs = globalThis.__mistyAgentPageV1?.state?.refs || new Map();
-  let next = refs.size + 1;
-  const matches = [];
-  for (const el of document.querySelectorAll('a[href],button,input,select,textarea,[role=button],[role=link],[role=tab],[role=menuitem],h1,h2,h3')) {{
-    const r = el.getBoundingClientRect();
-    if (!(r.width > 0 && r.height > 0)) continue;
-    const text = (el.getAttribute('aria-label') || el.innerText || el.textContent || el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
-    if (!text || !text.toLowerCase().includes(needle)) continue;
-    const ref = 'e' + (next++);
-    refs.set(ref, {{ el }});
-    matches.push({{ ref, tag: el.tagName.toLowerCase(), text: text.slice(0, 120) }});
-    if (matches.length >= 12) break;
-  }}
-  globalThis.__mistyAgentPageV1 = {{ state: {{ refs }} }};
-  return {{ ok: true, matches, weak: matches.length === 0 }};
-}})()"#
-    );
-    let found = view.evaluate(script).await?;
-    if found["ok"] != true {
-        return Err("The page couldn't be searched. Try again.".to_owned());
-    }
+    let args = json!({
+        "candidateId": uuid::Uuid::new_v4().to_string(), "query": query, "limit": 12,
+    });
+    let found = call(view, "find", args).await?;
     let mut more = json!({ "query": query, "matches": found["matches"] });
     if found["weak"] == true {
         more["message"] =

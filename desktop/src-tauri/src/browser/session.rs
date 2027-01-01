@@ -17,24 +17,13 @@ pub(super) struct BrowserSession {
     pub(super) profile: Option<String>,
     pub(super) scope_id: String,
     pub(super) window: String,
-    pub(super) grants: HashMap<String, BrowserGrant>,
-    pub(super) snapshot_generation: u64,
     pub(super) downloads: Vec<BrowserDownload>,
     pub(super) agent_run_id: Option<String>,
     pub(super) loading: bool,
-    /// The person whose sign-ins an agent here may ask to use.
-    pub(super) person_store: Option<String>,
 }
 
 pub(crate) fn is_agent_page(id: &str) -> bool {
     id.starts_with("agent-")
-}
-
-#[derive(Clone)]
-pub(super) struct BrowserGrant {
-    pub(super) agent_id: String,
-    pub(super) capabilities: HashSet<String>,
-    pub(super) expires_at: DateTime<Utc>,
 }
 
 pub(super) fn register_session(

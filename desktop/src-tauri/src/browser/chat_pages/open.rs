@@ -12,7 +12,7 @@ use super::{
     ChatPage, Step, CHANGED, CLOSED, TAB_PREFIX,
 };
 use crate::agents::run_control::local_tools::tools_window_label_of_run;
-use crate::browser::agent_pages::page::{start_script, AgentPage};
+use crate::browser::agent_pages::page::AgentPage;
 use crate::browser::bot_pages::open::{
     found_on, landed, results_on, search_address, search_words, sent_to, web_address, Landed,
     NOT_OPENED, NO_BROWSER,
@@ -326,7 +326,7 @@ async fn made(app: &AppHandle, step: &Step, tab: &str, url: &Url) -> Result<Agen
         scope_id: tab.to_owned(),
         headless: true,
         is_agent_tab: true,
-        start_script: start_script(),
+        start_script: String::new(),
     };
     let made = cef_bridge::create_tab(app, window, spec).await;
     if !matches!(made, Ok(true)) || !woken(tab, &id) {

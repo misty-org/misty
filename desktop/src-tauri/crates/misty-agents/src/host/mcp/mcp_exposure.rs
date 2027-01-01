@@ -61,6 +61,7 @@ pub(crate) fn is_core_direct(wire_name: &str) -> bool {
             | "browser_find"
             | "browser_visual"
             | "browser_click"
+            | "browser_type"
             | "browser_wait"
             | "browser_close"
     )
