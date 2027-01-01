@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use crate::engine::approvals::ApprovalDecision;
@@ -11,34 +10,37 @@ use crate::engine::turn_runner::{Caps, SendOutcome};
 use crate::engine::{EngineKind, ThreadId};
 use misty_core::project::run_files::Before;
 use misty_core::project::run_log::RunStep;
-use misty_core::protocol::{ClientKind, ClientMessage, HostClient, HostEvent, Reply, SessionPaths};
+use misty_core::protocol::{HostEvent, Reply};
 use serde_json::{json, Value};
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
 use super::*;
-use crate::host::remote::peer::PeerPolicy;
-use crate::host::server::{self, Start};
 
-fn own_folder() -> PathBuf {
-    let exe = std::env::current_exe().unwrap();
-    let exe = std::fs::canonicalize(&exe).unwrap_or(exe);
-    exe.parent().unwrap().to_path_buf()
+fn engines(root: &Path, runtime: &tokio::runtime::Runtime) -> (Arc<Engines>, Arc<Clients>) {
+    let clients = Arc::new(Clients::default());
+    let settings = crate::host::settings::Settings::load(root.join("settings.json"));
+    let runs = Runs::new(
+        Arc::new(crate::host::runs::journal::Journal::new(root.join("runs"))),
+        clients.clone(),
+        Arc::new(crate::host::notify::Notices::native(Arc::new(settings))),
+        root.join("api.sock"),
+        None,
+    );
+    let processes = Processes::new(runs.clone());
+    let engines = Engines::new(clients.clone(), runs, processes, runtime.handle().clone());
+    (engines, clients)
 }
 
-fn policy() -> PeerPolicy {
-    PeerPolicy {
-        folder: own_folder(),
-        agents_exe: own_folder().join("misty-agents-not-this-one"),
-        own_exe: own_folder().join("misty-agents-not-this-one"),
-    }
-}
-
-fn session_name() -> String {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    format!(
-        "e-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    )
+/// What one watcher of the host's sessions is told.
+fn watch(clients: &Clients, id: u64) -> UnboundedReceiver<HostEvent> {
+    let (said, events) = unbounded_channel();
+    clients.insert_sink(
+        id,
+        Arc::new(move |event| {
+            let _ = said.send(event);
+        }),
+    );
+    events
 }
 
 const SCRIPT: &str = r#"#!/bin/sh
@@ -85,7 +87,7 @@ fn spec(folder: &Path) -> String {
 }
 
 async fn next_event(
-    events: &mut tokio::sync::broadcast::Receiver<HostEvent>,
+    events: &mut UnboundedReceiver<HostEvent>,
     mut want: impl FnMut(&HostEvent) -> bool,
 ) -> HostEvent {
     tokio::time::timeout(Duration::from_secs(15), async {
@@ -115,47 +117,23 @@ fn is_card(output: &EngineOutput, status: ItemStatus) -> bool {
 }
 
 #[test]
-fn the_host_runs_the_adapter_keeps_its_card_waiting_and_a_new_misty_answers_it() {
+fn a_waiting_card_is_kept_for_a_new_watcher_and_answered_once() {
     let root = tempfile::tempdir().unwrap();
     let folder = root.path().join("work");
     std::fs::create_dir_all(&folder).unwrap();
-    let paths = SessionPaths::new(root.path(), "rel", &session_name()).unwrap();
-    let Start::Serving(host, listener, _lock) = server::start(paths.clone(), policy()).unwrap()
-    else {
-        panic!("a fresh session folder had a host already");
-    };
-    let serving_host = host.clone();
-    let serving = std::thread::spawn(move || serving_host.serve(listener));
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build()
-        .unwrap();
-    let session = "acct\nconv-1".to_owned();
-    let card = runtime.block_on(async {
-        let first = HostClient::connect(&paths.client_socket, "test", ClientKind::App)
-            .await
-            .unwrap();
-        let mut events = first.events();
-        let opened = first
-            .request(ClientMessage::EngineOpen {
-                session: session.clone(),
-                run_id: "run-e".into(),
-                account: "acct".into(),
-                spec: spec(&folder),
-                grants: vec![(folder.clone(), true)],
-                wake: false,
-            })
-            .await
-            .unwrap();
-        assert!(matches!(opened, Reply::Engine(_)));
-        first
-            .request(ClientMessage::RunNote {
-                run_id: "run-e".into(),
-                note: misty_core::protocol::RunNote::McpToken("token-of-run-e".into()),
-            })
-            .await
-            .unwrap();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let (engines, clients) = engines(root.path(), &runtime);
+    let session = "acct\nconv-1";
+    runtime.block_on(async {
+        let mut events = watch(&clients, 7);
+        let request = OpenRequest {
+            session: session.into(),
+            run_id: "run-e".into(),
+            account: "acct".into(),
+            spec: spec(&folder),
+            wake: false,
+        };
+        assert!(matches!(engines.open(7, request), Ok(Reply::Engine(_))));
         let input = json!({
             "turn": "run-e",
             "text": "go",
@@ -163,31 +141,22 @@ fn the_host_runs_the_adapter_keeps_its_card_waiting_and_a_new_misty_answers_it()
             "sender": "acct",
             "intent": "turn_start",
         });
-        let sent = first
-            .request(ClientMessage::EngineSend {
-                session: session.clone(),
-                run_id: "run-e".into(),
-                input: input.to_string(),
-                client_message_id: "run-e".into(),
-                skills: vec![],
-            })
-            .await
+        let sent = engines
+            .send(
+                session,
+                "run-e".into(),
+                &input.to_string(),
+                "run-e".into(),
+                vec![],
+            )
             .unwrap();
-        let Reply::Engine(sent) = sent else {
+        let Reply::Engine(sent) = sent.await.unwrap() else {
             panic!("a send answers with its outcome");
         };
         assert_eq!(
             serde_json::from_str::<SendOutcome>(&sent).unwrap(),
             SendOutcome::Started
         );
-        let frame = next_event(&mut events, |event| {
-            matches!(event, HostEvent::EngineFrame { .. })
-        })
-        .await;
-        let HostEvent::EngineFrame { frame, .. } = frame else {
-            unreachable!()
-        };
-        assert!(frame.contains("\"init\""));
         let asked = next_event(&mut events, |event| {
             matches!(event, HostEvent::EngineGate { .. })
         })
@@ -196,14 +165,8 @@ fn the_host_runs_the_adapter_keeps_its_card_waiting_and_a_new_misty_answers_it()
             unreachable!()
         };
         assert!(gate.contains("python3 -c 1"));
-        first
-            .request(ClientMessage::EngineVerdict {
-                session: session.clone(),
-                ask,
-                verdict: json!({ "verdict": "ask" }).to_string(),
-            })
-            .await
-            .unwrap();
+        let verdict = json!({ "verdict": "ask" }).to_string();
+        engines.verdict(session, ask, &verdict).unwrap();
         let waiting = next_event(&mut events, |event| {
             output_of(event).is_some_and(|(_, output)| is_card(&output, ItemStatus::Waiting))
         })
@@ -211,51 +174,16 @@ fn the_host_runs_the_adapter_keeps_its_card_waiting_and_a_new_misty_answers_it()
         let (_, EngineOutput::ItemUpserted(card)) = output_of(&waiting).unwrap() else {
             unreachable!()
         };
-        drop(events);
-        drop(first);
-        card
-    });
-    let request = card.body.request_id().unwrap().as_str().to_owned();
-    let started = std::time::Instant::now();
-    while host.runs().live_count().1 != 1 {
-        assert!(
-            started.elapsed() < Duration::from_secs(10),
-            "the run never showed it waits"
-        );
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    std::thread::sleep(Duration::from_millis(300));
-    runtime.block_on(async {
-        let second = HostClient::connect(&paths.client_socket, "test", ClientKind::App)
-            .await
-            .unwrap();
-        let mut events = second.events();
-        let Reply::Engines(sessions) = second.request(ClientMessage::EngineList).await.unwrap()
-        else {
-            panic!("the host lists its engine sessions");
-        };
-        let listed = sessions
-            .iter()
-            .find(|info| info.session == session)
-            .unwrap();
+        let request = card.body.request_id().unwrap().as_str().to_owned();
+        clients.remove_sink(7);
+
+        let mut events = watch(&clients, 8);
+        let listed = engines.session_info(session).unwrap();
         assert_eq!(listed.open_turn.as_deref(), Some("run-e"));
-        assert_eq!(listed.waiting, vec![request.clone()]);
+        assert_eq!(listed.waiting, [request.clone()]);
         assert_eq!(listed.native_session.as_deref(), Some("sess-h"));
-        assert_eq!(listed.turn_from, 0);
         assert_eq!(listed.folder.as_deref(), Some(folder.as_path()));
-        let Reply::McpTokens(tokens) = second.request(ClientMessage::McpTokens).await.unwrap()
-        else {
-            panic!("the host lists the runs' tool tokens");
-        };
-        assert!(tokens.contains(&("token-of-run-e".to_owned(), "run-e".to_owned())));
-        let attached = second
-            .request(ClientMessage::EngineAttach {
-                session: session.clone(),
-                since: 0,
-            })
-            .await
-            .unwrap();
-        let Reply::Engine(attached) = attached else {
+        let Ok(Reply::Engine(attached)) = engines.attach(8, session, 0) else {
             panic!("an attach answers with the session's place");
         };
         let at = serde_json::from_str::<Value>(&attached).unwrap()["seq"]
@@ -270,24 +198,14 @@ fn the_host_runs_the_adapter_keeps_its_card_waiting_and_a_new_misty_answers_it()
         assert!(replayed
             .iter()
             .any(|(_, output)| is_card(output, ItemStatus::Waiting)));
-        let answer = json!({ "kind": "approval", "answer": ApprovalDecision::AllowOnce });
-        second
-            .request(ClientMessage::EngineAnswer {
-                session: session.clone(),
-                request: request.clone(),
-                answer: answer.to_string(),
-                by: "acct".into(),
-            })
-            .await
-            .unwrap();
-        let again = second
-            .request(ClientMessage::EngineAnswer {
-                session: session.clone(),
-                request: request.clone(),
-                answer: answer.to_string(),
-                by: "acct".into(),
-            })
-            .await;
+        let answer =
+            json!({ "kind": "approval", "answer": ApprovalDecision::AllowOnce }).to_string();
+        let answered = engines.answer(session, request.clone(), &answer, "acct".into());
+        answered.unwrap().await.unwrap();
+        let again = match engines.answer(session, request, &answer, "acct".into()) {
+            Ok(again) => again.await,
+            Err(why) => Err(why),
+        };
         assert!(again.is_err(), "an answered card can't be answered twice");
         let ended = next_event(&mut events, |event| {
             output_of(event).is_some_and(|(_, output)| matches!(output, EngineOutput::Terminal(_)))
@@ -299,68 +217,12 @@ fn the_host_runs_the_adapter_keeps_its_card_waiting_and_a_new_misty_answers_it()
         assert_eq!(terminal.outcome, TerminalOutcome::Completed);
         let answered = std::fs::read_to_string(folder.join("answered.txt")).unwrap();
         assert!(answered.contains("\"allow\""), "{answered}");
-        let logged = std::fs::read_to_string(paths.dir.join("runs/run-e/outputs.ndjson")).unwrap();
+        let logged =
+            std::fs::read_to_string(root.path().join("runs/run-e/outputs.ndjson")).unwrap();
         assert!(logged.lines().count() as u64 > at);
-        second
-            .request(ClientMessage::EngineClose {
-                session: session.clone(),
-            })
-            .await
-            .unwrap();
-        let Reply::Engines(sessions) = second.request(ClientMessage::EngineList).await.unwrap()
-        else {
-            panic!("the host lists its engine sessions");
-        };
-        assert!(sessions.is_empty());
+        engines.close(session).await.unwrap();
+        assert!(engines.list().is_empty());
     });
-    assert_eq!(host.runs().live_count().1, 0);
-    host.request_stop(crate::host::terminal::shutdown::ShutdownReason::Unknown);
-    serving.join().unwrap();
-}
-
-#[test]
-fn a_session_no_misty_watches_closes_once_it_has_been_idle() {
-    let root = tempfile::tempdir().unwrap();
-    let folder = root.path().join("work");
-    std::fs::create_dir_all(&folder).unwrap();
-    let paths = SessionPaths::new(root.path(), "rel", &session_name()).unwrap();
-    let Start::Serving(host, listener, _lock) = server::start(paths.clone(), policy()).unwrap()
-    else {
-        panic!("a fresh session folder had a host already");
-    };
-    let serving_host = host.clone();
-    let serving = std::thread::spawn(move || serving_host.serve(listener));
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build()
-        .unwrap();
-    runtime.block_on(async {
-        let client = HostClient::connect(&paths.client_socket, "test", ClientKind::App)
-            .await
-            .unwrap();
-        client
-            .request(ClientMessage::EngineOpen {
-                session: "idle".into(),
-                run_id: "run-idle".into(),
-                account: "acct".into(),
-                spec: spec(&folder),
-                grants: vec![],
-                wake: false,
-            })
-            .await
-            .unwrap();
-    });
-    let started = std::time::Instant::now();
-    while host.engines().count() > 0 {
-        assert!(
-            started.elapsed() < Duration::from_secs(10),
-            "an idle session no Misty watched stayed open"
-        );
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    host.request_stop(crate::host::terminal::shutdown::ShutdownReason::Unknown);
-    serving.join().unwrap();
 }
 
 #[test]
@@ -370,19 +232,7 @@ fn a_run_the_host_starts_itself_can_be_reviewed_from_another_device() {
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("answered.txt"), "before\n").unwrap();
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let clients = Arc::new(Clients::default());
-    let settings = crate::host::settings::Settings::load(root.path().join("settings.json"));
-    let runs = Runs::new(
-        Arc::new(crate::host::runs::journal::Journal::new(
-            root.path().join("runs"),
-        )),
-        clients.clone(),
-        Arc::new(crate::host::notify::Notices::native(Arc::new(settings))),
-        root.path().join("api.sock"),
-        None,
-    );
-    let processes = Processes::new(clients.clone(), runs.clone());
-    let engines = Engines::new(clients, runs, processes, runtime.handle().clone());
+    let (engines, _clients) = engines(root.path(), &runtime);
     let mut cursor = engines.log.wait(&folder, None).cursor;
     let _entered = runtime.enter();
     // Nobody owns client 0. It is the host itself.
@@ -391,7 +241,6 @@ fn a_run_the_host_starts_itself_can_be_reviewed_from_another_device() {
         run_id: "run-r".into(),
         account: "phone".into(),
         spec: spec(&folder),
-        grants: vec![(folder.clone(), true)],
         wake: false,
     };
     engines.open(0, request).unwrap();

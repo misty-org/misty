@@ -53,22 +53,6 @@ fn every_request_and_frame_survives_the_wire() {
             pixel_height: 0,
         },
         scratch_open(),
-        ClientMessage::ProcessSpawn {
-            process: "r1.1".into(),
-            run_id: "r1".into(),
-            account: "acct".into(),
-            spec: CommandSpec {
-                program: "claude".into(),
-                args: vec!["-p".into()],
-                env: vec![("A".into(), Some("1".into())), ("B".into(), None)],
-                cwd: Some(PathBuf::from("/tmp")),
-                process_group: true,
-                windows_hide_console: true,
-                windows_kill_on_close: false,
-            },
-            stdin: StdinMode::Piped,
-            grants: vec![(PathBuf::from("/Users/me/site"), true)],
-        },
         ClientMessage::Settings(HostSettingsPatch {
             sounds: Some(false),
             notices: Some(true),
@@ -82,15 +66,6 @@ fn every_request_and_frame_survives_the_wire() {
         }),
         ClientMessage::Stop {
             runs: StopRuns::Keep,
-        },
-        ClientMessage::EndRuns,
-        ClientMessage::ProcessAttach {
-            process: "r1.1".into(),
-            stdout_from: 10,
-            stderr_from: 0,
-        },
-        ClientMessage::ProcessForget {
-            process: "r1.1".into(),
         },
     ];
     for (req, body) in requests.into_iter().enumerate() {
@@ -109,21 +84,6 @@ fn every_request_and_frame_survives_the_wire() {
             req: 8,
             result: Err(HostError::Unsupported("terminals".into())),
         },
-        HostFrame::Event(HostEvent::ProcessExited {
-            process: "r1.1".into(),
-            exit: ProcessExit {
-                code: None,
-                signal: Some(9),
-            },
-            stdout_len: 100,
-            stderr_len: 3,
-        }),
-        HostFrame::Event(HostEvent::ProcessOutput {
-            process: "r1.1".into(),
-            stream: Stream::Stderr,
-            offset: 42,
-            bytes: vec![0, 159, 255],
-        }),
         HostFrame::Event(HostEvent::TerminalState {
             id: "t1".into(),
             agent: Some("claude".into()),
@@ -131,7 +91,6 @@ fn every_request_and_frame_survives_the_wire() {
             title: None,
             cwd: Some(PathBuf::from("/tmp")),
             custom_label: Some("Build".into()),
-            resume_command: Some(vec!["claude".into(), "--resume".into(), "abc".into()]),
         }),
     ];
     for frame in frames {
@@ -242,16 +201,6 @@ fn long_requests_are_marked() {
     .is_long());
     assert!(!ClientMessage::Ping.is_long());
     assert_eq!(ClientMessage::Ping.name(), "ping");
-    let send = ClientMessage::EngineSend {
-        session: "s".into(),
-        run_id: "r".into(),
-        input: "{}".into(),
-        client_message_id: "c".into(),
-        skills: vec![],
-    };
-    assert!(send.is_slow());
-    assert_eq!(send.name(), "engine.send");
-    assert!(!ClientMessage::EngineList.is_slow());
 }
 
 #[test]
@@ -353,25 +302,6 @@ async fn a_host_from_another_build_only_receives_a_handoff_for_its_own_session()
 }
 
 #[test]
-fn a_run_saved_before_reviews_existed_still_reads() {
-    let legacy_run_json = serde_json::json!({
-        "run_id": "run-old",
-        "state": "Interrupted",
-        "engine": "claude",
-        "agent": null,
-        "session_id": "s1",
-        "request": null,
-        "processes": [],
-        "exit": null,
-        "resumed": false,
-        "started_at_ms": 42
-    });
-    let info: RunInfo = serde_json::from_value(legacy_run_json).unwrap();
-    assert_eq!(info.request_id, None);
-    assert!(!info.needs_review);
-}
-
-#[test]
 fn an_older_host_still_understands_hello_and_handoff() {
     let number = |body: &ClientMessage| {
         bincode::serde::encode_to_vec(body, bincode::config::standard()).unwrap()[0]
@@ -383,33 +313,16 @@ fn an_older_host_still_understands_hello_and_handoff() {
     };
     assert_eq!(number(&hello), 0);
     assert_eq!(number(&ClientMessage::Handoff { import_exe: None }), 28);
-}
-
-#[test]
-fn what_the_app_and_the_host_relay_comes_after_everything_older() {
-    let first = |bytes: Vec<u8>| bytes[0];
-    let take = ClientMessage::AppRequestTake { id: "app_1".into() };
-    let finish = ClientMessage::QueuedFinish {
-        id: "q".into(),
-        refusal: None,
+    let event = |event: &HostEvent| {
+        bincode::serde::encode_to_vec(event, bincode::config::standard()).unwrap()[0]
     };
-    let coded =
-        |body: &ClientMessage| bincode::serde::encode_to_vec(body, bincode::config::standard());
-    assert_eq!(
-        first(coded(&take).unwrap()),
-        first(coded(&finish).unwrap()) + 1
-    );
-    let asked = HostEvent::AppRequest {
-        id: "app_1".into(),
-        op: "git.changes".into(),
+    let changed = HostEvent::RunsChanged {
+        running: 0,
+        waiting: 0,
     };
-    let closed = HostEvent::EngineClosed {
-        session: "s".into(),
+    let stopping = HostEvent::HostStopping {
+        reason: String::new(),
+        handoff: true,
     };
-    let coded =
-        |event: &HostEvent| bincode::serde::encode_to_vec(event, bincode::config::standard());
-    assert_eq!(
-        first(coded(&asked).unwrap()),
-        first(coded(&closed).unwrap()) + 1
-    );
+    assert_eq!((event(&changed), event(&stopping)), (6, 8));
 }

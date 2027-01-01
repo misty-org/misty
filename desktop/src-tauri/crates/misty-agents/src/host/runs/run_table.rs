@@ -2,11 +2,11 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use misty_core::protocol::{HostEvent, RunInfo, RunNote, RunState};
+use misty_core::protocol::{HostError, HostEvent, RunState};
 
 use crate::host::clients::Clients;
 use crate::host::notify::Notices;
-use crate::host::runs::journal::{Journal, Meta};
+use crate::host::runs::journal::{Journal, Meta, RunNote};
 
 const API_SOCKET_ENV: &str = "MISTY_HOST_API";
 const API_TOKEN_ENV: &str = "MISTY_HOST_TOKEN";
@@ -24,16 +24,12 @@ const SHELL_TEXT: &str = r#"if [ -n "$MISTY_THEIR_ENV_FILE" ] && [ -f "$MISTY_TH
 if [ -n "$MISTY_APP_COMMAND" ]; then export PATH="${MISTY_APP_COMMAND%/*}:$PATH"; fi
 "#;
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Scope {
     pub account: String,
     pub run_id: String,
-    #[serde(default)]
-    pub grants: Vec<(std::path::PathBuf, bool)>,
-    #[serde(default)]
     pub is_bot: bool,
     /// The chat's token for Misty's tools, when its agent uses them through the `misty` command.
-    #[serde(default)]
     pub tools: String,
 }
 
@@ -55,17 +51,15 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn new_token() -> String {
+/// Without good random numbers there is no token, and the program doesn't start. One made of anything else could be
+/// guessed.
+fn new_token() -> Result<String, HostError> {
     use base64::Engine as _;
     let mut bytes = [0_u8; 32];
-    if getrandom::fill(&mut bytes).is_err() {
-        let seed = format!("{:?}{}", std::time::SystemTime::now(), std::process::id());
-        bytes.copy_from_slice(&sha2::Sha256::digest(seed.as_bytes()));
-    }
-    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+    getrandom::fill(&mut bytes)
+        .map_err(|error| HostError::Failed(format!("no random numbers: {error}")))?;
+    Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes))
 }
-
-use sha2::Digest as _;
 
 impl Runs {
     pub(crate) fn new(
@@ -94,10 +88,6 @@ impl Runs {
         &self.notices
     }
 
-    pub(crate) fn apps_attached(&self) -> bool {
-        self.clients.apps() > 0
-    }
-
     pub(crate) fn scope_of(&self, token: &str) -> Option<Scope> {
         if token.len() < 16 {
             return None;
@@ -120,52 +110,49 @@ impl Runs {
         &self,
         run_id: &str,
         account: &str,
-        grants: &[(std::path::PathBuf, bool)],
         path: Option<&str>,
         tools: &str,
-    ) -> Vec<(String, String)> {
-        self.api_env_with_kind(run_id, account, grants, path, false, tools)
+    ) -> Result<Vec<(String, String)>, HostError> {
+        self.api_env_with_kind(run_id, account, path, false, tools)
     }
 
     pub(crate) fn api_env_for_bot(
         &self,
         run_id: &str,
         account: &str,
-        grants: &[(std::path::PathBuf, bool)],
         path: Option<&str>,
-    ) -> Vec<(String, String)> {
-        self.api_env_with_kind(run_id, account, grants, path, true, "")
+    ) -> Result<Vec<(String, String)>, HostError> {
+        self.api_env_with_kind(run_id, account, path, true, "")
     }
 
     fn api_env_with_kind(
         &self,
         run_id: &str,
         account: &str,
-        grants: &[(std::path::PathBuf, bool)],
         path: Option<&str>,
         is_bot: bool,
         tools: &str,
-    ) -> Vec<(String, String)> {
+    ) -> Result<Vec<(String, String)>, HostError> {
         let token = {
             let mut tokens = lock(&self.tokens);
             let existing = tokens
                 .iter()
                 .find(|(_, scope)| scope.run_id == run_id)
                 .map(|(token, _)| token.clone());
-            existing.unwrap_or_else(|| {
-                let token = new_token();
-                tokens.insert(
-                    token.clone(),
-                    Scope {
+            match existing {
+                Some(token) => token,
+                None => {
+                    let token = new_token()?;
+                    let scope = Scope {
                         account: account.to_owned(),
                         run_id: run_id.to_owned(),
-                        grants: grants.to_vec(),
                         is_bot,
                         tools: tools.to_owned(),
-                    },
-                );
-                token
-            })
+                    };
+                    tokens.insert(token.clone(), scope);
+                    token
+                }
+            }
         };
         let mut env = vec![
             (
@@ -188,7 +175,7 @@ impl Runs {
             };
             env.push(("PATH".to_owned(), joined));
         }
-        env
+        Ok(env)
     }
 
     pub(crate) fn revoke_all_bot_tokens(&self) -> usize {
@@ -231,38 +218,13 @@ impl Runs {
         Ok(())
     }
 
-    pub(crate) fn forget(&self, run_id: &str) {
-        self.journal.forget(run_id);
-    }
-
-    pub(crate) fn list(&self) -> Vec<RunInfo> {
+    /// Every run that is remembered, the oldest first.
+    pub(crate) fn list(&self) -> Vec<Meta> {
         self.journal.list()
     }
 
     pub(crate) fn live_count(&self) -> (u32, u32) {
         self.journal.counts()
-    }
-
-    pub(crate) fn meta(&self, run_id: &str) -> Option<Meta> {
-        self.journal.get(run_id).map(|journal| journal.meta())
-    }
-
-    #[cfg(unix)]
-    pub(crate) fn tokens(&self) -> Vec<(String, Scope)> {
-        lock(&self.tokens)
-            .iter()
-            .map(|(token, scope)| (token.clone(), scope.clone()))
-            .collect()
-    }
-
-    #[cfg(unix)]
-    pub(crate) fn restore_tokens(&self, carried: Vec<(String, Scope)>) {
-        let mut tokens = lock(&self.tokens);
-        for (token, scope) in carried {
-            if token.len() >= 16 {
-                tokens.entry(token).or_insert(scope);
-            }
-        }
     }
 }
 

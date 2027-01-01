@@ -17,13 +17,11 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use futures_util::future::BoxFuture;
 use misty_core::project::run_log::{self, RunLog};
 use misty_core::project::run_snapshots;
-use misty_core::protocol::{
-    EngineInfo, HostError, HostEvent, ProcessExit, Reply, RunNote, RunState,
-};
+use misty_core::protocol::{EngineInfo, HostError, HostEvent, ProcessExit, Reply};
 use tokio::sync::{oneshot, watch};
 
 use crate::host::clients::Clients;
-use crate::host::runs::journal::RunJournal;
+use crate::host::runs::journal::{RunJournal, RunNote};
 use crate::host::runs::processes::{Processes, SpawnRequest};
 use crate::host::runs::run_table::Runs;
 
@@ -46,7 +44,6 @@ struct SessionState {
     owner: Option<u64>,
     asks: HashMap<u64, oneshot::Sender<GateVerdict>>,
     waiting: BTreeSet<String>,
-    wake: Option<String>,
     idle: u64,
     turn_from: Option<u64>,
     closed: bool,
@@ -90,10 +87,6 @@ impl Session {
             turn_from: state
                 .turn_from
                 .map_or(state.seq, |from| from.saturating_sub(1)),
-            request: self
-                .journal
-                .as_ref()
-                .and_then(|journal| journal.meta().request),
             waiting: state.waiting.iter().cloned().collect(),
         }
     }
@@ -116,7 +109,7 @@ pub(crate) struct OpenRequest {
     pub run_id: String,
     pub account: String,
     pub spec: String,
-    pub grants: Vec<(PathBuf, bool)>,
+    /// Whether a turn that hit a usage limit says when it can go on. The queue does the waiting.
     pub wake: bool,
 }
 
@@ -149,7 +142,7 @@ async fn exit_code(mut exit: watch::Receiver<Option<ProcessExit>>) -> Option<i32
 
 impl ProcessControl for HostControl {
     fn kill(&self) -> BoxFuture<'static, ()> {
-        let _ = self.processes.kill(&self.key);
+        self.processes.kill(&self.key);
         let exit = self.exit.clone();
         Box::pin(async move {
             exit_code(exit).await;
@@ -172,29 +165,8 @@ struct HostSpawner {
     processes: Arc<Processes>,
     run_id: String,
     account: String,
-    grants: Vec<(PathBuf, bool)>,
     next: Arc<AtomicU64>,
     runtime: tokio::runtime::Handle,
-}
-
-fn text(value: &std::ffi::OsStr) -> String {
-    value.to_string_lossy().into_owned()
-}
-
-pub(crate) fn host_spec(spec: &CommandSpec) -> misty_core::protocol::CommandSpec {
-    misty_core::protocol::CommandSpec {
-        program: text(spec.program.as_os_str()),
-        args: spec.args.iter().map(|arg| text(arg)).collect(),
-        env: spec
-            .env
-            .iter()
-            .map(|(key, value)| (text(key), Some(text(value))))
-            .collect(),
-        cwd: Some(spec.cwd.clone()),
-        process_group: true,
-        windows_hide_console: true,
-        windows_kill_on_close: true,
-    }
 }
 
 impl Spawner for HostSpawner {
@@ -207,22 +179,16 @@ impl Spawner for HostSpawner {
             ),
             run_id: self.run_id.clone(),
             account: self.account.clone(),
-            spec: host_spec(&spec),
-            stdin: misty_core::protocol::StdinMode::Piped,
-            grants: self.grants.clone(),
+            spec,
         };
         let processes = self.processes.clone();
         let runtime = self.runtime.clone();
         Box::pin(async move {
             let _entered = runtime.enter();
-            let local = processes
-                .spawn_local(request)
-                .map_err(|error| match error {
-                    HostError::NotFound(why) => {
-                        std::io::Error::new(std::io::ErrorKind::NotFound, why)
-                    }
-                    other => std::io::Error::other(other.to_string()),
-                })?;
+            let local = processes.spawn(request).map_err(|error| match error {
+                HostError::NotFound(why) => std::io::Error::new(std::io::ErrorKind::NotFound, why),
+                other => std::io::Error::other(other.to_string()),
+            })?;
             Ok(Spawned {
                 stdin: Box::new(local.stdin),
                 stdout: Box::new(local.stdout),
@@ -586,36 +552,10 @@ impl Engines {
                 .get()
                 .is_some_and(|driver| driver.open_turn().is_none());
             if still && quiet {
-                let _ = engines
-                    .runs
-                    .note(&session.run_id, RunNote::State(RunState::Exited));
+                let _ = engines.runs.note(&session.run_id, RunNote::Over);
                 engines.close_session(&session).await;
             }
         });
-    }
-
-    fn waker(&self, session: Arc<OnceLock<Weak<Session>>>) -> Waker {
-        let engines = self.me.clone();
-        Arc::new(move |wake| {
-            let (Some(engines), Some(session)) =
-                (engines.upgrade(), session.get().and_then(Weak::upgrade))
-            else {
-                return;
-            };
-            let Ok(raw) = serde_json::to_string(&wake) else {
-                return;
-            };
-            let delivered = engines.to_owner(
-                &session,
-                HostEvent::EngineWake {
-                    session: session.key.clone(),
-                    wake: raw.clone(),
-                },
-            );
-            if !delivered {
-                lock(&session.state).wake = Some(raw);
-            }
-        })
     }
 
     pub(crate) fn open(&self, client: u64, request: OpenRequest) -> Result<Reply, HostError> {
@@ -678,7 +618,6 @@ impl Engines {
                     processes: self.processes.clone(),
                     run_id: request.run_id.clone(),
                     account: request.account.clone(),
-                    grants: request.grants,
                     next: Arc::new(AtomicU64::new(1)),
                     runtime: self.runtime.clone(),
                 }),
@@ -688,7 +627,7 @@ impl Engines {
                 }),
                 frames: Some(frames),
                 out: self.sink(Arc::clone(&slot)),
-                waker: request.wake.then(|| self.waker(Arc::clone(&slot))),
+                waker: request.wake.then(|| Arc::new(|_| {}) as Waker),
             },
         );
         let _ = session.driver.set(driver);
@@ -721,7 +660,6 @@ impl Engines {
                         processes: self.processes.clone(),
                         run_id: turn.clone(),
                         account: String::new(),
-                        grants: vec![(spec.folder.clone(), true)],
                         next: Arc::new(AtomicU64::new(1)),
                         runtime: self.runtime.clone(),
                     }),
@@ -935,10 +873,10 @@ impl Engines {
 
     pub(crate) fn attach(&self, client: u64, key: &str, since: u64) -> Result<Reply, HostError> {
         let session = self.get(key)?;
-        let (seq, wake) = {
+        let seq = {
             let mut state = lock(&session.state);
             state.owner = Some(client);
-            (state.seq, state.wake.take())
+            state.seq
         };
         if let Some(journal) = &session.journal {
             for (seq, output) in journal.outputs_since(since) {
@@ -951,15 +889,6 @@ impl Engines {
                     },
                 );
             }
-        }
-        if let Some(wake) = wake {
-            self.clients.send_always(
-                client,
-                HostEvent::EngineWake {
-                    session: key.to_owned(),
-                    wake,
-                },
-            );
         }
         Ok(Reply::Engine(serde_json::json!({ "seq": seq }).to_string()))
     }
@@ -978,42 +907,6 @@ impl Engines {
             let _ = answer.send(verdict);
         }
         Ok(Reply::Done)
-    }
-
-    pub(crate) fn set_waker(&self, key: &str, wake: bool) -> Result<Reply, HostError> {
-        let session = self.get(key)?;
-        let driver = session.driver()?;
-        let slot: Arc<OnceLock<Weak<Session>>> = Arc::new(OnceLock::new());
-        let _ = slot.set(Arc::downgrade(&session));
-        driver.set_waker(wake.then(|| self.waker(slot)));
-        if !wake {
-            lock(&session.state).wake = None;
-        }
-        Ok(Reply::Done)
-    }
-
-    pub(crate) fn client_gone(&self, client: u64) {
-        let sessions: Vec<Arc<Session>> = lock(&self.map).values().cloned().collect();
-        for session in sessions {
-            let (asks, idle) = {
-                let mut state = lock(&session.state);
-                if state.owner != Some(client) {
-                    continue;
-                }
-                state.owner = None;
-                (std::mem::take(&mut state.asks), state.idle)
-            };
-            for (_, answer) in asks {
-                let _ = answer.send(GateVerdict::Ask);
-            }
-            let open = session
-                .driver
-                .get()
-                .is_some_and(|driver| driver.open_turn().is_some());
-            if !open {
-                self.close_when_idle(&session, idle);
-            }
-        }
     }
 
     #[cfg(unix)]

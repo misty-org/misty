@@ -13,7 +13,6 @@ use super::{
     app_requests, computer_name, random_id, remote_projects, str_arg, u16_arg, DispatchOutcome,
     IncomingRequest, RemoteControl, MAX_DIFF_BYTES, MAX_LIST_ENTRIES,
 };
-use crate::host::remote::device_trust::{DeviceConfirmNote, DeviceRevokeNote};
 use crate::host::runs::engines::Meant;
 use crate::host::terminals::OpenRequest as TerminalOpenRequest;
 
@@ -49,8 +48,6 @@ impl RemoteControl {
                     "run_id": run.run_id,
                     "state": format!("{:?}", run.state).to_lowercase(),
                     "engine": run.engine,
-                    "agent": run.agent,
-                    "request": run.request,
                     "started_at_ms": run.started_at_ms,
                 })
             })
@@ -67,7 +64,6 @@ impl RemoteControl {
                     "folder": info.folder.map(|p| p.to_string_lossy().into_owned()),
                     "open_turn": info.open_turn,
                     "waiting": info.waiting,
-                    "request": info.request,
                 })
             })
             .collect();
@@ -150,25 +146,6 @@ impl RemoteControl {
             "status.get" => Ok(DispatchOutcome::Now(self.status_snapshot())),
             "runs.list" => Ok(DispatchOutcome::Now(self.runs_snapshot())),
             "host.subscribe" => self.start_host_stream(),
-            "device.confirm" => {
-                let note: DeviceConfirmNote = serde_json::from_value(args.clone())
-                    .map_err(|err| ("invalid", format!("Invalid confirmation note: {err}")))?;
-                let record = self
-                    .device_trust
-                    .verify_and_trust_confirmation(&note)
-                    .map_err(|err| ("denied", err.to_string()))?;
-                Ok(DispatchOutcome::Now(json!({ "device": record })))
-            }
-            "device.revoke" => {
-                let note: DeviceRevokeNote = serde_json::from_value(args.clone())
-                    .map_err(|err| ("invalid", format!("Invalid revocation note: {err}")))?;
-                self.device_trust
-                    .verify_and_apply_revocation(&note)
-                    .map_err(|err| ("denied", err.to_string()))?;
-                Ok(DispatchOutcome::Now(
-                    json!({ "revoked": note.target_device_id }),
-                ))
-            }
             "bot.stop_all" => {
                 let this = self.clone();
                 let request_id = request.request_id.clone();
@@ -195,7 +172,6 @@ impl RemoteControl {
                 });
                 Ok(DispatchOutcome::Async)
             }
-            "bot.jobs.list" => Ok(DispatchOutcome::Now(self.active_jobs.snapshot())),
             "bot.watch.frame" => {
                 let bot_id = str_arg(args, "bot_id")?;
                 if self.clients.apps() > 0 {
@@ -231,19 +207,7 @@ impl RemoteControl {
                 "terminals": self.terminals_snapshot()
             }))),
             "terminal.open" => {
-                let folder = match args
-                    .get("folder")
-                    .and_then(Value::as_str)
-                    .filter(|s| !s.is_empty())
-                {
-                    Some(raw) => self.authorized_path(raw)?,
-                    None => self.authorized_roots().into_iter().next().ok_or_else(|| {
-                        (
-                            "denied",
-                            "No authorized folder is active on this device.".into(),
-                        )
-                    })?,
-                };
+                let folder = self.authorized_path(str_arg(args, "folder")?)?;
                 let id = args
                     .get("id")
                     .and_then(Value::as_str)
@@ -354,6 +318,12 @@ impl RemoteControl {
             "turn.steer" => {
                 let sender = self.owner_actor_id(&request.from_device_id);
                 let session = self.resolve_engine_session(args, &sender)?;
+                if self.is_between_tickets(&session) {
+                    return Err((
+                        "not_found",
+                        "This agent is done. Send it a new message instead.".into(),
+                    ));
+                }
                 let text = str_arg(args, "text")?;
                 let run_id = args
                     .get("run_id")
@@ -400,6 +370,7 @@ impl RemoteControl {
                         this.stop_job(&job_id, "owner_stop").await;
                     });
                 }
+                let ticket = self.hold_for_stop(&session);
                 let fut = self
                     .engines
                     .stop(&session, by, force)
@@ -416,6 +387,13 @@ impl RemoteControl {
                                 serde_json::from_str(&raw).unwrap_or(
                                     crate::engine::turn_runner::StopOutcome::Unresponsive,
                                 );
+                            if let Some(ticket) = ticket.filter(|_| {
+                                !force
+                                    && outcome
+                                        == crate::engine::turn_runner::StopOutcome::Unresponsive
+                            }) {
+                                this.offer_force_stop(ticket);
+                            }
                             let confirmed = matches!(
                                 outcome,
                                 crate::engine::turn_runner::StopOutcome::Interrupted
@@ -506,10 +484,6 @@ impl RemoteControl {
                     "diff": diff_text,
                     "truncated": truncated,
                 })))
-            }
-            "usage.get" => {
-                let runs = self.runs.list();
-                Ok(DispatchOutcome::Now(json!({ "runs": runs.len() })))
             }
             "providers.probe" => {
                 let refresh = args

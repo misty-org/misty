@@ -927,7 +927,7 @@ impl RemoteControl {
             Ok(started) => started,
             Err(("bot_busy", _)) => return Ok(BotStartOutcome::Waiting),
             // The server or the card can't be reached now. The message stays and is tried again.
-            Err(("unavailable" | "memory_load_failed" | "card_unavailable", why)) => {
+            Err(("unavailable" | "card_unavailable", why)) => {
                 return Err(Problem::Later(why));
             }
             Err((_, why)) => {

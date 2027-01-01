@@ -183,7 +183,6 @@ pub(crate) struct Prepared {
     pub text: String,
     pub attachments: Vec<Attachment>,
     pub skills: Vec<(String, String)>,
-    pub grants: Vec<(PathBuf, bool)>,
     pub run: AgentRun,
     /// What its first words hold of the person's own and of others, for the rules on what may leave the run.
     pub read: TaintState,
@@ -285,4 +284,9 @@ impl Ticket {
 
 pub(crate) fn session_key(account: &str, thread: &str, engine: &str) -> String {
     format!("{engine}\n{account}\n{thread}\ntickets")
+}
+
+/// Whether an open program is one of the queue's.
+pub(crate) fn is_session_key(key: &str) -> bool {
+    key.ends_with("\ntickets")
 }

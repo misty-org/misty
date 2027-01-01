@@ -124,7 +124,6 @@ pub fn dispatch(arguments: Cli, settings: Settings) -> Result<()> {
         Command::Release(command) => crate::guide::release(&settings.workspace, command.dry_run),
         Command::Login(options) => crate::sign_in::login(options),
         Command::Logout(options) => crate::sign_in::logout(options),
-        Command::Terminal(options) => crate::terminal::run(options),
     }
 }
 
@@ -141,8 +140,7 @@ pub(super) fn load_command_environment(command: &Command, settings: &Settings) -
         | Command::Hook(_)
         | Command::Extension(_)
         | Command::Login(_)
-        | Command::Logout(_)
-        | Command::Terminal(_) => &[],
+        | Command::Logout(_) => &[],
         Command::Setup(options)
             if matches!(options.component, crate::setup::Component::Cloudflare) =>
         {

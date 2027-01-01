@@ -14,9 +14,9 @@ use crate::host::terminal::ipc;
 const PASSED_ON: &str = "MISTY_PASSED_ON";
 
 /// Commands of the `misty` that comes with Misty's own code (the misty-cli crate). People who work on Misty have both.
-const FOR_MISTYS_CODE: [&str; 15] = [
+const FOR_MISTYS_CODE: [&str; 13] = [
     "setup", "doctor", "env", "check", "hook", "cloud", "desktop", "mobile", "website", "server",
-    "release", "login", "logout", "terminal", "pane",
+    "release", "login", "logout",
 ];
 
 /// Commands about this computer, for the person. They work in a chat too.
@@ -37,9 +37,7 @@ pub(crate) fn run(words: &[String]) -> Option<i32> {
     if builds || FOR_MISTYS_CODE.contains(&first) {
         return Some(with_mistys_code(words));
     }
-    if ABOUT_THIS_COMPUTER.contains(&first)
-        || crate::host::cli_tools::chats::VERBS.contains(&first)
-        || is_raw(words)
+    if ABOUT_THIS_COMPUTER.contains(&first) || crate::host::cli_tools::chats::VERBS.contains(&first)
     {
         return None;
     }
@@ -47,18 +45,6 @@ pub(crate) fn run(words: &[String]) -> Option<i32> {
         eprintln!("misty: {why}");
         1
     }))
-}
-
-/// `misty terminal.list` and the like ask the background program directly, with JSON.
-fn is_raw(words: &[String]) -> bool {
-    let first = words.first().map(String::as_str).unwrap_or_default();
-    let domain = first.split_once('.').map(|(domain, _)| domain);
-    matches!(first, "ping" | "schema")
-        || matches!(
-            domain,
-            Some("terminal" | "git" | "notification" | "status" | "events")
-        )
-        || (domain == Some("worktree") && words.get(1).is_some_and(|next| next.starts_with('{')))
 }
 
 fn with_mistys_code(words: &[String]) -> i32 {

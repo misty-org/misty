@@ -133,7 +133,12 @@ pub(crate) async fn turn_end(
 
 pub(crate) fn random_id(prefix: &str) -> String {
     let mut bytes = [0_u8; 16];
-    let _ = getrandom::fill(&mut bytes);
+    // Some of these are keys, so one that can be guessed is worse than none.
+    #[allow(
+        clippy::expect_used,
+        reason = "a computer without random numbers can't keep anything safe"
+    )]
+    getrandom::fill(&mut bytes).expect("this computer has no random numbers");
     let mut out = String::with_capacity(prefix.len() + 32);
     out.push_str(prefix);
     for byte in bytes {
@@ -429,7 +434,6 @@ pub(super) fn terminal_payload(event: HostEvent) -> Option<(Value, bool)> {
             title,
             cwd,
             custom_label,
-            resume_command,
         } => (
             json!({
                 "event": "state",
@@ -438,7 +442,6 @@ pub(super) fn terminal_payload(event: HostEvent) -> Option<(Value, bool)> {
                 "state": format!("{state:?}").to_lowercase(),
                 "title": title,
                 "custom_label": custom_label,
-                "resume_command": resume_command,
                 "cwd": cwd.map(|p| p.to_string_lossy().into_owned()),
             }),
             false,

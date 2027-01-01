@@ -38,7 +38,13 @@ pub(crate) fn save_json_to_path<T: serde::Serialize>(
         std::fs::create_dir_all(parent)?;
     }
     let json = serde_json::to_string_pretty(snapshot)?;
-    let tmp_path = target.with_extension("json.tmp");
+    // Two writers of one file must not write into the same one on the way.
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let tmp_path = target.with_extension(format!(
+        "json.{}-{}.tmp",
+        std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
     let mut temporary = std::fs::File::create(&tmp_path)?;
     // A rename can survive a hard crash before unflushed file contents reach disk.
     let result = temporary

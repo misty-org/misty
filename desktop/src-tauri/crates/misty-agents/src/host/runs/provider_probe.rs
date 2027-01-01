@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 use misty_core::clock::now_ms_u64 as now_ms;
 use misty_core::protocol::{AuthState, HostProviderStatus};
 
+use crate::engine::EngineKind;
+
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const CACHE_TTL_MS: u64 = 30_000;
 
@@ -342,6 +344,10 @@ pub struct ProviderProbeCache {
     entries: Mutex<(u64, Vec<HostProviderStatus>)>,
 }
 
+pub(crate) fn is_ready(agent: &HostProviderStatus) -> bool {
+    agent.installed && !matches!(agent.auth_state, AuthState::SignedOut | AuthState::Expired)
+}
+
 impl Default for ProviderProbeCache {
     fn default() -> Self {
         Self {
@@ -363,6 +369,59 @@ impl ProviderProbeCache {
         let mut guard = lock(&self.entries);
         *guard = (now, fresh.clone());
         fresh
+    }
+
+    /// One agent, for a start. The others aren't asked, and neither is this one when it was signed in a moment ago: its
+    /// own program says so if it no longer is.
+    pub(crate) fn one(&self, host_label: &str, id: &str) -> Option<HostProviderStatus> {
+        let now = now_ms();
+        let (at, known) = {
+            let entries = lock(&self.entries);
+            let known = entries.1.iter().find(|status| status.id == id).cloned();
+            (entries.0, known)
+        };
+        if now.saturating_sub(at) < CACHE_TTL_MS {
+            return known;
+        }
+        let spec = SPECS.iter().find(|spec| spec.id == id)?;
+        if let Some(known) = known.filter(|status| status.auth_state == AuthState::SignedIn) {
+            if find_in_path(spec.binary).is_some() {
+                return Some(known);
+            }
+        }
+        Some(probe_one(
+            spec,
+            host_label,
+            home_dir().as_deref(),
+            now,
+            false,
+        ))
+    }
+
+    /// The agent that was asked for, when it is installed here and not signed out. Without a name, the first such one
+    /// that `fits`.
+    pub(crate) fn ready(
+        &self,
+        host_label: &str,
+        wanted: &str,
+        fits: impl Fn(EngineKind) -> bool,
+    ) -> Option<EngineKind> {
+        if wanted.is_empty() {
+            let agents = self.probe(host_label, false);
+            return EngineKind::ALL.into_iter().find(|kind| {
+                fits(*kind)
+                    && agents
+                        .iter()
+                        .any(|agent| agent.id == kind.id() && is_ready(agent))
+            });
+        }
+        EngineKind::ALL
+            .into_iter()
+            .find(|kind| kind.id() == wanted && fits(*kind))
+            .filter(|kind| {
+                self.one(host_label, kind.id())
+                    .is_some_and(|agent| is_ready(&agent))
+            })
     }
 
     #[cfg(test)]
@@ -524,6 +583,7 @@ fn probe_one(
     host_label: &str,
     home: Option<&Path>,
     now: u64,
+    with_version: bool,
 ) -> HostProviderStatus {
     let Some(binary_path) = find_in_path(spec.binary) else {
         return HostProviderStatus {
@@ -536,14 +596,11 @@ fn probe_one(
         };
     };
 
-    let version =
-        run_with_timeout(&binary_path, &["--version"], PROBE_TIMEOUT).and_then(|(code, text)| {
-            if code == 0 {
-                sanitize_version(&text)
-            } else {
-                None
-            }
-        });
+    let version = with_version
+        .then(|| run_with_timeout(&binary_path, &["--version"], PROBE_TIMEOUT))
+        .flatten()
+        .filter(|(code, _)| *code == 0)
+        .and_then(|(_, text)| sanitize_version(&text));
 
     let auth_state = if let Some(status_args) = spec.status_args {
         match run_with_timeout(&binary_path, status_args, PROBE_TIMEOUT) {
@@ -588,12 +645,20 @@ fn probe_one(
     }
 }
 
+/// Asks all of them at once, so the slowest one is all there is to wait for.
 pub fn probe_all(host_label: &str, now: u64) -> Vec<HostProviderStatus> {
     let home = home_dir();
-    SPECS
-        .iter()
-        .map(|spec| probe_one(spec, host_label, home.as_deref(), now))
-        .collect()
+    let home = home.as_deref();
+    std::thread::scope(|scope| {
+        let asked: Vec<_> = SPECS
+            .iter()
+            .map(|spec| scope.spawn(move || probe_one(spec, host_label, home, now, true)))
+            .collect();
+        asked
+            .into_iter()
+            .filter_map(|one| one.join().ok())
+            .collect()
+    })
 }
 
 #[cfg(test)]

@@ -2,14 +2,12 @@
 //! evaluated in the schedule's IANA time zone via `jiff` with proper DST handling
 //! (skipped spring-forward hour runs once immediately after the gap; repeated fall-back
 //! hour runs once), impossible date rejection (e.g. Feb 31), and arbitrary-downtime
-//! `next_time` / `last_missed_time` calculation (Milestone 9).
+//! `next_time` calculation (Milestone 9).
 
 use jiff::civil::{Date, DateTime, Weekday};
 use jiff::tz::{AmbiguousOffset, Disambiguation, TimeZone};
 use jiff::Timestamp;
 
-#[cfg(test)]
-const MINUTE_MS: u64 = 60_000;
 /// Maximum years scanned ahead for `next_time` (covers leap years cleanly).
 const MAX_SCAN_DAYS: i64 = 366 * 8;
 
@@ -270,106 +268,6 @@ pub(crate) fn next_time(cron: &str, timezone: &str, after_ms: u64) -> Option<u64
     None
 }
 
-/// Computes the most recent missed scheduled time `(last_missed_ms, total_missed_count)`
-/// strictly after `since_ms` and at or before `now_ms`, across ARBITRARY downtime
-/// (days, weeks, or months — NO 24-hour cap!).
-pub(crate) fn last_missed_time(
-    cron: &str,
-    timezone: &str,
-    since_ms: u64,
-    now_ms: u64,
-) -> Option<(u64, u32)> {
-    if now_ms <= since_ms {
-        return None;
-    }
-    let parsed = parse_cron(cron).ok()?;
-    let tz = zone(timezone).ok()?;
-    let since_ts = Timestamp::from_millisecond(i64::try_from(since_ms).ok()?).ok()?;
-    let now_ts = Timestamp::from_millisecond(i64::try_from(now_ms).ok()?).ok()?;
-
-    let start_date = since_ts
-        .to_zoned(tz.clone())
-        .date()
-        .yesterday()
-        .unwrap_or_else(|_| since_ts.to_zoned(tz.clone()).date());
-    let end_date = now_ts
-        .to_zoned(tz.clone())
-        .date()
-        .tomorrow()
-        .unwrap_or_else(|_| now_ts.to_zoned(tz.clone()).date());
-
-    let mut last_ms: Option<u64> = None;
-    let mut count: u32 = 0;
-    let mut date = start_date;
-    let mut days_scanned = 0;
-    while date <= end_date && days_scanned < MAX_SCAN_DAYS {
-        for ms in parsed.day_triggers_ms(date, &tz) {
-            if ms > since_ms && ms <= now_ms {
-                last_ms = Some(last_ms.map_or(ms, |prev| prev.max(ms)));
-                count = count.saturating_add(1);
-            }
-        }
-        date = date.tomorrow().ok()?;
-        days_scanned += 1;
-    }
-    last_ms.map(|ms| (ms, count))
-}
-
-/// Every minute the schedule names strictly after `from_ms`, up to and including `now_ms`
-/// (preserving legacy API without the 24-hour cap).
-#[cfg(test)]
-pub(crate) fn due(cron: &str, timezone: &str, from_ms: u64, now_ms: u64) -> Vec<u64> {
-    if now_ms <= from_ms {
-        return Vec::new();
-    }
-    let Ok(parsed) = parse_cron(cron) else {
-        return Vec::new();
-    };
-    let Ok(tz) = zone(timezone) else {
-        return Vec::new();
-    };
-    let Some(from_ts) = i64::try_from(from_ms)
-        .ok()
-        .and_then(|ms| Timestamp::from_millisecond(ms).ok())
-    else {
-        return Vec::new();
-    };
-    let Some(now_ts) = i64::try_from(now_ms)
-        .ok()
-        .and_then(|ms| Timestamp::from_millisecond(ms).ok())
-    else {
-        return Vec::new();
-    };
-    let start_date = from_ts
-        .to_zoned(tz.clone())
-        .date()
-        .yesterday()
-        .unwrap_or_else(|_| from_ts.to_zoned(tz.clone()).date());
-    let end_date = now_ts
-        .to_zoned(tz.clone())
-        .date()
-        .tomorrow()
-        .unwrap_or_else(|_| now_ts.to_zoned(tz.clone()).date());
-
-    let mut out = Vec::new();
-    let mut date = start_date;
-    let mut days = 0;
-    let from_min_floor = (from_ms / MINUTE_MS) * MINUTE_MS + MINUTE_MS - 1;
-    while date <= end_date && days < MAX_SCAN_DAYS {
-        for ms in parsed.day_triggers_ms(date, &tz) {
-            if ms > from_min_floor && ms <= now_ms {
-                out.push(ms);
-            }
-        }
-        let Ok(next) = date.tomorrow() else { break };
-        date = next;
-        days += 1;
-    }
-    out.sort_unstable();
-    out.dedup();
-    out
-}
-
 pub(crate) fn iso(ms: u64) -> String {
     i64::try_from(ms)
         .ok()
@@ -392,10 +290,13 @@ mod tests {
     }
 
     fn times(cron: &str, zone: &str, from: &str, to: &str) -> Vec<String> {
-        due(cron, zone, at(from), at(to))
-            .into_iter()
-            .map(iso)
-            .collect()
+        let to = at(to);
+        std::iter::successors(next_time(cron, zone, at(from)), |last| {
+            next_time(cron, zone, *last)
+        })
+        .take_while(|ms| *ms <= to)
+        .map(iso)
+        .collect()
     }
 
     #[test]
@@ -467,18 +368,5 @@ mod tests {
             "2026-11-01T09:00:00Z",
         );
         assert_eq!(fall, ["2026-11-01T05:30:00Z"]);
-    }
-
-    #[test]
-    fn arbitrary_downtime_finds_last_missed_time_beyond_24_hours() {
-        // Offline for 10 days -> should find the 10th day's 09:00 run and report 10 missed runs!
-        let since = at("2026-07-01T10:00:00Z");
-        let now = at("2026-07-11T12:00:00Z");
-        let (last, count) = last_missed_time("0 9 * * *", "UTC", since, now).unwrap();
-        assert_eq!(iso(last), "2026-07-11T09:00:00Z");
-        assert_eq!(count, 10);
-
-        let next = next_time("@daily", "UTC", now).unwrap();
-        assert_eq!(iso(next), "2026-07-12T00:00:00Z");
     }
 }

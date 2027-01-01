@@ -40,12 +40,6 @@ pub(in crate::host) mod bot_proof;
     reason = "bot_turns keeps pending Bot turns inside the host's own session folder"
 )]
 pub(in crate::host) mod bot_turns;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "bot_worker keeps each Bot's folder in the host's session folder"
-)]
-pub(in crate::host) mod bot_worker;
 pub(crate) mod cron;
 pub(in crate::host) mod job_lease;
 #[cfg(test)]

@@ -39,7 +39,6 @@ mod tests {
             created: false,
             running,
             title: Some("zsh".into()),
-            resume_command: None,
             agent: None,
             state: misty_core::protocol::AgentState::Unknown,
             custom_label: None,

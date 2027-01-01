@@ -132,7 +132,6 @@ pub(crate) fn prepare(ticket: &Ticket, binary: Option<PathBuf>) -> Result<Prepar
         text: ticket.work.text.clone(),
         attachments: ticket.work.attachments.clone(),
         skills: Vec::new(),
-        grants: vec![(folder, true)],
         run: run.clone(),
         read: crate::tools::TaintState::default(),
         first,

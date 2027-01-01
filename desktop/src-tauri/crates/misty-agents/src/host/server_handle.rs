@@ -5,11 +5,9 @@ use std::sync::atomic::Ordering;
 use misty_core::protocol::{ClientKind, ClientMessage, HostError, Reply, Welcome, PROTOCOL};
 
 use crate::host::remote::peer::{Peer, PeerClass};
-use crate::host::runs::engines;
-use crate::host::runs::processes;
 use crate::host::terminals;
 
-use super::{admits, json_reply, refused, terminal_may, Handled, Host, VERSION};
+use super::{admits, refused, terminal_may, Handled, Host, VERSION};
 
 impl Host {
     pub(super) fn handle(
@@ -117,10 +115,6 @@ impl Host {
             ClientMessage::Ping => now(Ok(Reply::Pong)),
             ClientMessage::Info => now(Ok(Reply::Info(self.info()))),
             ClientMessage::Stop { runs } => now(Ok(self.stop_asked(peer, runs))),
-            ClientMessage::EndRuns => {
-                self.end_runs();
-                now(Ok(Reply::Done))
-            }
             ClientMessage::TerminalScratchOpen {
                 id,
                 owner,
@@ -192,7 +186,6 @@ impl Host {
             ClientMessage::TerminalWrite { id, bytes } => {
                 now(done(self.terminals.write(&id, bytes)))
             }
-            ClientMessage::TerminalPaste { id, text } => now(done(self.terminals.paste(&id, text))),
             ClientMessage::TerminalResize {
                 id,
                 cols,
@@ -214,63 +207,10 @@ impl Host {
             ClientMessage::TerminalSetLabel { id, label } => {
                 now(self.terminals.set_label(&id, label).map(Reply::Terminal))
             }
-            ClientMessage::TerminalResume { id } => now(self
-                .terminals
-                .resume_agent(&id)
-                .map(|argv| Reply::Json(serde_json::to_string(&argv).unwrap_or_default()))),
             ClientMessage::TerminalRead { id, lines } => now(self
                 .terminals
                 .read_text(&id, lines)
                 .map(|text| Reply::TerminalText { id, text })),
-            ClientMessage::ProcessSpawn {
-                process,
-                run_id,
-                account,
-                spec,
-                stdin,
-                grants,
-            } => {
-                let _entered = self.runtime().enter();
-                now(self.processes.spawn(
-                    client,
-                    processes::SpawnRequest {
-                        process,
-                        run_id,
-                        account,
-                        spec,
-                        stdin,
-                        grants,
-                    },
-                ))
-            }
-            ClientMessage::ProcessAttach {
-                process,
-                stdout_from,
-                stderr_from,
-            } => now(self
-                .processes
-                .attach(client, &process, stdout_from, stderr_from)),
-            ClientMessage::ProcessStdin { process, bytes } => {
-                let clients = self.clients.clone();
-                self.processes.stdin(
-                    &process,
-                    bytes,
-                    Box::new(move |result| clients.reply(client, req, done(result))),
-                );
-                Handled::Later
-            }
-            ClientMessage::ProcessCloseStdin { process } => {
-                let clients = self.clients.clone();
-                self.processes.close_stdin(
-                    &process,
-                    Box::new(move |result| clients.reply(client, req, done(result))),
-                );
-                Handled::Later
-            }
-            ClientMessage::ProcessKill { process } => now(self.processes.kill(&process)),
-            ClientMessage::ProcessForget { process } => now(self.processes.forget(&process)),
-            ClientMessage::ProcessList => now(Ok(Reply::Processes(self.processes.list()))),
-            ClientMessage::RunList => now(Ok(Reply::Runs(self.runs.list()))),
             ClientMessage::Handoff { import_exe } => now(self.hand_off(import_exe)),
             ClientMessage::HostSession(misty_core::protocol::HostSessionRequest::End) => {
                 let (clients, realtime) = (self.clients.clone(), self.realtime.clone());
@@ -281,24 +221,6 @@ impl Host {
                 Handled::Later
             }
             ClientMessage::HostSession(request) => now(self.host_session(request)),
-            ClientMessage::RunNote { run_id, note } => now(done(
-                self.runs.note(&run_id, note).map_err(HostError::Denied),
-            )),
-            ClientMessage::RunForget { run_id } => {
-                self.runs.forget(&run_id);
-                now(Ok(Reply::Done))
-            }
-            ClientMessage::Notify {
-                title,
-                body,
-                route,
-                sound,
-            } => {
-                self.runs
-                    .notices()
-                    .asked_by_app(&title, &body, &route, sound);
-                now(Ok(Reply::Done))
-            }
             ClientMessage::Settings(patch) => {
                 let remote_changed = patch.remote_control.is_some();
                 let applied = self
@@ -325,53 +247,6 @@ impl Host {
                 self.later(client, req, move || crate::host::projects::git::info(&path));
                 Handled::Later
             }
-            ClientMessage::EngineOpen {
-                session,
-                run_id,
-                account,
-                spec,
-                grants,
-                wake,
-            } => now(self.engines.open(
-                client,
-                engines::OpenRequest {
-                    session,
-                    run_id,
-                    account,
-                    spec,
-                    grants,
-                    wake,
-                },
-            )),
-            ClientMessage::EngineSend {
-                session,
-                run_id,
-                input,
-                client_message_id,
-                skills,
-            } => {
-                // Words added to an answer under way still go through.
-                let conversation = crate::host::runs::journal::conversation_of(&session).to_owned();
-                if !self.remote.turn_is_open(&conversation) {
-                    if let Err(why) =
-                        crate::host::build::chats::may_take_turn(&self.remote, &conversation)
-                            .and_then(|()| {
-                                self.remote.build.swarms.may_take_turn(&conversation, false)
-                            })
-                    {
-                        return Handled::Now(Err(HostError::Failed(why)), false);
-                    }
-                }
-                self.engine_later(
-                    client,
-                    req,
-                    self.engines
-                        .send(&session, run_id, &input, client_message_id, skills),
-                )
-            }
-            ClientMessage::EngineStop { session, by, force } => {
-                self.engine_later(client, req, self.engines.stop(&session, by, force))
-            }
             ClientMessage::EngineAnswer {
                 session,
                 request,
@@ -385,22 +260,7 @@ impl Host {
             ClientMessage::EngineCall { session, call } => {
                 self.engine_later(client, req, self.engines.call(&session, &call))
             }
-            ClientMessage::EngineClose { session } => {
-                self.engine_later(client, req, Ok(self.engines.close(&session)))
-            }
-            ClientMessage::EngineAttach { session, since } => {
-                now(self.engines.attach(client, &session, since))
-            }
-            ClientMessage::EngineVerdict {
-                session,
-                ask,
-                verdict,
-            } => now(self.engines.verdict(&session, ask, &verdict)),
             ClientMessage::EngineList => now(Ok(Reply::Engines(self.engines.list()))),
-            ClientMessage::EngineWaker { session, wake } => {
-                now(self.engines.set_waker(&session, wake))
-            }
-            ClientMessage::McpTokens => now(Ok(Reply::McpTokens(self.runs.journal().mcp_tokens()))),
             ClientMessage::RemoteControlGet => now(Ok(Reply::RemoteControl(
                 self.settings.kept().remote_control,
             ))),
@@ -529,10 +389,6 @@ impl Host {
                 };
                 self.engine_later(client, req, Ok(Box::pin(stop)))
             }
-            ClientMessage::ProjectFolders => {
-                let bridge = self.project_bridge.clone();
-                self.project(client, req, move || Ok(json_reply(&bridge.open_folders())))
-            }
             ClientMessage::ProjectFoldersLinked {
                 folders,
                 ssh,
@@ -597,7 +453,6 @@ impl Host {
             | ClientMessage::ProvidersProbe { .. }
             | ClientMessage::EnvironmentGet
             | ClientMessage::EnvironmentApply { .. }
-            | ClientMessage::ProjectFolders
             | ClientMessage::ProjectPart { .. }
             | ClientMessage::ProjectCallParts { .. }
             | ClientMessage::ProjectAnswerPart { .. }

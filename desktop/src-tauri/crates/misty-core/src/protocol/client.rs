@@ -16,7 +16,6 @@ use crate::protocol::wire::{
 
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 pub const LONG_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-pub const SLOW_REQUEST_TIMEOUT: Duration = Duration::from_secs(180);
 const EVENT_BACKLOG: usize = 1024;
 const OUTGOING_BACKLOG: usize = 256;
 
@@ -186,9 +185,7 @@ impl HostClient {
     }
 
     pub async fn request(&self, body: ClientMessage) -> Result<Reply, HostError> {
-        let timeout = if body.is_slow() {
-            SLOW_REQUEST_TIMEOUT
-        } else if body.is_long() {
+        let timeout = if body.is_long() {
             LONG_REQUEST_TIMEOUT
         } else {
             REQUEST_TIMEOUT

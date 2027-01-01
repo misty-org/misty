@@ -321,7 +321,12 @@ impl RemoteControl {
                     .unwrap_or(run_id);
                 self.stop_run_family(family, "owner_stopped").await;
             }
-            self.stop_run_on_server(run_id, branch_only).await;
+            // Written down first, so the server hears of it also when Misty closes before it answers.
+            if let Err(why) = self.wakes.save_unsent_stop(run_id, branch_only) {
+                tracing::warn!(%run_id, %why, "a run's stop couldn't be written down");
+            }
+            let (control, run) = (Arc::clone(self), run_id.to_owned());
+            tokio::spawn(async move { control.stop_run_on_server(&run, branch_only).await });
         } else {
             // The person sees the end at once. The server hears of it meanwhile.
             let (control, run, state) = (Arc::clone(self), run_id.to_owned(), state.to_owned());

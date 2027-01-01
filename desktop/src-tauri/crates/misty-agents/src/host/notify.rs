@@ -32,23 +32,11 @@ pub(crate) struct Notices {
 }
 
 pub(crate) fn notice_for(before: RunState, meta: &Meta) -> Option<(String, Notice)> {
-    let who = meta
-        .agent
-        .as_deref()
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-        .unwrap_or("Your agent");
-    let body = meta.title.clone().unwrap_or_default();
-    let live = |state| {
-        matches!(
-            state,
-            RunState::Running | RunState::Waiting | RunState::Resumed
-        )
-    };
+    let live = |state| matches!(state, RunState::Running | RunState::Waiting);
     let (kind, title, sound, severity) = match (before, meta.state) {
         (from, RunState::Waiting) if from != RunState::Waiting => (
             "waiting",
-            format!("{who} is waiting for you"),
+            "Your agent is waiting for you",
             Sound::Request,
             NotificationSeverity::NeedsAction,
         ),
@@ -64,14 +52,14 @@ pub(crate) fn notice_for(before: RunState, meta: &Meta) -> Option<(String, Notic
             if failed {
                 (
                     "failed",
-                    format!("{who} stopped"),
+                    "Your agent stopped",
                     Sound::Request,
                     NotificationSeverity::Failure,
                 )
             } else {
                 (
                     "finished",
-                    format!("{who} finished"),
+                    "Your agent finished",
                     Sound::Done,
                     NotificationSeverity::Done,
                 )
@@ -82,8 +70,8 @@ pub(crate) fn notice_for(before: RunState, meta: &Meta) -> Option<(String, Notic
     Some((
         format!("{}:{kind}", meta.run_id),
         Notice {
-            title: clip(&title, TITLE_CHARS),
-            body: clip(&body, BODY_CHARS),
+            title: title.to_owned(),
+            body: String::new(),
             route: None,
             sound: Some(sound),
             severity,
@@ -142,21 +130,15 @@ impl Notices {
         if app_attached || !kept.severity_enabled(severity) || !self.first(&key) {
             return;
         }
-        let who = meta
-            .agent
-            .as_deref()
-            .map(str::trim)
-            .filter(|name| !name.is_empty())
-            .unwrap_or("Your agent");
         let (title, sound) = if failed {
-            (format!("{who} stopped"), Sound::Request)
+            ("Your agent stopped", Sound::Request)
         } else {
-            (format!("{who} finished"), Sound::Done)
+            ("Your agent finished", Sound::Done)
         };
         (self.deliver)(
             Notice {
-                title: clip(&title, TITLE_CHARS),
-                body: clip(meta.title.as_deref().unwrap_or_default(), BODY_CHARS),
+                title: title.to_owned(),
+                body: String::new(),
                 route: None,
                 sound: Some(sound),
                 severity,
@@ -165,7 +147,8 @@ impl Notices {
         );
     }
 
-    pub(crate) fn asked_by_app(&self, title: &str, body: &str, route: &str, sound: Option<Sound>) {
+    #[cfg(test)]
+    fn asked_by_app(&self, title: &str, body: &str, route: &str, sound: Option<Sound>) {
         let severity = match sound {
             Some(Sound::Request) => NotificationSeverity::NeedsAction,
             Some(Sound::Done) => NotificationSeverity::Done,
@@ -198,34 +181,6 @@ impl Notices {
             },
             sound.is_some_and(|sound| kept.sound_enabled(sound)),
         );
-    }
-
-    pub(crate) fn asked_by_agent(
-        &self,
-        agent: Option<&str>,
-        title: &str,
-        body: &str,
-        app_attached: bool,
-    ) -> bool {
-        let kept = self.settings.kept();
-        if app_attached || !kept.severity_enabled(NotificationSeverity::NeedsAction) {
-            return false;
-        }
-        let who = agent
-            .map(str::trim)
-            .filter(|name| !name.is_empty())
-            .unwrap_or("An agent");
-        (self.deliver)(
-            Notice {
-                title: clip(&format!("{who}: {}", title.trim()), TITLE_CHARS),
-                body: clip(body, BODY_CHARS),
-                route: None,
-                sound: None,
-                severity: NotificationSeverity::NeedsAction,
-            },
-            false,
-        );
-        true
     }
 
     pub(crate) fn terminal_agent_transition(
@@ -359,25 +314,18 @@ mod tests {
             run_id: "r1".into(),
             account: "a".into(),
             engine: Some("claude".into()),
-            agent: Some("Scout".into()),
-            title: Some("Pricing audit".into()),
             session_id: None,
-            request: None,
             state,
             waiting: state == RunState::Waiting,
-            resumed: false,
             started_at_ms: 0,
             exited_at_ms: None,
-            forgotten_at_ms: None,
             invocations: Vec::new(),
-            mcp_tokens: Vec::new(),
             request_id: None,
             needs_review: false,
             conversation: None,
             folder: None,
             processes: vec![ProcRecord {
                 key: "k".into(),
-                index: 0,
                 pid: 1,
                 pgid: None,
                 start_token: None,
@@ -387,7 +335,6 @@ mod tests {
                     signal: None,
                 }),
                 lost: false,
-                streams: Default::default(),
             }],
         }
     }
@@ -407,30 +354,30 @@ mod tests {
     }
 
     #[test]
-    fn a_notice_names_the_agent_and_never_what_was_said() {
+    fn a_notice_says_what_happened_and_never_what_was_said() {
         let (_, notice) = notice_for(RunState::Running, &meta(RunState::Waiting, None)).unwrap();
-        assert_eq!(notice.title, "Scout is waiting for you");
-        assert_eq!(notice.body, "Pricing audit");
+        assert_eq!(notice.title, "Your agent is waiting for you");
+        assert_eq!(notice.body, "");
         assert_eq!(notice.sound, Some(Sound::Request));
         let (_, notice) = notice_for(RunState::Running, &meta(RunState::Exited, Some(0))).unwrap();
-        assert_eq!(notice.title, "Scout finished");
+        assert_eq!(notice.title, "Your agent finished");
         assert_eq!(notice.sound, Some(Sound::Done));
         let (_, notice) = notice_for(RunState::Waiting, &meta(RunState::Exited, Some(1))).unwrap();
-        assert_eq!(notice.title, "Scout stopped");
+        assert_eq!(notice.title, "Your agent stopped");
         let mut carried = meta(RunState::Exited, None);
         carried.processes[0].exit = Some(ProcessExit {
             code: None,
             signal: None,
         });
         let (_, notice) = notice_for(RunState::Running, &carried).unwrap();
-        assert_eq!(notice.title, "Scout finished");
+        assert_eq!(notice.title, "Your agent finished");
         assert_eq!(notice.sound, Some(Sound::Done));
         carried.processes[0].exit = Some(ProcessExit {
             code: None,
             signal: Some(9),
         });
         let (_, notice) = notice_for(RunState::Running, &carried).unwrap();
-        assert_eq!(notice.title, "Scout stopped");
+        assert_eq!(notice.title, "Your agent stopped");
         assert!(notice_for(RunState::Exited, &meta(RunState::Exited, Some(0))).is_none());
         assert!(notice_for(RunState::Running, &meta(RunState::Interrupted, None)).is_none());
         assert!(notice_for(RunState::Waiting, &meta(RunState::Running, None)).is_none());
@@ -492,25 +439,6 @@ mod tests {
         notices.asked_by_app("Finished", "", "/", Some(Sound::Done));
         let enabled: Vec<_> = seen.lock().unwrap().iter().map(|entry| entry.1).collect();
         assert_eq!(enabled, [true, false, false, true]);
-    }
-
-    #[test]
-    fn an_agents_notice_names_it_and_waits_for_misty_to_be_closed_and_notices_on() {
-        let (settings, notices, seen) = collect();
-        assert!(!notices.asked_by_agent(Some("Scout"), "Done", "", true));
-        assert!(notices.asked_by_agent(Some("Scout"), "Misty: sign in", "", false));
-        assert_eq!(seen.lock().unwrap()[0].0.title, "Scout: Misty: sign in");
-        assert!(notices.asked_by_agent(None, "Hi", "", false));
-        assert_eq!(seen.lock().unwrap()[1].0.title, "An agent: Hi");
-        settings
-            .apply(misty_core::protocol::HostSettingsPatch {
-                notices: Some(false),
-                ..Default::default()
-            })
-            .unwrap();
-        assert!(!notices.asked_by_agent(Some("Scout"), "Done", "", false));
-        notices.asked_by_app("Ana mentioned you", "", "/spaces/s1/chat", None);
-        assert_eq!(seen.lock().unwrap().len(), 2);
     }
 
     #[test]

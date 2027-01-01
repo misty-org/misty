@@ -11,8 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::host::kept_db::{KeptConnection, KeptDb};
 use crate::tools::{Page, PermissionMode, ReadSource, RuleValue, TaintState};
-use misty_core::storage::store::Store;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -640,7 +640,7 @@ pub fn format_woken_turn_prompt(events: &[WakeEvent]) -> String {
 /// SQLite-backed durable wake store living in `<host_dir>/misty.db`.
 pub struct WakeStore {
     account: Mutex<String>,
-    store: Store,
+    store: KeptDb,
     ready: AtomicBool,
 }
 
@@ -648,7 +648,7 @@ impl WakeStore {
     pub fn open(dir: &Path, account: &str) -> Arc<Self> {
         let kept = Arc::new(Self {
             account: Mutex::new(account.to_owned()),
-            store: Store::at(dir.join("misty.db")),
+            store: KeptDb::at(dir.join("misty.db")),
             ready: AtomicBool::new(false),
         });
         if let Err(why) = kept.tidy(now_secs()) {
@@ -692,7 +692,7 @@ impl WakeStore {
         }
     }
 
-    fn connect(&self) -> Result<Connection, String> {
+    fn connect(&self) -> Result<KeptConnection, String> {
         let mut conn = self.store.connect().map_err(|e| e.to_string())?;
         if !self.ready.load(Ordering::Acquire) {
             ensure_schema(&mut conn)?;
@@ -2050,97 +2050,11 @@ impl ChatWakeContext {
     }
 }
 
-/// Columns that came after the tables did.
-const ADDED_COLUMNS: [(&str, &str, &str); 16] = [
-    ("local_wake_events", "batch_id", "TEXT NOT NULL DEFAULT ''"),
-    (
-        "local_wake_events",
-        "attempts",
-        "INTEGER NOT NULL DEFAULT 0",
-    ),
-    (
-        "local_exchange_parent_links",
-        "reads",
-        "TEXT NOT NULL DEFAULT '{}'",
-    ),
-    (
-        "local_pending_questions",
-        "input_hash",
-        "TEXT NOT NULL DEFAULT ''",
-    ),
-    (
-        "local_pending_questions",
-        "decision",
-        "TEXT NOT NULL DEFAULT ''",
-    ),
-    (
-        "local_pending_questions",
-        "told",
-        "TEXT NOT NULL DEFAULT '[]'",
-    ),
-    (
-        "local_pending_questions",
-        "unreported",
-        "INTEGER NOT NULL DEFAULT 0",
-    ),
-    (
-        "local_chat_helpers",
-        "target_kind",
-        "TEXT NOT NULL DEFAULT ''",
-    ),
-    ("local_chat_helpers", "bot_id", "TEXT NOT NULL DEFAULT ''"),
-    ("local_chat_helpers", "run_id", "TEXT NOT NULL DEFAULT ''"),
-    (
-        "local_chat_helpers",
-        "target_device_id",
-        "TEXT NOT NULL DEFAULT ''",
-    ),
-    (
-        "local_chat_wake_contexts",
-        "reads",
-        "TEXT NOT NULL DEFAULT '{}'",
-    ),
-    (
-        "local_chat_wake_contexts",
-        "model",
-        "TEXT NOT NULL DEFAULT ''",
-    ),
-    (
-        "local_chat_wake_contexts",
-        "effort",
-        "TEXT NOT NULL DEFAULT ''",
-    ),
-    (
-        "local_chat_wake_contexts",
-        "instructions",
-        "TEXT NOT NULL DEFAULT ''",
-    ),
-    (
-        "local_chat_wake_contexts",
-        "with_messages",
-        "INTEGER NOT NULL DEFAULT 0",
-    ),
-];
-
 fn ensure_schema(conn: &mut Connection) -> Result<(), String> {
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|e| e.to_string())?;
     create_tables(&tx)?;
-    for (table, column, kind) in ADDED_COLUMNS {
-        let known = tx
-            .query_row(
-                "SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2",
-                params![table, column],
-                |_| Ok(()),
-            )
-            .optional()
-            .map_err(|e| e.to_string())?;
-        if known.is_none() {
-            tx.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"))
-                .map_err(|e| e.to_string())?;
-        }
-    }
     tx.commit().map_err(|e| e.to_string())
 }
 
@@ -2161,6 +2075,8 @@ fn create_tables(conn: &Connection) -> Result<(), String> {
             state TEXT NOT NULL,
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL,
+            batch_id TEXT NOT NULL DEFAULT '',
+            attempts INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (account, id)
         );
         CREATE INDEX IF NOT EXISTS local_wake_events_target_state_idx
@@ -2205,6 +2121,7 @@ fn create_tables(conn: &Connection) -> Result<(), String> {
             canceled INTEGER NOT NULL DEFAULT 0,
             expires_at INTEGER NOT NULL DEFAULT 0,
             created_at INTEGER NOT NULL,
+            reads TEXT NOT NULL DEFAULT '{}',
             PRIMARY KEY (account, exchange_id)
         );
         CREATE INDEX IF NOT EXISTS local_exchange_parent_links_parent_idx
@@ -2224,6 +2141,10 @@ fn create_tables(conn: &Connection) -> Result<(), String> {
             state TEXT NOT NULL DEFAULT 'pending',
             expires_at INTEGER NOT NULL DEFAULT 0,
             created_at INTEGER NOT NULL,
+            input_hash TEXT NOT NULL DEFAULT '',
+            decision TEXT NOT NULL DEFAULT '',
+            told TEXT NOT NULL DEFAULT '[]',
+            unreported INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (account, question_id)
         );
 
@@ -2238,6 +2159,10 @@ fn create_tables(conn: &Connection) -> Result<(), String> {
             state TEXT NOT NULL DEFAULT 'running',
             summary TEXT NOT NULL DEFAULT '',
             updated_at INTEGER NOT NULL,
+            target_kind TEXT NOT NULL DEFAULT '',
+            bot_id TEXT NOT NULL DEFAULT '',
+            run_id TEXT NOT NULL DEFAULT '',
+            target_device_id TEXT NOT NULL DEFAULT '',
             PRIMARY KEY (account, helper_id)
         );
         CREATE INDEX IF NOT EXISTS local_chat_helpers_conv_idx
@@ -2260,6 +2185,11 @@ fn create_tables(conn: &Connection) -> Result<(), String> {
             taint_outside INTEGER NOT NULL DEFAULT 0,
             taint_sources TEXT NOT NULL DEFAULT '[]',
             updated_at INTEGER NOT NULL,
+            reads TEXT NOT NULL DEFAULT '{}',
+            model TEXT NOT NULL DEFAULT '',
+            effort TEXT NOT NULL DEFAULT '',
+            instructions TEXT NOT NULL DEFAULT '',
+            with_messages INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (account, conversation_id)
         );
 
@@ -2287,9 +2217,7 @@ fn create_tables(conn: &Connection) -> Result<(), String> {
             only_branch INTEGER NOT NULL,
             created_at INTEGER NOT NULL,
             PRIMARY KEY (account, run_id)
-        );
-
-        DROP TABLE IF EXISTS local_own_chat_turns;",
+        );",
     )
     .map_err(|e| e.to_string())
 }

@@ -724,6 +724,9 @@ impl RemoteControl {
                 "type": "unresponsive", "ticket": following.ticket.id, "waiting": false,
             }));
         }
+        // The person sees the end at once. What comes next can wait for the server.
+        let ticket = following.ticket.clone();
+        self.tell_ticket(&ticket);
         let state = following.transcript.state();
         #[allow(
             clippy::cast_possible_truncation,
@@ -742,8 +745,6 @@ impl RemoteControl {
                     .turn_ended(&journal.meta(), state == State::Failed, false);
             }
         }
-        let ticket = following.ticket.clone();
-        self.tell_ticket(&ticket);
         self.ticket_over(&ticket, following.transcript.reply())
             .await;
         self.threads.poke();
@@ -820,7 +821,7 @@ impl RemoteControl {
     }
 
     /// Finds out what became of the tickets this program was working on when it last ended.
-    async fn settle_left_tickets(self: &Arc<Self>) {
+    pub(super) async fn settle_left_tickets(self: &Arc<Self>) {
         let Ok(store) = self.threads.store() else {
             return;
         };

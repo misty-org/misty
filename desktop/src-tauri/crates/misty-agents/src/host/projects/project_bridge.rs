@@ -203,12 +203,6 @@ impl ProjectBridge {
         }
         Ok(text)
     }
-
-    pub(crate) fn stop_all(&self) {
-        if let Some(ssh) = self.ssh.get() {
-            ssh.stop_all();
-        }
-    }
 }
 
 fn now_nanos() -> u128 {

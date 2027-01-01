@@ -5,7 +5,6 @@
     reason = "The terminal host modules and re-exports serve the host runtime, and only touch the host's own data folder and the processes it starts, never a path an agent or the person named"
 )]
 
-pub(crate) mod agent_resume;
 pub(crate) mod background_agent;
 pub(crate) mod detect;
 #[cfg(unix)]
@@ -23,6 +22,5 @@ pub(crate) mod sound;
 pub(crate) mod state;
 pub(crate) mod thread_spawn;
 pub(crate) mod title;
-pub(crate) mod workspace;
 pub(crate) mod workspace_git;
 pub(crate) mod worktree;

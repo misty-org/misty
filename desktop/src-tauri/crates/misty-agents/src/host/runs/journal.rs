@@ -1,49 +1,47 @@
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 pub(crate) use misty_core::clock::now_ms_u64 as now_ms;
-use misty_core::protocol::{ProcessExit, RunInfo, RunNote, RunState, Stream};
+use misty_core::protocol::{ProcessExit, RunState};
 use serde::{Deserialize, Serialize};
 
-pub(crate) const STREAM_CAP: u64 = 256 * 1024 * 1024;
-const SYNC_BYTES: u64 = 64 * 1024;
-const SYNC_EVERY: Duration = Duration::from_secs(1);
-const KEEP_AFTER_FORGET_MS: u64 = 24 * 60 * 60 * 1000;
 const KEEP_AFTER_EXIT_MS: u64 = 14 * 24 * 60 * 60 * 1000;
 const SWEEP_EVERY: Duration = Duration::from_secs(60 * 60);
 const META: &str = "meta.json";
-const MOST_REQUEST: usize = 4 * 1024 * 1024;
 const MOST_INVOCATION: usize = 256;
 const MOST_INVOCATIONS: usize = 64;
 const OUTPUTS: &str = "outputs.ndjson";
 pub(crate) const OUTPUTS_CAP: u64 = 64 * 1024 * 1024;
-const MOST_MCP_TOKENS: usize = 16;
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
-pub(crate) struct StreamMeta {
-    pub base: u64,
-    pub truncated_before: u64,
+/// What changed about a run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum RunNote {
+    /// The agent's own ID of the conversation.
+    SessionId(String),
+    /// Whether it waits for an answer.
+    Waiting(bool),
+    /// One more message for the session this run opened.
+    Invocation(String),
+    Over,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub(crate) struct ProcRecord {
     pub key: String,
-    pub index: u32,
     pub pid: u32,
     pub pgid: Option<u32>,
     pub start_token: Option<u64>,
     pub program: String,
     pub exit: Option<ProcessExit>,
     pub lost: bool,
-    pub streams: [StreamMeta; 2],
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -51,21 +49,14 @@ pub(crate) struct Meta {
     pub run_id: String,
     pub account: String,
     pub engine: Option<String>,
-    pub agent: Option<String>,
-    pub title: Option<String>,
     pub session_id: Option<String>,
-    pub request: Option<String>,
     pub state: RunState,
     pub waiting: bool,
-    pub resumed: bool,
     pub started_at_ms: u64,
     pub exited_at_ms: Option<u64>,
-    pub forgotten_at_ms: Option<u64>,
     pub processes: Vec<ProcRecord>,
     #[serde(default)]
     pub invocations: Vec<String>,
-    #[serde(default)]
-    pub mcp_tokens: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_id: Option<String>,
     #[serde(default)]
@@ -83,19 +74,13 @@ impl Meta {
             run_id: run_id.to_owned(),
             account: account.to_owned(),
             engine: None,
-            agent: None,
-            title: None,
             session_id: None,
-            request: None,
             state: RunState::Running,
             waiting: false,
-            resumed: false,
             started_at_ms: now_ms(),
             exited_at_ms: None,
-            forgotten_at_ms: None,
             processes: Vec::new(),
             invocations: Vec::new(),
-            mcp_tokens: Vec::new(),
             request_id: None,
             needs_review: false,
             conversation: None,
@@ -107,73 +92,20 @@ impl Meta {
         self.run_id == invocation || self.invocations.iter().any(|id| id == invocation)
     }
 
-    pub(crate) fn info(&self) -> RunInfo {
-        let exit = self.processes.iter().rev().find_map(|process| process.exit);
-        RunInfo {
-            run_id: self.run_id.clone(),
-            state: self.state,
-            engine: self.engine.clone(),
-            agent: self.agent.clone(),
-            session_id: self.session_id.clone(),
-            request: self.request.clone(),
-            processes: self
-                .processes
-                .iter()
-                .map(|process| process.key.clone())
-                .collect(),
-            exit,
-            resumed: self.resumed,
-            started_at_ms: self.started_at_ms,
-            request_id: self.request_id.clone(),
-            needs_review: self.needs_review,
-        }
-    }
-
     fn live(&self) -> bool {
         matches!(self.state, RunState::Running | RunState::Waiting)
     }
 }
 
-struct Segment {
-    file: Option<File>,
-    len: u64,
-    unsynced: u64,
-    synced_at: Instant,
-}
-
 pub(crate) struct RunJournal {
     dir: PathBuf,
-    cap: u64,
     meta: Mutex<Meta>,
-    segments: Mutex<HashMap<(u32, usize), Segment>>,
-    stdin: Mutex<Option<File>>,
     outputs: Mutex<Option<(File, u64)>>,
-    grew: tokio::sync::Notify,
 }
 
-fn stream_index(stream: Stream) -> usize {
-    match stream {
-        Stream::Stdout => 0,
-        Stream::Stderr => 1,
-    }
-}
-
-fn stream_name(stream: usize) -> &'static str {
-    if stream == 0 {
-        "stdout"
-    } else {
-        "stderr"
-    }
-}
-
-fn private_file(path: &Path, append: bool) -> std::io::Result<File> {
+fn private_file(path: &Path) -> std::io::Result<File> {
     let mut options = File::options();
-    options.create(true).read(true);
-    if append {
-        options.append(true);
-    } else {
-        options.write(true);
-    }
+    options.create(true).append(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -183,12 +115,6 @@ fn private_file(path: &Path, append: bool) -> std::io::Result<File> {
 }
 
 impl RunJournal {
-    fn segment_path(&self, index: u32, stream: usize, old: bool) -> PathBuf {
-        let suffix = if old { ".1" } else { "" };
-        self.dir
-            .join(format!("p{index}.{}{suffix}.log", stream_name(stream)))
-    }
-
     pub(crate) fn meta(&self) -> Meta {
         lock(&self.meta).clone()
     }
@@ -231,14 +157,12 @@ impl RunJournal {
         let index = meta.processes.len() as u32;
         meta.processes.push(ProcRecord {
             key: key.to_owned(),
-            index,
             pid,
             pgid: process_group.then_some(pid),
             start_token: crate::host::terminal::platform::process_start_token(pid),
             program: program.to_owned(),
             exit: None,
             lost: false,
-            streams: [StreamMeta::default(), StreamMeta::default()],
         });
         if !meta.live() {
             meta.state = if meta.waiting {
@@ -268,147 +192,11 @@ impl RunJournal {
         if over {
             self.close_files();
         }
-        for stream in 0..2 {
-            if let Some(segment) = lock(&self.segments).get_mut(&(index, stream)) {
-                if let Some(file) = &segment.file {
-                    let _ = file.sync_data();
-                }
-                segment.file = None;
-            }
-        }
-        self.grew.notify_waiters();
         self.meta()
-    }
-
-    pub(crate) fn write(&self, index: u32, stream: Stream, bytes: &[u8]) {
-        let stream = stream_index(stream);
-        let mut segments = lock(&self.segments);
-        let segment = match segments.entry((index, stream)) {
-            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
-            std::collections::hash_map::Entry::Vacant(entry) => {
-                let path = self.segment_path(index, stream, false);
-                let file = private_file(&path, true).ok();
-                let len = file
-                    .as_ref()
-                    .and_then(|file| file.metadata().ok())
-                    .map_or(0, |metadata| metadata.len());
-                entry.insert(Segment {
-                    file,
-                    len,
-                    unsynced: 0,
-                    synced_at: Instant::now(),
-                })
-            }
-        };
-        if segment.len + bytes.len() as u64 > self.cap / 2 && segment.len > 0 {
-            self.rotate(index, stream, segment);
-        }
-        let Some(file) = segment.file.as_mut() else {
-            return;
-        };
-        if let Err(error) = file.write_all(bytes) {
-            tracing::warn!(%error, "couldn't write a run's output to its journal");
-            segment.file = None;
-            return;
-        }
-        segment.len += bytes.len() as u64;
-        segment.unsynced += bytes.len() as u64;
-        if segment.unsynced >= SYNC_BYTES || segment.synced_at.elapsed() >= SYNC_EVERY {
-            let _ = file.sync_data();
-            segment.unsynced = 0;
-            segment.synced_at = Instant::now();
-        }
-        drop(segments);
-        self.grew.notify_waiters();
-    }
-
-    fn rotate(&self, index: u32, stream: usize, segment: &mut Segment) {
-        if let Some(file) = segment.file.take() {
-            let _ = file.sync_data();
-        }
-        let current = self.segment_path(index, stream, false);
-        let old = self.segment_path(index, stream, true);
-        let _ = std::fs::rename(&current, &old);
-        {
-            let mut meta = lock(&self.meta);
-            if let Some(process) = meta.processes.get_mut(index as usize) {
-                let kept = &mut process.streams[stream];
-                kept.truncated_before = kept.base;
-                kept.base += segment.len;
-            }
-            self.save(&meta);
-        }
-        segment.file = private_file(&current, true).ok();
-        segment.len = 0;
-        segment.unsynced = 0;
-    }
-
-    pub(crate) fn length(&self, index: u32, stream: Stream) -> u64 {
-        let stream = stream_index(stream);
-        let base = lock(&self.meta)
-            .processes
-            .get(index as usize)
-            .map_or(0, |process| process.streams[stream].base);
-        let current = lock(&self.segments)
-            .get(&(index, stream))
-            .map(|segment| segment.len)
-            .or_else(|| {
-                std::fs::metadata(self.segment_path(index, stream, false))
-                    .ok()
-                    .map(|metadata| metadata.len())
-            })
-            .unwrap_or(0);
-        base + current
-    }
-
-    pub(crate) fn read(&self, index: u32, stream: Stream, from: u64) -> Option<Vec<u8>> {
-        self.read_most(index, stream, from, u64::MAX)
-    }
-
-    pub(crate) fn read_most(
-        &self,
-        index: u32,
-        stream: Stream,
-        from: u64,
-        most: u64,
-    ) -> Option<Vec<u8>> {
-        let stream_at = stream_index(stream);
-        let kept = lock(&self.meta)
-            .processes
-            .get(index as usize)
-            .map(|process| process.streams[stream_at].clone())?;
-        if from < kept.truncated_before {
-            return None;
-        }
-        let end = self.length(index, stream).min(from.saturating_add(most));
-        if from >= end {
-            return Some(Vec::new());
-        }
-        let mut out = Vec::new();
-        if from < kept.base {
-            let mut old = File::open(self.segment_path(index, stream_at, true)).ok()?;
-            old.seek(SeekFrom::Start(from - kept.truncated_before))
-                .ok()?;
-            old.take(kept.base.min(end) - from)
-                .read_to_end(&mut out)
-                .ok()?;
-        }
-        if end > kept.base {
-            let at = from.max(kept.base) - kept.base;
-            if let Ok(mut current) = File::open(self.segment_path(index, stream_at, false)) {
-                current.seek(SeekFrom::Start(at)).ok()?;
-                current
-                    .take(end - kept.base - at)
-                    .read_to_end(&mut out)
-                    .ok()?;
-            }
-        }
-        Some(out)
     }
 
     /// Thousands of runs are remembered, so one that is over keeps no file open. What still comes opens it once more.
     fn close_files(&self) {
-        lock(&self.stdin).take();
         lock(&self.outputs).take();
     }
 
@@ -421,7 +209,7 @@ impl RunJournal {
         if outputs.is_none() {
             let path = self.dir.join(OUTPUTS);
             let len = std::fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
-            *outputs = private_file(&path, true).ok().map(|file| (file, len));
+            *outputs = private_file(&path).ok().map(|file| (file, len));
         }
         let Some((file, len)) = outputs.as_mut() else {
             return;
@@ -449,23 +237,6 @@ impl RunJournal {
             .collect()
     }
 
-    pub(crate) fn note_stdin(&self, bytes: &[u8]) {
-        let mut stdin = lock(&self.stdin);
-        if stdin.is_none() {
-            *stdin = private_file(&self.dir.join("stdin.log"), true).ok();
-        }
-        if let Some(file) = stdin.as_mut() {
-            let mut frame = Vec::with_capacity(bytes.len() + 12);
-            frame.extend_from_slice(&now_ms().to_le_bytes());
-            frame.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
-            frame.extend_from_slice(bytes);
-            let _ = file.write_all(&frame);
-        }
-        if self.is_over() {
-            stdin.take();
-        }
-    }
-
     pub(crate) fn note(&self, note: RunNote) -> Meta {
         let meta = self.write_note(note);
         if !meta.live() {
@@ -477,25 +248,7 @@ impl RunJournal {
     fn write_note(&self, note: RunNote) -> Meta {
         self.update(|meta| match note {
             RunNote::SessionId(id) => meta.session_id = Some(id),
-            RunNote::Engine(engine) => meta.engine = Some(engine),
-            RunNote::Title(title) => meta.title = Some(title),
-            RunNote::Agent(agent) => meta.agent = Some(agent),
-            RunNote::Request(request) => {
-                if request.len() <= MOST_REQUEST {
-                    meta.request = Some(request);
-                }
-            }
-            RunNote::McpToken(token) => {
-                let token = token.trim().to_owned();
-                if !token.is_empty() && token.len() <= 256 && !meta.mcp_tokens.contains(&token) {
-                    if meta.mcp_tokens.len() >= MOST_MCP_TOKENS {
-                        meta.mcp_tokens.remove(0);
-                    }
-                    meta.mcp_tokens.push(token);
-                }
-            }
             RunNote::Invocation(id) => {
-                meta.forgotten_at_ms = None;
                 if !id.is_empty() && id.len() <= MOST_INVOCATION && !meta.runs(&id) {
                     if meta.invocations.len() >= MOST_INVOCATIONS {
                         meta.invocations.remove(0);
@@ -503,7 +256,6 @@ impl RunJournal {
                     meta.invocations.push(id);
                 }
             }
-            RunNote::Handled => meta.resumed = true,
             RunNote::Waiting(waiting) => {
                 meta.waiting = waiting;
                 if meta.live() {
@@ -514,15 +266,10 @@ impl RunJournal {
                     };
                 }
             }
-            RunNote::State(state) => {
-                if state == RunState::Resumed {
-                    meta.resumed = true;
-                }
-                meta.state = state;
-                meta.waiting = state == RunState::Waiting;
-                if !meta.live() && meta.exited_at_ms.is_none() {
-                    meta.exited_at_ms = Some(now_ms());
-                }
+            RunNote::Over => {
+                meta.state = RunState::Exited;
+                meta.waiting = false;
+                meta.exited_at_ms.get_or_insert_with(now_ms);
             }
         })
     }
@@ -530,7 +277,6 @@ impl RunJournal {
 
 pub(crate) struct Journal {
     dir: PathBuf,
-    cap: u64,
     runs: Mutex<HashMap<String, Arc<RunJournal>>>,
     swept_at: Mutex<Instant>,
 }
@@ -573,27 +319,14 @@ pub(crate) fn conversation_of(session: &str) -> &str {
 
 impl Journal {
     pub(crate) fn new(dir: PathBuf) -> Self {
-        Self::with_cap(dir, STREAM_CAP)
-    }
-
-    pub(crate) fn with_cap(dir: PathBuf, cap: u64) -> Self {
         Self {
             dir,
-            cap,
             runs: Mutex::new(HashMap::new()),
             swept_at: Mutex::new(Instant::now()),
         }
     }
 
-    #[cfg(test)]
     pub(crate) fn load(&self) -> std::io::Result<Loaded> {
-        self.load_keeping(&std::collections::HashSet::new())
-    }
-
-    pub(crate) fn load_keeping(
-        &self,
-        kept: &std::collections::HashSet<String>,
-    ) -> std::io::Result<Loaded> {
         private_dir(&self.dir)?;
         let mut loaded = Loaded {
             interrupted: Vec::new(),
@@ -619,11 +352,7 @@ impl Journal {
             }
             if meta.live() {
                 let mut lost = false;
-                for process in meta
-                    .processes
-                    .iter_mut()
-                    .filter(|p| p.exit.is_none() && !kept.contains(&p.key))
-                {
+                for process in meta.processes.iter_mut().filter(|p| p.exit.is_none()) {
                     let same = process.start_token.is_some()
                         && crate::host::terminal::platform::process_start_token(process.pid)
                             == process.start_token;
@@ -633,8 +362,7 @@ impl Journal {
                     process.lost = true;
                     lost = true;
                 }
-                let carried = meta.processes.iter().any(|p| kept.contains(&p.key));
-                if (lost || meta.processes.is_empty()) && !carried {
+                if lost || meta.processes.is_empty() {
                     meta.state = RunState::Interrupted;
                     meta.waiting = false;
                     meta.needs_review = true;
@@ -644,12 +372,8 @@ impl Journal {
             }
             let journal = Arc::new(RunJournal {
                 dir: dir.clone(),
-                cap: self.cap,
                 meta: Mutex::new(meta),
-                segments: Mutex::new(HashMap::new()),
-                stdin: Mutex::new(None),
                 outputs: Mutex::new(None),
-                grew: tokio::sync::Notify::new(),
             });
             journal.save(&journal.meta());
             lock(&self.runs).insert(journal.run_id(), journal);
@@ -684,30 +408,12 @@ impl Journal {
         }
         let journal = Arc::new(RunJournal {
             dir,
-            cap: self.cap,
             meta: Mutex::new(Meta::new(run_id, account)),
-            segments: Mutex::new(HashMap::new()),
-            stdin: Mutex::new(None),
             outputs: Mutex::new(None),
-            grew: tokio::sync::Notify::new(),
         });
         journal.save(&journal.meta());
         runs.insert(run_id.to_owned(), journal.clone());
         Some(journal)
-    }
-
-    pub(crate) fn mcp_tokens(&self) -> Vec<(String, String)> {
-        lock(&self.runs)
-            .values()
-            .map(|journal| journal.meta())
-            .filter(Meta::live)
-            .flat_map(|meta| {
-                let run = meta.run_id.clone();
-                meta.mcp_tokens
-                    .into_iter()
-                    .map(move |token| (token, run.clone()))
-            })
-            .collect()
     }
 
     pub(crate) fn get(&self, run_id: &str) -> Option<Arc<RunJournal>> {
@@ -739,12 +445,11 @@ impl Journal {
             .max_by_key(|meta| meta.started_at_ms)
     }
 
-    pub(crate) fn list(&self) -> Vec<RunInfo> {
-        let mut runs: Vec<RunInfo> = lock(&self.runs)
+    /// Every run that is remembered, the oldest first.
+    pub(crate) fn list(&self) -> Vec<Meta> {
+        let mut runs: Vec<Meta> = lock(&self.runs)
             .values()
             .map(|journal| journal.meta())
-            .filter(|meta| meta.forgotten_at_ms.is_none())
-            .map(|meta| meta.info())
             .collect();
         runs.sort_by_key(|run| run.started_at_ms);
         runs
@@ -767,26 +472,14 @@ impl Journal {
         let mut running = 0;
         let mut waiting = 0;
         for journal in lock(&self.runs).values() {
-            let meta = journal.meta();
-            if meta.forgotten_at_ms.is_some() {
-                continue;
-            }
-            match meta.state {
+            let state = lock(&journal.meta).state;
+            match state {
                 RunState::Running => running += 1,
                 RunState::Waiting => waiting += 1,
-                RunState::Exited | RunState::Interrupted | RunState::Resumed => {}
+                RunState::Exited | RunState::Interrupted => {}
             }
         }
         (running, waiting)
-    }
-
-    pub(crate) fn forget(&self, run_id: &str) {
-        if let Some(journal) = self.get(run_id) {
-            journal.update(|meta| {
-                meta.forgotten_at_ms.get_or_insert(now_ms());
-            });
-        }
-        self.sweep(now_ms());
     }
 
     pub(crate) fn sweep(&self, now: u64) -> usize {
@@ -808,11 +501,6 @@ impl Journal {
 fn expired(meta: &Meta, now: u64) -> bool {
     if meta.live() {
         return false;
-    }
-    if let Some(at) = meta.forgotten_at_ms {
-        if now.saturating_sub(at) >= KEEP_AFTER_FORGET_MS {
-            return true;
-        }
     }
     let ended = meta.exited_at_ms.unwrap_or(meta.started_at_ms);
     now.saturating_sub(ended) >= KEEP_AFTER_EXIT_MS

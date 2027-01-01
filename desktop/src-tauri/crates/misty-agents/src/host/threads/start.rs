@@ -17,8 +17,8 @@ use crate::starts::run_control::{engine_modes, run_taint, turn_rewind};
 use crate::starts::run_prompt::{history_note, instructions, system_text};
 use crate::starts::runs::{after_limit, attached, is_fresh, own_servers, word};
 use crate::starts::{
-    account_profiles, chat_folder, config, engine_by_id, extension_repos, file_grants, kept,
-    model_guide, modes, on_page, store, thread_turns, ticket_start,
+    account_profiles, chat_folder, config, engine_by_id, extension_repos, kept, model_guide, modes,
+    on_page, store, thread_turns, ticket_start,
 };
 use crate::tools::{Page, ReadSource, RuleValue, TaintState};
 
@@ -40,23 +40,6 @@ fn read_on_page(read: &mut TaintState, site: &str) {
     if !site.is_empty() {
         read.read_outside(site);
     }
-}
-
-/// The run's own folder, and those the person lent to its agent.
-fn grants_of(folder: &std::path::Path, agent: &str) -> Vec<(PathBuf, bool)> {
-    let lent = Some(agent)
-        .filter(|agent| !agent.is_empty())
-        .and_then(|agent| {
-            let connection = kept::store()?.connect().ok()?;
-            file_grants::live_on(&connection, agent).ok()
-        })
-        .unwrap_or_default();
-    std::iter::once((folder.to_path_buf(), true))
-        .chain(
-            lent.into_iter()
-                .map(|grant| (grant.root, grant.caps.writes())),
-        )
-        .collect()
 }
 
 impl RemoteControl {
@@ -268,7 +251,6 @@ impl RemoteControl {
             caps: serde_json::from_value(body["engine"]["caps"].clone()).unwrap_or_default(),
         };
         let start = ticket_start::start(&launch).await?;
-        let grants = grants_of(&folder, &facts.agent_id);
         let history = history_note(&body["history_turns"])
             .map(|earlier| format!("{earlier}\n\n"))
             .unwrap_or_default();
@@ -278,7 +260,6 @@ impl RemoteControl {
             text: start.text,
             attachments: start.attachments,
             skills: start.skills,
-            grants,
             run: run_of(&facts, &of_run, Some(folder), told.unwrap_or_default()),
             read,
             first: first.join("\n\n"),

@@ -1122,18 +1122,21 @@ impl RemoteControl {
             return Err(problem);
         }
         let providers = self.providers.clone();
-        let agents = tokio::task::spawn_blocking(move || providers.probe(&computer_name(), false))
-            .await
-            .unwrap_or_default();
-        let found = agents.iter().find(|agent| agent.id == engine.id());
+        let found =
+            tokio::task::spawn_blocking(move || providers.one(&computer_name(), engine.id()))
+                .await
+                .unwrap_or_default();
         let (name, hint) = (
             engine.display_name(),
             found
+                .as_ref()
                 .and_then(|agent| agent.setup_hint.clone())
                 .map(|hint| format!(" {hint}"))
                 .unwrap_or_default(),
         );
-        if found.is_some_and(|agent| !agent.installed) || self.shared_binary(engine).is_none() {
+        if found.as_ref().is_some_and(|agent| !agent.installed)
+            || self.shared_binary(engine).is_none()
+        {
             return Err(format!(
                 "{name} isn\u{2019}t installed on {}.{hint}",
                 computer_name()
@@ -1530,7 +1533,6 @@ impl RemoteControl {
                     run_id: turn.id.clone(),
                     account: sender,
                     spec,
-                    grants: vec![(ready.root.clone(), true)],
                     wake: false,
                 },
             )

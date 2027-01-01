@@ -51,23 +51,6 @@ impl RemoteControl {
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
             .unwrap_or_else(|| ledger_request_id.clone());
-        let carried_history = args
-            .get("carried_history")
-            .or_else(|| args.get("carriedHistory"))
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(|s| format!("{s}\n\n"));
-        let reset_session = args
-            .get("reset_session")
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-            || args
-                .get("resetSession")
-                .and_then(Value::as_bool)
-                .unwrap_or(false)
-            || args.get("fresh").and_then(Value::as_bool).unwrap_or(false)
-            || carried_history.is_some();
         let params = RemoteTurnStartParams {
             session,
             run_id,
@@ -89,12 +72,11 @@ impl RemoteControl {
                 .map(str::to_owned),
             approval_policy: args
                 .get("approval_policy")
-                .or_else(|| args.get("mode"))
                 .and_then(Value::as_str)
                 .map(str::to_owned),
             prompt,
-            prompt_prefix: carried_history,
-            reset_session,
+            prompt_prefix: None,
+            reset_session: args["reset_session"] == true,
             attachments: Vec::new(),
             files: Vec::new(),
             sender: self.owner_actor_id(&request.from_device_id),
@@ -326,7 +308,6 @@ impl RemoteControl {
                         title,
                         cwd,
                         custom_label,
-                        resume_command,
                     } => json!({
                         "event": "terminal.state",
                         "id": id,
@@ -334,17 +315,12 @@ impl RemoteControl {
                         "state": format!("{state:?}").to_lowercase(),
                         "title": title,
                         "custom_label": custom_label,
-                        "resume_command": resume_command,
                         "cwd": cwd.map(|p| p.to_string_lossy().into_owned()),
                     }),
                     HostEvent::TerminalClosed { id, code } => json!({
                         "event": "terminal.closed",
                         "id": id,
                         "code": code,
-                    }),
-                    HostEvent::RunInterrupted { run_id } => json!({
-                        "event": "run.interrupted",
-                        "run_id": run_id,
                     }),
                     HostEvent::EngineOutput {
                         session,

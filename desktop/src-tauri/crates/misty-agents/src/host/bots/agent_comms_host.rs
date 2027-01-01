@@ -12,7 +12,6 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use misty_core::protocol::agent_runs::{self, AgentNotice};
 use misty_core::protocol::HostEvent;
 use serde_json::{json, Value};
 
@@ -23,7 +22,7 @@ use crate::host::bots::bot_exchanges::relay::{
     MAX_AGENT_MESSAGE_HOPS, MAX_RELAY_WAIT_SECS, MIN_RELAY_WAIT_SECS,
 };
 use crate::host::mcp::mcp_server::HostMcpRun;
-use crate::host::remote::remote_control::{computer_name, random_id, RemoteControl};
+use crate::host::remote::remote_control::{random_id, RemoteControl};
 use crate::host::runs::run_family::NewRun;
 use misty_core::clock::now_ms_u64 as now_ms;
 
@@ -255,7 +254,6 @@ impl RemoteControl {
             ));
         }
 
-
         Ok(json!({
             "id": spawn_id,
             "session_id": target_conv,
@@ -327,14 +325,6 @@ impl RemoteControl {
         } else {
             config.provider.clone()
         };
-        let from_role = if config.caller == crate::tools::CallerKind::Bot {
-            "bot"
-        } else if !config.parent_job_id.trim().is_empty() {
-            "worker"
-        } else {
-            "thread"
-        };
-
         // Cycle & hop-depth guard across active inter-agent message chains.
         let _hop_lease =
             self.exchanges
@@ -402,7 +392,6 @@ impl RemoteControl {
             )
             .await?;
 
-
             if !wait_for_reply {
                 let mut res = json!({
                     "sent": true,
@@ -429,8 +418,7 @@ impl RemoteControl {
                 Duration::from_secs(timeout_secs),
             )
             .await?;
-            if final_msg.status == "replied" {
-            }
+            if final_msg.status == "replied" {}
             return Ok(json!({
                 "sent": true,
                 "relayed": true,
@@ -460,13 +448,6 @@ impl RemoteControl {
 
         let exchange_id = random_id("msg_");
         let turn_id = random_id("amsgt_");
-        let host_id = if own_lower.is_empty() {
-            "local".to_owned()
-        } else {
-            own_lower
-        };
-        let resolved_to_label = target_label.unwrap_or_else(|| target_session.label.clone());
-
 
         let wrapped_text =
             format!("[Message from your owner's agent “{from_label}” ({from_id})]\n{body}");
@@ -480,11 +461,11 @@ impl RemoteControl {
         let raw_input = serde_json::to_string(&input).map_err(|err| err.to_string())?;
 
         // Subscribe BEFORE sending when waiting for a reply so no output events are missed.
-        let listener = wait_for_reply.then(|| self.hear_session(&target_session.session_key));
+        let listener = wait_for_reply.then(|| self.hear_session(&target_session));
         let send_result = self
             .engines
             .send(
-                &target_session.session_key,
+                &target_session,
                 turn_id.clone(),
                 &raw_input,
                 turn_id.clone(),
@@ -515,7 +496,7 @@ impl RemoteControl {
                 "relayed": false,
                 "exchange_id": exchange_id,
                 "status": "delivered",
-                "target_conversation_id": target_session.session_key,
+                "target_conversation_id": target_session,
                 "turn_id": turn_id,
             }));
         };
@@ -562,13 +543,12 @@ impl RemoteControl {
         }
         self.clients.remove_broadcast_sink(sink);
 
-
         Ok(json!({
             "sent": true,
             "relayed": false,
             "exchange_id": exchange_id,
             "status": status,
-            "target_conversation_id": target_session.session_key,
+            "target_conversation_id": target_session,
             "turn_id": turn_id,
             "reply_body": reply_text,
         }))
@@ -1031,11 +1011,9 @@ impl RemoteControl {
             let Ok(raw_input) = serde_json::to_string(&input) else {
                 continue;
             };
-            let listener = msg
-                .wait_for_reply
-                .then(|| self.hear_session(&target.session_key));
+            let listener = msg.wait_for_reply.then(|| self.hear_session(&target));
             let sent = self.engines.send(
-                &target.session_key,
+                &target,
                 turn_id.clone(),
                 &raw_input,
                 turn_id.clone(),
@@ -1073,9 +1051,6 @@ impl RemoteControl {
                 let this = Arc::clone(self);
                 let own_dev = own_device.clone();
                 let msg_id = msg.id.clone();
-                let from_dev = msg.from_device_id.clone();
-                let from_conv = msg.from_conversation_id.clone();
-                let to_label = target.label.clone();
                 self.runtime.spawn(async move {
                     let mut reply = String::new();
                     let failed;
@@ -1126,7 +1101,7 @@ impl RemoteControl {
         caller_account: &str,
         target_conv: Option<&str>,
         target_agent: Option<&str>,
-    ) -> Option<ResolvedLocalTarget> {
+    ) -> Option<String> {
         let matches_id = |candidate: &str| {
             target_conv.is_some_and(|want| candidate == want)
                 || target_agent.is_some_and(|want| candidate == want)
@@ -1136,11 +1111,7 @@ impl RemoteControl {
             .helpers
             .that(|h| matches_id(&h.id) || matches_id(&h.run_id) || matches_id(&h.session));
         if let Some(h) = helper.into_iter().next() {
-            return Some(ResolvedLocalTarget {
-                session_key: h.session,
-                label: h.title,
-                role: "worker".to_owned(),
-            });
+            return Some(h.session);
         }
         // 2. Check ANY active engine session belonging to the SAME owner account.
         for info in self.engines.list() {
@@ -1154,21 +1125,11 @@ impl RemoteControl {
                 || matches_id(&info.run_id)
                 || info.native_session.as_deref().is_some_and(matches_id)
             {
-                return Some(ResolvedLocalTarget {
-                    session_key: info.session,
-                    label: info.engine,
-                    role: "thread".to_owned(),
-                });
+                return Some(info.session);
             }
         }
         None
     }
-}
-
-struct ResolvedLocalTarget {
-    session_key: String,
-    label: String,
-    role: String,
 }
 
 pub(crate) fn format_plan_extra_confirmation(plan: &HelperPlan) -> Option<String> {

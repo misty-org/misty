@@ -8,6 +8,8 @@ mod runner;
 mod start;
 mod store;
 mod switching;
+#[cfg(all(test, unix))]
+pub(crate) mod tests;
 mod ticket;
 mod tools;
 mod transcript;
@@ -116,6 +118,14 @@ impl Threads {
 
     fn poke(&self) {
         self.poked.notify_one();
+    }
+
+    /// Stops a ticket whose agent has nothing to do yet.
+    fn stop_start(&self, id: &str) {
+        lock(&self.stopped).insert(id.to_owned());
+        if let Some(stop) = lock(&self.preparing).remove(id) {
+            let _ = stop.send(());
+        }
     }
 }
 
@@ -552,7 +562,7 @@ impl RemoteControl {
             next.setup = last.setup;
             next.setup.request = again(&next.setup.request, text);
         } else {
-            // The thread worked here before there were tickets.
+            // It has worked here only outside the queue so far, such as on a message from a phone.
             let known = self
                 .wakes
                 .load_chat_wake_context(thread)?
@@ -674,10 +684,7 @@ impl RemoteControl {
             .flatten()
             .map_or(State::Unknown, |ticket| ticket.state);
         if matches!(state, State::Checking | State::Sending) {
-            lock(&self.threads.stopped).insert(id.clone());
-            if let Some(stop) = lock(&self.threads.preparing).remove(&id) {
-                let _ = stop.send(());
-            }
+            self.threads.stop_start(&id);
         }
         // One program does all of a thread's turns, so this one is stopped only while it works on this ticket.
         if !self.threads.runner.works_on(&key, &id) {
@@ -691,7 +698,32 @@ impl RemoteControl {
         true
     }
 
-    fn offer_force_stop(self: &Arc<Self>, ticket: Ticket) {
+    /// Another device stops the agent of a session. As with Stop in the app, the person's other messages in its thread
+    /// wait until they go on. Says which ticket is being stopped, if it is one.
+    pub(crate) fn hold_for_stop(&self, session: &str) -> Option<Ticket> {
+        let store = self.threads.store().ok()?;
+        let account = self.threads_account();
+        let ticket = store
+            .open(&account, None)
+            .ok()?
+            .into_iter()
+            .find(|ticket| ticket.state != State::Waiting && ticket.session_key() == session)?;
+        if let Err(why) = store.hold(&account, &ticket.thread, "paused") {
+            tracing::warn!(%why, "the messages that wait couldn't be held");
+        }
+        self.tell_queue(&ticket.thread);
+        if matches!(ticket.state, State::Checking | State::Sending) {
+            self.threads.stop_start(&ticket.id);
+        }
+        Some(ticket)
+    }
+
+    /// Whether an agent of a thread has nothing to do, so a word for its turn would begin one outside the queue.
+    pub(crate) fn is_between_tickets(&self, session: &str) -> bool {
+        ticket::is_session_key(session) && !self.threads.runner.has_open_turn(session)
+    }
+
+    pub(crate) fn offer_force_stop(self: &Arc<Self>, ticket: Ticket) {
         if !lock(&self.threads.unresponsive).insert(ticket.id.clone()) {
             return;
         }

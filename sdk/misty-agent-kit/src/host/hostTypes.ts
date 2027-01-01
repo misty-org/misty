@@ -11,9 +11,6 @@ export interface HostRunInfo {
   run_id: string;
   state: string;
   engine?: string | null;
-  agent?: string | null;
-  thread?: { space: string; channel: string; thread: string } | null;
-  request?: string | null;
   started_at_ms: number;
 }
 
@@ -24,7 +21,6 @@ export interface HostEngineSession {
   folder?: string | null;
   open_turn?: string | null;
   waiting: string[];
-  request?: string | null;
 }
 
 export interface HostRunsResult {
@@ -68,12 +64,10 @@ export type HostStreamEvent =
       state: string;
       title?: string | null;
       custom_label?: string | null;
-      resume_command?: string[] | null;
       cwd?: string | null;
     }
   | { event: "terminal.closed"; id: string; code?: number | null }
   | { event: "build.changed"; area: string; change: unknown }
-  | { event: "run.interrupted"; run_id: string }
   | {
       event: "engine.output";
       session: string;

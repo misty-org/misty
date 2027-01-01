@@ -64,44 +64,12 @@ pub enum ClientKind {
     Bridge,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CommandSpec {
-    pub program: String,
-    pub args: Vec<String>,
-    pub env: Vec<(String, Option<String>)>,
-    pub cwd: Option<PathBuf>,
-    pub process_group: bool,
-    pub windows_hide_console: bool,
-    pub windows_kill_on_close: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum StdinMode {
-    Piped,
-    Null,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RunState {
     Running,
     Waiting,
     Exited,
     Interrupted,
-    Resumed,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RunNote {
-    SessionId(String),
-    Engine(String),
-    State(RunState),
-    Waiting(bool),
-    Title(String),
-    McpToken(String),
-    Request(String),
-    Agent(String),
-    Invocation(String),
-    Handled,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,24 +95,6 @@ pub struct HostSessionState {
     pub account: Option<String>,
     pub signed_in: bool,
     pub connected: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RunInfo {
-    pub run_id: String,
-    pub state: RunState,
-    pub engine: Option<String>,
-    pub agent: Option<String>,
-    pub session_id: Option<String>,
-    pub request: Option<String>,
-    pub processes: Vec<String>,
-    pub exit: Option<ProcessExit>,
-    pub resumed: bool,
-    pub started_at_ms: u64,
-    #[serde(default)]
-    pub request_id: Option<String>,
-    #[serde(default)]
-    pub needs_review: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -225,12 +175,6 @@ pub enum StopRuns {
     End,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Stream {
-    Stdout,
-    Stderr,
-}
-
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AgentState {
     Idle,
@@ -275,10 +219,6 @@ pub enum ClientMessage {
         id: String,
         bytes: Vec<u8>,
     },
-    TerminalPaste {
-        id: String,
-        text: String,
-    },
     TerminalResize {
         id: String,
         cols: u16,
@@ -292,86 +232,15 @@ pub enum ClientMessage {
         id: String,
     },
     TerminalList,
-    // Never sent. These, `Unused27` and `Reply::Unused7` keep the numbers of everything after them, so this app
-    // and a host of the same protocol version still understand each other.
-    Unused11,
-    Unused12,
-    ProcessSpawn {
-        process: String,
-        run_id: String,
-        account: String,
-        spec: CommandSpec,
-        stdin: StdinMode,
-        grants: Vec<(PathBuf, bool)>,
-    },
-    ProcessAttach {
-        process: String,
-        stdout_from: u64,
-        stderr_from: u64,
-    },
-    ProcessStdin {
-        process: String,
-        bytes: Vec<u8>,
-    },
-    ProcessCloseStdin {
-        process: String,
-    },
-    ProcessKill {
-        process: String,
-    },
-    ProcessList,
-    RunNote {
-        run_id: String,
-        note: RunNote,
-    },
-    RunForget {
-        run_id: String,
-    },
     Worktree(WorktreeRequest),
     GitInfo {
         path: PathBuf,
-    },
-    Notify {
-        title: String,
-        body: String,
-        route: String,
-        sound: Option<Sound>,
     },
     Settings(HostSettingsPatch),
     Stop {
         runs: StopRuns,
     },
-    EndRuns,
-    Unused27,
-    // Always number 28, so a new app can still ask an older host to hand over.
-    Handoff {
-        import_exe: Option<PathBuf>,
-    },
-    ProcessForget {
-        process: String,
-    },
-    RunList,
     HostSession(HostSessionRequest),
-    EngineOpen {
-        session: String,
-        run_id: String,
-        account: String,
-        spec: String,
-        grants: Vec<(PathBuf, bool)>,
-        wake: bool,
-    },
-    EngineSend {
-        session: String,
-        run_id: String,
-        input: String,
-        client_message_id: String,
-        skills: Vec<(String, String)>,
-    },
-    EngineStop {
-        session: String,
-        by: String,
-        force: bool,
-    },
     EngineAnswer {
         session: String,
         request: String,
@@ -382,24 +251,7 @@ pub enum ClientMessage {
         session: String,
         call: String,
     },
-    EngineClose {
-        session: String,
-    },
-    EngineAttach {
-        session: String,
-        since: u64,
-    },
-    EngineVerdict {
-        session: String,
-        ask: u64,
-        verdict: String,
-    },
     EngineList,
-    EngineWaker {
-        session: String,
-        wake: bool,
-    },
-    McpTokens,
     RemoteControlAudit {
         limit: u32,
     },
@@ -412,9 +264,6 @@ pub enum ClientMessage {
     TerminalSetLabel {
         id: String,
         label: Option<String>,
-    },
-    TerminalResume {
-        id: String,
     },
     TerminalRead {
         id: String,
@@ -441,6 +290,12 @@ pub enum ClientMessage {
     EnvironmentApply {
         toml: String,
     },
+    /// The devices that may control this computer, by the keys it knows them by.
+    RemoteControlTrusted,
+    // Always number 28, so a new app can still ask an older host to hand over. Keep as many before it.
+    Handoff {
+        import_exe: Option<PathBuf>,
+    },
     /// Checks and takes a message another device sent to a conversation on this computer. It answers with what to
     /// run, or `null` when there is nothing left to run.
     QueuedTake {
@@ -465,8 +320,6 @@ pub enum ClientMessage {
         root: PathBuf,
         request_json: String,
     },
-    /// The folders on this host that are open to the owner's other devices.
-    ProjectFolders,
     /// The folders the owner linked in Misty on this computer. Only the app says so.
     ProjectFoldersLinked {
         folders: Vec<PathBuf>,
@@ -498,8 +351,6 @@ pub enum ClientMessage {
     DeviceFrame {
         frame: String,
     },
-    /// The devices that may control this computer, by the keys it knows them by.
-    RemoteControlTrusted,
     /// The keys this computer signs with, so the host counts what was signed here. The app keeps them in its own
     /// store, which the host can't read. The one that needs the person present never leaves it. The host gets the
     /// background key itself, which signs what one Bot asks another.
@@ -554,47 +405,24 @@ impl ClientMessage {
             Self::TerminalAttach { .. } => "terminal.attach",
             Self::TerminalDetach { .. } => "terminal.detach",
             Self::TerminalWrite { .. } => "terminal.write",
-            Self::TerminalPaste { .. } => "terminal.paste",
             Self::TerminalResize { .. } => "terminal.resize",
             Self::TerminalClose { .. } => "terminal.close",
             Self::TerminalList => "terminal.list",
-            Self::Unused11 | Self::Unused12 | Self::Unused27 => "unused",
-            Self::ProcessSpawn { .. } => "process.spawn",
-            Self::ProcessAttach { .. } => "process.attach",
-            Self::ProcessStdin { .. } => "process.stdin",
-            Self::ProcessCloseStdin { .. } => "process.close_stdin",
-            Self::ProcessKill { .. } => "process.kill",
-            Self::ProcessList => "process.list",
-            Self::RunNote { .. } => "run.note",
-            Self::RunForget { .. } => "run.forget",
             Self::Worktree(_) => "worktree",
             Self::GitInfo { .. } => "git.info",
-            Self::Notify { .. } => "notify",
             Self::Settings(_) => "settings",
             Self::Handoff { .. } => "handoff",
             Self::Stop { .. } => "stop",
-            Self::EndRuns => "runs.end",
-            Self::ProcessForget { .. } => "process.forget",
-            Self::RunList => "run.list",
             Self::HostSession(_) => "host.session",
-            Self::EngineOpen { .. } => "engine.open",
-            Self::EngineSend { .. } => "engine.send",
-            Self::EngineStop { .. } => "engine.stop",
             Self::EngineAnswer { .. } => "engine.answer",
             Self::EngineCall { .. } => "engine.call",
-            Self::EngineClose { .. } => "engine.close",
-            Self::EngineAttach { .. } => "engine.attach",
-            Self::EngineVerdict { .. } => "engine.verdict",
             Self::EngineList => "engine.list",
-            Self::EngineWaker { .. } => "engine.waker",
-            Self::McpTokens => "mcp.tokens",
             Self::RemoteControlAudit { .. } => "remote.audit",
             Self::RemoteControlTrust { .. } => "remote.trust",
             Self::RemoteControlTrusted => "remote.trusted",
             Self::RemoteControlOwnKeys { .. } => "remote.own_keys",
             Self::RemoteControlOwnSignIn { .. } => "remote.own_sign_in",
             Self::TerminalSetLabel { .. } => "terminal.set_label",
-            Self::TerminalResume { .. } => "terminal.resume",
             Self::TerminalRead { .. } => "terminal.read",
             Self::RemoteControlGet => "remote.get",
             Self::TerminalScratchOpen { .. } => "terminal.scratch.open",
@@ -606,7 +434,6 @@ impl ClientMessage {
             Self::AppRequestTake { .. } => "app_request.take",
             Self::AppRequestAnswer { .. } => "app_request.answer",
             Self::ProjectCall { .. } => "project.call",
-            Self::ProjectFolders => "project.folders",
             Self::ProjectFoldersLinked { .. } => "project.folders.linked",
             Self::ProjectPart { .. } => "project.part",
             Self::ProjectCallParts { .. } => "project.call",
@@ -623,8 +450,7 @@ impl ClientMessage {
     pub fn is_long(&self) -> bool {
         matches!(
             self,
-            Self::ProcessSpawn { .. }
-                | Self::Handoff { .. }
+            Self::Handoff { .. }
                 | Self::Stop { .. }
                 | Self::Worktree(_)
                 | Self::EngineAnswer { .. }
@@ -637,13 +463,6 @@ impl ClientMessage {
                 | Self::Workflows { .. }
                 | Self::Build { .. }
                 | Self::Threads { .. }
-        )
-    }
-
-    pub fn is_slow(&self) -> bool {
-        matches!(
-            self,
-            Self::EngineSend { .. } | Self::EngineStop { .. } | Self::EngineClose { .. }
         )
     }
 }
@@ -668,8 +487,6 @@ pub struct HostInfo {
     pub terminals: u32,
     pub running: u32,
     pub waiting: u32,
-    /// Always 0. It keeps this record's layout for a host or an app of the same protocol version.
-    pub shell_jobs: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -681,10 +498,6 @@ pub enum Reply {
     Stopping { runs: StopRuns },
     Terminal(TerminalInfo),
     Terminals(Vec<TerminalInfo>),
-    Unused7,
-    Spawned { pid: u32 },
-    Processes(Vec<ProcessInfo>),
-    Runs(Vec<RunInfo>),
     Session(HostSessionState),
     Proof(String),
     Worktrees(Vec<WorktreeInfo>),
@@ -692,7 +505,6 @@ pub enum Reply {
     Git(Option<GitInfo>),
     Engine(String),
     Engines(Vec<EngineInfo>),
-    McpTokens(Vec<(String, String)>),
     RemoteControlAudit(Vec<RemoteAuditEntry>),
     TerminalText { id: String, text: String },
     Json(String),
@@ -769,7 +581,6 @@ pub struct EngineInfo {
     pub native_session: Option<String>,
     pub seq: u64,
     pub turn_from: u64,
-    pub request: Option<String>,
     pub waiting: Vec<String>,
 }
 
@@ -785,8 +596,6 @@ pub struct TerminalInfo {
     pub running: bool,
     pub title: Option<String>,
     #[serde(default)]
-    pub resume_command: Option<Vec<String>>,
-    #[serde(default)]
     pub agent: Option<String>,
     #[serde(default)]
     pub state: AgentState,
@@ -794,16 +603,6 @@ pub struct TerminalInfo {
     pub custom_label: Option<String>,
     #[serde(default)]
     pub cwd: Option<PathBuf>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ProcessInfo {
-    pub process: String,
-    pub run_id: String,
-    pub pid: u32,
-    pub stdout_len: u64,
-    pub stderr_len: u64,
-    pub exit: Option<ProcessExit>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -855,37 +654,29 @@ pub enum HostEvent {
         cwd: Option<PathBuf>,
         #[serde(default)]
         custom_label: Option<String>,
-        #[serde(default)]
-        resume_command: Option<Vec<String>>,
     },
     TerminalClosed {
         id: String,
         code: Option<i32>,
     },
-    ProcessOutput {
-        process: String,
-        stream: Stream,
-        offset: u64,
-        bytes: Vec<u8>,
+    Lagged,
+    /// An answer or a stream frame for a computer that asked with `ClientMessage::DeviceFrame`.
+    DeviceFrame {
+        frame: String,
     },
-    ProcessExited {
-        process: String,
-        exit: ProcessExit,
-        stdout_len: u64,
-        stderr_len: u64,
-    },
+    // This one and `HostStopping` keep their numbers, 6 and 8, because a host from another build can send them while
+    // it hands over.
     RunsChanged {
         running: u32,
         waiting: u32,
     },
-    RunInterrupted {
-        run_id: String,
+    EngineClosed {
+        session: String,
     },
     HostStopping {
         reason: String,
         handoff: bool,
     },
-    Lagged,
     EngineOutput {
         session: String,
         seq: u64,
@@ -904,21 +695,10 @@ pub enum HostEvent {
         session: String,
         frame: String,
     },
-    EngineWake {
-        session: String,
-        wake: String,
-    },
-    EngineClosed {
-        session: String,
-    },
     /// Another device asks for something only the app can answer. The app takes it by its ID.
     AppRequest {
         id: String,
         op: String,
-    },
-    /// An answer or a stream frame for a computer that asked with `ClientMessage::DeviceFrame`.
-    DeviceFrame {
-        frame: String,
     },
     /// A Bot's job needs the app: its browser, or a signature (`agent_runs::AppAsk`).
     AppCall {

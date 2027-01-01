@@ -834,6 +834,5 @@ fn a_terminal_may_ask_a_running_host_only_for_its_own_commands() {
         }
     )));
     assert!(!may(&ClientMessage::TerminalList));
-    assert!(!may(&ClientMessage::EndRuns));
     assert!(!may(&ClientMessage::EnvironmentGet));
 }

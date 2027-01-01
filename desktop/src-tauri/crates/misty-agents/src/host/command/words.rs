@@ -14,6 +14,7 @@ const SHORT: &[(&str, &str, &str)] = &[
     ("look", "browser", "snapshot"),
     ("find", "browser", "find"),
     ("click", "browser", "click"),
+    ("type", "browser", "type"),
     ("scroll", "browser", "scroll"),
     ("screenshot", "browser", "visual"),
     ("close", "browser", "close"),
@@ -269,6 +270,7 @@ pub(super) fn read(words: &[String], typed: Option<&str>, here: &str) -> Result<
     let open = |input: &Map<String, Value>, all: bool| -> Vec<&'static str> {
         spec.required_fields
             .iter()
+            .chain(on_a_page(spec, input))
             .copied()
             .filter(|field| !input.contains_key(*field) && (all || !FILLED_IN.contains(field)))
             .collect()
@@ -296,6 +298,17 @@ pub(super) fn read(words: &[String], typed: Option<&str>, here: &str) -> Result<
 
 pub(super) fn name_of(spec: &ActionSpec) -> String {
     format!("misty {} {}", spec.domain, spec.action.replace('_', "-"))
+}
+
+/// What words without a name also fill when a page is clicked or written on: the control first, unless it
+/// is named by its label, and then the text.
+fn on_a_page(spec: &ActionSpec, input: &Map<String, Value>) -> &'static [&'static str] {
+    match (spec.domain, spec.action, input.contains_key("label")) {
+        ("browser", "click", false) => &["selector"],
+        ("browser", "type", false) => &["selector", "text"],
+        ("browser", "type", true) => &["text"],
+        _ => &[],
+    }
 }
 
 pub(super) fn usage(spec: &ActionSpec) -> String {

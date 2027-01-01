@@ -5,12 +5,12 @@ use std::path::PathBuf;
 
 use misty_core::clock::now_ms;
 use misty_core::protocol::agent_runs::AgentRun;
-use misty_core::storage::store::Store;
 use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use serde_json::Value;
 
 use super::ticket::{Setup, State, Ticket, Work, WrittenBy};
 use super::transcript::with_steps_cut_off;
+use crate::host::kept_db::{KeptConnection, KeptDb};
 
 const COLUMNS: &str =
     "id, account, thread, engine, folder, state, why, held, position, written_by, device,
@@ -21,7 +21,7 @@ const MOST_MISSED: i64 = 200;
 const KEEP_OVER_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
 pub(crate) struct TicketStore {
-    store: Store,
+    store: KeptDb,
 }
 
 /// How a thread's agent goes on: its own session, and how far that session has read.
@@ -76,11 +76,11 @@ fn json(shape: &impl serde::Serialize) -> Result<String, String> {
 impl TicketStore {
     pub(crate) fn at(path: PathBuf) -> Self {
         Self {
-            store: Store::at(path),
+            store: KeptDb::at(path),
         }
     }
 
-    fn connect(&self) -> Result<Connection, String> {
+    fn connect(&self) -> Result<KeptConnection, String> {
         self.store.connect().map_err(text)
     }
 
@@ -166,7 +166,8 @@ impl TicketStore {
     }
 
     pub(crate) fn get(&self, id: &str) -> Result<Option<Ticket>, String> {
-        get(&self.connect()?, id).map_err(text)
+        let db = self.connect()?;
+        get(&db, id).map_err(text)
     }
 
     /// Takes the next ticket that may start, for one worker only: the first of a thread nobody works in, once the
@@ -706,11 +707,6 @@ impl TicketStore {
                 "DELETE FROM tickets WHERE ended_at < ?1
                    AND state IN ('done', 'failed', 'stopped', 'unknown')",
                 [now_ms() - KEEP_OVER_MS],
-            )?;
-            // An earlier Misty let these wait for an open window.
-            db.execute(
-                "UPDATE tickets SET held = '', why = '' WHERE state = 'waiting' AND held = 'setup'",
-                [],
             )
             .map(|_| ())
         })

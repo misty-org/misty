@@ -225,7 +225,6 @@ impl Runner {
                 run_id: ticket.id.clone(),
                 account: ticket.account.clone(),
                 spec,
-                grants: prepared.grants.clone(),
                 // Only so that the thread says it goes on after a limit. The queue does the waiting.
                 wake: prepared.after_limit.is_some(),
             },

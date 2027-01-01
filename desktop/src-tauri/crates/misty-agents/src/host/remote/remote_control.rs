@@ -95,7 +95,6 @@ pub(crate) struct RemoteControl {
     pub(crate) engines: Arc<Engines>,
     pub(crate) project_bridge: Arc<ProjectBridge>,
     pub(crate) providers: Arc<crate::host::runs::provider_probe::ProviderProbeCache>,
-    pub(in crate::host) bot_worker: Arc<crate::host::bots::bot_worker::BotWorker>,
     pub(in crate::host) bot_turns: Arc<crate::host::bots::bot_turns::BotTurns>,
     pub(crate) device_trust: Arc<DeviceTrust>,
     pub(in crate::host) card_verifier: Arc<BotCardVerifier>,
@@ -259,7 +258,6 @@ impl RemoteControl {
             Arc::clone(&exchanges),
         );
         mcp_proxy.attach_host_server(Arc::clone(&mcp_server));
-        let bot_worker = crate::host::bots::bot_worker::BotWorker::new(dir);
 
         let threads =
             crate::host::threads::Threads::new(Arc::clone(&engines), &clients, runtime.clone());
@@ -276,7 +274,6 @@ impl RemoteControl {
             engines,
             project_bridge,
             providers: Arc::new(crate::host::runs::provider_probe::ProviderProbeCache::default()),
-            bot_worker,
             bot_turns: crate::host::bots::bot_turns::BotTurns::new(dir, realtime.clone()),
             device_trust,
             card_verifier,

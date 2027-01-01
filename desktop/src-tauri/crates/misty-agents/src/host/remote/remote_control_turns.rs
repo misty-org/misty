@@ -135,6 +135,9 @@ fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     }
 }
 
+/// How many answers are remembered, to tell the second of two devices that it came too late.
+const MOST_ANSWERED: usize = 1_000;
+
 pub(crate) fn parse_saved_turns(session_id: &str, raw: &Value) -> Vec<SavedTurn> {
     let mut out = Vec::new();
     let Some(arr) = raw["turns"].as_array() else {
@@ -152,18 +155,26 @@ pub(crate) fn parse_saved_turns(session_id: &str, raw: &Value) -> Vec<SavedTurn>
             .or_else(|| item["prompt"].as_str())
             .unwrap_or("")
             .to_owned();
-        let mut assistant_reply = doc["assistant_reply"].as_str().unwrap_or("").to_owned();
+        let mut assistant_reply = String::new();
         let mut tool_summaries = Vec::new();
         if let Some(events) = doc["events"].as_array() {
             for ev in events {
+                let payload = &ev["payload"];
                 match ev["kind"].as_str() {
                     Some("message") => {
-                        if let Some(txt) = ev["payload"]["text"].as_str() {
+                        if let Some(txt) = payload["text"].as_str() {
                             assistant_reply = txt.to_owned();
                         }
                     }
+                    // An answer that came in pieces is saved as it came.
+                    Some("text_delta") => assistant_reply.push_str(
+                        payload["delta"]
+                            .as_str()
+                            .or_else(|| payload["text"].as_str())
+                            .unwrap_or_default(),
+                    ),
                     Some("item") => {
-                        let it = &ev["payload"]["item"];
+                        let it = &payload["item"];
                         if let Some(title) = it["title"]
                             .as_str()
                             .or_else(|| it["tool"].as_str())
@@ -467,13 +478,14 @@ impl RemoteControl {
             );
             memory = match tokio::time::timeout(MEMORY_WAIT, fetched).await {
                 Ok(Ok(brief)) => brief,
-                // Explicit error surfaced if memory fails to load when connected!
-                Ok(Err(why)) => return Err(("memory_load_failed", why)),
+                // A Bot works without its memory too, and can still look with memory_recall.
+                Ok(Err(why)) => {
+                    tracing::warn!(%why, "a Bot starts without its memory");
+                    None
+                }
                 Err(_) => {
-                    return Err((
-                        "memory_load_failed",
-                        "Timed out loading Misty memory for this Bot run.".into(),
-                    ));
+                    tracing::warn!("a Bot starts without its memory, which took too long");
+                    None
                 }
             };
             if let Some(brief) = memory.as_ref() {
@@ -544,10 +556,7 @@ impl RemoteControl {
             .as_deref()
             .is_none_or(|at| at.trim().is_empty())
         {
-            params.location = self
-                .bot_worker
-                .folder_of(params.session.trim())
-                .or_else(|| Some(scratch_dir.to_string_lossy().into_owned()));
+            params.location = Some(scratch_dir.to_string_lossy().into_owned());
         }
 
         let session = params.session.trim().to_owned();
@@ -1310,8 +1319,7 @@ impl RemoteControl {
             .into_iter()
             .find(|kind| kind.id() == provider)
             .ok_or_else(|| ("invalid", format!("Unsupported provider `{provider}`.")))?;
-        let statuses = self.providers.probe(&params.host_label, false);
-        if let Some(status) = statuses.iter().find(|s| s.id == provider) {
+        if let Some(status) = self.providers.one(&params.host_label, &provider) {
             if !status.installed {
                 return Err((
                     "provider_not_installed",
@@ -1481,7 +1489,6 @@ impl RemoteControl {
                         run_id: run_id.clone(),
                         account: params.sender.clone(),
                         spec: spec_json,
-                        grants: vec![(folder, true)],
                         wake: false,
                     },
                 )
@@ -1599,6 +1606,10 @@ impl RemoteControl {
         let key = (session.to_owned(), ask_id.clone());
         {
             let mut answered = lock(&self.answered_asks);
+            // The agent's program refuses a second answer too. This only says it better.
+            if answered.len() >= MOST_ANSWERED {
+                answered.clear();
+            }
             if answered.contains(&key) {
                 return Err((
                     "already_answered",

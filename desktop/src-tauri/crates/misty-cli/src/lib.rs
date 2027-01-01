@@ -21,7 +21,6 @@ mod release;
 mod server;
 mod setup;
 mod sign_in;
-mod terminal;
 #[cfg(test)]
 mod test_support;
 mod website;

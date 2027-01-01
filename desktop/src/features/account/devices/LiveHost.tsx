@@ -141,7 +141,7 @@ export function LiveHostPanel({
                         className="flex items-center justify-between gap-2"
                       >
                         <Text size="control" weight="medium">
-                          {engine.request || `${engine.engine} approval`}
+                          {`${engine.engine} approval`}
                         </Text>
                         <div className="flex shrink-0 items-center gap-1.5">
                           <Button
@@ -187,7 +187,7 @@ export function LiveHostPanel({
                   {runs.map((run) => (
                     <ListRow
                       key={run.run_id}
-                      label={run.request || run.agent || run.engine || "Agent run"}
+                      label={run.engine || "Agent run"}
                       description={run.state}
                       trailing={
                         run.state === "running" || run.state === "waiting" ? (

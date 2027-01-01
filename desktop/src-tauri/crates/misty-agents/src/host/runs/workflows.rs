@@ -10,6 +10,7 @@ use crate::engine::EngineKind;
 use crate::host::bots::bot_card::VerifiedBotCard;
 use crate::host::build::new_chats::{NewChat, StartedBy};
 use crate::host::build::{own_family, OwnTurn, TurnEnd};
+use crate::host::runs::provider_probe::is_ready;
 use crate::host::runs::run_family::NoRun;
 use crate::host::runs::wakes::{WakeKind, WakeSources};
 use crate::workflows::{
@@ -17,9 +18,7 @@ use crate::workflows::{
     Outside, Starting, TurnState, Workflows,
 };
 use misty_core::project::git::Repo;
-use misty_core::protocol::{
-    AuthState, HostError, HostEvent, NotificationSeverity, Reply, WorktreeRequest,
-};
+use misty_core::protocol::{HostError, HostEvent, NotificationSeverity, Reply, WorktreeRequest};
 use serde_json::{json, Value};
 
 use super::queued::Problem;
@@ -44,22 +43,14 @@ impl Computer {
 
 /// The signed-in agents that answer without tools or files of their own.
 fn ready(control: &RemoteControl) -> Vec<EngineKind> {
-    let mut agents = signed_in(control);
-    agents.retain(|kind| BotLockdownConfig::supports(*kind));
-    agents
-}
-
-/// The agents a Build chat can have here: every one that is installed and not signed out.
-fn signed_in(control: &RemoteControl) -> Vec<EngineKind> {
     let agents = control.providers.probe(&computer_name(), false);
     EngineKind::ALL
         .into_iter()
         .filter(|kind| {
-            agents.iter().any(|agent| {
-                agent.id == kind.id()
-                    && agent.installed
-                    && !matches!(agent.auth_state, AuthState::SignedOut | AuthState::Expired)
-            })
+            BotLockdownConfig::supports(*kind)
+                && agents
+                    .iter()
+                    .any(|agent| agent.id == kind.id() && is_ready(agent))
         })
         .collect()
 }
@@ -166,15 +157,12 @@ fn start_chat(control: &Arc<RemoteControl>, chat: &ChatStart) -> Result<ChatMade
     if control.account_id().is_empty() {
         return Err(NoStart::Later("Sign in to Misty first.".into()));
     }
-    let agents = signed_in(control);
-    let engine = if chat.agent.is_empty() {
-        agents.first().copied()
-    } else {
-        agents.into_iter().find(|kind| kind.id() == chat.agent)
-    };
-    let engine = engine.ok_or_else(|| {
-        NoStart::Later("The agent it needs isn't signed in on this computer.".into())
-    })?;
+    let engine = control
+        .providers
+        .ready(&computer_name(), &chat.agent, |_| true)
+        .ok_or_else(|| {
+            NoStart::Later("The agent it needs isn't signed in on this computer.".into())
+        })?;
     let (folder, checkout) = worktree(control, chat)?;
     let new = NewChat {
         id: chat.id.clone(),
@@ -264,10 +252,7 @@ fn bot_session_of(card: &VerifiedBotCard) -> String {
 }
 
 fn may_pass_bot(code: &str) -> bool {
-    matches!(
-        code,
-        "unavailable" | "memory_load_failed" | "card_unavailable" | "failed"
-    )
+    matches!(code, "unavailable" | "card_unavailable" | "failed")
 }
 
 async fn start_bot_patiently<T, F, Fut>(mut start: F) -> Result<T, NoRun>
@@ -410,17 +395,14 @@ impl Outside for Computer {
         Box::pin(async move {
             let control = self.control()?;
             let found = {
-                let control = Arc::clone(&control);
-                tokio::task::spawn_blocking(move || ready(&control))
-                    .await
-                    .map_err(|error| error.to_string())?
+                let (providers, wanted) = (Arc::clone(&control.providers), agent.to_owned());
+                tokio::task::spawn_blocking(move || {
+                    providers.ready(&computer_name(), &wanted, BotLockdownConfig::supports)
+                })
+                .await
+                .map_err(|error| error.to_string())?
             };
-            let engine = if agent.is_empty() {
-                found.first().copied()
-            } else {
-                found.into_iter().find(|kind| kind.id() == agent)
-            };
-            let engine = engine.ok_or(if agent.is_empty() {
+            let engine = found.ok_or(if agent.is_empty() {
                 "No agent is signed in on this computer. Sign in to Claude Code or Codex first."
             } else {
                 "The agent it asks isn't signed in on this computer."

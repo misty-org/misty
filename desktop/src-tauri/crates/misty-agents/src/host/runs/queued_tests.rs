@@ -184,7 +184,7 @@ struct World {
 const AGENT: &str = r#"#!/bin/sh
 echo '{"type":"system","subtype":"init","session_id":"s","model":"haiku","tools":[],"mcp_servers":[]}'
 while read -r line; do
-  printf '%s\n' "$line" >> "$PWD/heard.jsonl"
+  printf '%s\n' "$line" >> "${0%/*}/work/heard.jsonl"
   case "$line" in *"take your time"*) sleep 4 ;; *) sleep 0.3 ;; esac
   echo '{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"Done."}]}}'
   echo '{"type":"result","subtype":"success","is_error":false,"result":"Done.","session_id":"s","usage":{"input_tokens":1,"output_tokens":1}}'
@@ -680,7 +680,6 @@ fn bot_turn_fails_closed_when_bots_fetch_fails_or_card_is_unsigned() {
 #[test]
 fn three_agents_finishing_while_busy_batch_into_one_woken_turn() {
     let world = World::new();
-    world.remote.bot_worker.set_folder("bot-1", &world.folder);
 
     // Start a real turn so bot-1 is busy.
     world.queue(world.bot("req_initial", "Initial work"));
@@ -737,7 +736,6 @@ fn three_agents_finishing_while_busy_batch_into_one_woken_turn() {
 #[test]
 fn signed_bot_delegate_runs_and_sends_signed_bot_answer_while_forged_answer_is_refused() {
     let world = World::new();
-    world.remote.bot_worker.set_folder("bot-1", &world.folder);
 
     // Seed this host's own background key in vault so it can sign outgoing `bot.answer`.
     let bg_key = ProofKey::generate().unwrap();
@@ -912,7 +910,6 @@ fn signed_bot_delegate_runs_and_sends_signed_bot_answer_while_forged_answer_is_r
 #[test]
 fn late_owner_question_answer_verifies_signature_and_wakes_bot() {
     let world = World::new();
-    world.remote.bot_worker.set_folder("bot-1", &world.folder);
 
     // 1. Unsigned late answer from server MUST be rejected!
     lock(&world.server).questions.insert(
@@ -1042,7 +1039,6 @@ fn crash_after_saving_wake_event_wakes_once_on_host_restart_and_stop_blocks_rest
         .keep(origin, "owner".into(), "access".into(), "refresh".into())
         .unwrap();
     use_test_agent(&remote, dir.path(), &folder, cli);
-    remote.bot_worker.set_folder("bot-1", &folder);
     let phone = ProofKey::generate().unwrap();
     remote
         .trust(

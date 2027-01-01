@@ -5,7 +5,7 @@ use std::sync::{Mutex, PoisonError};
 use misty_core::project::git::CheckoutGuard;
 use misty_core::protocol::{GitInfo, HostError, Reply, WorktreeInfo, WorktreeRequest};
 
-use crate::host::terminal::workspace_git::{self as git, GitStatusRefreshDemand};
+use crate::host::terminal::workspace_git as git;
 use crate::host::terminal::worktree::{self, ExistingWorktree, WorktreeCommand};
 
 #[path = "git_confined.rs"]
@@ -92,10 +92,6 @@ fn repository_root(path: &Path) -> Result<git::GitWorktreeInfo, HostError> {
     }
     git::git_worktree_info(path)
         .ok_or_else(|| HostError::NotFound(format!("{} isn't in a Git repository", path.display())))
-}
-
-pub(crate) fn checked_path(path: &Path, what: &str) -> Result<PathBuf, HostError> {
-    full_path(path, what)
 }
 
 #[allow(
@@ -278,18 +274,6 @@ impl Worktrees {
 
     pub(crate) fn handle(&self, request: WorktreeRequest) -> Result<Reply, HostError> {
         self.handle_within(request, None)
-    }
-
-    /// Bot-safe worktree entrypoint: hard-refuses `force: true` on `worktree.remove`.
-    pub(crate) fn handle_for_bot(
-        &self,
-        request: WorktreeRequest,
-        writable: Option<&[PathBuf]>,
-    ) -> Result<Reply, HostError> {
-        if matches!(request, WorktreeRequest::Remove { force: true, .. }) {
-            return Err(denied("Bots cannot force-remove git worktrees."));
-        }
-        self.handle_within(request, writable)
     }
 
     pub(crate) fn handle_within(
@@ -488,30 +472,16 @@ pub(crate) fn info(path: &Path) -> Result<Reply, HostError> {
         return Ok(Reply::Git(None));
     };
     trusted(&found)?;
-    let (snapshot, _) = git::git_status_snapshot_for_cwd_with_demand(
-        &path,
-        None,
-        GitStatusRefreshDemand {
-            branch: true,
-            ahead_behind: true,
-        },
-    );
-    let repo_name = snapshot
-        .space
-        .as_ref()
-        .map(|space| space.repo_name.clone())
-        .unwrap_or_else(|| git::fallback_label_from_cwd(&found.repo_root));
-    let (ahead, behind) = snapshot
-        .ahead_behind
-        .map(|(ahead, behind)| (Some(ahead as u32), Some(behind as u32)))
-        .unwrap_or((None, None));
+    let repo_name = git::repo_name(&found);
+    let branch = git::branch(&found.repo_root);
+    let (ahead, behind) = git::ahead_behind(&found.repo_root).unzip();
     Ok(Reply::Git(Some(GitInfo {
         repo_root: found.repo_root,
         repo_name,
         common_dir: found.git_common_dir,
         linked_worktree: found.is_linked_worktree,
         bare: found.is_bare,
-        branch: snapshot.branch,
+        branch,
         ahead,
         behind,
     })))

@@ -39,9 +39,6 @@ pub(super) enum Command {
     Login(crate::sign_in::Login),
     /// Sign this computer's session out of a Misty server.
     Logout(crate::sign_in::Logout),
-    /// Interact with terminals on the running Misty host over host-api.sock.
-    #[command(alias = "pane")]
-    Terminal(crate::terminal::Terminal),
     /// A command from a program of its own, misty-<name>.
     #[command(external_subcommand)]
     Extension(Vec<OsString>),

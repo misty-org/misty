@@ -71,7 +71,6 @@ mod tests {
             "server logs",
             "build",
             "build --help",
-            "terminal list",
             "--workspace x doctor",
         ] {
             assert!(ours(line), "{line}");

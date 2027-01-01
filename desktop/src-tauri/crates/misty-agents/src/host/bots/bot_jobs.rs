@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::host::kept_db::KeptDb;
 use crate::tools::TaintState;
 use jiff::Timestamp;
 use misty_core::clock::now_ms;
-use misty_core::storage::store::Store;
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -179,7 +179,7 @@ pub(crate) fn sweep_expired_scratch_dirs(
 /// `local_bot_daily_usage`, `local_bot_sites`).
 pub struct LocalJobDb {
     account: Mutex<String>,
-    store: Store,
+    store: KeptDb,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,7 +192,7 @@ impl LocalJobDb {
     pub(crate) fn open(dir: &Path, account: &str) -> Arc<Self> {
         Arc::new(Self {
             account: Mutex::new(account.to_owned()),
-            store: Store::at(dir.join("misty.db")),
+            store: KeptDb::at(dir.join("misty.db")),
         })
     }
 
@@ -1055,25 +1055,6 @@ impl ActiveJobs {
         }
         job.pending_user_messages.push_back(message);
         true
-    }
-
-    pub(crate) fn snapshot(&self) -> Value {
-        let jobs: Vec<Value> = lock(&self.by_job)
-            .values()
-            .map(|j| {
-                let g = lock(j);
-                json!({
-                    "job_id": g.job_id,
-                    "bot_id": g.bot_id,
-                    "session_id": g.session_id,
-                    "plan": g.plan,
-                    "done_when": g.done_when,
-                    "stuck_turns": g.consecutive_no_progress,
-                    "working_seconds": g.started_at.elapsed().as_secs(),
-                })
-            })
-            .collect();
-        json!({ "active_jobs": jobs })
     }
 }
 

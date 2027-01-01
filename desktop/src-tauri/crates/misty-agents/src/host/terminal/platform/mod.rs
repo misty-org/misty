@@ -51,11 +51,6 @@ pub(crate) fn spawn_server_signal_monitor(
     }
 }
 
-#[cfg(not(any(unix, windows)))]
-pub(crate) fn classify_child_exit(_status: &misty_core::pty::ExitStatus) -> ChildExitReason {
-    ChildExitReason::Exited
-}
-
 #[cfg(not(windows))]
 pub(crate) fn terminal_title_for_presentation(title: &str) -> &str {
     title
@@ -115,9 +110,7 @@ mod windows;
 pub use windows::*;
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
-mod fallback;
-#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
-pub use fallback::*;
+compile_error!("Misty runs on macOS, Windows and Linux");
 
 #[cfg(all(test, unix))]
 mod tests {

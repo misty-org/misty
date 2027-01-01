@@ -27,7 +27,7 @@ pub(super) fn harness(
     (remote, settings, clients, rx)
 }
 
-pub(super) fn device_fixture(
+pub(crate) fn device_fixture(
     dir: &Path,
     runtime: &tokio::runtime::Runtime,
     origin: &str,
@@ -63,7 +63,7 @@ fn device_with(
         dir.join("api.sock"),
         None,
     );
-    let processes = Processes::new(clients.clone(), runs.clone());
+    let processes = Processes::new(runs.clone());
     let engines = Engines::new(clients.clone(), runs.clone(), processes, runtime.clone());
     let terminals = Terminals::new(clients.clone());
     let realtime = Realtime::new(
@@ -98,7 +98,7 @@ fn device_with(
 
 /// Lets the host start `cli` as Claude in `folder`.
 #[cfg(unix)]
-pub(super) fn use_test_agent(remote: &RemoteControl, dir: &Path, folder: &Path, cli: PathBuf) {
+pub(crate) fn use_test_agent(remote: &RemoteControl, dir: &Path, folder: &Path, cli: PathBuf) {
     let environment = dir.join("environment.toml");
     std::fs::write(
         &environment,
@@ -786,7 +786,6 @@ fn the_phone_answers_steers_and_stops_what_the_app_started_but_nobody_elses() {
                     run_id: run.into(),
                     account: account.into(),
                     spec: serde_json::to_string(&spec).unwrap(),
-                    grants: vec![(folder, true)],
                     wake: false,
                 },
             )
@@ -1252,6 +1251,71 @@ fn earlier_turns_seed_a_new_chat_without_the_secrets_in_them() {
     assert!(seed.context_text.contains("CONVERSATION HISTORY"));
     assert!(seed.context_text.contains("Everything looks green."));
     assert!(!seed.context_text.contains("sk-secret999999999"));
+}
+
+#[test]
+fn a_chat_the_app_saved_is_read_back_with_its_answers() {
+    let saved = json!({
+        "turns": [{
+            "id": "turn-1",
+            "document": {
+                "run": { "prompt": "What broke?" },
+                "events": [
+                    { "kind": "running", "payload": {} },
+                    { "kind": "text_delta", "payload": { "delta": "Let me look." } },
+                    { "kind": "item", "payload": { "item": { "type": "command", "title": "Ran the tests" } } },
+                    { "kind": "text_delta", "payload": { "delta": "\n\nThe parser. " } },
+                    { "kind": "reasoning_delta", "payload": { "delta": "hm" } },
+                    { "kind": "text_delta", "payload": { "text": "It is fixed." } }
+                ]
+            }
+        }]
+    });
+    let read = parse_saved_turns("chat-1", &saved);
+    assert_eq!(read[0].prompt, "What broke?");
+    assert_eq!(
+        read[0].assistant_reply,
+        "Let me look.\n\nThe parser. It is fixed."
+    );
+    assert_eq!(read[0].tool_summaries, ["Ran the tests"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn stop_from_another_device_holds_the_next_message_as_stop_in_the_app_does() {
+    let queue = crate::host::threads::tests::Queue::new();
+    queue.say("a", "one", "take your time");
+    queue.say("b", "one", "second");
+    queue.until("the agent works", |queue| {
+        queue.heard().len() == 1 && queue.ticket("a")["state"] == "running"
+    });
+    let asks = |op: &str, args: Value| {
+        let request = IncomingRequest {
+            request_id: format!("req-{op}"),
+            from_device_id: "phone".into(),
+            from_jkt: String::new(),
+            op: op.into(),
+            args,
+            proof: String::new(),
+            two_factor_verified: true,
+        };
+        let _entered = queue.runtime.enter();
+        queue.remote.dispatch(&request, "")
+    };
+    assert!(asks("turn.stop", json!({ "run_id": "a" })).is_ok());
+    queue.until_state("a", "stopped");
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    assert_eq!(queue.ticket("b")["state"], "waiting");
+    assert_eq!(queue.ticket("b")["held"], "paused");
+    assert_eq!(queue.heard().len(), 1);
+    // The agent's program is still open, and a word for a turn that is over doesn't begin one outside the queue.
+    let Err((code, _)) = asks("turn.steer", json!({ "session": "one", "text": "go on" })) else {
+        panic!("a word for no turn was taken");
+    };
+    assert_eq!(code, "not_found");
+    queue.ask(json!({ "ask": "hold", "thread": "one", "held": false }));
+    queue.until_state("b", "done");
+    assert_eq!(queue.heard().len(), 2);
 }
 
 fn encoded(key: &ProofKey) -> String {

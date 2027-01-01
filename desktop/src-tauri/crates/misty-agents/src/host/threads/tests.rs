@@ -1,0 +1,329 @@
+//! The queue, with a program that speaks like an agent and a database of its own.
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::time::Instant;
+
+use super::*;
+use crate::host::remote::remote_control::tests::{device_fixture, use_test_agent};
+
+/// Writes down every message it gets and answers it, unless it is told to take its time. Then it works until it is
+/// stopped.
+const AGENT: &str = r#"#!/bin/sh
+echo '{"type":"system","subtype":"init","session_id":"s","model":"haiku","tools":[],"mcp_servers":[]}'
+while read -r line; do
+  case "$line" in
+    *'"interrupt"'*)
+      id=$(printf '%s' "$line" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')
+      echo "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{}}}"
+      echo '{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"s","usage":{"input_tokens":1,"output_tokens":1}}'
+      continue ;;
+  esac
+  printf '%s\n' "$line" >> "${0%/*}/heard"
+  case "$line" in *"take your time"*) continue ;; esac
+  echo '{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"Done."}]}}'
+  echo '{"type":"result","subtype":"success","is_error":false,"result":"Done.","session_id":"s","usage":{"input_tokens":1,"output_tokens":1}}'
+done
+"#;
+
+pub(crate) struct Queue {
+    pub remote: Arc<RemoteControl>,
+    pub runtime: tokio::runtime::Runtime,
+    pub dir: Arc<tempfile::TempDir>,
+}
+
+impl Queue {
+    pub(crate) fn new() -> Self {
+        Self::on(Arc::new(tempfile::tempdir().unwrap()))
+    }
+
+    /// The host as it starts in a folder, which an earlier one may have worked in.
+    fn on(dir: Arc<tempfile::TempDir>) -> Self {
+        let folder = dir.path().join("work");
+        std::fs::create_dir_all(&folder).unwrap();
+        let cli = dir.path().join("fake-claude");
+        std::fs::write(&cli, AGENT).unwrap();
+        std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        // Nobody answers there, so this is a computer without a connection.
+        let origin = "http://127.0.0.1:9";
+        let (remote, _, _) = device_fixture(dir.path(), &runtime, origin, "owner");
+        remote
+            .realtime
+            .keep(
+                origin.into(),
+                "owner".into(),
+                "access".into(),
+                "refresh".into(),
+            )
+            .unwrap();
+        use_test_agent(&remote, dir.path(), &folder, cli);
+        *lock(&remote.threads.store) = Some(Arc::new(TicketStore::at(dir.path().join("app.db"))));
+        Self {
+            remote,
+            runtime,
+            dir,
+        }
+    }
+
+    fn store(&self) -> Arc<TicketStore> {
+        self.remote.threads.store().unwrap()
+    }
+
+    pub(crate) fn ask(&self, ask: Value) -> Value {
+        match self
+            .runtime
+            .block_on(self.remote.handle_threads(&ask.to_string()))
+        {
+            Ok(Reply::Json(answer)) => serde_json::from_str(&answer).unwrap(),
+            other => panic!("{ask} was answered with {other:?}"),
+        }
+    }
+
+    fn message(&self, id: &str, thread: &str, text: &str) -> Value {
+        json!({
+            "ask": "submit", "id": id, "account": "owner", "thread": thread, "engine": "claude",
+            "folder": self.dir.path().join("work"), "shown": text, "text": text,
+        })
+    }
+
+    pub(crate) fn say(&self, id: &str, thread: &str, text: &str) {
+        self.ask(self.message(id, thread, text));
+    }
+
+    /// Saves a message and leaves the queue alone, as if the host stopped right after it.
+    fn leave(&self, id: &str, thread: &str, text: &str) {
+        let asked: Submit = serde_json::from_value(self.message(id, thread, text)).unwrap();
+        let ticket = Ticket {
+            id: asked.id,
+            thread: asked.thread,
+            engine: asked.engine,
+            folder: asked.folder,
+            started_by: "person".to_owned(),
+            work: Work {
+                shown: asked.shown,
+                text: asked.text,
+                ..Work::default()
+            },
+            ..self.remote.empty_ticket()
+        };
+        self.store().add(&ticket, &[], false).unwrap();
+    }
+
+    pub(crate) fn ticket(&self, id: &str) -> Value {
+        self.store().get(id).unwrap().unwrap().told()
+    }
+
+    /// What the agent was told, in the order it was told it.
+    pub(crate) fn heard(&self) -> Vec<String> {
+        std::fs::read_to_string(self.dir.path().join("heard"))
+            .unwrap_or_default()
+            .lines()
+            .map(|line| {
+                let line: Value = serde_json::from_str(line).unwrap();
+                let content = &line["message"]["content"];
+                content
+                    .as_str()
+                    .or_else(|| content[0]["text"].as_str())
+                    .unwrap_or_default()
+                    .to_owned()
+            })
+            .collect()
+    }
+
+    pub(crate) fn until(&self, what: &str, done: impl Fn(&Self) -> bool) {
+        let began = Instant::now();
+        while !done(self) {
+            assert!(
+                began.elapsed() < Duration::from_secs(20),
+                "never happened: {what}. The agent heard {:?}",
+                self.heard()
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    pub(crate) fn until_state(&self, id: &str, state: &str) {
+        self.until(&format!("{id} is {state}"), |queue| {
+            queue.ticket(id)["state"] == state
+        });
+    }
+}
+
+fn taken(store: &TicketStore) -> Option<String> {
+    store.take_next("owner").unwrap().map(|ticket| ticket.id)
+}
+
+fn queue_without_workers() -> Queue {
+    let queue = Queue::new();
+    // Somebody else has all the workers.
+    let workers = u32::try_from(WORKERS).unwrap();
+    let all = queue.remote.threads.workers.clone();
+    std::mem::forget(all.try_acquire_many_owned(workers).unwrap());
+    queue
+}
+
+#[test]
+fn a_message_is_in_the_queue_before_anything_starts_and_only_once() {
+    let queue = queue_without_workers();
+    queue.say("a", "one", "first");
+    queue.say("a", "one", "first, sent again");
+    // Another program that opens the database sees it too, so it is there after a crash.
+    let file = TicketStore::at(queue.dir.path().join("app.db"));
+    let waiting = file.open("owner", None).unwrap();
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(waiting[0].state, State::Waiting);
+    assert_eq!(waiting[0].work.text, "first");
+    assert!(queue.heard().is_empty());
+}
+
+#[test]
+fn a_message_that_cannot_be_saved_is_refused() {
+    let queue = Queue::new();
+    let folder: &Path = queue.dir.path();
+    // A folder is where the database should be.
+    *lock(&queue.remote.threads.store) = Some(Arc::new(TicketStore::at(folder.to_path_buf())));
+    let message = queue.message("a", "one", "first").to_string();
+    let answer = queue
+        .runtime
+        .block_on(queue.remote.handle_threads(&message));
+    assert!(answer.is_err());
+    assert!(queue.heard().is_empty());
+}
+
+#[test]
+fn a_thread_has_one_message_at_a_time_and_threads_dont_wait_for_each_other() {
+    let queue = queue_without_workers();
+    for (id, thread) in [("a1", "a"), ("a2", "a"), ("b1", "b")] {
+        queue.leave(id, thread, id);
+    }
+    let store = queue.store();
+    assert_eq!(taken(&store).as_deref(), Some("a1"));
+    assert_eq!(taken(&store).as_deref(), Some("b1"));
+    for state in [State::Sending, State::Running, State::NeedsYou] {
+        store.set_state("a1", state, "").unwrap();
+        assert_eq!(taken(&store), None, "{state:?}");
+    }
+    store.set_state("a1", State::Done, "").unwrap();
+    assert_eq!(taken(&store).as_deref(), Some("a2"));
+}
+
+#[test]
+fn messages_go_in_the_order_the_person_puts_them() {
+    let queue = queue_without_workers();
+    for id in ["a", "b", "c", "d"] {
+        queue.leave(id, "one", id);
+    }
+    queue.ask(json!({ "ask": "order", "thread": "one", "ids": ["d", "b"] }));
+    let store = queue.store();
+    let mut order = Vec::new();
+    while let Some(id) = taken(&store) {
+        store.set_state(&id, State::Done, "").unwrap();
+        order.push(id);
+    }
+    assert_eq!(order, ["d", "b", "a", "c"]);
+}
+
+#[test]
+fn a_message_waits_for_what_it_needs_and_for_its_time() {
+    let queue = queue_without_workers();
+    let store = queue.store();
+    queue.leave("needed", "one", "first");
+    let later = Ticket {
+        id: "later".to_owned(),
+        thread: "two".to_owned(),
+        ..queue.remote.empty_ticket()
+    };
+    store.add(&later, &["needed".to_owned()], false).unwrap();
+    let due = now_ms() + 60_000;
+    let timed = Ticket {
+        id: "timed".to_owned(),
+        thread: "three".to_owned(),
+        not_before: due,
+        ..queue.remote.empty_ticket()
+    };
+    store.add(&timed, &[], false).unwrap();
+    assert_eq!(taken(&store).as_deref(), Some("needed"));
+    assert_eq!(taken(&store), None);
+    assert_eq!(store.next_due("owner").unwrap(), Some(due));
+    store.set_state("needed", State::Failed, "").unwrap();
+    assert_eq!(taken(&store).as_deref(), Some("later"));
+}
+
+#[test]
+fn an_agent_gets_each_message_once_and_in_order() {
+    let queue = Queue::new();
+    for (id, text) in [("a", "first"), ("b", "second"), ("c", "third")] {
+        queue.say(id, "one", text);
+    }
+    queue.until_state("c", "done");
+    assert_eq!(queue.heard(), ["first", "second", "third"]);
+    for id in ["a", "b"] {
+        assert_eq!(queue.ticket(id)["state"], "done");
+    }
+}
+
+#[test]
+fn stop_holds_what_waits_until_the_person_goes_on() {
+    let queue = Queue::new();
+    queue.say("a", "one", "take your time");
+    queue.say("b", "one", "second");
+    queue.until("the agent works", |queue| {
+        queue.heard().len() == 1 && queue.ticket("a")["state"] == "running"
+    });
+    assert_eq!(queue.ask(json!({ "ask": "stop", "id": "a" })), true);
+    queue.until_state("a", "stopped");
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(queue.ticket("b")["state"], "waiting");
+    assert_eq!(queue.ticket("b")["held"], "paused");
+    assert_eq!(queue.heard().len(), 1);
+    // What they write now goes first, and then the one that waited.
+    queue.say("c", "one", "third");
+    queue.until_state("b", "done");
+    let heard = queue.heard();
+    assert_eq!(heard.len(), 3);
+    assert!(heard[1].ends_with("third"), "{heard:?}");
+    assert!(heard[2].ends_with("second"), "{heard:?}");
+}
+
+#[test]
+fn a_message_stopped_while_it_waits_never_reaches_the_agent() {
+    let queue = Queue::new();
+    queue.say("a", "one", "take your time");
+    queue.say("b", "one", "second");
+    queue.until("the agent works", |queue| queue.heard().len() == 1);
+    assert_eq!(queue.ask(json!({ "ask": "stop", "id": "b" })), true);
+    assert_eq!(queue.ticket("b")["state"], "stopped");
+    queue.until_state("a", "running");
+    queue.ask(json!({ "ask": "stop", "id": "a" }));
+    queue.until_state("a", "stopped");
+    assert_eq!(queue.heard().len(), 1);
+}
+
+#[test]
+fn after_a_crash_nothing_is_lost_and_nothing_runs_twice() {
+    let before = queue_without_workers();
+    let store = before.store();
+    // One had reached its agent, one was only being looked at, and one still waited behind the first.
+    before.leave("running", "one", "was running");
+    before.leave("behind", "one", "waits behind it");
+    before.leave("checking", "two", "was looked at");
+    assert_eq!(taken(&store).as_deref(), Some("running"));
+    assert_eq!(taken(&store).as_deref(), Some("checking"));
+    store.set_state("running", State::Running, "").unwrap();
+    let dir = before.dir.clone();
+    drop((store, before));
+
+    let after = Queue::on(dir);
+    after.runtime.block_on(after.remote.settle_left_tickets());
+    after.remote.threads.poke();
+    after.until_state("checking", "done");
+    // Nobody knows how that one ended, so it says so and the person decides what goes on.
+    assert_eq!(after.ticket("running")["state"], "unknown");
+    assert_eq!(after.ticket("behind")["state"], "waiting");
+    assert_eq!(after.ticket("behind")["held"], "paused");
+    assert_eq!(after.heard(), ["was looked at"]);
+    after.ask(json!({ "ask": "hold", "thread": "one", "held": false }));
+    after.until_state("behind", "done");
+    assert_eq!(after.heard().len(), 2);
+}

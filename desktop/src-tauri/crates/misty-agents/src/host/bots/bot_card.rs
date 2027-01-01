@@ -14,9 +14,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::host::kept_db::KeptDb;
 use crate::tools::{BotCardScope, PermissionMode};
 use misty_core::auth::{verify_signed_record, DOMAIN_BOT_CARD};
-use misty_core::storage::store::Store;
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -310,14 +310,14 @@ pub fn parse_permission_mode(raw: &str) -> PermissionMode {
 }
 
 pub(crate) struct BotCardVerifier {
-    store: Store,
+    store: KeptDb,
     trust: Arc<DeviceTrust>,
 }
 
 impl BotCardVerifier {
     pub(crate) fn new(dir: &Path, _account: &str, trust: Arc<DeviceTrust>) -> Arc<Self> {
         Arc::new(Self {
-            store: Store::at(dir.join("misty.db")),
+            store: KeptDb::at(dir.join("misty.db")),
             trust,
         })
     }

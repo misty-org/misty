@@ -5,7 +5,6 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use misty_core::project::git::Repo;
-use misty_core::protocol::AuthState;
 use rusqlite::{params, OpenFlags, OptionalExtension as _};
 use serde_json::{json, Value};
 
@@ -146,24 +145,18 @@ fn message(asked: &Value) -> Result<String, String> {
     Ok(message.to_owned())
 }
 
-/// The agents that are installed here and not signed out.
+/// The agent a chat starts with, which has to be installed here and not signed out.
 fn agent(control: &RemoteControl, wanted: &str) -> Result<EngineKind, String> {
-    let agents = control.providers.probe(&computer_name(), false);
-    let mut ready = EngineKind::ALL.into_iter().filter(|kind| {
-        agents.iter().any(|agent| {
-            agent.id == kind.id()
-                && agent.installed
-                && !matches!(agent.auth_state, AuthState::SignedOut | AuthState::Expired)
+    control
+        .providers
+        .ready(&computer_name(), wanted, |_| true)
+        .ok_or_else(|| {
+            if wanted.is_empty() {
+                "No agent is signed in on this computer.".into()
+            } else {
+                format!("{wanted} isn't installed or signed in on this computer.")
+            }
         })
-    });
-    if wanted.is_empty() {
-        return ready
-            .next()
-            .ok_or_else(|| "No agent is signed in on this computer.".into());
-    }
-    ready
-        .find(|kind| kind.id() == wanted)
-        .ok_or_else(|| format!("{wanted} isn't installed or signed in on this computer."))
 }
 
 struct Place {

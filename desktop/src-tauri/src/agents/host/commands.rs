@@ -754,7 +754,6 @@ fn register_remote_bridge(
                     state,
                     title,
                     custom_label,
-                    resume_command,
                     ..
                 }) if id == stream_id => {
                     let _ = target_webview.emit(
@@ -765,7 +764,6 @@ fn register_remote_bridge(
                             "state": agent_state_str(state),
                             "title": title,
                             "customLabel": custom_label,
-                            "resumeCommand": resume_command,
                         }),
                     );
                 }

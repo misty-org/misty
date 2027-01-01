@@ -23,6 +23,7 @@ pub mod environment;
     reason = "a handoff moves the host's own files and sockets in its session folder"
 )]
 mod handoff_flow;
+mod kept_db;
 pub mod mcp;
 pub mod memory;
 mod notify;
@@ -316,15 +317,7 @@ fn serve_with(paths: SessionPaths, carried: Carried) -> i32 {
             return FAILED;
         }
     };
-    #[cfg(unix)]
-    let keep = carried
-        .as_ref()
-        .map(handoff_flow::Imported::carried)
-        .unwrap_or_default();
-    #[cfg(not(unix))]
-    let keep = std::collections::HashSet::new();
-    let (host, listener, _lock) = match server::start_with(paths, policy, &keep, carried.is_some())
-    {
+    let (host, listener, _lock) = match server::start_with(paths, policy, carried.is_some()) {
         Ok(server::Start::Serving(host, listener, lock)) => (host, listener, lock),
         Ok(server::Start::AlreadyRunning) => return OK,
         Err(error) => {

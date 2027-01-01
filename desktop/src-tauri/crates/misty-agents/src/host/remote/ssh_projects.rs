@@ -370,12 +370,6 @@ impl SshProjects {
         Ok(whole)
     }
 
-    pub(crate) fn stop_all(&self) {
-        for id in lock(&self.terminals).keys().cloned().collect::<Vec<_>>() {
-            self.close_terminal(&id);
-        }
-    }
-
     // Terminals. The shell runs on the server, and this computer keeps what it showed while no device looks.
 
     pub(crate) fn has_terminal(&self, id: &str) -> bool {
@@ -564,7 +558,6 @@ fn info(id: &str, folder: &Path, seq: u64, running: bool, created: bool) -> Term
         created,
         running,
         title: None,
-        resume_command: None,
         agent: None,
         state: misty_core::protocol::AgentState::default(),
         custom_label: None,

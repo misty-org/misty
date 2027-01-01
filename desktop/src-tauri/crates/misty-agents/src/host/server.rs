@@ -130,10 +130,6 @@ fn refused((code, message): Refusal) -> HostError {
     }
 }
 
-fn json_reply(value: &impl serde::Serialize) -> Reply {
-    Reply::Json(serde_json::to_string(value).unwrap_or_default())
-}
-
 #[cfg(unix)]
 fn private_dir(path: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
@@ -194,13 +190,12 @@ pub(crate) fn try_hold(paths: &SessionPaths) -> std::io::Result<Option<Held>> {
 
 #[cfg(test)]
 pub(crate) fn start(paths: SessionPaths, policy: PeerPolicy) -> std::io::Result<Start> {
-    start_with(paths, policy, &std::collections::HashSet::new(), false)
+    start_with(paths, policy, false)
 }
 
 pub(crate) fn start_with(
     paths: SessionPaths,
     policy: PeerPolicy,
-    carried: &std::collections::HashSet<String>,
     wait_for_lock: bool,
 ) -> std::io::Result<Start> {
     let lock_file = if wait_for_lock {
@@ -242,7 +237,7 @@ pub(crate) fn start_with(
         .build()?;
     let clients = Arc::new(Clients::default());
     let journal = Arc::new(Journal::new(paths.dir.join("runs")));
-    match journal.load_keeping(carried) {
+    match journal.load() {
         Ok(loaded) => tracing::info!(
             event = "host.journal.load",
             interrupted = loaded.interrupted.len(),
@@ -267,12 +262,7 @@ pub(crate) fn start_with(
         paths.dir.join("terminals"),
         notices,
     );
-    let api = Api::with_terminals(
-        runs.clone(),
-        worktrees.clone(),
-        terminals.clone(),
-        runtime.handle().clone(),
-    );
+    let api = Api::new(runs.clone());
     api.bind(&paths.api_socket)?;
     #[cfg(not(test))]
     let vault = crate::host::remote::realtime::open_vault(&paths).unwrap_or_else(|error| {
@@ -283,7 +273,7 @@ pub(crate) fn start_with(
     let vault: Arc<dyn crate::host::remote::realtime::Vault> =
         Arc::new(crate::host::remote::realtime::MemoryVault::new());
     let realtime = Realtime::new(&paths.session, vault.clone());
-    let processes = Processes::new(clients.clone(), runs.clone());
+    let processes = Processes::new(runs.clone());
     let engines = Engines::new(
         clients.clone(),
         runs.clone(),
@@ -562,8 +552,6 @@ impl Host {
             self.remote.tell_abilities();
         }
         self.terminals.client_gone(id);
-        self.processes.client_gone(id);
-        self.engines.client_gone(id);
         self.remote.bridge_gone(id);
         tracing::info!(
             event = "host.client.detach",
@@ -649,13 +637,6 @@ impl Host {
         Reply::Stopping { runs }
     }
 
-    fn end_runs(&self) {
-        tracing::info!(event = "host.runs.end", "ending every run and terminal");
-        self.processes.end_all();
-        self.terminals.close_all();
-        self.project_bridge.stop_all();
-    }
-
     #[cfg(unix)]
     pub(crate) fn busy(&self) -> Option<&'static str> {
         if self.engines.busy() {
@@ -696,21 +677,6 @@ impl Host {
     #[cfg(unix)]
     pub(crate) fn terminals(&self) -> &Arc<Terminals> {
         &self.terminals
-    }
-
-    #[cfg(unix)]
-    pub(crate) fn processes(&self) -> &Arc<Processes> {
-        &self.processes
-    }
-
-    #[cfg(test)]
-    pub(crate) fn engines(&self) -> &Arc<Engines> {
-        &self.engines
-    }
-
-    #[cfg(any(unix, test))]
-    pub(crate) fn runs(&self) -> &Arc<Runs> {
-        &self.runs
     }
 
     #[cfg(unix)]
@@ -762,7 +728,6 @@ impl Host {
             terminals: self.terminals.count(),
             running,
             waiting,
-            shell_jobs: 0,
         }
     }
 

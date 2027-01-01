@@ -25,10 +25,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 pub(crate) fn is_live(event: &HostEvent) -> bool {
-    matches!(
-        event,
-        HostEvent::TerminalOutput { .. } | HostEvent::ProcessOutput { .. }
-    )
+    matches!(event, HostEvent::TerminalOutput { .. })
 }
 
 impl Clients {
