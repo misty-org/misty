@@ -59,3 +59,7 @@ pub fn tool_read_rules(absolute: impl Fn(&Path) -> String) -> Vec<String> {
         })
         .collect()
 }
+
+#[cfg(test)]
+#[path = "transcripts_tests.rs"]
+mod tests;

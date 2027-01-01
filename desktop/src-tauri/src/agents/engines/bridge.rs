@@ -20,13 +20,12 @@ mod pictures;
 
 use tools::{close_tool, detail, find_tool, start_tool, OpenTool};
 pub(crate) use values::context_usage;
-use values::{clip, question_cards, result_failed};
+use values::{clip, result_failed};
 
 #[derive(Default)]
 struct RunView {
     sent: u64,
     answer: String,
-    thinking: bool,
     tools: Vec<OpenTool>,
     rows: u64,
     parent: Option<String>,
@@ -199,7 +198,6 @@ fn route(payload: &Value) {
     }
     match kind {
         "delta" => delta(run_id, data.as_str().unwrap_or("")),
-        "thinking" => thinking(run_id, data.as_str().unwrap_or("")),
         "message" => message(run_id, data),
         "session" => {
             if let Some(session) = data.as_str() {
@@ -272,23 +270,6 @@ fn route(payload: &Value) {
                 send_to(run_id, event);
             }
         }
-        "warn" => send_to(
-            run_id,
-            json!({ "type": "assistant.status", "text": clip(data.as_str().unwrap_or(""), 300) }),
-        ),
-        "retry" => send_to(
-            run_id,
-            json!({
-                "type": "engine.retry",
-                "attempt": data["attempt"],
-                "max": data["max"],
-                "message": clip(data["message"].as_str().unwrap_or(""), 300),
-            }),
-        ),
-        "compaction" => send_to(
-            run_id,
-            json!({ "type": "engine.compaction", "active": data["active"], "reason": data["reason"] }),
-        ),
         "permission_denied" => {
             let tool = data["tool"].as_str().unwrap_or("");
             let message = data["message"].as_str().unwrap_or("");
@@ -302,84 +283,8 @@ fn route(payload: &Value) {
                     &[],
                 );
             }
-            let text = if message.is_empty() {
-                format!("{tool} was refused.")
-            } else {
-                message.to_string()
-            };
-            send_to(
-                run_id,
-                json!({ "type": "assistant.status", "text": clip(&text, 300) }),
-            );
-            let mut denied = json!({ "type": "permission.denied", "toolName": tool, "message": clip(&text, 600) });
-            if let Some(wire) = data["toolUseId"].as_str() {
-                denied["toolCallId"] = json!(wire);
-            }
-            if let Some(path) = data["path"]
-                .as_str()
-                .or_else(|| data["input"]["file_path"].as_str())
-            {
-                denied["path"] = json!(path);
-            }
-            send_to(run_id, denied);
         }
-        "question" => {
-            let cards = question_cards(&data["input"]);
-            send_to(
-                run_id,
-                json!({
-                    "type": "engine.question",
-                    "requestId": data["requestId"],
-                    "toolCallId": data["toolUseId"],
-                    "questions": cards,
-                }),
-            );
-            // The agent goes on without an answer to some questions.
-            if data["goesOn"] != true {
-                send_to(
-                    run_id,
-                    json!({ "type": "assistant.status", "phase": "awaiting_input" }),
-                );
-            }
-        }
-        "waiting" => send_to(
-            run_id,
-            json!({ "type": "assistant.status", "phase": "awaiting_input" }),
-        ),
         "items" => send_to(run_id, json!({ "type": "engine.items", "output": data })),
-        "question_settled" => send_to(
-            run_id,
-            json!({ "type": "engine.question_settled", "requestId": data["requestId"] }),
-        ),
-        "plan_draft" => send_to(
-            run_id,
-            json!({
-                "type": "engine.plan_draft",
-                "planId": data["planId"],
-                "text": data["text"],
-                "replace": data["replace"],
-            }),
-        ),
-        "plan_review" => send_to(
-            run_id,
-            json!({ "type": "engine.plan_review", "review": data }),
-        ),
-        "plan_review_settled" => send_to(
-            run_id,
-            json!({
-                "type": "engine.plan_settled",
-                "planId": data["planId"],
-                "revision": data["revision"],
-                "status": data["status"],
-            }),
-        ),
-        "model" => {
-            if let (Some(model), Some(view)) = (data.as_str(), runs().get_mut(run_id)) {
-                view.model = Some(model.to_string());
-            }
-            send_to(run_id, json!({ "type": "engine.model", "model": data }))
-        }
-        "effort" => send_to(run_id, json!({ "type": "engine.model", "effort": data })),
         "served" => send_to(
             run_id,
             json!({ "type": "engine.model", "model": data["model"], "effort": data["effort"] }),
@@ -388,29 +293,6 @@ fn route(payload: &Value) {
             run_id,
             json!({ "type": "engine.model", "model": data["model"], "effort": data["effort"], "requested": true }),
         ),
-        "session_title" => send_to(
-            run_id,
-            json!({ "type": "engine.title", "title": clip(data.as_str().unwrap_or(""), 200) }),
-        ),
-        "session_mode" => send_to(
-            run_id,
-            json!({ "type": "engine.mode", "mode": data, "engine": payload["engine"] }),
-        ),
-        "session_choice" => send_to(
-            run_id,
-            json!({ "type": "engine.choice", "model": data["model"], "effort": data["effort"] }),
-        ),
-        "todos" => {
-            let mut event = json!({
-                "type": "engine.todos",
-                "items": data["items"],
-                "replace": data["replace"],
-            });
-            if let Some(explanation) = data["explanation"].as_str() {
-                event["explanation"] = json!(clip(explanation, 600));
-            }
-            send_to(run_id, event)
-        }
         "helper" => {
             let phase = data["phase"].as_str().unwrap_or("updated");
             let mut event = json!({
@@ -431,19 +313,11 @@ fn route(payload: &Value) {
             if let Some(view) = runs().get_mut(run_id) {
                 view.pending = data["pending"].as_u64().unwrap_or(0);
             }
-            send_to(
-                run_id,
-                json!({ "type": "engine.background", "pending": data["pending"] }),
-            )
         }
         "process_closed" => finish(
             run_id,
             Err("The engine stopped before it answered.".to_string()),
             false,
-        ),
-        "turn_resumed" => send_to(
-            run_id,
-            json!({ "type": "assistant.status", "phase": "working" }),
         ),
         "done" => {
             if let Some(view) = runs().get_mut(run_id) {
@@ -491,30 +365,9 @@ fn delta(run_id: &str, text: &str) {
         return;
     }
     if let Some(view) = runs().get_mut(run_id) {
-        view.thinking = false;
         view.answer.push_str(text);
     }
     send_to(run_id, json!({ "type": "response.delta", "delta": text }));
-}
-
-fn thinking(run_id: &str, text: &str) {
-    if text.is_empty() {
-        return;
-    }
-    let first = {
-        let mut held = runs();
-        let Some(view) = held.get_mut(run_id) else {
-            return;
-        };
-        !std::mem::replace(&mut view.thinking, true)
-    };
-    if first {
-        send_to(
-            run_id,
-            json!({ "type": "assistant.status", "phase": "thinking" }),
-        );
-    }
-    send_to(run_id, json!({ "type": "thinking.delta", "delta": text }));
 }
 
 fn message(run_id: &str, data: &Value) {
@@ -541,12 +394,6 @@ fn message(run_id: &str, data: &Value) {
     }
     let name = data["text"].as_str().unwrap_or("tool").to_string();
     let wire = data["toolCallId"].as_str().map(str::to_string);
-    if let Some(todos) = data.get("todos").filter(|todos| todos.is_object()) {
-        send_to(
-            run_id,
-            json!({ "type": "engine.todos", "items": todos["items"], "replace": todos["replace"] }),
-        );
-    }
     let patch = data["patch"].as_bool() == Some(true);
     match (patch, data.get("result")) {
         (false, _) => start_tool(run_id, wire, &name, data.get("args")),

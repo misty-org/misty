@@ -299,15 +299,6 @@ CREATE TABLE agent_sessions (
 ) WITHOUT ROWID;
 CREATE INDEX agent_sessions_account ON agent_sessions (account, archived, last_activity_at DESC);
 
-CREATE TABLE thread_turns (
-    session_id TEXT NOT NULL,
-    turn_seq INTEGER NOT NULL,
-    user_prompt TEXT NOT NULL,
-    assistant_reply TEXT NOT NULL DEFAULT '',
-    created_at INTEGER NOT NULL,
-    PRIMARY KEY (session_id, turn_seq)
-) WITHOUT ROWID;
-
 CREATE TABLE bots (
     bot_id TEXT PRIMARY KEY,
     account TEXT NOT NULL,

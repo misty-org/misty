@@ -95,3 +95,7 @@ pub fn around(root: &Path, open: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
     found.sort();
     Ok(found)
 }
+
+#[cfg(all(test, unix))]
+#[path = "kept_out_tests.rs"]
+mod tests;

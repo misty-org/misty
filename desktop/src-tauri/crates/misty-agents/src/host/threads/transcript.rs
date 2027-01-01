@@ -121,7 +121,6 @@ fn is_step(body: &ItemBody) -> bool {
         | ItemBody::Reasoning { .. }
         | ItemBody::ApprovalRequest { .. }
         | ItemBody::InterruptRequest { .. }
-        | ItemBody::InterruptResult { .. }
         | ItemBody::SecretCard { .. } => false,
         _ => true,
     }

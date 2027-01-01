@@ -1,6 +1,5 @@
 //! What the agents on this computer can be asked for: their models and how much they may do alone.
 
-use crate::engine::capabilities::Capabilities;
 use crate::engine::modes::{support, MistyMode};
 use crate::engine::EngineKind;
 use misty_core::protocol::HostProviderStatus;
@@ -17,8 +16,7 @@ pub(crate) fn described(agents: Vec<HostProviderStatus>, most: &str) -> Value {
     agents
         .into_iter()
         .map(|agent| {
-            let kind = EngineKind::from_id(&agent.id)
-                .filter(|kind| agent.installed && kind.chat_problem().is_none());
+            let kind = EngineKind::from_id(&agent.id).filter(|_| agent.installed);
             let modes = kind.map(|kind| modes(kind, most)).unwrap_or_default();
             let mut shown = json!(agent);
             if let Some(kind) = kind.filter(|_| !modes.is_empty()) {
@@ -33,7 +31,7 @@ pub(crate) fn described(agents: Vec<HostProviderStatus>, most: &str) -> Value {
 }
 
 fn modes(kind: EngineKind, most: u8) -> Vec<&'static str> {
-    let support = support(kind, &Capabilities::for_engine(kind), true, &[]);
+    let support = support(kind, true, &[]);
     [
         MistyMode::Supervised,
         MistyMode::AcceptEdits,

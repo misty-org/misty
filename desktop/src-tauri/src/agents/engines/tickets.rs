@@ -530,7 +530,7 @@ impl Shown {
                     markdown,
                     review,
                     ..
-                } => payloads.extend(self.plan(&mut inner, plan_id, markdown, review)),
+                } => self.keep_plan(&mut inner, plan_id, markdown, review),
                 _ => {}
             },
             EngineOutput::Terminal(terminal) => {
@@ -550,21 +550,22 @@ impl Shown {
         self.push(&mut inner, payloads);
     }
 
-    fn plan(
+    /// Writes down a plan that waits for its answer, and lets go of one that got it.
+    fn keep_plan(
         &self,
         inner: &mut Inner,
         plan_id: &str,
         markdown: &str,
         review: &PlanReviewState,
-    ) -> Vec<Payload> {
+    ) {
         let Some(state) = support::state() else {
-            return Vec::new();
+            return;
         };
         match review {
             PlanReviewState::Waiting { request_id } if !inner.plans.contains_key(plan_id) => {
                 let markdown = markdown.trim();
                 if markdown.is_empty() {
-                    return Vec::new();
+                    return;
                 }
                 let native = if self.kind == EngineKind::Codex {
                     request_id.to_string()
@@ -574,7 +575,7 @@ impl Shown {
                         .map_or(plan_id, |(_, native)| native)
                         .to_owned()
                 };
-                let mut record = plan_review::PlanReview {
+                let record = plan_review::PlanReview {
                     plan_id: plan_id.to_owned(),
                     engine: self.kind.id().to_owned(),
                     session_id: inner.session_id.clone().unwrap_or_default(),
@@ -597,45 +598,16 @@ impl Shown {
                     updated_at: 0,
                     superseded_by: None,
                 };
-                match plan_review::record_review(&state.db, &record) {
-                    Ok(revision) => record.revision = revision,
-                    Err(_) => return Vec::new(),
+                if let Ok(revision) = plan_review::record_review(&state.db, &record) {
+                    inner
+                        .plans
+                        .insert(plan_id.to_owned(), (request_id.clone(), revision));
                 }
-                inner
-                    .plans
-                    .insert(plan_id.to_owned(), (request_id.clone(), record.revision));
-                serde_json::to_value(&record)
-                    .map(|data| {
-                        vec![Payload {
-                            kind: "plan_review",
-                            data,
-                        }]
-                    })
-                    .unwrap_or_default()
             }
-            PlanReviewState::Waiting { .. } | PlanReviewState::Draft => Vec::new(),
-            _ => match inner.plans.remove(plan_id) {
-                Some((_, revision)) => {
-                    let status = match review {
-                        PlanReviewState::Approved { .. } => {
-                            plan_review::PlanDecision::Approve.settled_status()
-                        }
-                        PlanReviewState::KeepPlanning { .. } => {
-                            plan_review::PlanDecision::RequestChanges.settled_status()
-                        }
-                        _ => plan_review::PlanStatus::Expired,
-                    };
-                    vec![Payload {
-                        kind: "plan_review_settled",
-                        data: json!({
-                            "planId": plan_id,
-                            "revision": revision,
-                            "status": status.as_str(),
-                        }),
-                    }]
-                }
-                None => Vec::new(),
-            },
+            PlanReviewState::Waiting { .. } | PlanReviewState::Draft => {}
+            _ => {
+                inner.plans.remove(plan_id);
+            }
         }
     }
 

@@ -117,9 +117,7 @@ pub(super) fn record_event(
 ) -> rusqlite::Result<()> {
     let kind = event["type"].as_str().unwrap_or("");
     match kind {
-        "engine.model" | "engine.choice" | "usage.updated" => {
-            usage::record(connection, run_id, event)?
-        }
+        "engine.model" | "usage.updated" => usage::record(connection, run_id, event)?,
         "tool.started" => {
             let files: Option<String> = connection
                 .query_row(
@@ -175,7 +173,6 @@ fn matters(kind: &str) -> bool {
         "tool.started"
             | "usage.updated"
             | "engine.model"
-            | "engine.choice"
             | "invocation.completed"
             | "invocation.failed"
             | "invocation.canceled"

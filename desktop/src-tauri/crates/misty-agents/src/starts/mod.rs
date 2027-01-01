@@ -635,3 +635,7 @@ pub fn plain_choice(name: &str) -> bool {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "._:/@+-[]~".contains(c))
 }
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;

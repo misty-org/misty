@@ -101,3 +101,7 @@ pub fn context_id(req: &SendRequest) -> String {
         .expect("strings and connector JSON are serializable");
     blake3::hash(&bytes).to_hex().to_string()
 }
+
+#[cfg(test)]
+#[path = "gemini_tests.rs"]
+mod tests;

@@ -99,3 +99,7 @@ pub fn keep_out(settings: &mut Value, req: &SendRequest) -> Result<(), String> {
     );
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "claude_sandbox_tests.rs"]
+mod tests;

@@ -148,3 +148,7 @@ pub fn parse_codex_models_json(stdout: &str) -> Result<Vec<EngineModel>, String>
     }
     Ok(models)
 }
+
+#[cfg(test)]
+#[path = "codex_tests.rs"]
+mod tests;

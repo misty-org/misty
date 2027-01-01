@@ -1,22 +1,19 @@
-use std::sync::{Mutex, MutexGuard, PoisonError};
-
 use misty_core::storage::store::Store;
 use serde_json::{json, Value};
 
 use super::chats::{installed_folder, said_in, Said};
 use super::*;
-
-static HOME_ENV: Mutex<()> = Mutex::new(());
+use crate::starts::config::support::HOME_ENV_LOCK;
 
 struct Home {
-    _lock: MutexGuard<'static, ()>,
+    _lock: parking_lot::MutexGuard<'static, ()>,
     saved: Vec<(&'static str, Option<std::ffi::OsString>)>,
     dir: tempfile::TempDir,
 }
 
 impl Home {
     fn new() -> Self {
-        let lock = HOME_ENV.lock().unwrap_or_else(PoisonError::into_inner);
+        let lock = HOME_ENV_LOCK.lock();
         let dir = tempfile::tempdir().unwrap();
         let saved = ["HOME", "USERPROFILE", "CODEX_HOME"]
             .into_iter()

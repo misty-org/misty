@@ -14,7 +14,6 @@ use super::{
     tool_question::{page_refs, question_text, Controls},
 };
 use crate::browser::agent_pages::action_confirm as confirm;
-use crate::engines::native_domains;
 use misty_core::storage::store::Store;
 
 /// Agents start each other two levels deep at most. The run at the top counts in every check of taint and budget.
@@ -264,7 +263,7 @@ pub(crate) async fn ask_before_press(
 
 /// Whether a call may go on. The background program has already decided it by the permissions and the mode, and asked
 /// the owner where that was needed, so none of that happens again here. What is left is what only the app knows: that the
-/// person took over, what may never happen, and work that isn't saved.
+/// person took over, and what may never happen.
 pub(crate) async fn admit(
     app: &AppHandle,
     store: &Store,
@@ -287,25 +286,12 @@ pub(crate) async fn admit(
     let runs = family(app, facts).await;
     let input = prepared_input(&call.name, &call.input);
     match judge(store, facts, &runs, &call.name, input) {
-        Judged::Run(input) => Admission::Run(input),
+        Judged::Run(input) | Judged::Ask(_, _, input) => Admission::Run(input),
         Judged::Refused(outcome) => {
             if facts.auto_judge {
                 log_refusal(store, facts, call, &outcome);
             }
             Admission::Done(outcome)
-        }
-        Judged::Ask(kind, _, mut input) => {
-            let removal = native_domains::removal_of(&call.run_id, &call.name, &input).await;
-            let Some((question, folder)) =
-                removal.and_then(|removal| Some((removal.question, removal.unsaved?)))
-            else {
-                return Admission::Run(input);
-            };
-            if let Some(refused) = ask(app, store, facts, &runs, call, kind, &question).await {
-                return Admission::Done(refused);
-            }
-            input[native_domains::UNSAVED_IN] = Value::from(folder.to_string_lossy());
-            Admission::Run(input)
         }
     }
 }

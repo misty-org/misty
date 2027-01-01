@@ -277,3 +277,7 @@ pub fn saved_session(session: &str) -> bool {
         .flatten()
         .any(|project| project.path().join(&file).is_file())
 }
+
+#[cfg(test)]
+#[path = "claude_tests.rs"]
+mod tests;

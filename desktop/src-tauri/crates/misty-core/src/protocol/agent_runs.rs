@@ -152,12 +152,6 @@ pub enum AgentNotice {
         session_id: String,
         message: String,
     },
-    /// Inter-agent communication event (spawn, message, reply, status, role_change, host_relay)
-    /// persisted to `agent_comm_events` and streamed to the UI as `"misty://agent-comm-event"`.
-    CommEvent {
-        account: String,
-        event: Value,
-    },
 }
 
 /// Reads one of the shapes above from a frame.

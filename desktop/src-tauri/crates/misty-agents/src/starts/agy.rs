@@ -78,3 +78,7 @@ impl Engine for AgyEngine {
         cfg!(target_os = "macos")
     }
 }
+
+#[cfg(test)]
+#[path = "agy_tests.rs"]
+mod tests;

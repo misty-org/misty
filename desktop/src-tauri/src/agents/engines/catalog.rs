@@ -33,7 +33,3 @@ fn with_ports(catalog: &mut Catalog, engine: &str) {
         });
     }
 }
-
-#[cfg(test)]
-#[path = "catalog_tests.rs"]
-mod tests;

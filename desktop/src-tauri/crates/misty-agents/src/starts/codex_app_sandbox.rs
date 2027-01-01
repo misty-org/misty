@@ -54,3 +54,7 @@ pub fn permission_profile(req: &SendRequest) -> Option<Value> {
     config.insert(format!("permissions.{PROFILE}"), profile(req));
     Some(Value::Object(config))
 }
+
+#[cfg(test)]
+#[path = "codex_app_sandbox_tests.rs"]
+mod tests;

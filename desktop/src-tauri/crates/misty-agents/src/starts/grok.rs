@@ -276,3 +276,7 @@ impl Engine for GrokEngine {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "grok_tests.rs"]
+mod tests;

@@ -54,9 +54,6 @@ fn filled(text: &str) -> Option<String> {
 pub(crate) fn prepare(ticket: &Ticket, binary: Option<PathBuf>) -> Result<Prepared, String> {
     let engine = EngineKind::from_id(&ticket.engine)
         .ok_or_else(|| format!("Misty can't run {} yet.", ticket.engine))?;
-    if let Some(problem) = engine.chat_problem() {
-        return Err(problem.to_owned());
-    }
     let folder = PathBuf::from(&ticket.folder);
     if ticket.folder.trim().is_empty() || !folder.is_dir() {
         return Err("This thread's folder is no longer on this computer.".to_owned());

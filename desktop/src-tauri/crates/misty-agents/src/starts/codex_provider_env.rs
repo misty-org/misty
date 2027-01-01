@@ -101,3 +101,7 @@ pub fn collect_env_keys(contents: &str) -> BTreeSet<String> {
         .map(ToOwned::to_owned)
         .collect()
 }
+
+#[cfg(test)]
+#[path = "codex_provider_env_tests.rs"]
+mod tests;

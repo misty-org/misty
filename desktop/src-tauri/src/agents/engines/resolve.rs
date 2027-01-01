@@ -9,7 +9,3 @@ pub fn find_program(name: &str) -> Option<PathBuf> {
 pub fn command_for(path: &std::path::Path) -> tokio::process::Command {
     command_for_binary(&path.to_string_lossy())
 }
-
-#[cfg(test)]
-#[path = "resolve_tests.rs"]
-mod tests;

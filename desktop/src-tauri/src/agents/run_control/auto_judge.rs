@@ -703,8 +703,9 @@ async fn invoke_judge_model(
                 "exec",
                 "--sandbox",
                 "read-only",
-                "--ask-for-approval",
-                "never",
+                "-c",
+                "approval_policy=\"never\"",
+                "--skip-git-repo-check",
                 "--ephemeral",
             ]);
             if let Some(model) = valid_model {

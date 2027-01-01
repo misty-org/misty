@@ -1,17 +1,14 @@
 //! Persisted chat role conversions (thread <-> worker <-> bot) with atomic undo (TEAM-39).
 //!
 //! Stores each conversation's current role and its previous role snapshot in SQLite so converting
-//! a chat between standalone thread, nested worker, and Bot records a real `"role_change"` event
-//! in `agent_comm_events` and supports clean one-click undo.
+//! a chat between standalone thread, nested worker, and Bot supports clean one-click undo.
 
 use misty_core::clock::now_ms;
-use misty_core::storage::store::Store;
 use rusqlite::{params, OptionalExtension, TransactionBehavior};
 use serde::Serialize;
-use tauri::{AppHandle, State, Webview};
+use tauri::{State, Webview};
 use uuid::Uuid;
 
-use crate::agents::comm_events::{record_comm_event, AgentCommEventInput};
 use crate::agents::run_control::windows::account_of_window;
 use crate::app::runtime::MistyRuntime;
 use crate::project::person_window;
@@ -190,14 +187,12 @@ pub async fn agent_chat_role_get(
 #[allow(clippy::too_many_arguments)]
 pub async fn agent_chat_role_change(
     webview: Webview,
-    app: AppHandle,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation_id: String,
     target_role: String,
     parent_conversation_id: Option<String>,
     bot_id: Option<String>,
-    label: Option<String>,
 ) -> Result<ChatRoleRecord, String> {
     person_window(&webview)?;
     let account = resolve_account(&webview, &account)?;
@@ -230,36 +225,33 @@ pub async fn agent_chat_role_change(
     let parent_clone = next_parent.clone();
     let bot_clone = next_bot_id.clone();
 
-    let (record, prev_role) =
-        tokio::task::spawn_blocking(move || -> Result<(ChatRoleRecord, String), String> {
-            let mut conn = db_clone.connect().map_err(|e| e.to_string())?;
-            ensure_schema(&conn).map_err(|e| e.to_string())?;
-            let tx = conn
-                .transaction_with_behavior(TransactionBehavior::Immediate)
-                .map_err(|e| e.to_string())?;
+    let record = tokio::task::spawn_blocking(move || -> Result<ChatRoleRecord, String> {
+        let mut conn = db_clone.connect().map_err(|e| e.to_string())?;
+        ensure_schema(&conn).map_err(|e| e.to_string())?;
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
 
-            if let Some(ref parent) = parent_clone {
-                if has_parent_cycle(&tx, &acct_clone, &conv_clone, parent)
-                    .map_err(|e| e.to_string())?
-                {
-                    return Err("That parent would create a loop between worker threads.".into());
-                }
+        if let Some(ref parent) = parent_clone {
+            if has_parent_cycle(&tx, &acct_clone, &conv_clone, parent).map_err(|e| e.to_string())? {
+                return Err("That parent would create a loop between worker threads.".into());
             }
+        }
 
-            let existing = load_role(&tx, &acct_clone, &conv_clone).map_err(|e| e.to_string())?;
-            let prev_role = existing
-                .as_ref()
-                .map(|r| r.role.clone())
-                .unwrap_or_else(|| "thread".into());
-            let prev_parent = existing
-                .as_ref()
-                .and_then(|r| r.parent_conversation_id.clone());
-            let prev_bot = existing.as_ref().and_then(|r| r.bot_id.clone());
-            let token = format!("role_{}", Uuid::new_v4().simple());
-            let updated = now_ms();
+        let existing = load_role(&tx, &acct_clone, &conv_clone).map_err(|e| e.to_string())?;
+        let prev_role = existing
+            .as_ref()
+            .map(|r| r.role.clone())
+            .unwrap_or_else(|| "thread".into());
+        let prev_parent = existing
+            .as_ref()
+            .and_then(|r| r.parent_conversation_id.clone());
+        let prev_bot = existing.as_ref().and_then(|r| r.bot_id.clone());
+        let token = format!("role_{}", Uuid::new_v4().simple());
+        let updated = now_ms();
 
-            tx.execute(
-                "INSERT INTO agent_chat_roles(
+        tx.execute(
+            "INSERT INTO agent_chat_roles(
                 account, conversation_id, role, parent_conversation_id, bot_id,
                 previous_role, previous_parent_conversation_id, previous_bot_id,
                 undo_token, updated_at_ms
@@ -273,57 +265,37 @@ pub async fn agent_chat_role_change(
                 previous_bot_id = excluded.previous_bot_id,
                 undo_token = excluded.undo_token,
                 updated_at_ms = excluded.updated_at_ms",
-                params![
-                    acct_clone,
-                    conv_clone,
-                    role_clone,
-                    parent_clone,
-                    bot_clone,
-                    prev_role,
-                    prev_parent,
-                    prev_bot,
-                    token,
-                    updated
-                ],
-            )
-            .map_err(|e| e.to_string())?;
-
-            tx.commit().map_err(|e| e.to_string())?;
-
-            Ok((
-                ChatRoleRecord {
-                    conversation_id: conv_clone,
-                    role: role_clone,
-                    parent_conversation_id: parent_clone,
-                    bot_id: bot_clone,
-                    previous_role: Some(prev_role.clone()),
-                    previous_parent_conversation_id: prev_parent,
-                    previous_bot_id: prev_bot,
-                    undo_token: Some(token),
-                    updated_at_ms: updated,
-                },
+            params![
+                acct_clone,
+                conv_clone,
+                role_clone,
+                parent_clone,
+                bot_clone,
                 prev_role,
-            ))
-        })
-        .await
-        .map_err(|e| e.to_string())??;
+                prev_parent,
+                prev_bot,
+                token,
+                updated
+            ],
+        )
+        .map_err(|e| e.to_string())?;
 
-    let display_label = label
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| conv_id.clone());
-    let summary = format!("Changed {display_label} from {prev_role} to {next_role}");
-    let _ = emit_role_event(
-        &db,
-        &app,
-        &account,
-        &conv_id,
-        &display_label,
-        &next_role,
-        next_parent,
-        summary,
-    )
-    .await;
+        tx.commit().map_err(|e| e.to_string())?;
+
+        Ok(ChatRoleRecord {
+            conversation_id: conv_clone,
+            role: role_clone,
+            parent_conversation_id: parent_clone,
+            bot_id: bot_clone,
+            previous_role: Some(prev_role),
+            previous_parent_conversation_id: prev_parent,
+            previous_bot_id: prev_bot,
+            undo_token: Some(token),
+            updated_at_ms: updated,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())??;
 
     Ok(record)
 }
@@ -331,12 +303,10 @@ pub async fn agent_chat_role_change(
 #[tauri::command]
 pub async fn agent_chat_role_undo(
     webview: Webview,
-    app: AppHandle,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation_id: String,
     undo_token: String,
-    label: Option<String>,
 ) -> Result<ChatRoleRecord, String> {
     person_window(&webview)?;
     let account = resolve_account(&webview, &account)?;
@@ -412,66 +382,5 @@ pub async fn agent_chat_role_undo(
     .await
     .map_err(|e| e.to_string())??;
 
-    let display_label = label
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| conv_id.clone());
-    let summary = format!("Restored {display_label} back to {}", record.role);
-    let _ = emit_role_event(
-        &db,
-        &app,
-        &account,
-        &conv_id,
-        &display_label,
-        &record.role,
-        record.parent_conversation_id.clone(),
-        summary,
-    )
-    .await;
-
     Ok(record)
-}
-
-#[allow(clippy::too_many_arguments)]
-async fn emit_role_event(
-    db: &Store,
-    app: &AppHandle,
-    account: &str,
-    conversation_id: &str,
-    label: &str,
-    role: &str,
-    parent_conversation_id: Option<String>,
-    summary: String,
-) -> Result<(), String> {
-    let db_clone = db.clone();
-    let app_clone = app.clone();
-    let acct = account.to_string();
-    let input = AgentCommEventInput {
-        id: None,
-        at_ms: Some(now_ms()),
-        kind: "role_change".into(),
-        from_agent_id: conversation_id.to_string(),
-        from_label: label.to_string(),
-        from_host_id: "local".into(),
-        from_role: Some(role.to_string()),
-        to_agent_id: parent_conversation_id.clone(),
-        to_label: None,
-        to_host_id: None,
-        to_role: if parent_conversation_id.is_some() {
-            Some("thread".into())
-        } else {
-            None
-        },
-        conversation_id: Some(conversation_id.to_string()),
-        parent_conversation_id,
-        summary,
-        body: None,
-        status: None,
-        exchange_id: None,
-    };
-    tokio::task::spawn_blocking(move || {
-        let _ = record_comm_event(&db_clone, &app_clone, &acct, input);
-    })
-    .await
-    .map_err(|e| e.to_string())
 }

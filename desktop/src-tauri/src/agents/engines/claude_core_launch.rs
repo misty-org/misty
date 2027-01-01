@@ -1,9 +1,6 @@
 use serde_json::Value;
 
-use super::{
-    extract_absolute_path, looks_like_permission_denial, record_background_tasks,
-    record_task_update,
-};
+use super::{looks_like_permission_denial, record_background_tasks, record_task_update};
 
 pub(crate) fn note_frame(value: &Value) {
     match value["type"].as_str() {
@@ -18,6 +15,6 @@ pub(crate) fn note_frame(value: &Value) {
     }
 }
 
-pub(crate) fn denial(text: &str) -> Option<Option<String>> {
-    looks_like_permission_denial(text).then(|| extract_absolute_path(text))
+pub(crate) fn is_denial(text: &str) -> bool {
+    looks_like_permission_denial(text)
 }

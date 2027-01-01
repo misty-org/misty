@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use misty_agents::engine::items::{ItemBody, ItemStatus, TodoStatus};
+use misty_agents::engine::items::{ItemBody, ItemStatus};
 use misty_agents::engine::output::{DeltaField, EngineOutput, TerminalOutcome};
 use misty_agents::engine::{Item, ItemId, TurnId};
 use serde_json::{json, Value};
@@ -24,13 +24,12 @@ struct ToolSeen {
 #[derive(Default)]
 pub(crate) struct Projector {
     texts: HashMap<ItemId, usize>,
-    /// What helpers say and think.
+    /// What helpers say.
     inside: HashSet<ItemId>,
     tools: HashMap<ItemId, ToolSeen>,
     helpers: HashMap<ItemId, bool>,
     natives: HashMap<ItemId, String>,
     agent_rows: HashSet<String>,
-    asked: HashSet<ItemId>,
     session: Option<String>,
     model: (Option<String>, Option<String>),
     turns: HashSet<TurnId>,
@@ -213,15 +212,6 @@ fn helper(
     payload("helper", data)
 }
 
-fn todo_status(status: TodoStatus) -> &'static str {
-    match status {
-        TodoStatus::Pending | TodoStatus::Waiting => "pending",
-        TodoStatus::Running => "in_progress",
-        TodoStatus::Completed => "completed",
-        TodoStatus::Failed => "failed",
-    }
-}
-
 pub(crate) fn usage_payload(usage: &misty_agents::engine::usage::TokenUsage) -> Value {
     let mut data = json!({
         "input_tokens": usage.input_uncached,
@@ -298,16 +288,11 @@ impl Projector {
             }
             EngineOutput::ItemUpserted(item) => self.item(item),
             EngineOutput::ItemDelta(delta) => {
-                let kind = match delta.field {
-                    DeltaField::Text => "delta",
-                    DeltaField::Reasoning => "thinking",
-                    _ => return Vec::new(),
-                };
-                if self.inside.contains(&delta.item_id) {
+                if delta.field != DeltaField::Text || self.inside.contains(&delta.item_id) {
                     return Vec::new();
                 }
                 *self.texts.entry(delta.item_id.clone()).or_default() += delta.chunk.len();
-                vec![payload(kind, json!(delta.chunk))]
+                vec![payload("delta", json!(delta.chunk))]
             }
             EngineOutput::UsageUpdated(usage) => vec![payload("usage", usage_payload(usage))],
             EngineOutput::BackgroundWork { pending } => {
@@ -344,26 +329,19 @@ impl Projector {
             self.natives.insert(item.id.clone(), native.id().to_owned());
         }
         let inner = match &item.body {
-            // What a helper says and thinks stays with it, and isn't part of the answer.
-            ItemBody::AssistantMessage { .. } | ItemBody::Reasoning { .. }
-                if item.parent_id.is_some() =>
-            {
+            // What a helper says stays with it, and isn't part of the answer.
+            ItemBody::AssistantMessage { .. } if item.parent_id.is_some() => {
                 self.inside.insert(item.id.clone());
                 Vec::new()
             }
-            ItemBody::AssistantMessage { text, .. } | ItemBody::Reasoning { text, .. } => {
+            ItemBody::AssistantMessage { text, .. } => {
                 let sent = self.texts.entry(item.id.clone()).or_default();
                 if text.len() <= *sent || !text.is_char_boundary(*sent) {
                     Vec::new()
                 } else {
                     let rest = text[*sent..].to_owned();
                     *sent = text.len();
-                    let kind = if matches!(item.body, ItemBody::Reasoning { .. }) {
-                        "thinking"
-                    } else {
-                        "delta"
-                    };
-                    vec![payload(kind, json!(rest))]
+                    vec![payload("delta", json!(rest))]
                 }
             }
             ItemBody::Command { .. }
@@ -371,99 +349,17 @@ impl Projector {
             | ItemBody::FileChange { .. }
             | ItemBody::Search { .. }
             | ItemBody::FileRead { .. } => self.tool(item),
-            ItemBody::TodoList { steps, explanation } => {
-                let items: Vec<Value> = steps
-                    .iter()
-                    .map(|step| {
-                        json!({
-                            "id": step.id,
-                            "content": step.text,
-                            "status": todo_status(step.status),
-                        })
-                    })
-                    .collect();
-                let mut data = json!({ "items": items, "replace": true });
-                if let Some(explanation) = explanation
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|text| !text.is_empty())
-                {
-                    data["explanation"] = json!(explanation);
-                }
-                vec![payload("todos", data)]
-            }
             ItemBody::Subagent {
                 subagent_id,
                 result,
                 ..
             } => self.subagent(item, subagent_id, result.clone()),
-            ItemBody::InputRequest {
-                request_id,
-                questions,
-                ..
-            } => {
-                if !item.status.is_terminal() {
-                    if self.asked.insert(item.id.clone()) {
-                        let questions: Vec<Value> = questions
-                            .iter()
-                            .map(|question| {
-                                json!({
-                                    "question": question.question,
-                                    "header": question.header,
-                                    "multiSelect": question.multiple,
-                                    "options": question.options.iter().map(|option| json!({
-                                        "label": option.label,
-                                        "description": option.description,
-                                    })).collect::<Vec<_>>(),
-                                })
-                            })
-                            .collect();
-                        vec![payload(
-                            "question",
-                            json!({
-                                "requestId": request_id,
-                                "toolUseId": item.native.as_ref().map(|native| native.id()),
-                                "input": { "questions": questions },
-                                "goesOn": item.status != ItemStatus::Waiting,
-                            }),
-                        )]
-                    } else {
-                        Vec::new()
-                    }
-                } else if self.asked.remove(&item.id) {
-                    vec![payload(
-                        "question_settled",
-                        json!({ "requestId": request_id }),
-                    )]
-                } else {
-                    Vec::new()
-                }
-            }
-            ItemBody::ApprovalRequest { .. } => {
-                if !item.status.is_terminal() && self.asked.insert(item.id.clone()) {
-                    vec![payload("waiting", Value::Null)]
-                } else {
-                    Vec::new()
-                }
-            }
             ItemBody::Compaction {
                 after_tokens: Some(after),
                 ..
             } if item.status.is_terminal() => vec![payload(
                 "usage",
                 json!({ "input_tokens": after, "total_tokens": after, "context_only": true }),
-            )],
-            ItemBody::Notice { message, .. } => vec![payload("warn", json!(message))],
-            ItemBody::Error {
-                failure,
-                retry: Some(retry),
-            } => vec![payload(
-                "retry",
-                json!({
-                    "attempt": retry.attempt,
-                    "max": retry.max_attempts.unwrap_or(0),
-                    "message": failure.message,
-                }),
             )],
             _ => Vec::new(),
         };
@@ -502,29 +398,24 @@ impl Projector {
         if item.status.is_terminal() {
             seen.closed = true;
             let text = output_text(item);
-            let denied = (item.status == ItemStatus::Failed)
-                .then(|| super::claude::denial(&text))
-                .flatten();
-            match denied {
-                Some(path) => out.push(payload(
+            if item.status == ItemStatus::Failed && super::claude::is_denial(&text) {
+                out.push(payload(
                     "permission_denied",
                     json!({
                         "tool": name,
-                        "path": path.or_else(|| args["file_path"].as_str().map(str::to_owned)),
                         "message": text.chars().take(500).collect::<String>(),
                         "toolUseId": wire,
                     }),
-                )),
-                None => {
-                    let result = tool_result(item);
-                    let mut row = tool_row(&name, None, Some(&result), &wire);
-                    if let ItemBody::Tool { pictures, .. } = &item.body {
-                        if !pictures.is_empty() {
-                            row.data["pictures"] = json!(pictures);
-                        }
+                ));
+            } else {
+                let result = tool_result(item);
+                let mut row = tool_row(&name, None, Some(&result), &wire);
+                if let ItemBody::Tool { pictures, .. } = &item.body {
+                    if !pictures.is_empty() {
+                        row.data["pictures"] = json!(pictures);
                     }
-                    out.push(row);
                 }
+                out.push(row);
             }
         }
         out

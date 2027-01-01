@@ -66,3 +66,7 @@ pub fn launch_for(engine: &dyn Engine, body: &serde_json::Value) -> Result<&'sta
     })?;
     Ok(wanted.launch)
 }
+
+#[cfg(test)]
+#[path = "engine_modes_tests.rs"]
+mod tests;

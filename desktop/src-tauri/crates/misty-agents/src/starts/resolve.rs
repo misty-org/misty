@@ -586,3 +586,7 @@ pub async fn version_of(bin: &str) -> Option<String> {
         .find(|line| !line.is_empty())
         .map(str::to_string)
 }
+
+#[cfg(test)]
+#[path = "resolve_tests.rs"]
+mod tests;

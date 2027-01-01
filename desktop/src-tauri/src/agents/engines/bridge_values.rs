@@ -146,38 +146,6 @@ pub(super) fn only_turn_total(usage: &Value) -> bool {
     !counted("total_tokens") && usage.get("used").is_none() && counted("totalTokens")
 }
 
-pub(super) fn question_cards(input: &Value) -> Vec<Value> {
-    input["questions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|card| {
-            let question = card["question"].as_str()?.trim();
-            if question.is_empty() {
-                return None;
-            }
-            let options: Vec<Value> = card["options"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|option| {
-                    let label = option["label"].as_str().or_else(|| option.as_str())?;
-                    Some(json!({
-                        "label": label,
-                        "description": option["description"].as_str().unwrap_or(""),
-                    }))
-                })
-                .collect();
-            Some(json!({
-                "question": question,
-                "header": card["header"].as_str().unwrap_or(""),
-                "options": options,
-                "multiSelect": card["multiSelect"].as_bool().unwrap_or(false),
-            }))
-        })
-        .collect()
-}
-
 pub(super) fn clip_value(value: &Value) -> Value {
     const LIMIT: usize = 24_000;
     match value {

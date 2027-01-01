@@ -1,10 +1,15 @@
 //! Agent sessions and the runtimes they are bound to, saved in `misty.db`.
 
+use std::sync::mpsc::{channel, Sender};
+use std::sync::LazyLock;
+
 use misty_core::clock::now_ms;
 use misty_core::storage::store::Store;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::ipc::InvokeResolver;
+use tauri::{Runtime, State};
+use tokio::sync::oneshot;
 
 use crate::app::runtime::MistyRuntime;
 use crate::project::person_window;
@@ -185,12 +190,60 @@ pub fn switch_device(
     Ok(())
 }
 
+/// The answer of a command whose work waits in the sessions' line. A command that isn't `async` is called on the main
+/// thread in the order the window sent it, so the line keeps that order; an `async` one may be overtaken. `tauri::command`
+/// asks the returned value how to answer, and this one answers when the work is done.
+pub struct InLine<T>(oneshot::Receiver<Result<T, String>>);
+
+pub struct AnswersLater;
+
+impl<T> InLine<T> {
+    pub fn blocking_kind(&self) -> AnswersLater {
+        AnswersLater
+    }
+}
+
+impl AnswersLater {
+    pub fn block<R: Runtime, T: Serialize + Send + 'static>(
+        self,
+        line: InLine<T>,
+        resolver: InvokeResolver<R>,
+    ) {
+        resolver.respond_async(async move {
+            line.0
+                .await
+                .unwrap_or_else(|_| Err("Couldn't reach the saved chats.".into()))
+                .map_err(Into::into)
+        });
+    }
+}
+
+/// Runs the work after everything asked before it, on a thread of its own: the database can be locked for seconds.
+fn in_line<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> InLine<T> {
+    type Job = Box<dyn FnOnce() + Send>;
+    static LINE: LazyLock<Sender<Job>> = LazyLock::new(|| {
+        let (sender, jobs) = channel::<Job>();
+        let _ = std::thread::Builder::new()
+            .name("misty-sessions".into())
+            .spawn(move || jobs.into_iter().for_each(|job| job()));
+        sender
+    });
+    let (answer, answered) = oneshot::channel();
+    let _ = LINE.send(Box::new(move || {
+        let _ = answer.send(work());
+    }));
+    InLine(answered)
+}
+
 #[tauri::command]
 pub fn sessions_list(
     state: State<'_, MistyRuntime>,
     account: String,
-) -> Result<Vec<AgentSessionRecord>, String> {
-    list_sessions(&state.environment.store(), &account)
+) -> InLine<Vec<AgentSessionRecord>> {
+    let store = state.environment.store();
+    in_line(move || list_sessions(&store, &account))
 }
 
 #[tauri::command]
@@ -199,9 +252,12 @@ pub fn sessions_upsert(
     state: State<'_, MistyRuntime>,
     account: String,
     session: AgentSessionRecord,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    upsert_session(&state.environment.store(), &account, &session)
+) -> InLine<()> {
+    let (allowed, store) = (person_window(&webview), state.environment.store());
+    in_line(move || {
+        allowed?;
+        upsert_session(&store, &account, &session)
+    })
 }
 
 #[tauri::command]
@@ -212,15 +268,12 @@ pub fn sessions_update_status(
     session_id: String,
     status: String,
     status_detail: String,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    update_status(
-        &state.environment.store(),
-        &account,
-        &session_id,
-        &status,
-        &status_detail,
-    )
+) -> InLine<()> {
+    let (allowed, store) = (person_window(&webview), state.environment.store());
+    in_line(move || {
+        allowed?;
+        update_status(&store, &account, &session_id, &status, &status_detail)
+    })
 }
 
 #[tauri::command]
@@ -231,15 +284,18 @@ pub fn sessions_switch_device(
     session_id: String,
     target_device_id: String,
     expected_epoch: i64,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    switch_device(
-        &state.environment.store(),
-        &account,
-        &session_id,
-        &target_device_id,
-        expected_epoch,
-    )
+) -> InLine<()> {
+    let (allowed, store) = (person_window(&webview), state.environment.store());
+    in_line(move || {
+        allowed?;
+        switch_device(
+            &store,
+            &account,
+            &session_id,
+            &target_device_id,
+            expected_epoch,
+        )
+    })
 }
 
 #[cfg(test)]

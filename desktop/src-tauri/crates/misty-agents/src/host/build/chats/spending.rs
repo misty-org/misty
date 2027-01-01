@@ -132,9 +132,7 @@ pub(super) fn engine_named(raw: &str) -> Option<EngineKind> {
 }
 
 fn tells_cost(kind: EngineKind) -> bool {
-    crate::engine::capabilities::Capabilities::for_engine(kind)
-        .caps
-        .reports_cost
+    crate::engine::capabilities::Capabilities::for_engine(kind).reports_cost
 }
 
 /// Listens to every agent of this program.

@@ -99,71 +99,6 @@ fn validate_outside_folder_path(raw: &str) -> Result<PathBuf, String> {
 }
 
 impl RemoteControl {
-    /// Emits a structured inter-agent communication event to the desktop app so it persists into
-    /// `agent_comm_events` and broadcasts live on `"misty://agent-comm-event"`.
-    pub(crate) fn emit_comm_event(&self, event: Value) {
-        let account = self.account_id();
-        self.clients.tell_apps(&HostEvent::AgentNotice {
-            notice: agent_runs::write(&AgentNotice::CommEvent { account, event }),
-        });
-    }
-
-    /// Emits a `"spawn"` event when an agent starts a worker/helper (local or remote).
-    pub(crate) fn record_spawn_comm_event(
-        &self,
-        config: &HostMcpRun,
-        child_id: &str,
-        child_label: &str,
-        child_conversation_id: &str,
-        to_host_id: &str,
-        summary: &str,
-        body: &str,
-        status: &str,
-    ) {
-        let from_host = self.own_device_id();
-        let from_host_id = if from_host.is_empty() {
-            "local".to_owned()
-        } else {
-            from_host
-        };
-        let from_role = if config.caller == crate::tools::CallerKind::Bot {
-            "bot"
-        } else if !config.parent_job_id.trim().is_empty() {
-            "worker"
-        } else {
-            "thread"
-        };
-        let from_agent_id = if !config.bot_id.trim().is_empty() {
-            config.bot_id.clone()
-        } else if !config.session_id.trim().is_empty() {
-            config.session_id.clone()
-        } else {
-            config.job_id.clone()
-        };
-        let from_label = if !config.bot_id.trim().is_empty() {
-            config.bot_id.clone()
-        } else {
-            config.provider.clone()
-        };
-        self.emit_comm_event(json!({
-            "atMs": now_ms() as i64,
-            "kind": "spawn",
-            "fromAgentId": from_agent_id,
-            "fromLabel": from_label,
-            "fromHostId": from_host_id,
-            "fromRole": from_role,
-            "toAgentId": child_id,
-            "toLabel": child_label,
-            "toHostId": to_host_id,
-            "toRole": "worker",
-            "conversationId": child_conversation_id,
-            "parentConversationId": config.session_id,
-            "summary": clip(summary, 400),
-            "body": clip(body, 8_000),
-            "status": status,
-        }));
-    }
-
     /// Resolves a task's target folder. Folders already bound to the run are immediately permitted;
     /// an absolute folder outside the current folder is allowed ONLY with explicit owner confirmation
     /// (`outside_current_folder: true`) and never inside system/keychain/Misty-internal directories.
@@ -320,36 +255,6 @@ impl RemoteControl {
             ));
         }
 
-        self.record_spawn_comm_event(
-            config,
-            &spawn_id,
-            &task.title,
-            &target_conv,
-            target_device_id,
-            &format!(
-                "Started {} on {target_device_name}: {}",
-                task.engine.display_name(),
-                task.title
-            ),
-            &task.task,
-            "queued",
-        );
-        self.emit_comm_event(json!({
-            "atMs": now_ms() as i64,
-            "kind": "host_relay",
-            "fromAgentId": if config.session_id.is_empty() { config.job_id.clone() } else { config.session_id.clone() },
-            "fromLabel": computer_name(),
-            "fromHostId": own_device,
-            "toAgentId": spawn_id,
-            "toLabel": task.title,
-            "toHostId": target_device_id,
-            "conversationId": target_conv,
-            "parentConversationId": config.session_id,
-            "summary": format!("Relayed agent start to {target_device_name}"),
-            "body": clip(&task.task, 4_000),
-            "status": outcome.message.status,
-            "exchangeId": outcome.message.id,
-        }));
 
         Ok(json!({
             "id": spawn_id,
@@ -497,23 +402,6 @@ impl RemoteControl {
             )
             .await?;
 
-            self.emit_comm_event(json!({
-                "atMs": now_ms() as i64,
-                "kind": "host_relay",
-                "fromAgentId": from_id,
-                "fromLabel": from_label,
-                "fromHostId": own_lower,
-                "fromRole": from_role,
-                "toAgentId": target_key,
-                "toLabel": to_label_str,
-                "toHostId": to_device,
-                "conversationId": target_key,
-                "parentConversationId": config.session_id,
-                "summary": format!("Relayed message to {} on {}", to_label_str, peer.name),
-                "body": clip(&body, 8_000),
-                "status": sent.message.status,
-                "exchangeId": sent.message.id,
-            }));
 
             if !wait_for_reply {
                 let mut res = json!({
@@ -542,22 +430,6 @@ impl RemoteControl {
             )
             .await?;
             if final_msg.status == "replied" {
-                self.emit_comm_event(json!({
-                    "atMs": now_ms() as i64,
-                    "kind": "reply",
-                    "fromAgentId": target_key,
-                    "fromLabel": to_label_str,
-                    "fromHostId": to_device,
-                    "toAgentId": from_id,
-                    "toLabel": from_label,
-                    "toHostId": own_lower,
-                    "toRole": from_role,
-                    "conversationId": config.session_id,
-                    "summary": format!("Reply from {} on {}", to_label_str, peer.name),
-                    "body": clip(final_msg.reply_body.as_deref().unwrap_or(""), 8_000),
-                    "status": "replied",
-                    "exchangeId": final_msg.id,
-                }));
             }
             return Ok(json!({
                 "sent": true,
@@ -595,24 +467,6 @@ impl RemoteControl {
         };
         let resolved_to_label = target_label.unwrap_or_else(|| target_session.label.clone());
 
-        self.emit_comm_event(json!({
-            "atMs": now_ms() as i64,
-            "kind": "message",
-            "fromAgentId": from_id,
-            "fromLabel": from_label,
-            "fromHostId": host_id,
-            "fromRole": from_role,
-            "toAgentId": target_session.session_key,
-            "toLabel": resolved_to_label,
-            "toHostId": host_id,
-            "toRole": target_session.role,
-            "conversationId": target_session.session_key,
-            "parentConversationId": config.session_id,
-            "summary": format!("Sent message to {resolved_to_label}"),
-            "body": clip(&body, 8_000),
-            "status": "sent",
-            "exchangeId": exchange_id,
-        }));
 
         let wrapped_text =
             format!("[Message from your owner's agent “{from_label}” ({from_id})]\n{body}");
@@ -708,23 +562,6 @@ impl RemoteControl {
         }
         self.clients.remove_broadcast_sink(sink);
 
-        self.emit_comm_event(json!({
-            "atMs": now_ms() as i64,
-            "kind": "reply",
-            "fromAgentId": target_session.session_key,
-            "fromLabel": resolved_to_label,
-            "fromHostId": host_id,
-            "fromRole": target_session.role,
-            "toAgentId": from_id,
-            "toLabel": from_label,
-            "toHostId": host_id,
-            "toRole": from_role,
-            "conversationId": config.session_id,
-            "summary": format!("Reply from {resolved_to_label}"),
-            "body": clip(&reply_text, 8_000),
-            "status": status,
-            "exchangeId": exchange_id,
-        }));
 
         Ok(json!({
             "sent": true,
@@ -924,10 +761,6 @@ impl RemoteControl {
             .await;
             return;
         };
-        if let Some(problem) = engine.chat_problem() {
-            self.reject_remote_spawn(&msg.id, own_device, problem).await;
-            return;
-        }
         if crate::engine::bot_lockdown::helper_run(engine).is_none() {
             self.reject_remote_spawn(
                 &msg.id,
@@ -1108,28 +941,6 @@ impl RemoteControl {
         }
 
         let _ = account;
-        self.emit_comm_event(json!({
-            "atMs": now_ms() as i64,
-            "kind": "spawn",
-            "fromAgentId": parent_conv_id,
-            "fromLabel": msg.from_label,
-            "fromHostId": msg.from_device_id,
-            "fromRole": "thread",
-            "toAgentId": helper.id,
-            "toLabel": helper.title,
-            "toHostId": own_device,
-            "toRole": "worker",
-            "conversationId": helper.session,
-            "parentConversationId": parent_conv_id,
-            "summary": format!(
-                "Started {} in {project_name}: {}",
-                helper.engine.display_name(),
-                helper.title
-            ),
-            "body": clip(&helper.task, 8_000),
-            "status": "running",
-            "exchangeId": msg.id,
-        }));
 
         let ack = json!({
             "started": true,
@@ -1304,20 +1115,6 @@ impl RemoteControl {
                     this.clients.remove_broadcast_sink(sink);
                     let _ =
                         post_relay_reply(&this.realtime, &msg_id, &own_dev, &reply, failed).await;
-                    this.emit_comm_event(json!({
-                        "atMs": now_ms() as i64,
-                        "kind": "reply",
-                        "fromAgentId": target.session_key,
-                        "fromLabel": to_label,
-                        "fromHostId": own_dev,
-                        "toAgentId": from_conv,
-                        "toHostId": from_dev,
-                        "conversationId": target.session_key,
-                        "summary": format!("Posted cross-host reply from {to_label}"),
-                        "body": clip(&reply, 8_000),
-                        "status": if failed { "failed" } else { "replied" },
-                        "exchangeId": msg_id,
-                    }));
                 });
             }
         }

@@ -32,7 +32,7 @@ use crate::agents::run_control::windows;
 #[path = "agent_ask_plan.rs"]
 mod plan;
 
-pub(crate) use plan::{ready, ready_in_run, still_allowed};
+pub(crate) use plan::{ready, still_allowed};
 
 const ASKED: &str = "misty://agent-folder-question";
 const CLOSED: &str = "misty://agent-folder-question-closed";

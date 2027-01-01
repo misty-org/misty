@@ -56,9 +56,6 @@ pub(crate) fn noticed(notice: &str) {
         } => tickets::tell(json!({
             "type": "wake_ended", "thread": session_id, "message": message,
         })),
-        AgentNotice::CommEvent { account, event } => {
-            crate::agents::comm_events::record_from_host(&app, &account, event);
-        }
     }
 }
 

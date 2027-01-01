@@ -1,7 +1,6 @@
 use misty_core::files::fs;
 pub mod chat_role_change;
 pub mod chats;
-pub mod comm_events;
 pub mod commands;
 pub mod file_grants;
 pub mod lent_changes;

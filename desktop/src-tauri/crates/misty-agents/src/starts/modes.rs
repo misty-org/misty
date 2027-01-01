@@ -16,7 +16,7 @@ impl ModeKind {
         match value {
             "ask" | "manual" | "supervised" => Some(Self::Asks),
             "accept-edits" | "auto" => Some(Self::Edits),
-            "auto_judge" | "auto-judge" | "judge" => Some(Self::Auto),
+            "auto_judge" => Some(Self::Auto),
             "plan" => Some(Self::Plans),
             "bypass" | "full-access" => Some(Self::NoAsking),
             _ => None,
@@ -73,8 +73,7 @@ pub fn enforced(engine_id: &str, modes: &[EngineMode], sandboxed: bool) -> Vec<E
     let Some(kind) = crate::engine::EngineKind::from_id(engine_id) else {
         return modes.to_vec();
     };
-    let caps = crate::engine::capabilities::Capabilities::for_engine(kind);
-    let support = crate::engine::modes::support(kind, &caps, sandboxed, &[]);
+    let support = crate::engine::modes::support(kind, sandboxed, &[]);
     modes
         .iter()
         .copied()
@@ -301,3 +300,7 @@ pub fn launch_levels(modes: &[EngineMode], sandboxed: bool) -> Vec<&'static str>
     }
     levels
 }
+
+#[cfg(test)]
+#[path = "modes_tests.rs"]
+mod tests;

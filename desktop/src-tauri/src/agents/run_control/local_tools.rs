@@ -542,9 +542,7 @@ impl AppToolHost {
                 Begun::Interrupted if !read_only => return uncertain(INTERRUPTED),
                 Begun::Unavailable | Begun::Interrupted | Begun::New => {}
             }
-            let native = crate::engines::native_domains::served(&call.name).is_some();
             if call.name.starts_with("app.misty.")
-                && !native
                 && space_tools_of_run(&self.app, &call.run_id)
                     .await
                     .and_then(|tools| tools.route(&call.name, &call.input))
@@ -600,23 +598,6 @@ impl AppToolHost {
                         Err(refused) => Answer::Failed {
                             code: refused.code.to_owned(),
                             message: refused.message,
-                        },
-                    },
-                )
-            } else if native {
-                Some(
-                    match crate::engines::native_domains::call(
-                        &self.app,
-                        &facts,
-                        &call.name,
-                        admitted.input.clone(),
-                    )
-                    .await
-                    {
-                        Ok(result) => Answer::Done { result },
-                        Err(message) => Answer::Failed {
-                            code: "not_done".to_owned(),
-                            message,
                         },
                     },
                 )

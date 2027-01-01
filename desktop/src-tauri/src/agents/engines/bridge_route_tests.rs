@@ -56,21 +56,6 @@ fn the_answer_gathers_deltas_and_separates_whole_messages() {
 }
 
 #[test]
-fn thinking_announces_itself_once_until_the_answer_resumes() {
-    let run = run_id("thinking");
-    open(&run, false);
-    route(&event(&run, "thinking", json!("hmm")));
-    route(&event(&run, "thinking", json!(" more")));
-    assert!(view(&run, |view| view.thinking).unwrap());
-    assert_eq!(view(&run, |view| view.sent).unwrap(), 4);
-    route(&event(&run, "delta", json!("Answer")));
-    assert!(!view(&run, |view| view.thinking).unwrap());
-    route(&event(&run, "thinking", json!("again")));
-    assert_eq!(view(&run, |view| view.sent).unwrap(), 7);
-    stop(&run);
-}
-
-#[test]
 fn a_session_model_and_scope_are_kept_for_the_run() {
     let run = run_id("session");
     open(&run, false);
@@ -84,11 +69,6 @@ fn a_session_model_and_scope_are_kept_for_the_run() {
     assert_eq!(
         view(&run, |view| view.session.clone()).unwrap().as_deref(),
         Some("s-2")
-    );
-    route(&event(&run, "model", json!("opus")));
-    assert_eq!(
-        view(&run, |view| view.model.clone()).unwrap().as_deref(),
-        Some("opus")
     );
     route(&event(
         &run,
@@ -105,31 +85,10 @@ fn a_session_model_and_scope_are_kept_for_the_run() {
         view(&run, |view| view.parent.clone()).unwrap().as_deref(),
         Some("tool-9")
     );
+    let before = view(&run, |view| view.sent).unwrap();
     for (kind, data) in [
-        ("warn", json!("slow")),
-        (
-            "retry",
-            json!({ "attempt": 2, "max": 5, "message": "overloaded" }),
-        ),
-        ("compaction", json!({ "active": true })),
-        (
-            "question",
-            json!({ "requestId": "q", "input": { "questions": [] } }),
-        ),
-        ("question_settled", json!({ "requestId": "q" })),
-        ("plan_draft", json!({ "planId": "p", "text": "1. do" })),
-        ("plan_review", json!({ "planId": "p" })),
-        (
-            "plan_review_settled",
-            json!({ "planId": "p", "status": "approved" }),
-        ),
-        ("effort", json!("high")),
         ("served", json!({ "model": "m" })),
         ("launch", json!({ "model": "m" })),
-        ("session_title", json!("Fix the parser")),
-        ("session_mode", json!("plan")),
-        ("session_choice", json!({ "model": "m" })),
-        ("todos", json!({ "items": [], "explanation": "why" })),
         (
             "helper",
             json!({ "id": "h", "title": "Sub", "summary": "done" }),
@@ -139,8 +98,7 @@ fn a_session_model_and_scope_are_kept_for_the_run() {
     ] {
         route(&event(&run, kind, data));
     }
-    let sent = view(&run, |view| view.sent).unwrap();
-    assert!(sent >= 22, "sent {sent}");
+    assert_eq!(view(&run, |view| view.sent).unwrap(), before + 3);
     route(&event(&run, "over", json!({ "why": "boom" })));
     assert!(view(&run, |_| ()).is_none());
 }

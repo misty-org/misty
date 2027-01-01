@@ -535,3 +535,7 @@ pub fn with_default_first(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "probe_tests.rs"]
+mod tests;

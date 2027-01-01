@@ -637,9 +637,6 @@ impl RemoteControl {
             .filter(|p| p.installed)
             .filter_map(|p| {
                 let kind = EngineKind::from_id(&p.id)?;
-                if kind.chat_problem().is_some() {
-                    return None;
-                }
                 let sandboxed = helper_run(kind).is_some();
                 Some(json!({
                     "id": p.id,
@@ -910,29 +907,6 @@ impl RemoteControl {
             self.keep_helper(&helper);
             self.show_helper(&helper);
             started.push(helper.id.clone());
-
-            let own_host = {
-                let id = self.own_device_id();
-                if id.is_empty() {
-                    "local".to_owned()
-                } else {
-                    id
-                }
-            };
-            self.record_spawn_comm_event(
-                config,
-                &helper.id,
-                &helper.title,
-                &helper.session,
-                &own_host,
-                &format!(
-                    "Started {} in {project_name}: {}",
-                    helper.engine.display_name(),
-                    helper.title
-                ),
-                &helper.task,
-                "running",
-            );
 
             let granted = self
                 .begin_run(NewRun {

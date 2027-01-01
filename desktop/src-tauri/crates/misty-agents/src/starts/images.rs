@@ -120,3 +120,7 @@ pub fn claude_stdin_message(
     });
     serde_json::to_string(&message).map_err(|e| e.to_string())
 }
+
+#[cfg(test)]
+#[path = "images_tests.rs"]
+mod tests;

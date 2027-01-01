@@ -50,7 +50,6 @@ pub(super) fn start_tool(run_id: &str, wire: Option<String>, name: &str, args: O
             return;
         }
         view.rows += 1;
-        view.thinking = false;
         let id = wire
             .clone()
             .unwrap_or_else(|| format!("{run_id}-tool-{}", view.rows));

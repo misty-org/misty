@@ -440,3 +440,7 @@ pub fn claude_models_from(
         })
         .collect()
 }
+
+#[cfg(test)]
+#[path = "claude_tests.rs"]
+mod tests;

@@ -63,3 +63,7 @@ pub fn read(on_page: &Value) -> Option<OnPage> {
         site: one_line(on_page["site"].as_str().unwrap_or(""), 253),
     })
 }
+
+#[cfg(test)]
+#[path = "on_page_tests.rs"]
+mod tests;

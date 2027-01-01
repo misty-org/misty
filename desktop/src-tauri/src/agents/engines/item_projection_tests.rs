@@ -111,7 +111,7 @@ fn a_plain_answer_projects_to_the_events_the_bridge_reads() {
 }
 
 #[test]
-fn a_command_and_its_approval_project_to_tool_rows_and_a_waiting_status() {
+fn a_command_and_its_approval_project_to_tool_rows() {
     let mut played = Played::new();
     played.start("t1", "run it");
     let frames = inbound(include_str!(
@@ -122,7 +122,6 @@ fn a_command_and_its_approval_project_to_tool_rows_and_a_waiting_status() {
         .position(|frame| frame["type"] == "control_request")
         .unwrap();
     let native = played.play(&frames[..=asked_at], true).expect("an ask");
-    assert!(played.kinds().contains(&"waiting"));
     let request = played
         .state
         .request_for_native(&native)

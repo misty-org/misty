@@ -836,3 +836,7 @@ pub fn codex_skills_named(
     }
     out
 }
+
+#[cfg(test)]
+#[path = "catalog_tests.rs"]
+mod tests;

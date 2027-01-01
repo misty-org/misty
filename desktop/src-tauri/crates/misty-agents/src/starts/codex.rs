@@ -416,3 +416,7 @@ impl Engine for CodexEngine {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "codex_tests.rs"]
+mod tests;

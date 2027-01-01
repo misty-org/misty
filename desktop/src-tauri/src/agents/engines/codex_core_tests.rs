@@ -170,6 +170,5 @@ fn a_recorded_codex_turn_projects_its_patch_and_command_as_tool_rows() {
         .collect();
     assert!(names.iter().any(|name| name == "apply_patch"), "{names:?}");
     assert!(names.iter().any(|name| name == "Bash"), "{names:?}");
-    assert!(payloads.iter().any(|payload| payload.kind == "waiting"));
     assert!(payloads.iter().any(|payload| payload.kind == "done"));
 }

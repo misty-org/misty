@@ -92,3 +92,7 @@ pub async fn model_for_run(engine: &str) -> Option<String> {
     };
     fallback(Some(&configured), &listed)
 }
+
+#[cfg(test)]
+#[path = "usable_tests.rs"]
+mod tests;

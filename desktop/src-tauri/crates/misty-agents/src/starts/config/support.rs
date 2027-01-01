@@ -2,6 +2,10 @@ use serde::de::DeserializeOwned;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+/// Held by a test that changes the home folder's variables or reads what is in it.
+#[cfg(test)]
+pub(crate) static HOME_ENV_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+
 pub fn home_dir() -> PathBuf {
     #[cfg(any(test, feature = "test-fixtures"))]
     {

@@ -20,7 +20,3 @@ pub(crate) fn named(engine: &dyn Engine) -> Vec<NamedMode> {
         })
         .collect()
 }
-
-#[cfg(test)]
-#[path = "modes_tests.rs"]
-mod tests;

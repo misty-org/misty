@@ -45,3 +45,7 @@ pub fn parse_grok_config_models(content: &str) -> Vec<EngineModel> {
     promote_default(&mut models, current.as_deref());
     models
 }
+
+#[cfg(test)]
+#[path = "grok_tests.rs"]
+mod tests;

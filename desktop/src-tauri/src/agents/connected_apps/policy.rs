@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -78,11 +78,3 @@ pub fn classify(slug: &str, tags: &[String]) -> Kind {
     }
     Kind::Write
 }
-
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub struct Amount {
-    pub max_amount_minor: i64,
-    pub currency: String,
-}
-
-pub const ACTION_PAYMENT: &str = "payment";

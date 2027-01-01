@@ -147,3 +147,7 @@ pub fn stage(
     built.command.arg("--settings").arg(path);
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "claude_channel_tests.rs"]
+mod tests;

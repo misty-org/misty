@@ -135,3 +135,7 @@ pub fn parse_framed_values(stdout: &[u8], keys: &[String]) -> BTreeMap<String, S
     }
     values
 }
+
+#[cfg(test)]
+#[path = "shell_env_tests.rs"]
+mod tests;

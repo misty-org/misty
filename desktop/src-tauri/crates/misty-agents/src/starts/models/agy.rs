@@ -70,3 +70,7 @@ pub fn provider_of(id: &str) -> &'static str {
         "google"
     }
 }
+
+#[cfg(test)]
+#[path = "agy_tests.rs"]
+mod tests;

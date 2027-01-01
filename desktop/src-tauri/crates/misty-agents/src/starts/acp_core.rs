@@ -1,7 +1,7 @@
 //! What the engines on the Agent Client Protocol need beyond what `ticket_start` makes for all.
 
 use super::ticket_start::{writable_roots, Launch, Prepared};
-use crate::engine::engine::{AcpFlavor, EngineKind};
+use crate::engine::engine::AcpFlavor;
 use crate::engine::hosted::HostedSpec;
 use crate::engine::items::Attachment;
 use serde_json::{json, Value};
@@ -36,9 +36,6 @@ pub async fn prepare(
     launch: &Launch,
     flavor: AcpFlavor,
 ) -> Result<(), String> {
-    if let Some(problem) = EngineKind::Acp(flavor).chat_problem() {
-        return Err(problem.into());
-    }
     prepared.env.retain(|(key, _)| {
         !matches!(
             key.to_str(),

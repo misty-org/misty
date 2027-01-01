@@ -193,7 +193,6 @@ pub(crate) fn parse_saved_turns(session_id: &str, raw: &Value) -> Vec<SavedTurn>
             prompt,
             assistant_reply,
             tool_summaries,
-            hidden_thinking: None,
             raw_outputs: Vec::new(),
             taint_private: item["taint_private"].as_bool().unwrap_or(true),
             taint_outside: item["taint_outside"].as_bool().unwrap_or(false),
@@ -1311,9 +1310,6 @@ impl RemoteControl {
             .into_iter()
             .find(|kind| kind.id() == provider)
             .ok_or_else(|| ("invalid", format!("Unsupported provider `{provider}`.")))?;
-        if let Some(problem) = engine_kind.chat_problem() {
-            return Err(("invalid", problem.into()));
-        }
         let statuses = self.providers.probe(&params.host_label, false);
         if let Some(status) = statuses.iter().find(|s| s.id == provider) {
             if !status.installed {

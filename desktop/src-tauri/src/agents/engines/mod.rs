@@ -8,7 +8,6 @@ pub mod account_profiles;
 pub(crate) mod acp_core;
 mod acp_session;
 pub(crate) mod agent_host;
-pub mod agy;
 pub mod background_work;
 mod bridge;
 pub mod catalog;
@@ -19,38 +18,28 @@ pub(crate) use misty_agents::starts::*;
 pub mod chat_folder;
 pub mod chat_media;
 pub mod claude;
-mod claude_channel;
 pub(crate) mod claude_core;
-pub mod codex;
 mod codex_app;
 pub(crate) mod codex_core;
 pub mod codex_goals;
-mod codex_provider_env;
 pub(crate) mod codex_rpc;
 pub mod commands;
 mod folder_answers;
 pub mod folder_grant;
 pub(crate) mod gate_policy;
-pub(crate) mod gemini;
-pub mod grok;
 pub mod images;
 mod item_projection;
 #[cfg(windows)]
 pub(crate) mod job;
-mod kept_out;
 pub mod mcp_apps;
 pub mod mcp_manage;
-pub mod models;
 pub mod modes;
-pub(crate) mod native_domains;
-mod on_page;
 pub mod plan_review;
 mod reader;
 pub mod reported;
 pub mod resolve;
 mod run_prompt;
 pub mod runs;
-mod shell_env;
 pub mod skills_secrets;
 pub mod slash;
 pub(crate) mod space_tools;
@@ -60,7 +49,6 @@ pub mod thread_fork;
 pub mod thread_turns;
 pub(crate) mod ticket_start;
 pub(crate) mod tickets;
-pub(crate) mod transcripts;
 pub mod turn;
 pub mod turn_undo;
 
@@ -326,94 +314,4 @@ pub async fn respond_plan_review(
     }
 
     fail("Nothing holds this plan any more.".into())
-}
-
-#[cfg(test)]
-mod prompt_contribution_tests {
-    use super::*;
-    use std::path::PathBuf;
-
-    #[test]
-    fn internal_contributions_append_after_the_visible_prompt_in_stable_order() {
-        let prompt = effective_prompt(
-            "visible",
-            vec![
-                PromptContribution {
-                    content: "system context".into(),
-                    placement: PromptPlacement::SystemTail,
-                    visibility: "internal".into(),
-                },
-                PromptContribution {
-                    content: "request context".into(),
-                    placement: PromptPlacement::RequestTail,
-                    visibility: "internal".into(),
-                },
-            ],
-        );
-
-        assert_eq!(
-            prompt,
-            "visible\n\n[Misty internal system-tail]\nsystem context\n\n[Misty internal request-tail]\nrequest context"
-        );
-    }
-}
-
-#[cfg(test)]
-#[path = "permission_tests.rs"]
-mod permission_tests;
-#[cfg(test)]
-mod codex_home_bin_tests {
-    use super::*;
-
-    #[test]
-    fn engine_bin_prefers_codex_home_bin() {
-        let dir =
-            std::env::temp_dir().join(format!("misty-codex-home-bin-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(dir.join("bin")).unwrap();
-        let candidate = dir.join("bin").join("codex");
-        std::fs::write(&candidate, "#!/bin/sh\n").unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&candidate, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        #[cfg_attr(not(unix), allow(unused_mut))]
-        let mut settings = crate::engines::support::settings::AppSettings {
-            codex_home: Some(dir.to_string_lossy().into_owned()),
-            ..Default::default()
-        };
-        let resolved = engine_bin(&settings, "codex");
-        assert_eq!(std::path::PathBuf::from(&resolved), candidate);
-
-        #[cfg(unix)]
-        {
-            settings.bin_overrides.insert(
-                "codexBin".to_string(),
-                serde_json::Value::String("/bin/sh".to_string()),
-            );
-            assert_eq!(engine_bin(&settings, "codex"), "/bin/sh");
-        }
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
-
-#[cfg(test)]
-mod plain_choice_tests {
-    use super::plain_choice;
-
-    #[test]
-    fn a_model_from_the_space_is_a_plain_name_never_an_option() {
-        for name in [
-            "gemini-2.5-pro",
-            "claude-opus-4[1m]",
-            "grok-code-fast-1:beta",
-            "openai/gpt-5",
-            "high",
-        ] {
-            assert!(plain_choice(name), "{name}");
-        }
-        for name in ["--yolo", "-y", "x --yolo", "x\n--yolo", "", "x;rm", "$(id)"] {
-            assert!(!plain_choice(name), "{name}");
-        }
-    }
 }

@@ -21,13 +21,6 @@ pub(crate) use crate::agents::chats::commands::{
     __tauri_command_name_agent_chats_put, __tauri_command_name_agent_chats_swap,
     agent_chats_delete, agent_chats_get, agent_chats_list, agent_chats_put, agent_chats_swap,
 };
-pub(crate) use crate::agents::connected_apps::commands::{
-    __cmd__apps_grants_list, __cmd__apps_grants_revoke, __cmd__apps_request_decide,
-    __cmd__apps_request_get, __tauri_command_name_apps_grants_list,
-    __tauri_command_name_apps_grants_revoke, __tauri_command_name_apps_request_decide,
-    __tauri_command_name_apps_request_get, apps_grants_list, apps_grants_revoke,
-    apps_request_decide, apps_request_get,
-};
 pub(crate) use crate::agents::connected_apps::direct::commands::{
     __cmd__direct_apps_connect, __cmd__direct_apps_disconnect, __cmd__direct_apps_list,
     __tauri_command_name_direct_apps_connect, __tauri_command_name_direct_apps_disconnect,
