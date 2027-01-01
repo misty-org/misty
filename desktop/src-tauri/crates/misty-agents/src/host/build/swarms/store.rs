@@ -69,14 +69,6 @@ impl SwarmState {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum Place {
-    #[default]
-    Worktree,
-    Machine,
-}
-
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub(super) struct CheckResult {
@@ -97,8 +89,6 @@ pub(super) struct Setup {
     pub engine: String,
     pub model: String,
     pub effort: String,
-    pub place: Place,
-    pub machine_size: String,
     /// The owner's standing instructions. Every chat of the swarm has them.
     pub instructions: String,
 }
@@ -111,8 +101,6 @@ impl Default for Setup {
             engine: String::new(),
             model: String::new(),
             effort: String::new(),
-            place: Place::default(),
-            machine_size: String::new(),
             instructions: String::new(),
         }
     }

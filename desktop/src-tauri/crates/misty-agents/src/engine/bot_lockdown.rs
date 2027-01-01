@@ -75,10 +75,6 @@ pub const BUILTIN_DISALLOWED_TOOLS: &[&str] = &[
 #[serde(rename_all = "camelCase")]
 pub struct BotLockdownConfig {
     pub enabled: bool,
-    /// For a Build chat with a computer of its own instead of a Bot: the CLI keeps the owner's own config folder and
-    /// sign-in, and `own_computer` closes everything else.
-    #[serde(default)]
-    pub chat: bool,
     /// Bot permission mode: `"ask"`, `"approved_ahead"`, or `"bypass"`.
     pub permission_mode: String,
     /// Per-Bot isolated config directory (`CLAUDE_CONFIG_DIR` / `CODEX_HOME`).
@@ -134,7 +130,6 @@ impl BotLockdownConfig {
     pub fn for_bot(permission_mode: impl Into<String>, isolated_config_dir: PathBuf) -> Self {
         Self {
             enabled: true,
-            chat: false,
             permission_mode: permission_mode.into(),
             isolated_config_dir,
             allowed_mcp_server: default_mcp_server(),
@@ -286,13 +281,7 @@ pub fn apply_claude_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig)
     // signed card and enabled for this Bot in the Hub.
     if !spec.args.iter().any(|arg| arg == "--allowedTools") {
         let mut allowed = vec![format!("mcp__{}", config.allowed_mcp_server)];
-        // A chat's other servers go on asking, as they do in every chat.
-        let without_asking = if config.chat {
-            &[]
-        } else {
-            config.extra_mcp_servers.as_slice()
-        };
-        for server in without_asking {
+        for server in &config.extra_mcp_servers {
             if is_valid_extra_mcp_server(server, &config.allowed_mcp_server) {
                 allowed.push(format!("mcp__{server}"));
             }
@@ -309,9 +298,6 @@ pub fn apply_claude_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig)
     let settings = claude_settings_for_mode(&config.permission_mode, &[], true);
     if !has_settings {
         spec.arg("--settings").arg(settings.to_string());
-    }
-    if config.chat {
-        return;
     }
     set_env(
         &mut spec.env,
@@ -338,11 +324,6 @@ pub fn apply_claude_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig)
 /// Applies Codex CLI lockdown flags and isolated `CODEX_HOME` directory.
 pub fn apply_codex_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig) {
     if !config.enabled {
-        return;
-    }
-    if config.chat {
-        // The chat's own list of what is off is among the arguments already. Nothing may be written here in any mode.
-        spec.arg("-c").arg("sandbox_mode=\"read-only\"");
         return;
     }
     set_env(
@@ -379,9 +360,7 @@ pub fn apply_codex_thread_config(
     config_map.insert("features.shell_tool".to_owned(), json!(false));
     config_map.insert("features.web_search_request".to_owned(), json!(false));
     config_map.insert("features.apply_patch_freeform".to_owned(), json!(false));
-    if !lockdown.chat {
-        config_map.insert("project_doc_max_bytes".to_owned(), json!(0));
-    }
+    config_map.insert("project_doc_max_bytes".to_owned(), json!(0));
     if lockdown.is_ask_mode() {
         config_map.insert("autoAllowBashIfSandboxed".to_owned(), json!(false));
     }
@@ -417,12 +396,7 @@ pub fn verify_reported_tools(
         Ok(())
     } else {
         Err(format!(
-            "{}: {}",
-            if config.chat {
-                "This chat has its own computer, and the agent still had tools that work on yours, so it was stopped"
-            } else {
-                "Refused Bot run: CLI exposed unexpected tool(s) outside authorized MCP servers"
-            },
+            "Refused Bot run: CLI exposed unexpected tool(s) outside authorized MCP servers: {}",
             unexpected.join(", ")
         ))
     }

@@ -9,7 +9,6 @@ import {
   Stepper,
   Textarea,
 } from "@misty-ui/desktop";
-import type { MachineSize } from "@misty/agent-kit/build/machines";
 import type { SwarmSetup } from "@misty/agent-kit/build/swarms";
 import { effortLabel, modelEfforts, modelNamed } from "@misty/agent-kit/engines/engineModels";
 import { agentIdOf, hasChat } from "@misty/agent-kit/engines/engineNames";
@@ -19,10 +18,6 @@ import {
   type TerminalAgentId,
 } from "@features/agents";
 import { useAllEngineModels } from "@features/build/engineModelCatalog";
-import {
-  OWN_COMPUTER_LINE,
-  sizeName,
-} from "@features/build/machine/machineWords";
 import { useAgentsOn } from "@features/build/workspaces/elsewhere/agentsElsewhere";
 import {
   availableExtraAgents,
@@ -36,8 +31,6 @@ export const usualSetup: SwarmSetup = {
   engine: "",
   model: "",
   effort: "",
-  place: "worktree",
-  machine_size: "",
   instructions: "",
 };
 
@@ -214,38 +207,6 @@ export function SwarmSetupFields({
                   efforts.map((level) => ({ value: level, label: effortLabel(level, model) })),
                   setup.effort,
                 ),
-              ]}
-            />
-          </SettingsRow>
-        ) : null}
-        <SettingsRow
-          label="Where they work"
-          description={setup.place === "machine" ? OWN_COMPUTER_LINE : undefined}
-        >
-          <OptionSelect
-            aria-label="Where they work"
-            disabled={disabled}
-            value={setup.place}
-            onValueChange={(place) => onChange({ place: place as SwarmSetup["place"] })}
-            options={[
-              { value: "worktree", label: "A worktree each" },
-              { value: "machine", label: "Their own computer each" },
-            ]}
-          />
-        </SettingsRow>
-        {setup.place === "machine" ? (
-          <SettingsRow label="Size" sub>
-            <OptionSelect
-              aria-label="Size"
-              disabled={disabled}
-              value={setup.machine_size}
-              onValueChange={(size) => onChange({ machine_size: size as MachineSize | "" })}
-              options={[
-                { value: "", label: "The usual one" },
-                ...(Object.keys(sizeName) as MachineSize[]).map((size) => ({
-                  value: size,
-                  label: sizeName[size],
-                })),
               ]}
             />
           </SettingsRow>

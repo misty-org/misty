@@ -1,5 +1,5 @@
 //! What Misty does by itself around Build's chats, also with no window open: looking after pull requests, timers and
-//! limits, a chat's own computer, and swarms. A window and the owner's other confirmed devices ask through one channel,
+//! limits, and swarms. A window and the owner's other confirmed devices ask through one channel,
 //! `RemoteControl::handle_build`, and each area checks for itself what its asker may do.
 
 use std::sync::Arc;
@@ -14,11 +14,8 @@ use super::runs::wakes::{NewWakeEvent, SaveWakeOutcome, WakeKind, WakeSources, W
 
 pub(crate) mod chats;
 pub(crate) mod fixes;
-pub(crate) mod machines;
 pub(crate) mod new_chats;
 pub(crate) mod proof;
-pub(crate) mod shared_preview;
-pub(crate) mod sharing;
 pub(crate) mod swarms;
 mod tools;
 
@@ -45,8 +42,6 @@ pub(crate) struct Build {
     pub(crate) proof: proof::Proofs,
     pub(crate) fixes: fixes::Fixes,
     pub(crate) chats: chats::Chats,
-    pub(crate) machines: machines::ChatMachines,
-    pub(crate) sharing: sharing::Sharing,
     pub(crate) swarms: swarms::Swarms,
 }
 
@@ -57,8 +52,6 @@ impl Build {
             proof: proof::Proofs::default(),
             fixes: fixes::Fixes::default(),
             chats: chats::Chats::default(),
-            machines: machines::ChatMachines::default(),
-            sharing: sharing::Sharing::default(),
             swarms: swarms::Swarms::default(),
         }
     }
@@ -148,8 +141,6 @@ impl RemoteControl {
             "proof" => proof::handle(self, asked, caller).await,
             "fixes" => fixes::handle(self, asked, caller).await,
             "chats" => chats::handle(self, asked, caller).await,
-            "machines" => machines::handle(self, asked, caller).await,
-            "sharing" => sharing::handle(self, asked, caller).await,
             "swarms" => swarms::handle(self, asked, caller).await,
             "triggers" => self.handle_triggers(asked).await,
             "command" => chats::command(self, &asked, &caller),
@@ -159,10 +150,6 @@ impl RemoteControl {
 
     /// Tells every open window, and the owner's devices that follow this computer, that something changed.
     pub(crate) fn tell_build(&self, area: &str, event: Value) {
-        if area == "machines" {
-            // A preview may have started or stopped, which the people the chat is shared with see too.
-            self.build.sharing.look_again();
-        }
         let event = json!({ "area": area, "event": event }).to_string();
         self.clients.broadcast(HostEvent::Build { event });
     }
@@ -172,8 +159,6 @@ impl RemoteControl {
         proof::keep(self);
         fixes::keep(self);
         chats::keep(self);
-        machines::keep(self);
-        sharing::keep(self);
         swarms::keep(self);
     }
 
@@ -198,8 +183,6 @@ impl RemoteControl {
         proof::turn_ended(self, &ended);
         fixes::turn_ended(self, &ended);
         swarms::turn_ended(self, &ended);
-        machines::turn_ended(self, &ended);
-        sharing::turn_ended(self, &ended);
         self.workflow_chat_ended(&ended);
     }
 }

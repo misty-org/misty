@@ -1,6 +1,5 @@
 import { jsonResult, textResult, type NativeDomainHandler } from "@misty/agent-kit";
 import { agentAccountId, type TerminalAgentId } from "@features/agents";
-import { takeFolderPlace } from "./machine/runPlace";
 import {
   buildThreadPath,
   createBuildThread,
@@ -11,6 +10,7 @@ import {
   getLocalRepositories,
   normalizeRepositoryPath,
   updateLocalRepository,
+  usualCheckout,
 } from "./repositoryRegistry";
 import { admitLocalFolder } from "./RepositoryTreeSection";
 
@@ -121,11 +121,14 @@ export function createBuildDomainHandler(getScope: () => string): NativeDomainHa
           true,
         );
       }
-      const requestedMode = String(input.mode ?? "local")
+      const requestedMode = String(input.mode ?? "")
         .trim()
         .toLowerCase();
-      const worktreeMode: BuildCheckoutMode =
-        requestedMode === "worktree" && folder.isGit ? "worktree" : "local";
+      const worktreeMode: BuildCheckoutMode = !requestedMode
+        ? usualCheckout(folder)
+        : requestedMode === "worktree" && folder.isGit
+          ? "worktree"
+          : "local";
       const title =
         typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
       const engine =
@@ -139,8 +142,6 @@ export function createBuildDomainHandler(getScope: () => string): NativeDomainHa
         ...(title ? { title } : {}),
         ...(engine ? { engine } : {}),
       });
-      // Without a place of its own, the chat runs where new chats of its folder do.
-      if (!input.mode) await takeFolderPlace(scope, created);
       if (folder.folded) updateLocalRepository(scope, folder.id, { folded: false });
       const route = buildThreadPath(created.id);
       const shouldOpen = input.open !== false;

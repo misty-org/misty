@@ -107,11 +107,6 @@ fn classify_process(name_lower: &str) -> &'static str {
         || name_lower.starts_with("muse-bin-")
     {
         "agent"
-    } else if name_lower.contains("msb")
-        || name_lower.contains("misty-vm")
-        || name_lower.contains("qemu")
-    {
-        "vm"
     } else if name_lower.contains("misty") {
         "misty"
     } else if matches!(
@@ -174,7 +169,7 @@ pub async fn project_host_processes<R: tauri::Runtime>(
                 let cat = classify_process(&lower);
                 let cpu = proc_info.cpu_usage();
                 let mem = proc_info.memory();
-                // Always include Misty/agent/shell/vm processes, plus top active other processes.
+                // Always include Misty/agent/shell processes, plus top active other processes.
                 if cat == "other" && cpu < 1.0 && mem < 64 * 1024 * 1024 {
                     return None;
                 }

@@ -40,12 +40,11 @@ import { BotExchangesPanel } from "./BotExchangesPanel";
 import { BotServicesSection, BotSkillsSection } from "./BotExtensionsSections";
 import { BotGroupChatView } from "./BotGroupChatView";
 import { BotSitesPanel } from "./BotSitesPanel";
-import { BotOwnComputer } from "./BotOwnComputer";
 import { BotMascotEditor } from "./BotMascotEditor";
 import { BotEventTriggersSection } from "./BotEventTriggersSection";
 import { Reach } from "./BotReach";
 import { SelfSavingText } from "./SelfSavingText";
-import { computerOf, computerPickerOptions, type Computers } from "./useComputers";
+import { computerPickerOptions, type Computers } from "./useComputers";
 
 export type BotSettingsTab = "about" | "websites" | "bots" | "log";
 
@@ -201,7 +200,6 @@ function About({ bot, computers }: { bot: StoredBotRecord; computers: Computers 
             onValueChange={(model) => save({ card: { model } }, "Changed the model")}
           />
         </SettingsRow>
-        <BotOwnComputer bot={bot} computer={computerOf(computers, bot.defaultDeviceId)} />
       </SettingsSection>
 
       <SettingsSection title="May do">
@@ -296,11 +294,7 @@ function About({ bot, computers }: { bot: StoredBotRecord; computers: Computers 
         />
         <SettingsRow label="Commands">
           <Text size="meta" tone="muted">
-            {!card.command_line_enabled
-              ? "Asks the first time"
-              : card.own_computer
-                ? "In its own computer"
-                : "In a locked copy of the project"}
+            {card.command_line_enabled ? "In a locked copy of the project" : "Asks the first time"}
           </Text>
           {card.command_line_enabled ? (
             <Button
@@ -386,7 +380,6 @@ function About({ bot, computers }: { bot: StoredBotRecord; computers: Computers 
                         {
                           card: {
                             ...version.card,
-                            own_computer: version.card.own_computer,
                             allowed_mcp_servers: version.card.allowed_mcp_servers,
                           },
                         },

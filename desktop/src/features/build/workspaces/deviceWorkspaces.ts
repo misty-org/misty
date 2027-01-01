@@ -22,23 +22,17 @@ import {
   addLocalRepository,
   getLocalRepositories,
   updateLocalRepository,
+  usualCheckout,
 } from "@features/build/repositoryRegistry";
 import { trustScriptConfig } from "@features/build/scriptTrust";
-import {
-  readWorktreeSetup,
-  runWorktreeSetup,
-} from "@features/build/worktreeSetup";
+import { readWorktreeSetup, runWorktreeSetup } from "@features/build/worktreeSetup";
 import {
   addWorktree,
   failureText,
   listWorktrees,
   type WorktreeInfo,
 } from "@features/build/worktrees";
-import {
-  arrangeWorkspaces,
-  repositoriesIn,
-  workspaceAt,
-} from "@features/build/workspacesHelpers";
+import { arrangeWorkspaces, repositoriesIn, workspaceAt } from "@features/build/workspacesHelpers";
 import {
   createLocalWorkspace,
   getWorkspaceCatalog,
@@ -302,6 +296,9 @@ export const workspaceAnswers: {
       prefix: branchPrefix ? `${branchPrefix}/` : "",
       startFromRemote,
       beside: await isLinked(owner.account, beside(main)),
+      usual: getLocalRepositories(owner.scope).some(
+        (repo) => repo.path === main && usualCheckout(repo) === "worktree",
+      ),
     };
   },
   "workspaces.worktree": async (owner, { workspace, branch, existing, base, place, issue }) => {

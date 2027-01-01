@@ -1,12 +1,8 @@
 import { notify } from "@misty-ui/desktop";
 import { setBotEventTriggers } from "@features/agents/bots/botEventTriggers";
-import {
-  addBotCustomMetric,
-  type BotMetricFormula,
-} from "@features/agents/bots/botResultsStore";
+import { addBotCustomMetric, type BotMetricFormula } from "@features/agents/bots/botResultsStore";
 import { OFFERED_ENGINES } from "@features/agents/engine-config/channels";
 import { mcpAPI } from "@features/agents/engine-config/mcp";
-import { runBotSetupScript, saveBotSetupScript } from "@api/native/botComputer";
 import { invoke } from "@api/native/invoke";
 import { botSchedulePort } from "@shared/lib/botSchedulePort";
 import { hasTauriInternals } from "@shared/platform/tauri";
@@ -105,23 +101,6 @@ export async function executeApproveProposal(
           engines,
           enabled: true,
         });
-        break;
-      }
-
-      case "sandbox_setup": {
-        const script = String(payload.script ?? "").trim();
-        if (!script) {
-          throw new Error("Setup script proposal is missing script content.");
-        }
-        if (!targetBotId) {
-          throw new Error("Bot computer setup proposals must belong to a Bot.");
-        }
-        const repo = String(payload.repo ?? "default").trim() || "default";
-        const note = String(payload.note ?? item.title).trim();
-        await saveBotSetupScript(targetBotId, { repo, script, note });
-        if (payload.runNow === true) {
-          await runBotSetupScript(targetBotId);
-        }
         break;
       }
 

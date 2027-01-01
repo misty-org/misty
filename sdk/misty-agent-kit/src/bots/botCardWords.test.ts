@@ -54,13 +54,6 @@ describe("what counts as more power", () => {
     expect(raises({ default_device_id: "other" }, { default_device_id: "mini" })).toBe(true);
   });
 
-  it("asks for Touch ID when the Bot's own computer goes on, and when it goes off", () => {
-    expect(raises({ own_computer: true })).toBe(true);
-    expect(raises({ own_computer: false }, { own_computer: true })).toBe(true);
-    expect(raises({ own_computer: false })).toBe(false);
-    expect(raises({ job: "New job" }, { own_computer: true })).toBe(false);
-  });
-
   it("counts taking the working time limit away as the most a Bot can get", () => {
     expect(raises({ daily_minutes_limit: 0 })).toBe(true);
     expect(raises({ daily_minutes_limit: 0 }, { daily_minutes_limit: 60 })).toBe(true);

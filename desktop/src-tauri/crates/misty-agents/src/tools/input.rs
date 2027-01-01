@@ -98,7 +98,6 @@ fn about(domain: &str, field: &str) -> Option<&'static str> {
         ("swarm", "partId") => "The id of a part, from swarm_read. \"coordinator\" is the coordinator",
         ("swarm", "questionId") => "From swarm_read",
         ("swarm", "work") => "New instructions for the part, together with again",
-        ("machine", "processId") => "From machine_run or machine_processes",
         ("agents", "to") => "A taskId from agents_start",
         ("calendar", "from" | "to") => "A time such as 2026-03-09T00:00:00Z",
         ("teams", "projectId") => "From teams_project_list",
@@ -210,31 +209,6 @@ fn special_field(domain: &str, action: &str, field: &str) -> Option<Value> {
         }),
         ("theme", "set", "theme") => one_of(&["dark", "light", "system"]),
         ("browser", "open", "mode") => one_of(&["my_sites", "open_web"]),
-        ("screen", "look", "window") => number("From screen_windows. Left out, the window in front"),
-        ("screen", _, "window") => number("From screen_look or screen_windows"),
-        ("screen", _, "control") => number("The number of a control in the last screen_look"),
-        ("screen", "look", "picture") => json!({
-            "type": "boolean",
-            "description": "Also a picture, for what the text doesn't tell",
-        }),
-        ("screen", "click", "double") => json!({ "type": "boolean" }),
-        ("screen", "key", "key") => text("One key, such as a, Enter, Tab, Escape, Down or F5"),
-        ("screen", "key", "modifiers") => json!({
-            "type": "array",
-            "maxItems": 3,
-            "items": { "type": "string", "enum": ["ctrl", "alt", "shift"] },
-        }),
-        ("screen", "scroll", "direction") => one_of(&["up", "down", "left", "right"]),
-        ("screen", "scroll", "amount") => number("How many steps, from 1 to 20. Left out, 3"),
-        ("screen", "drag", "from" | "to") => json!({
-            "type": "array",
-            "minItems": 2,
-            "maxItems": 2,
-            "items": { "type": "number" },
-            "description": "A point in the window's picture: how far from its left and from its top",
-        }),
-        ("screen", "open", "app") => text("The app's name. Left out with an address, the browser"),
-        ("screen", "open", "address") => text("A web address, for the browser. Only hosts on the Bot's card open"),
         ("notebook", "create", "kind") => one_of(&["page", "notebook"]),
         ("notebook", "write", "mode") => one_of(&["append", "replace"]),
         ("notebook", "write", "find") => {
@@ -376,11 +350,11 @@ fn special_field(domain: &str, action: &str, field: &str) -> Option<Value> {
         }),
         ("calendar", "change", "items") => calendar_items(),
         ("proof", "run", "checkKind") => one_of(&["test", "typecheck", "lint", "build", "other"]),
-        ("proof" | "wake" | "machine", _, "argv") => json!({
+        ("proof" | "wake", _, "argv") => json!({
             "type": "array", "minItems": 1, "items": { "type": "string" },
             "description": "The program and its arguments, one by one. For a pipe, use [\"sh\", \"-c\", \"…\"]",
         }),
-        ("proof" | "wake" | "machine", _, "cwd") => text("A folder inside this chat's folder. Left out, the folder itself"),
+        ("proof" | "wake", _, "cwd") => text("A folder inside this chat's folder. Left out, the folder itself"),
         ("proof", "add", "path") => text("A picture or a video inside this chat's folder"),
         ("proof", "checklist", "items") => json!({
             "type": "array",
@@ -433,7 +407,6 @@ fn special_field(domain: &str, action: &str, field: &str) -> Option<Value> {
             "description": "Commands to run on the joined branch, each as a program and its arguments",
             "items": { "type": "array", "minItems": 1, "items": { "type": "string" } },
         }),
-        ("machine", "output", "offset") => number("Where to go on, from `next` of the answer before"),
         ("bots", "checklist", "items") => json!({
             "type": "array",
             "minItems": 1,
@@ -512,7 +485,7 @@ fn special_field(domain: &str, action: &str, field: &str) -> Option<Value> {
             "description": "Open the new thread tab in Build immediately (defaults to true)",
         }),
         ("proposals", "create", "kind") => {
-            one_of(&["trigger", "connector", "sandbox_setup", "skill_change", "dashboard_metric"])
+            one_of(&["trigger", "connector", "skill_change", "dashboard_metric"])
         }
         ("proposals", "create", "payload") => json!({
             "type": "object",

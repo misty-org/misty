@@ -152,16 +152,6 @@ pub enum ActionId {
     BrowserPay,
     BrowserSubmitForm,
 
-    // --- SCREEN (of a Bot's own computer) ---
-    ScreenLook,
-    ScreenWindows,
-    ScreenClick,
-    ScreenType,
-    ScreenKey,
-    ScreenScroll,
-    ScreenDrag,
-    ScreenOpen,
-
     // --- COMMAND ---
     CommandClonePrepare,
     CommandRun,
@@ -245,7 +235,7 @@ pub enum ActionId {
     PortsList,
     PortsClose,
 
-    // --- PROOF, WAKING, SWARMS AND A CHAT'S OWN COMPUTER ---
+    // --- PROOF, WAKING AND SWARMS ---
     ProofRun,
     ProofAdd,
     ProofChecklist,
@@ -265,11 +255,6 @@ pub enum ActionId {
     SwarmStop,
     SwarmIntegrate,
     SwarmFinish,
-    MachineRun,
-    MachineProcesses,
-    MachineOutput,
-    MachineStop,
-    MachinePreview,
 
     // --- ORCHESTRATION (32 CHAT-ONLY ACTIONS) ---
     OrchestrationRunCreate,
@@ -412,19 +397,6 @@ impl BrowserHostAction {
     }
 }
 
-/// Everything a Bot does on the screen of its own computer. Nothing else its driver could do is passed on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ScreenHostAction {
-    Look,
-    Windows,
-    Click,
-    Type,
-    Key,
-    Scroll,
-    Drag,
-    Open,
-}
-
 /// Every chat-oriented local filesystem action executed on `HostMcpServer`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FilesExtraAction {
@@ -457,7 +429,7 @@ pub enum DeviceHostAction {
     PortsClose,
 }
 
-/// What Misty does for a Build chat itself: proof of its work, turns it takes later, swarms, and its own computer.
+/// What Misty does for a Build chat itself: proof of its work, turns it takes later, and swarms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ChatWorkAction {
     ProofRun,
@@ -479,11 +451,6 @@ pub enum ChatWorkAction {
     SwarmStop,
     SwarmIntegrate,
     SwarmFinish,
-    MachineRun,
-    MachineProcesses,
-    MachineOutput,
-    MachineStop,
-    MachinePreview,
 }
 
 /// Every `worktree.*` action executed by `HostMcpServer`.
@@ -615,7 +582,6 @@ pub enum HostAction {
     AutomationsRunNow,
     AutomationsHistory,
     Browser(BrowserHostAction),
-    Screen(ScreenHostAction),
 
     // Server REST execution (authenticated via capability-limited run pass)
     PermissionsRead,
@@ -856,11 +822,6 @@ impl ActionId {
             Self::SwarmStop => Some(H::ChatWork(ChatWorkAction::SwarmStop)),
             Self::SwarmIntegrate => Some(H::ChatWork(ChatWorkAction::SwarmIntegrate)),
             Self::SwarmFinish => Some(H::ChatWork(ChatWorkAction::SwarmFinish)),
-            Self::MachineRun => Some(H::ChatWork(ChatWorkAction::MachineRun)),
-            Self::MachineProcesses => Some(H::ChatWork(ChatWorkAction::MachineProcesses)),
-            Self::MachineOutput => Some(H::ChatWork(ChatWorkAction::MachineOutput)),
-            Self::MachineStop => Some(H::ChatWork(ChatWorkAction::MachineStop)),
-            Self::MachinePreview => Some(H::ChatWork(ChatWorkAction::MachinePreview)),
             Self::ProjectsList => Some(H::ProjectsList),
             Self::ProjectsSearch => Some(H::ProjectsSearch),
             Self::AgentsList => Some(H::AgentsList),
@@ -889,14 +850,6 @@ impl ActionId {
             Self::BrowserSearch => Some(H::Browser(Br::Search)),
             Self::BrowserClick => Some(H::Browser(Br::Click)),
             Self::BrowserSignIn => Some(H::Browser(Br::SignIn)),
-            Self::ScreenLook => Some(H::Screen(ScreenHostAction::Look)),
-            Self::ScreenWindows => Some(H::Screen(ScreenHostAction::Windows)),
-            Self::ScreenClick => Some(H::Screen(ScreenHostAction::Click)),
-            Self::ScreenType => Some(H::Screen(ScreenHostAction::Type)),
-            Self::ScreenKey => Some(H::Screen(ScreenHostAction::Key)),
-            Self::ScreenScroll => Some(H::Screen(ScreenHostAction::Scroll)),
-            Self::ScreenDrag => Some(H::Screen(ScreenHostAction::Drag)),
-            Self::ScreenOpen => Some(H::Screen(ScreenHostAction::Open)),
 
             // Server REST execution
             Self::PermissionsRead => Some(H::PermissionsRead),

@@ -695,14 +695,6 @@ pub fn run_worktree_settle_script(
     worktree_path: &Path,
     timeout: Duration,
 ) -> Result<SettleScriptOutcome, String> {
-    // The script itself is approved, but what it starts in this folder could have been changed by the chat's computer.
-    if super::git::is_from_own_computer(worktree_path) {
-        return Ok(SettleScriptOutcome {
-            ran: false,
-            trusted: true,
-            ..SettleScriptOutcome::default()
-        });
-    }
     let Some((cfg_root, cfg, command)) = resolve_settle_config(repo_root, worktree_path)? else {
         return Ok(SettleScriptOutcome {
             ran: false,

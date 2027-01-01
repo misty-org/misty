@@ -5,15 +5,9 @@ import { useHostsStore } from "@features/account";
 import { useCurrentDeviceId } from "@features/account/remoteDevices";
 import { followBuild } from "@api/native/build";
 import { errorText } from "@shared/lib/format";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
-import {
-  useBuildThread,
-  type BuildThread,
-} from "@features/build/buildThreads";
-import { machineChatOf } from "@features/build/machine/useMachine";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
+import { useBuildThread, type BuildThread } from "@features/build/buildThreads";
+import { threadPlaceOf } from "@features/build/threadPlace";
 
 /** A chat, and the computer that knows about its pull request and its proof. */
 export interface ReviewChat {
@@ -26,22 +20,22 @@ export interface ReviewChat {
 
 export const tellFailure = (error: unknown) => notify({ tone: "error", message: errorText(error) });
 
-type Devices = Parameters<typeof machineChatOf>[2];
+type Devices = Parameters<typeof threadPlaceOf>[2];
 
 export function reviewChatOf(
   thread: BuildThread,
   currentDeviceId: string | null,
   devices: Devices,
 ): ReviewChat {
-  const at = machineChatOf(thread, currentDeviceId, devices);
+  const at = threadPlaceOf(thread, currentDeviceId, devices);
   return {
     // Another computer takes the folder from the chat itself.
     target: {
       conversation: thread.id,
-      ...(at.host || at.refused ? {} : { checkout: at.checkout }),
+      ...(at.host || at.onServer ? {} : { checkout: at.checkout }),
     },
     host: at.host,
-    refused: at.refused ? "Misty can’t look after a folder on a server" : "",
+    refused: at.onServer ? "Misty can’t look after a folder on a server" : "",
   };
 }
 

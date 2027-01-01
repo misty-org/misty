@@ -18,8 +18,6 @@ export type ProofCheck = {
   changed_files: boolean;
   /** The code changed since, so it says nothing about the code as it is now. */
   stale: boolean;
-  /** It ran on the chat's own computer. */
-  on_machine: boolean;
   started_at: number;
 };
 

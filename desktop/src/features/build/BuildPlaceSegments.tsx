@@ -8,19 +8,19 @@ import {
   GitBranch,
   GitBranchPlus,
   GitPullRequest,
-  Monitor,
   Pencil,
   SquareArrowOutUpRight,
 } from "lucide-react";
 import {
   MenuCheckItem,
   MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
   MenuSubmenu,
   type PathLineSegment,
 } from "@misty-ui/desktop";
-import type { BuildThread } from "./buildThreads";
-import { RunPlaceItems } from "./machine/RunPlaceItems";
+import { updateBuildThread, type BuildThread } from "./buildThreads";
 import { requestBuildFoldersEdit, requestWorktreeBranchEdit } from "./worktreePrefs";
 import type { WorktreeInfo } from "./worktrees";
 import type { WorkspaceFolder } from "./workspaces/workspaceFolder";
@@ -115,26 +115,15 @@ export function buildPlaceSegments({
     },
   ];
   if (!folder) return place;
-  const isMachine = thread.worktreeMode === "machine";
   if (!folder.git) {
-    if (thread.started || disabled) return place;
+    if (thread.started || disabled || !onInitializeGit) return place;
     return [
       ...place,
       {
         id: "checkout",
-        icon: isMachine ? Monitor : Folder,
-        label: isMachine ? "Its own computer" : "This folder",
-        menu: (
-          <>
-            <RunPlaceItems scope={scope} thread={thread} git={false} />
-            {onInitializeGit ? (
-              <>
-                <MenuSeparator />
-                <MenuItem icon={GitBranchPlus} label="Initialize Git" onSelect={onInitializeGit} />
-              </>
-            ) : null}
-          </>
-        ),
+        icon: Folder,
+        label: "This folder",
+        menu: <MenuItem icon={GitBranchPlus} label="Initialize Git" onSelect={onInitializeGit} />,
       },
     ];
   }
@@ -171,17 +160,37 @@ export function buildPlaceSegments({
     ...place,
     {
       id: "checkout",
-      icon: isMachine ? Monitor : isNewWorktree || isExistingWorktree ? FolderGit2 : GitBranch,
-      label: isMachine
-        ? "Its own computer"
-        : isNewWorktree
-          ? worktreeLabel
-          : isExistingWorktree
-            ? existingLabel
-            : `Local (${branch})`,
+      icon: isNewWorktree || isExistingWorktree ? FolderGit2 : GitBranch,
+      label: isNewWorktree
+        ? worktreeLabel
+        : isExistingWorktree
+          ? existingLabel
+          : `Local (${branch})`,
       menu: disabled ? undefined : (
         <>
-          <RunPlaceItems scope={scope} thread={thread} git branch={branch} />
+          <MenuRadioGroup
+            // An existing worktree is picked in its own list, so neither choice here is on.
+            value={isExistingWorktree ? "" : thread.worktreeMode}
+            onValueChange={(next) =>
+              updateBuildThread(
+                scope,
+                thread.id,
+                next === "worktree"
+                  ? { worktreeMode: "worktree", checkoutPath: thread.folderPath }
+                  : {
+                      worktreeMode: "local",
+                      checkoutPath: thread.folderPath,
+                      worktreeBranch: undefined,
+                      baseBranch: undefined,
+                      carryUncommitted: false,
+                    },
+                false,
+              )
+            }
+          >
+            <MenuRadioItem value="local" label={`This folder (${branch})`} />
+            <MenuRadioItem value="worktree" label="A worktree" />
+          </MenuRadioGroup>
           {onSelectExistingWorktree ? (
             <MenuSubmenu icon={FolderGit2} label={`Existing worktree (${nonMainWorktrees.length})`}>
               {nonMainWorktrees.length === 0 ? (

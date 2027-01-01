@@ -10,7 +10,6 @@ export const chatPanes = [
   "files",
   "terminal",
   "ports",
-  "machine",
   "swarm",
   "simulator",
   "tasks",

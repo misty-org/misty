@@ -1,5 +1,5 @@
 import { type DragEvent, useState } from "react";
-import { Eye, FolderGit2, Users } from "lucide-react";
+import { Eye, FolderGit2 } from "lucide-react";
 import { NavGroupHeading, NavList, NavRow, NavRowLabel, Text, notify } from "@misty-ui/desktop";
 import type { SpaceProject } from "@misty/core/tasks/projectTypes";
 import type { WorkspaceView } from "@app/windows";
@@ -144,7 +144,7 @@ export function SharedWithMeChats({
               className="min-w-0 justify-start"
               onClick={() => onOpen(chat.session_id)}
             >
-              {chat.level === "work" ? <Users aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              <Eye aria-hidden="true" />
               <NavRowLabel bright={current} className="min-w-0 flex-1">
                 {chat.title}
               </NavRowLabel>

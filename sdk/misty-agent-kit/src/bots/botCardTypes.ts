@@ -31,8 +31,6 @@ export type BotCardSpec = {
   automations_summary: string[];
   /** MCP service identifiers explicitly authorized for this Bot. Left out when empty. */
   allowed_mcp_servers?: string[];
-  /** Commands and apps run in a small computer of the Bot's own. Left out when off. */
-  own_computer?: boolean;
 };
 
 export type SignedBotRecord = {

@@ -17,7 +17,6 @@ pub mod memory_folder;
 pub mod modes;
 pub mod outlived;
 pub mod output;
-pub(crate) mod own_computer;
 pub(crate) mod pictures;
 pub mod private_files;
 pub mod providers;

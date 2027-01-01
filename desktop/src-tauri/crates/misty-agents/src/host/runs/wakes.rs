@@ -71,8 +71,6 @@ pub enum WakeKind {
     SwarmNews,
     /// Someone the owner listed wrote to this chat's agent in a service the owner connected.
     ServiceMessage,
-    /// Someone the owner lets work in this chat's own computer wrote in it.
-    SharedMessage,
     /// The owner wrote it in their own terminal with the `misty` command.
     OwnerMessage,
 }
@@ -95,7 +93,6 @@ impl WakeKind {
             Self::SwarmWork => "swarm_work",
             Self::SwarmNews => "swarm_news",
             Self::ServiceMessage => "service_message",
-            Self::SharedMessage => "shared_message",
             Self::OwnerMessage => "owner_message",
         }
     }
@@ -126,11 +123,6 @@ impl WakeKind {
                 "The owner lets the people they listed ask you for work through a connected service. Do what is asked \
                  as far as your current permissions allow. Your answer is sent back there when the owner allowed that."
             }
-            Self::SharedMessage => {
-                "The owner lets the person named below work with you in this chat's own computer. Do what they ask \
-                 inside that computer. Pushes, merges, secrets, new network addresses and files outside it are the \
-                 owner's to allow."
-            }
             _ => "",
         }
     }
@@ -142,7 +134,6 @@ impl WakeKind {
             | Self::SwarmWork
             | Self::SwarmNews
             | Self::ServiceMessage
-            | Self::SharedMessage
             | Self::OwnerMessage => 16_000,
             _ => MAX_FACTS_CHARS,
         }
@@ -165,7 +156,6 @@ impl WakeKind {
             "swarm_work" => Some(Self::SwarmWork),
             "swarm_news" => Some(Self::SwarmNews),
             "service_message" => Some(Self::ServiceMessage),
-            "shared_message" => Some(Self::SharedMessage),
             "owner_message" => Some(Self::OwnerMessage),
             _ => None,
         }

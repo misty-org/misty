@@ -1,18 +1,15 @@
 import { Eye } from "lucide-react";
 import { Badge, Button, Text } from "@misty-ui/desktop";
 import { formatViewerNames } from "@misty/live/spaces/sharedBuildChats";
-import { SharedBuildFaces, SharedBuildHistory } from "./shared/SharedBuildTogether";
 import { SharedFace } from "./shared/SharedFaces";
 import type { useBuildChatSharing } from "./useBuildChatSharing";
 
 /** Over a shared chat: who it is shared with, and the way to change or end that. */
 export function BuildChatShareBanner({
-  sharing: { shareState, together, workers, readers, stopSharing },
-  viewerUserId,
+  sharing: { shareState, stopSharing },
   onManage,
 }: {
   sharing: ReturnType<typeof useBuildChatSharing>;
-  viewerUserId: string;
   onManage?(): void;
 }) {
   if (!shareState?.shared) return null;
@@ -39,19 +36,10 @@ export function BuildChatShareBanner({
             </div>
           ) : null}
           <Text size="meta" tone="muted" wrap>
-            {[
-              workers.length ? `${formatViewerNames(workers)} can work here` : "",
-              readers.length ? `Shared view-only with ${formatViewerNames(readers)}` : "",
-            ]
-              .filter(Boolean)
-              .join(", ")}
+            Shared view-only with {formatViewerNames(shareState.viewers)}
             {shareState.space_name ? ` in ${shareState.space_name}` : ""}
           </Text>
-          {workers.length ? (
-            <SharedBuildFaces together={together} />
-          ) : (
-            <Badge variant="outline">View only</Badge>
-          )}
+          <Badge variant="outline">View only</Badge>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {onManage ? (
@@ -64,7 +52,6 @@ export function BuildChatShareBanner({
           </Button>
         </div>
       </div>
-      <SharedBuildHistory together={together} userId={viewerUserId} />
     </div>
   );
 }

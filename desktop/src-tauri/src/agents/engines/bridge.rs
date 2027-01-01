@@ -105,7 +105,6 @@ impl Bridge {
     ) -> Arc<Self> {
         let _ = APP.set(app.clone());
         pictures::allow_pictures(app);
-        pictures::allow_recordings(app);
         let _ = LISTENER.set(Arc::new(listener));
         Arc::new(Self)
     }

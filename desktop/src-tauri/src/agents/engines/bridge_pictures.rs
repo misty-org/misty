@@ -17,15 +17,6 @@ pub(super) fn allow_pictures(app: &AppHandle) {
     }
 }
 
-/// Lets the app play the recordings of chats' computers, and nothing else of what is kept beside them.
-pub(super) fn allow_recordings(app: &AppHandle) {
-    let Some(home) = misty_core::files::paths::misty_home_dir() else {
-        return;
-    };
-    let dir = home.join("machines").join("recordings");
-    let _ = app.asset_protocol_scope().allow_directory(&dir, true);
-}
-
 pub(super) fn step_pictures(run_id: &str, tool_id: &str, result: &Value) -> Vec<String> {
     let mut found = Vec::new();
     collect(result, &mut found);

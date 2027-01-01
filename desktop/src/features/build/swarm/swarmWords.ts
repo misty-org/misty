@@ -1,7 +1,6 @@
 import type { StateMarkKind } from "@misty-ui/desktop";
 import { formatTokens } from "@misty/live/conversation/chatUsage";
 import { COORDINATOR, type SwarmBrief, type SwarmPart } from "@misty/agent-kit/build/swarms";
-import { toMillis } from "@features/build/machine/machineWords";
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const day = new Intl.DateTimeFormat(undefined, {
@@ -12,7 +11,8 @@ const day = new Intl.DateTimeFormat(undefined, {
 
 /** "14:05", or with its day when that isn't today. */
 export function timeWords(at: number): string {
-  const date = new Date(toMillis(at));
+  // The background program counts in seconds, and a window in milliseconds.
+  const date = new Date(at < 1e12 ? at * 1000 : at);
   return (date.toDateString() === new Date().toDateString() ? clock : day).format(date);
 }
 

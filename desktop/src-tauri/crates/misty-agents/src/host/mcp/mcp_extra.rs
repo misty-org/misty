@@ -810,8 +810,6 @@ impl HostMcpServer {
             })
             .unwrap_or_default();
 
-        // It stays on until the command is over.
-        let (computer, _used) = self.ready_computer(config).await?.unzip();
         report_progress(format!("Installing packages: {}...", argv.join(" "))).await;
         let req = LockedCommandRequest {
             clone_dir,
@@ -822,7 +820,6 @@ impl HostMcpServer {
             timeout: Some(Duration::from_secs(300)),
             setup_diff_approved: true,
             baseline_setup_hashes: baseline,
-            computer,
         };
         let sent = change_sent(false);
         let stop = super::dispatch::StopOnDrop::default();
@@ -841,9 +838,7 @@ impl HostMcpServer {
                 }
             }
         };
-        if !outcome.as_ref().is_err_and(CodeWorkError::may_have_run) {
-            sent.answered();
-        }
+        sent.answered();
 
         match outcome {
             Ok(outcome) => {
@@ -1152,11 +1147,10 @@ impl HostMcpServer {
         let summary = str_field(args, "summary").trim().to_owned();
         if !matches!(
             kind.as_str(),
-            "trigger" | "connector" | "sandbox_setup" | "skill_change" | "dashboard_metric"
+            "trigger" | "connector" | "skill_change" | "dashboard_metric"
         ) {
             return Err(
-                "kind must be one of: trigger, connector, sandbox_setup, skill_change, dashboard_metric."
-                    .into(),
+                "kind must be one of: trigger, connector, skill_change, dashboard_metric.".into(),
             );
         }
         if title.is_empty() || summary.is_empty() {
@@ -1393,16 +1387,6 @@ impl HostMcpServer {
                         );
                     }
                 }
-                "sandbox_setup" => {
-                    let script = obj
-                        .get("script")
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .trim();
-                    if script.is_empty() {
-                        return Err("sandbox_setup payload requires a non-empty `script`.".into());
-                    }
-                }
                 "trigger" => {
                     let event_type = obj
                         .get("eventType")
@@ -1584,6 +1568,9 @@ impl HostMcpServer {
         config: &HostMcpRun,
         args: &Value,
     ) -> Result<Value, String> {
+        if config.caller != CallerKind::OrdinaryChat || !config.bot_id.is_empty() {
+            return Err("Bots can't use the secrets in this computer's vault.".into());
+        }
         let secret_name = str_field(args, "secretName").trim();
         let raw_url = str_field(args, "url").trim();
         if secret_name.is_empty() || raw_url.is_empty() {
@@ -1598,79 +1585,31 @@ impl HostMcpServer {
             .host_str()
             .ok_or("url has no host.")?
             .to_ascii_lowercase();
-        let port = parsed_url.port_or_known_default().unwrap_or(443);
 
         let control = self.control()?;
         let workflow_domains =
             normalize_domain_allowlist(&control.secret_allowed_domains(secret_name));
-        let is_bot = config.caller == CallerKind::Bot || !config.bot_id.is_empty();
-        let bot_key = is_bot.then(|| crate::host::bots::bot_machine::BotKey {
-            account: control.account_id(),
-            bot_id: config.bot_id.clone(),
-        });
-        let fail_broker = |why: String| -> Result<Value, String> {
-            if let Some(ref key) = bot_key {
-                control
-                    .machines()
-                    .record_broker_refusal(key, &host, port, &why);
-            }
-            Err(why)
-        };
 
         // Fail closed for ALL agents: a secret with empty `allowed_domains` (`[]`) can never be injected.
         if workflow_domains.is_empty() {
-            return fail_broker(format!(
+            return Err(format!(
                 "Secret {secret_name} has no explicit allowed_domains configured and cannot be injected by agents. Add allowed domains to the secret first."
             ));
         }
         if !crate::workflows::web::host_matches_allowed_domains(&host, &workflow_domains) {
-            return fail_broker(format!(
+            return Err(format!(
                 "Secret {secret_name} is restricted to {} and cannot be sent to {host}.",
                 workflow_domains.join(", ")
             ));
         }
 
-        let mut header_name = args
+        let header_name = args
             .get("headerName")
             .and_then(Value::as_str)
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .unwrap_or("Authorization")
             .to_owned();
-
-        let mut bot_extra_domain_lists: Vec<Vec<String>> = Vec::new();
-        // Bots must match never_for_bots, their signed card's `allowed_network_hosts`,
-        // their Bot secret-broker rule, AND the secret's `allowed_domains`.
-        if let Some(ref key) = bot_key {
-            if let Some(why) = misty_core::files::sandbox::never_for_bots(&host) {
-                return fail_broker(why);
-            }
-            let card_hosts = normalize_domain_allowlist(&config.card.allowed_network_hosts);
-            if card_hosts.is_empty()
-                || !crate::workflows::web::host_matches_allowed_domains(&host, &card_hosts)
-            {
-                return fail_broker(format!(
-                    "Host {host} is not permitted by this Bot's signed card allowed_network_hosts."
-                ));
-            }
-            let Some(rule) = control.machines().broker_rule_for_secret(key, secret_name) else {
-                return fail_broker(format!(
-                    "Secret {secret_name} is not enabled in this Bot's Secret broker rules."
-                ));
-            };
-            let rule_domains = normalize_domain_allowlist(&rule.allowed_domains);
-            if rule_domains.is_empty()
-                || !crate::workflows::web::host_matches_allowed_domains(&host, &rule_domains)
-            {
-                return fail_broker(format!(
-                    "Secret {secret_name} is restricted by this Bot's broker rule to {} and cannot be sent to {host}.",
-                    rule.allowed_domains.join(", ")
-                ));
-            }
-            header_name = rule.header_name.clone();
-            bot_extra_domain_lists.push(rule_domains);
-            bot_extra_domain_lists.push(card_hosts);
-        }
 
         let secret_value =
             misty_core::storage::keychain::load("misty.workflows", &format!("secret:{secret_name}"))
@@ -1704,19 +1643,12 @@ impl HostMcpServer {
             "headers": Value::Object(headers),
             "body": args.get("body").and_then(Value::as_str),
         });
-        let mut secret_rules = vec![crate::workflows::web::SecretDomainRule {
+        let secret_rule = crate::workflows::web::SecretDomainRule {
             name: secret_name.to_owned(),
             value: secret_value.clone(),
             allowed_domains: workflow_domains,
-        }];
-        for allowed_domains in bot_extra_domain_lists {
-            secret_rules.push(crate::workflows::web::SecretDomainRule {
-                name: secret_name.to_owned(),
-                value: secret_value.clone(),
-                allowed_domains,
-            });
-        }
-        let mut result = crate::workflows::web::send(req_payload, &secret_rules).await?;
+        };
+        let mut result = crate::workflows::web::send(req_payload, &[secret_rule]).await?;
         // Decode UTF-8 preview & scrub raw secret value before returning to the agent.
         if let Some(b64) = result.get("bodyBase64").and_then(Value::as_str) {
             if let Ok(raw_bytes) = base64::engine::general_purpose::STANDARD.decode(b64) {

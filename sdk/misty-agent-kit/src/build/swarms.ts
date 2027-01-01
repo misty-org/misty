@@ -1,7 +1,6 @@
 import type { RequestAnswer } from "../host/hostTypes";
 import type { ApprovalOption, Question, RequestKind } from "../turns/turnItemTypes";
 import { askBuild } from "./buildRequests";
-import type { MachineSize } from "./machines";
 
 /** The chat that plans has this name wherever one of a swarm's chats is named. */
 export const COORDINATOR = "coordinator";
@@ -37,9 +36,6 @@ export type SwarmSetup = {
   engine: string;
   model: string;
   effort: string;
-  place: "worktree" | "machine";
-  /** Empty for the usual size. */
-  machine_size: MachineSize | "";
   /** What every chat of the swarm is told, from its owner. */
   instructions: string;
 };

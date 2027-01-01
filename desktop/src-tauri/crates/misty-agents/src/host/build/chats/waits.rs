@@ -14,7 +14,7 @@ use tokio::sync::watch;
 
 use super::{now, RemoteControl, TABLES};
 use crate::host::build::tools::ToolCall;
-use crate::host::build::{machines, OwnTurn};
+use crate::host::build::OwnTurn;
 use crate::host::runs::wakes::{clip_text, WakeKind, WakeSources, WakeState};
 
 /// How many things one chat may wait for at once.
@@ -390,20 +390,6 @@ fn folder_of(call: &ToolCall<'_>) -> Result<PathBuf, String> {
     Ok(folder)
 }
 
-/// Inside a chat's own computer the folder is checked there. Here only a way out of the chat's folder is refused.
-fn folder_there(call: &ToolCall<'_>) -> Result<PathBuf, String> {
-    let root = call
-        .folder
-        .clone()
-        .ok_or("This chat has no folder to run a command in.")?;
-    let asked = Path::new(call.args["cwd"].as_str().unwrap_or_default().trim());
-    let out = |part: std::path::Component<'_>| matches!(part, std::path::Component::ParentDir);
-    if asked.components().any(out) || (asked.is_absolute() && !asked.starts_with(&root)) {
-        return Err(format!("{} isn't a folder of this chat.", asked.display()));
-    }
-    Ok(root.join(asked))
-}
-
 pub(super) fn wake_command(
     control: &Arc<RemoteControl>,
     call: &ToolCall<'_>,
@@ -422,12 +408,7 @@ pub(super) fn wake_command(
     {
         return Err("Give the command as a list of words, the program first.".into());
     }
-    let there = control.build.machines.has(call.conversation);
-    let folder = if there {
-        folder_there(call)?
-    } else {
-        folder_of(call)?
-    };
+    let folder = folder_of(call)?;
     let seconds = call.args["timeoutSecs"]
         .as_u64()
         .unwrap_or(USUAL_COMMAND)
@@ -460,13 +441,9 @@ pub(super) fn wake_command(
         lock(&control.build.chats.running.0).remove(&id);
         return Err(why);
     }
-    let (this, conversation, wait) = (control.clone(), call.conversation.to_owned(), id.clone());
+    let (this, wait) = (control.clone(), id.clone());
     control.runtime.spawn(async move {
-        let ended = if there {
-            run_there(&this, &conversation, &argv, &folder, seconds, stopped).await
-        } else {
-            run_here(&argv, &folder, seconds, stopped).await
-        };
+        let ended = run_here(&argv, &folder, seconds, stopped).await;
         command_ended(&this, &account, &wait, &ended);
         lock(&this.build.chats.running.0).remove(&wait);
     });
@@ -526,32 +503,6 @@ fn cleaned(output: &[u8]) -> String {
 
 async fn asked_to_stop(stopped: &mut watch::Receiver<bool>) {
     let _ = stopped.wait_for(|stop| *stop).await;
-}
-
-async fn run_there(
-    control: &Arc<RemoteControl>,
-    conversation: &str,
-    argv: &[String],
-    folder: &Path,
-    seconds: u64,
-    mut stopped: watch::Receiver<bool>,
-) -> Ended {
-    let folder = folder.to_string_lossy();
-    // Letting go of it stops the command there.
-    tokio::select! {
-        ran = machines::run_in(control, conversation, argv, Some(folder.as_ref()), seconds) => match ran {
-            Ok(ran) => {
-                let output = cleaned(ran.output.as_bytes());
-                Ended::with(ran.exit_code, ran.timed_out, seconds, output)
-            }
-            Err(why) => Ended::failed(format!("couldn't run: {why}")),
-        },
-        () = asked_to_stop(&mut stopped) => Ended {
-            how: "was stopped".into(),
-            output: String::new(),
-            stopped: true,
-        },
-    }
 }
 
 /// Reads both ends of a command together, so its errors stand where they happened.

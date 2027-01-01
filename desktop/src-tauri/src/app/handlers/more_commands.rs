@@ -345,7 +345,6 @@ macro_rules! with_more_commands {
             crate::host::local_schedules::automation_local_schedules_discover,
             crate::host::calendar_import::calendar_ics_fetch_url,
             crate::host::calendar_import::calendar_apple_discover,
-            crate::host::bot_computer::host_bot_computer,
             crate::host::build::host_build,
             crate::host::commands::host_request_take,
             crate::host::commands::host_request_answer,

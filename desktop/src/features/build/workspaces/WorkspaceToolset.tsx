@@ -10,7 +10,7 @@ import type { useVerifiedFolder } from "./workspaceFolder";
 
 type FilesPane = ComponentProps<typeof WorkspaceFilesPane>;
 
-/** The tools a workspace gives the Toolkit: its files, changes, terminal, ports, own computer and Simulator. */
+/** The tools a workspace gives the Toolkit: its files, changes, terminal, ports and Simulator. */
 export function workspaceToolset({
   entry,
   scope,
@@ -27,7 +27,6 @@ export function workspaceToolset({
   shells,
   onEditWorkspace,
   terminal,
-  machine,
   swarm,
 }: {
   entry: WorkspaceEntry;
@@ -46,8 +45,6 @@ export function workspaceToolset({
   onEditWorkspace(): void;
   /** Only read in the app, which is where a terminal can run. */
   terminal(): NonNullable<WorkspaceTools["terminal"]>;
-  /** Only for a chat that runs in its own computer. */
-  machine?(): ReactNode;
   /** Only for a chat that belongs to a swarm. */
   swarm?(): ReactNode;
 }): WorkspaceTools {
@@ -93,7 +90,6 @@ export function workspaceToolset({
       render: () =>
         preview ?? <PortsPane conversationId={entry.id} modeScope={scope} shells={shells} />,
     },
-    ...(machine && hasTauriInternals() ? { machine: { render: () => machine() } } : {}),
     ...(swarm && hasTauriInternals() ? { swarm: { render: () => swarm() } } : {}),
     ...(hasTauriInternals()
       ? {

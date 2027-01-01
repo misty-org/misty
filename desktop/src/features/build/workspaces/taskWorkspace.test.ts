@@ -17,7 +17,6 @@ const host = vi.hoisted(() => ({
   open: vi.fn(),
   admit: vi.fn(),
   pick: vi.fn(),
-  place: vi.fn(async () => {}),
   byProjectId: {} as Record<string, string>,
   workspace: vi.fn(),
 }));
@@ -30,9 +29,6 @@ vi.mock("@features/build/RepositoryTreeSection", () => ({
 }));
 vi.mock("@features/build/workspacesHelpers", () => ({
   pickWorkspaceDirectory: host.pick,
-}));
-vi.mock("@features/build/machine/runPlace", () => ({
-  takeFolderPlace: host.place,
 }));
 vi.mock("./workspaceThread", () => ({
   workspaceThread: vi.fn(),
@@ -77,7 +73,6 @@ it("starts an unsent thread in the team's folder, linked to its task", async () 
     task: { id: "abc", teamId: "alpha" },
     started: false,
   });
-  expect(host.place).toHaveBeenCalledOnce();
   expect(host.open).toHaveBeenCalledWith(buildThreadPath(thread!.id));
 });
 
@@ -147,7 +142,6 @@ it("starts a worktree thread from an issue or an exact reviewed pull request com
   });
   const unsafe = await next({ ...source, type: "pr", headSha: "--upload-pack=foo" });
   expect(unsafe?.baseBranch).toBeUndefined();
-  expect(host.place).not.toHaveBeenCalled();
 });
 
 it("keeps the Linear or Jira issue with the thread started for it", async () => {

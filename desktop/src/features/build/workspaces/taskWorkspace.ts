@@ -11,10 +11,10 @@ import {
   type BuildThreadsState,
 } from "@features/build/buildThreads";
 import { cachedFolderRemoteKey } from "@features/build/linkedProjects";
-import { takeFolderPlace } from "@features/build/machine/runPlace";
 import {
   getLocalRepositories,
   updateLocalRepository,
+  usualCheckout,
 } from "@features/build/repositoryRegistry";
 import { admitLocalFolder } from "@features/build/RepositoryTreeSection";
 import { pickWorkspaceDirectory } from "@features/build/workspacesHelpers";
@@ -76,11 +76,10 @@ async function startThread(
     customTitle: true,
     folderId: folder.id,
     folderPath: folder.path,
-    worktreeMode: isolated ? "worktree" : "local",
+    worktreeMode: isolated ? "worktree" : usualCheckout(folder),
     worktreeBranch: isolated?.branch,
     baseBranch: isolated?.base,
   });
-  if (!isolated) void takeFolderPlace(scope, created);
   if (folder.folded) updateLocalRepository(scope, folder.id, { folded: false });
   requestOpenRoute(buildThreadPath(created.id));
 }
@@ -191,9 +190,8 @@ export async function openCheckoutChanges({ account, scope }: Owner, checkout: s
     thread = createBuildThread(scope, {
       folderId: folder.id,
       folderPath: folder.path,
-      worktreeMode: "local",
+      worktreeMode: usualCheckout(folder),
     });
-    void takeFolderPlace(scope, thread);
   }
   openTool("changes");
   requestOpenRoute(buildThreadPath(thread.id));

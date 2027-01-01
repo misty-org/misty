@@ -1,5 +1,4 @@
-//! Buttons no Bot presses and fields no Bot fills in, by what they are called. The browser and a Bot's own computer
-//! use the same words.
+//! Buttons no Bot presses and fields no Bot fills in, by what they are called.
 
 /// What a button does that only a person may do. Matched as whole words.
 pub const BANNED_PHRASES: &[&str] = &[

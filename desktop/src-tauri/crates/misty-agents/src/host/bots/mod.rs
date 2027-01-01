@@ -1,4 +1,4 @@
-//! Bots: their cards, jobs, computers and the agents they start.
+//! Bots: their cards, jobs and the agents they start.
 
 pub(in crate::host) mod bot_asks;
 #[allow(
@@ -32,15 +32,8 @@ pub(in crate::host) mod bot_helpers;
     reason = "bot_jobs creates and sweeps isolated per-job scratch folders under the host's session directory"
 )]
 pub mod bot_jobs;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "bot_machine keeps the Bots' own computers in Misty's folder and finds the programs that came with Misty"
-)]
-pub(in crate::host) mod bot_machine;
 pub(in crate::host) mod bot_powers;
 pub(in crate::host) mod bot_proof;
-pub(in crate::host) mod bot_screen;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,

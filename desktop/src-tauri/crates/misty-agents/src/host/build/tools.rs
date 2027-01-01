@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use super::{chats, machines, proof, swarms, RemoteControl};
+use super::{chats, proof, swarms, RemoteControl};
 use crate::host::mcp::mcp_server::HostMcpRun;
 use crate::host::runs::wakes::WakeSources;
 use crate::tools::{ChatWorkAction as Work, TaintState};
@@ -59,11 +59,6 @@ impl RemoteControl {
             | Work::SwarmStop
             | Work::SwarmIntegrate
             | Work::SwarmFinish => swarms::tool(self, work, &call).await,
-            Work::MachineRun
-            | Work::MachineProcesses
-            | Work::MachineOutput
-            | Work::MachineStop
-            | Work::MachinePreview => machines::tool(self, work, &call).await,
         }
     }
 }

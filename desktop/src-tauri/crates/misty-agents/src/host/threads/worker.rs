@@ -436,9 +436,7 @@ impl RemoteControl {
     /// Misty's own label, tools and files, for this session only.
     async fn add_own_parts(&self, prepared: &mut Prepared, run: &TrackedRun, ticket: &Ticket) {
         native::add_label(&mut prepared.spec, ticket.is_buddys());
-        let has_command = self.runs.has_command()
-            && native::uses_command(&prepared.spec, ticket)
-            && !self.build.machines.has(&ticket.thread);
+        let has_command = self.runs.has_command() && native::uses_command(&prepared.spec, ticket);
         if has_command {
             let shell_file = self.runs.shell_file();
             native::add_command(&mut prepared.spec, &run.mcp_token, shell_file);

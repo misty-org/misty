@@ -9,7 +9,6 @@ import { planTitle } from "@misty/agent-kit/plans/planReview";
 import {
   canShareBuildChat,
   formatViewerNames,
-  type SharedBuildChatViewer,
 } from "@misty/live/spaces/sharedBuildChats";
 import { planWaiting, questionWaiting } from "@misty/agent-kit/turns/turnView";
 import {
@@ -36,7 +35,6 @@ import { useDeviceTrust } from "@/state/deviceTrustStore";
 import { fileOfSent, useDraftFiles } from "@/state/draftFiles";
 import { useOnScreen } from "@/state/onScreen";
 import { useSharedBuildChats } from "@/state/sharedBuildChatsStore";
-import { useTogether } from "@/state/sharedBuildWork";
 import { usePlace, useStore, type Message } from "@/state/store";
 import { readTurn } from "@/state/turnReading";
 import type { Conversation } from "@/state/types";
@@ -48,7 +46,6 @@ import {
   useUnsentOf,
   type Unsent,
 } from "@/state/unsentStore";
-import { SharedBuildHistory } from "@/shared/SharedBuildFoot";
 import type { PagesNavigation } from "@/app/shell/pages";
 import { KeptWorkspace } from "@/features/build/workspaces/KeptWorkspace";
 import { ApprovalAsk, QuestionAsk } from "./Asks";
@@ -85,18 +82,6 @@ export type BotLook = {
   finding: boolean;
   onFound: () => void;
 };
-
-/** Who can work in a chat and who can only read it. */
-function sharedWords(viewers: readonly SharedBuildChatViewer[]) {
-  const workers = viewers.filter((viewer) => viewer.level === "work");
-  const readers = viewers.filter((viewer) => viewer.level !== "work");
-  return [
-    workers.length ? `${formatViewerNames(workers)} can work here` : "",
-    readers.length ? `Shared view-only with ${formatViewerNames(readers)}` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
 
 /** A conversation as it is read and written: its turns, what waits, and the message box. */
 export function Transcript({
@@ -157,7 +142,6 @@ export function Transcript({
   const shareState = useSharedBuildChats((state) =>
     canShare ? state.shareBySession[id] : undefined,
   );
-  const { together } = useTogether(id, Boolean(shareState?.shared), false);
 
   useOnScreen("conversation", id);
   useEffect(() => void load(id), [id, load]);
@@ -468,7 +452,7 @@ export function Transcript({
       >
         {shareState?.shared ? (
           <Notice
-            message={`${sharedWords(shareState.viewers)}${shareState.space_name ? ` in ${shareState.space_name}` : ""}`}
+            message={`Shared view-only with ${formatViewerNames(shareState.viewers)}${shareState.space_name ? ` in ${shareState.space_name}` : ""}`}
             action={{ label: "Manage", onPress: () => setStep("share") }}
             className="mx-3 mt-2"
           />
@@ -489,7 +473,6 @@ export function Transcript({
             keyboardDismissMode={keyboardDismissMode}
             keyboardShouldPersistTaps="handled"
           >
-            <SharedBuildHistory together={together} />
             {turns.length > shown || conversation.earlier ? (
               <Button
                 variant="quiet"

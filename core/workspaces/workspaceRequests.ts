@@ -153,9 +153,12 @@ export interface WorkspaceRequests {
     args: { workspace: string; change: WorkspaceChange };
     answer: { cleaned?: CleanedUp[] };
   };
-  /** How this computer names new branches, and whether a worktree can go next to the repository. */
+  /**
+   * How this computer names new branches, whether a worktree can go next to the repository, and whether new chats in
+   * this folder usually get one.
+   */
   "workspaces.worktree.defaults": {
     args: { workspace: string };
-    answer: { prefix: string; startFromRemote: boolean; beside: boolean };
+    answer: { prefix: string; startFromRemote: boolean; beside: boolean; usual: boolean };
   };
 }

@@ -31,7 +31,6 @@ const KNOWN_KEYS: &[&str] = &[
     "default_device_id",
     "automations_summary",
     "allowed_mcp_servers",
-    "own_computer",
 ];
 
 /// What a new Bot is held against: Full access on one computer, with no folder, command or website on its card yet.
@@ -81,6 +80,12 @@ fn has_new_unknown_part(next: &Value, before: &Value) -> bool {
     })
 }
 
+/// Whether a card was signed for a Bot that works in a virtual machine of its own. Misty no longer has those and never
+/// writes this part, but the server still knows it.
+pub(crate) fn wants_own_computer(card: &Value) -> bool {
+    card["own_computer"] == Value::Bool(true)
+}
+
 /// Whether `next` lets the Bot do more than `before`. None is a new Bot.
 pub(crate) fn raises_powers(
     before: Option<(&BotCardSpec, &Value)>,
@@ -109,8 +114,8 @@ pub(crate) fn raises_powers(
         || limit_allowed(next.daily_usd_limit_cents) > limit_allowed(before.daily_usd_limit_cents)
         || (next.open_web_enabled && !before.open_web_enabled)
         || (next.command_line_enabled && !before.command_line_enabled)
-        // On, it gives the Bot a screen and apps. Off, its commands run on the owner's computer again.
-        || next.own_computer != before.own_computer
+        // Its commands ran in a virtual machine, and now they would run on the owner's computer.
+        || wants_own_computer(before_card)
     {
         return true;
     }
@@ -182,7 +187,6 @@ mod tests {
             ("daily_usd_limit_cents", json!(0)),
             ("open_web_enabled", json!(true)),
             ("command_line_enabled", json!(true)),
-            ("own_computer", json!(true)),
             ("allowed_projects", json!(["/work/shop"])),
             ("allowed_network_hosts", json!(["a.example"])),
             ("approved_actions", json!(["command.run"])),
@@ -238,25 +242,14 @@ mod tests {
     }
 
     #[test]
-    fn turning_a_bots_own_computer_off_is_confirmed_too() {
-        let card =
+    fn a_card_for_a_virtual_machine_never_moves_to_the_owners_computer_unconfirmed() {
+        let old =
             json!({ "permission_mode": "ask", "daily_minutes_limit": 60, "own_computer": true });
-        assert!(!raises(Some(&card), &with(&card, "job", json!("Help"))));
-        assert!(raises(
-            Some(&card),
-            &with(&card, "own_computer", json!(false))
-        ));
-        let mut without = card.clone();
+        let mut without = old.clone();
         without.as_object_mut().unwrap().remove("own_computer");
-        assert!(raises(Some(&card), &without));
-        // A card signed before there was one says the same as one with it off.
-        assert!(!raises(
-            Some(&without),
-            &with(&without, "own_computer", json!(false))
-        ));
-        assert!(!serde_json::to_string(&spec(&without))
-            .unwrap()
-            .contains("own_computer"));
+        assert!(wants_own_computer(&old) && !wants_own_computer(&without));
+        assert!(raises(Some(&old), &without));
+        assert!(raises(Some(&without), &old));
     }
 
     #[test]

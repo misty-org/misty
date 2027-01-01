@@ -20,7 +20,6 @@ fn default_card() -> BotCardScope {
         can_modify_spaces: true,
         default_branches: vec!["main".into(), "production".into()],
         allowed_mcp_servers: vec![],
-        own_computer: false,
     }
 }
 
@@ -282,15 +281,6 @@ fn a_bot_starts_agents_in_its_projects_unless_it_read_outside_text() {
         );
         assert!(matches!(
             start(CallerKind::Bot, &outside, &on_card),
-            GateDecision::Ask { add: None, .. }
-        ));
-        // They work outside the computer that was made for this Bot.
-        let own = BotCardScope {
-            own_computer: true,
-            ..on_card.clone()
-        };
-        assert!(matches!(
-            start(CallerKind::Bot, &clean, &own),
             GateDecision::Ask { add: None, .. }
         ));
         // A project it doesn't have yet is asked for by name.
@@ -570,10 +560,6 @@ fn the_owners_chat_uses_the_web_after_reading_their_own_things() {
     };
     let chat = CallerKind::OrdinaryChat;
     let full = PermissionMode::Bypass;
-    let in_vm = BotCardScope {
-        own_computer: true,
-        ..card.clone()
-    };
     for (action, params) in [("search", &search), ("open", &open)] {
         for mode in [PermissionMode::ApprovedAhead, full] {
             assert_eq!(
@@ -581,7 +567,7 @@ fn the_owners_chat_uses_the_web_after_reading_their_own_things() {
                 GateDecision::Allow
             );
         }
-        // Bots, what came from a Space and a chat others may write in still ask.
+        // Bots and what came from a Space still ask.
         for asked in [
             decide(CallerKind::Bot, full, &own, &card, action, params),
             decide(
@@ -592,7 +578,6 @@ fn the_owners_chat_uses_the_web_after_reading_their_own_things() {
                 action,
                 params,
             ),
-            decide(chat, full, &own, &in_vm, action, params),
         ] {
             assert!(matches!(asked, GateDecision::Ask { .. }), "{action}");
         }
@@ -1188,52 +1173,4 @@ fn generated_catalog_files_are_up_to_date() {
             drifted.join("\n- ")
         );
     }
-}
-
-#[test]
-fn a_bot_uses_a_screen_only_on_a_computer_of_its_own() {
-    let clean = TaintState::default();
-    let decide = |own_computer: bool, caller: CallerKind, action: &str| {
-        let card = BotCardScope {
-            own_computer,
-            ..default_card()
-        };
-        evaluate_call(&GateInput {
-            caller,
-            mode: PermissionMode::Bypass,
-            domain: "screen",
-            action,
-            params: &json!({ "control": 1 }),
-            taint: &clean,
-            card: &card,
-            target_bot_card: None,
-            involved_teams: None,
-            script_is_approved: false,
-            permit: None,
-            tab_url: None,
-        })
-    };
-    let screen: Vec<_> = catalog()
-        .iter()
-        .filter(|spec| spec.domain == "screen")
-        .collect();
-    assert_eq!(screen.len(), 8);
-    for spec in screen {
-        assert!(spec.offered_to_caller(CallerKind::Bot));
-        assert!(spec.offered_to_caller(CallerKind::OrdinaryChat));
-        let chat = decide(false, CallerKind::OrdinaryChat, spec.action);
-        assert!(
-            matches!(chat, GateDecision::Deny { .. }),
-            "{}: {chat:?}",
-            spec.action
-        );
-        let without = decide(false, CallerKind::Bot, spec.action);
-        assert!(
-            matches!(without, GateDecision::Deny { .. }),
-            "{}: {without:?}",
-            spec.action
-        );
-    }
-    let with = decide(true, CallerKind::Bot, "click");
-    assert!(!matches!(with, GateDecision::Deny { .. }), "{with:?}");
 }

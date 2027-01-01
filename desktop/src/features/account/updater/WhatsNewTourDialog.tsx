@@ -42,7 +42,7 @@ const SLIDES = [
     id: "bots",
     badge: "Bots",
     title: "Bots that keep working while you’re away",
-    body: "Give each Bot a custom mascot, one continuous chat that never ends, schedules, app-event triggers, and an optional isolated Linux computer of its own.",
+    body: "Give each Bot a custom mascot, one continuous chat that never ends, schedules, and app-event triggers.",
   },
   {
     id: "compare",
@@ -146,8 +146,8 @@ export function WhatsNewTourDialog() {
                     Mascot Studio + Results Dashboard
                   </Text>
                   <Text size="caption" tone="muted" wrap>
-                    Customize shapes, colors, eyewear, and accessories, sleep &amp; wake its
-                    isolated Linux VM, and track delivered work, revisions, defects, and cost.
+                    Customize shapes, colors, eyewear, and accessories, and track delivered work,
+                    revisions, defects, and cost.
                   </Text>
                 </div>
               </Surface>

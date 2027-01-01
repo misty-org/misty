@@ -100,7 +100,6 @@ impl Job {
             timeout: Some(std::time::Duration::from_secs(30)),
             setup_diff_approved: true,
             baseline_setup_hashes: Default::default(),
-            computer: None,
         })
         .unwrap()
     }

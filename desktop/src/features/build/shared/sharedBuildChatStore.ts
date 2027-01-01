@@ -15,10 +15,8 @@ import {
 import {
   createSharedBuildChatsApi,
   mergeSharedBuildTurns,
-  saveChatShare,
   sharedBuildChatTopic,
   type BuildChatShareState,
-  type SharedBuildChatChoice,
   type SharedBuildChatSummary,
   type SharedBuildChatTurn,
 } from "@misty/live/spaces/sharedBuildChats";
@@ -253,20 +251,13 @@ export async function ensureBuildChatUploadedForShare(
   }
 }
 
-/** Saves who may read a chat and who may work in it. `host` is the computer it runs on, left out for this one. */
+/** Saves who may read a chat. Nobody left ends the sharing. */
 export async function saveBuildChatShareState(
   sessionId: string,
   spaceId: string,
-  people: readonly SharedBuildChatChoice[],
-  host?: string | null,
+  viewerIds: readonly string[],
 ): Promise<BuildChatShareState> {
-  const inMachine = useSharedBuildChatsStore.getState().shareBySession[sessionId]?.in_machine;
-  const updated = await saveChatShare(
-    sharedBuildChatsAPI,
-    { id: sessionId, host, inMachine },
-    spaceId,
-    people,
-  );
+  const updated = await sharedBuildChatsAPI.setShare(sessionId, spaceId, viewerIds);
   useSharedBuildChatsStore.setState((prev) => ({
     shareBySession: { ...prev.shareBySession, [sessionId]: updated },
   }));
@@ -286,8 +277,7 @@ export async function handOverBuildChat(
   return updated;
 }
 
-export const stopBuildChatShare = (sessionId: string, host?: string | null) =>
-  saveBuildChatShareState(sessionId, "", [], host);
+export const stopBuildChatShare = (sessionId: string) => saveBuildChatShareState(sessionId, "", []);
 
 export async function loadSharedBuildChatTurns(sessionId: string): Promise<void> {
   if (!sessionId) return;

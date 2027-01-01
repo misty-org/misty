@@ -2,7 +2,6 @@
 
 pub(crate) mod adopt;
 mod app_calls;
-pub(crate) mod bot_computer;
 pub(crate) mod build;
 pub(crate) mod calendar_import;
 pub(crate) mod commands;

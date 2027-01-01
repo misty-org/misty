@@ -8,10 +8,8 @@ import { followBuild } from "@api/native/build";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import type { BuildThread } from "@features/build/buildThreads";
 import { chatHost } from "@features/build/list/chatFacts";
-import {
-  tellFailure,
-  useMachineRead,
-} from "@features/build/machine/useMachine";
+import { tellFailure } from "@features/build/review/useReview";
+import { errorText } from "@shared/lib/format";
 
 /** Where a swarm is: the account ID of its computer, null for this one, and its own ID. */
 export interface SwarmPlace {
@@ -157,14 +155,53 @@ export function useChatSwarm(
   );
 }
 
+/** Reads something now and every `every` milliseconds while the window is in sight. A null `key` reads nothing. */
+function useRepeatedRead<T>(key: string | null, read: () => Promise<T>, every: number) {
+  const [answer, setAnswer] = useState<{ key: string; data?: T; error?: string }>();
+  const latest = useRef({ key, read });
+  latest.current = { key, read };
+  const busy = useRef<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    const { key: asked, read: ask } = latest.current;
+    if (asked === null || busy.current === asked) return;
+    busy.current = asked;
+    try {
+      const data = await ask();
+      if (latest.current.key === asked) setAnswer({ key: asked, data });
+    } catch (error) {
+      if (latest.current.key === asked)
+        setAnswer((before) => ({
+          key: asked,
+          data: before?.key === asked ? before.data : undefined,
+          error: errorText(error),
+        }));
+    } finally {
+      if (busy.current === asked) busy.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (key === null) return;
+    void refresh();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, every);
+    return () => window.clearInterval(timer);
+  }, [every, key, refresh]);
+
+  // While nothing is asked, such as behind another tool, the last answer stays.
+  const current = answer && (key === null || answer.key === key) ? answer : undefined;
+  return { data: current?.data, error: current?.error, refresh };
+}
+
 /** Reads something about one swarm, and again whenever that swarm changes. A null `what` reads nothing. */
 export function useSwarmRead<T>(place: SwarmPlace, what: string | null, read: () => Promise<T>) {
   const { host, swarm } = place;
-  const answer = useMachineRead(
+  const answer = useRepeatedRead(
     what === null ? null : `${what} ${host} ${swarm}`,
     read,
     host ? 5_000 : 10_000,
-    { host },
   );
   const { refresh } = answer;
   const on = what !== null;

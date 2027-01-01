@@ -21,7 +21,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::host::bots::bot_powers::raises_powers;
+use crate::host::bots::bot_powers::{raises_powers, wants_own_computer};
 use crate::host::remote::device_trust::DeviceTrust;
 
 fn now_secs() -> i64 {
@@ -89,10 +89,6 @@ pub struct BotCardSpec {
     /// Left out when empty so cards signed without MCP services keep identical canonical bytes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed_mcp_servers: Vec<String>,
-    /// Commands and apps run in a small computer of the Bot's own instead of on its owner's. Cards signed before there
-    /// was one don't have this part, so it is left out when off.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub own_computer: bool,
 }
 
 fn default_mode() -> String {
@@ -365,13 +361,6 @@ impl BotCardVerifier {
             .and_then(|raw| serde_json::from_str::<VerifiedCardBaseline>(&raw).ok())
     }
 
-    /// Returns the `allowed_network_hosts` from the last cryptographically verified Bot card
-    /// baseline stored locally for offline enforcement.
-    pub(crate) fn verified_allowed_network_hosts(&self, bot_id: &str) -> Option<Vec<String>> {
-        self.load_baseline(bot_id)
-            .map(|baseline| baseline.spec.allowed_network_hosts)
-    }
-
     fn save_baseline(
         &self,
         bot_id: &str,
@@ -460,6 +449,11 @@ impl BotCardVerifier {
 
         let spec: BotCardSpec = serde_json::from_value(record.card.clone())
             .map_err(|e| CardError::InvalidCard(e.to_string()))?;
+        // Signed for a virtual machine, which Misty no longer has. Its owner never agreed to those commands running on
+        // this computer, so they confirm the Bot again first.
+        if wants_own_computer(&record.card) {
+            return Err(CardError::RequiresReconfirm(record.id.clone()));
+        }
         let payload = canonical_card_payload(&record.id, record.card_version, &record.card);
 
         let baseline = self.load_baseline(&record.id);
@@ -574,7 +568,6 @@ pub fn scope_from_spec(spec: &BotCardSpec) -> BotCardScope {
         can_modify_spaces,
         default_branches: vec!["main".into(), "master".into()],
         allowed_mcp_servers: spec.allowed_mcp_servers.clone(),
-        own_computer: spec.own_computer,
     }
 }
 

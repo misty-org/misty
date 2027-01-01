@@ -83,7 +83,6 @@ function checkLine(check: ProofCheck): string {
     parts.push(
       check.changed_files ? `${check.commit.slice(0, 7)} with changes` : check.commit.slice(0, 7),
     );
-  if (check.on_machine) parts.push("on its own computer");
   if (check.stale) parts.push(CHANGED.toLowerCase());
   return parts.join(", ");
 }

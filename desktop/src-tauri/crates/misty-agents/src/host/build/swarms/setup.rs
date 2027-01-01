@@ -10,8 +10,8 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 
 use super::store::{
-    self, Note, Part, PartState, Place, Setup, Swarm, SwarmState, Template, TemplatePart, Turn,
-    TurnState, COORDINATOR,
+    self, Note, Part, PartState, Setup, Swarm, SwarmState, Template, TemplatePart, Turn, TurnState,
+    COORDINATOR,
 };
 use super::{
     join, learn_members, now, run, short, talk, text, Caller, RemoteControl, MOST_PARTS,
@@ -78,23 +78,6 @@ pub(super) fn change_setup(setup: &mut Setup, asked: &Value) -> Result<(), Strin
     }
     if let Some(effort) = words("effort") {
         setup.effort = short(&effort, 60);
-    }
-    if let Some(place) = words("place") {
-        setup.place = match place.as_str() {
-            "worktree" => Place::Worktree,
-            "machine" => Place::Machine,
-            _ => {
-                return Err(
-                    "A swarm's chats work in a worktree or on computers of their own.".into(),
-                )
-            }
-        };
-    }
-    if let Some(size) = words("machine_size") {
-        if !["", "small", "medium", "large", "extra_large"].contains(&size.as_str()) {
-            return Err("This isn't a size.".into());
-        }
-        setup.machine_size = size;
     }
     if let Some(instructions) = words("instructions") {
         if instructions.len() > MOST_INSTRUCTIONS {
@@ -427,24 +410,8 @@ pub(super) async fn add_chat(
     if swarm.state == SwarmState::Stopped || swarm.state == SwarmState::Finished {
         return Err("This swarm is over. Let it go on first.".into());
     }
-    if run::on_own_computers(control, &swarm) && !control.build.machines.has(&conversation) {
-        return Err(
-            "This swarm's chats work on computers of their own, and this chat doesn't.".into(),
-        );
-    }
     let (of, checkout) = (swarm.folder.clone(), context.folder.clone());
     let branch = join::blocking(move || join::own_branch_of(&of, Path::new(&checkout))).await?;
-    let is_foreign = !branch.starts_with(join::BRANCHES);
-    if !branch.is_empty()
-        && control.build.machines.has(&conversation)
-        && (is_foreign || !run::on_own_computers(control, &swarm))
-    {
-        // Misty commits for a chat without Git, and it only writes to branches a swarm made. What comes from a small
-        // computer is also never joined where this computer would run it.
-        return Err(
-            "This chat works on a computer of its own, so Misty can't join its branch.".into(),
-        );
-    }
     let used = tokens_of(control, &conversation).await;
     let title = asked["title"]
         .as_str()
@@ -580,10 +547,10 @@ pub(super) fn take_apart(
     account: &str,
     id: &str,
 ) -> Result<(), String> {
-    let (swarm, turns) = store::change(control, |db| {
+    let turns = store::change(control, |db| {
         let mut swarm = store::swarm(db, account, id)?;
         if swarm.state == SwarmState::Apart {
-            return Ok((swarm, Vec::new()));
+            return Ok(Vec::new());
         }
         swarm.state_before = Some(swarm.state);
         swarm.state = SwarmState::Apart;
@@ -595,12 +562,10 @@ pub(super) fn take_apart(
                 store::save_part(db, account, id, &part)?;
             }
         }
-        let turns = close_turns(db, account, id, None)?;
-        Ok((swarm, turns))
+        close_turns(db, account, id, None)
     })?;
     take_back(control, &turns);
     learn_members(control)?;
-    run::let_go_of_result_machine(control, &swarm);
     control.tell_swarm_changed(id);
     Ok(())
 }

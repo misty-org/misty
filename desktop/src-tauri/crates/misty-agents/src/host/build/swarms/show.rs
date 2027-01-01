@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use super::store::{self, Part, PartState, Place, Setup, Swarm, Template, COORDINATOR};
+use super::store::{self, Part, PartState, Setup, Swarm, Template, COORDINATOR};
 use super::{lock, now, run, setup, short, RemoteControl, MOST_PARTS, MOST_ROUNDS, MOST_RUNNING};
 
 /// The most one answer weighs, with room for what is put around it on the way to a phone.
@@ -46,8 +46,6 @@ pub(super) fn setup_json(setup: &Setup) -> Value {
         "engine": setup.engine,
         "model": setup.model,
         "effort": setup.effort,
-        "place": if setup.place == Place::Machine { "machine" } else { "worktree" },
-        "machine_size": setup.machine_size,
         "instructions": setup.instructions,
     })
 }

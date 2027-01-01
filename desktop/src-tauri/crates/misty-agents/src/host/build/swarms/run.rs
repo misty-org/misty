@@ -12,12 +12,11 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 
 use super::store::{
-    self, Mail, Part, PartState, Place, Question, Report, Swarm, SwarmState, Turn, TurnState,
-    COORDINATOR,
+    self, Mail, Part, PartState, Question, Report, Swarm, SwarmState, Turn, TurnState, COORDINATOR,
 };
 use super::{join, lock, now, short, Held, Job, RemoteControl, TurnEnd, OWN_FAMILY, REMIND_AFTER};
 use crate::host::build::new_chats::{NewChat, StartedBy};
-use crate::host::build::{chats, machines, own_family, Caller, OwnTurn};
+use crate::host::build::{chats, own_family, Caller, OwnTurn};
 use crate::host::remote::remote_control::random_id;
 use crate::host::runs::agent_runs::parse_mode;
 use crate::host::runs::wakes::{WakeEvent, WakeKind, WakeSources, WakeState};
@@ -29,7 +28,6 @@ const MOST_CONFLICTS: u32 = 5;
 const LOST_TURN: i64 = 120;
 /// Until a usage limit without a time is tried again.
 const UNKNOWN_RESET: i64 = 30 * 60;
-const MACHINE_AGAIN: i64 = 5 * 60;
 /// How long a chat has to stop by itself before it is ended by force.
 const STOP_WITHIN: i64 = 60;
 const MOST_FACTS: usize = 15_000;
@@ -43,18 +41,8 @@ const HOW: &str = "You work in a swarm: several chats work on one goal at the sa
                    push, never switch to another branch, and never change the main branch. When your part is done and you checked it, or when you can't go on, call swarm_report \
                    and then end your answer. When you need a decision, call swarm_ask and end your answer: the answer \
                    comes as a new turn. swarm_read shows the plan, the shared rules and what the others do, and \
-                   swarm_message writes to one of them.";
-
-const WITH_GIT: &str =
-    "Commit your work in small, clear steps, and commit everything before you report.";
-const WITHOUT_GIT: &str =
-    "There is no Git on your computer. Misty commits what you changed when you report.";
-
-/// Whether the swarm's chats work on small computers of their own. When the coordinator does, its chats do too, because
-/// they never get more than it has.
-pub(super) fn on_own_computers(control: &RemoteControl, swarm: &Swarm) -> bool {
-    swarm.setup.place == Place::Machine || control.build.machines.has(&swarm.coordinator)
-}
+                   swarm_message writes to one of them. Commit your work in small, clear steps, and commit \
+                   everything before you report.";
 
 /// Something the owner should see now, also with no window open.
 pub(super) struct Notice {
@@ -464,10 +452,6 @@ async fn stop_all_of(control: &Arc<RemoteControl>, conversation: &str) {
         if state["goal"]["state"] == "active" {
             let _ = ask(json!({ "ask": "goal_pause", "conversation": conversation })).await;
         }
-    }
-    if control.build.machines.has(conversation) {
-        let sleep = json!({ "ask": "sleep", "conversation": conversation });
-        let _ = machines::handle(control, sleep, Caller::App).await;
     }
 }
 
@@ -1120,7 +1104,6 @@ pub(super) async fn join_part(
         )
     };
     let (of, it) = (swarm.clone(), part.clone());
-    let without_git = control.build.machines.has(&part.conversation);
     let joined = join::blocking(move || {
         let head = join::tip(&it)?;
         let it = Part {
@@ -1128,9 +1111,6 @@ pub(super) async fn join_part(
             ..it
         };
         let joined = join::join(&of, &it)?;
-        if without_git && matches!(joined, join::Joined::Conflict(_)) {
-            join::leave_conflict(&of, &it)?;
-        }
         Ok((head, joined))
     })
     .await;
@@ -1196,20 +1176,12 @@ pub(super) async fn join_part(
                         &part.id,
                         "conflict",
                         "Misty",
-                        if without_git {
-                            format!(
-                                "What you did doesn't fit with what others finished. Misty put both versions into \
-                                 these files of yours, with the conflicts marked: {files}.\nSolve them so that both \
-                                 sides keep what they are for, take the marks out, check it, and report again."
-                            )
-                        } else {
-                            format!(
-                                "Your branch {} doesn't fit with what others finished. Conflicts in: {files}.\nMerge \
-                                 the local branch {} into yours in your own checkout, solve the conflicts so that \
-                                 both sides keep what they are for, check it, commit, and report again.",
-                                part.branch, swarm.branch
-                            )
-                        },
+                        format!(
+                            "Your branch {} doesn't fit with what others finished. Conflicts in: {files}.\nMerge \
+                             the local branch {} into yours in your own checkout, solve the conflicts so that \
+                             both sides keep what they are for, check it, commit, and report again.",
+                            part.branch, swarm.branch
+                        ),
                         WakeSources::default(),
                     )?;
                 }
@@ -1807,12 +1779,7 @@ fn try_give(
     if !Path::new(&part.checkout).is_dir() {
         return Err(format!("{} isn't there any more.", part.checkout));
     }
-    let commits = if on_own_computers(control, swarm) {
-        WITHOUT_GIT
-    } else {
-        WITH_GIT
-    };
-    let instructions = [HOW, commits, swarm.setup.instructions.trim()]
+    let instructions = [HOW, swarm.setup.instructions.trim()]
         .into_iter()
         .filter(|text| !text.is_empty())
         .collect::<Vec<_>>()
@@ -1842,7 +1809,7 @@ fn try_give(
     )
 }
 
-/// Makes a part's checkout, and its own computer when the swarm has those. Answers whether it began.
+/// Makes a part's checkout. Answers whether it began.
 fn start_preparing(
     control: &Arc<RemoteControl>,
     account: &str,
@@ -1890,39 +1857,21 @@ async fn prepare(
             store::part(&db, account, id, part_id)?,
         )
     };
-    let own_computers = on_own_computers(control, &swarm);
-    let (of, branch) = (swarm.clone(), part.branch.clone());
+    let (of, branch) = (swarm, part.branch);
     let (made, own) = join::blocking(move || {
-        let made = join::make_checkout(&of, &branch, own_computers)?;
+        let made = join::make_checkout(&of, &branch)?;
         Ok((made, join::own_checkout(&of)?))
     })
     .await?;
-    let part = store::change(control, |db| {
+    store::change(control, |db| {
         let mut part = store::part(db, account, id, part_id)?;
         part.checkout.clone_from(&made.checkout);
         part.base.clone_from(&made.base);
         store::save_part(db, account, id, &part)?;
         let mut swarm = store::swarm(db, account, id)?;
         swarm.checkout = own.to_string_lossy().into_owned();
-        store::save_swarm(db, account, &swarm)?;
-        Ok(part)
+        store::save_swarm(db, account, &swarm)
     })?;
-    if own_computers {
-        let said = |why: &str| {
-            let kept = store::change(control, |db| {
-                let mut part = store::part(db, account, id, part_id)?;
-                if part.state == PartState::Preparing && part.why != why {
-                    part.why = short(why, 300);
-                    store::save_part(db, account, id, &part)?;
-                }
-                let runs = store::swarm(db, account, id)?.state == SwarmState::Running;
-                Ok(runs && part.state == PartState::Preparing)
-            });
-            control.tell_swarm_changed(id);
-            kept.unwrap_or(false)
-        };
-        join::start_machine(control, &swarm, &part, said).await?;
-    }
     store::change(control, |db| {
         let mut swarm = store::swarm(db, account, id)?;
         let mut part = store::part(db, account, id, part_id)?;
@@ -1968,11 +1917,7 @@ fn not_ready(
             return Ok(notices);
         }
         part.failures += 1;
-        if on_own_computers(control, &swarm) {
-            part.state = PartState::Queued;
-            part.why = short(why, 300);
-            part.retry_at = now() + MACHINE_AGAIN;
-        } else if part.failures >= 3 {
+        if part.failures >= 3 {
             let why = format!("Its folder couldn't be made ready. {why}");
             give_up(db, account, &swarm, &mut part, &why, &mut notices)?;
         } else {
@@ -2116,27 +2061,9 @@ pub(super) async fn stop_swarm(
     if coordinator_worked_for_it {
         stop_answer(control, &coordinator, false).await;
     }
-    if let Ok(swarm) = store::open(control).and_then(|db| store::swarm(&db, account, id)) {
-        let_go_of_result_machine(control, &swarm);
-    }
     control.tell_swarm_changed(id);
     control.build.swarms.poke();
     Ok(())
-}
-
-/// Takes away the small computer where the joined files were checked. The files themselves stay in the swarm's folder.
-pub(super) fn let_go_of_result_machine(control: &Arc<RemoteControl>, swarm: &Swarm) {
-    let conversation = join::result_machine(swarm);
-    if !on_own_computers(control, swarm) || !control.build.machines.has(&conversation) {
-        return;
-    }
-    let this = control.clone();
-    control.runtime.spawn(async move {
-        let remove = json!({ "ask": "remove", "conversation": conversation, "sure": true });
-        if let Err(why) = machines::handle(&this, remove, Caller::App).await {
-            tracing::warn!(%why, "a swarm's small computer couldn't be taken away");
-        }
-    });
 }
 
 /// Lets a paused or stopped swarm go on where it was.

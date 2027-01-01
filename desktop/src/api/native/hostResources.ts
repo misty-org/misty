@@ -13,7 +13,7 @@ export interface HostProcessUsage {
   pid: number;
   parentPid?: number | null;
   name: string;
-  kind: "agent" | "shell" | "vm" | "misty" | "other";
+  kind: "agent" | "shell" | "misty" | "other";
   cpuPercent: number;
   memoryBytes: number;
   stoppable: boolean;

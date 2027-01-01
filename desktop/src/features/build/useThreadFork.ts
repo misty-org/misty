@@ -16,7 +16,6 @@ import { hostLabel } from "@features/agents/remote-projects";
 import { savedConversations, uploadSoon } from "@features/agents/sessions";
 import { threadForkPrepare } from "@api/native/threadFork";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
-import { settleMachinePlace } from "./machine/runPlace";
 import {
   buildThreadPath,
   createBuildThread,
@@ -113,14 +112,11 @@ export function useThreadFork({
       const cut = sliceTurnsUpToMessage(runs, forkMessage);
       let targetCheckout = choice.checkoutPath;
       let targetBranch = choice.sameCheckout ? thread.worktreeBranch : undefined;
-      let targetMode: "local" | "worktree" | "machine" =
-        choice.checkoutMode === "worktree"
+      let targetMode: "local" | "worktree" =
+        choice.checkoutMode === "worktree" ||
+        (choice.sameCheckout && thread.worktreeMode !== "local")
           ? "worktree"
-          : choice.sameCheckout
-            ? thread.worktreeMode === "local" || thread.worktreeMode === "machine"
-              ? thread.worktreeMode
-              : "worktree"
-            : "local";
+          : "local";
       if (choice.checkoutMode === "worktree" && choice.branch) {
         const createdWt = await addRepoWorktree(account, choice.repoPath, choice.branch, {
           newBranch: true,
@@ -141,7 +137,6 @@ export function useThreadFork({
         engine: choice.engine as TerminalAgentId,
       });
       try {
-        await settleMachinePlace(created, targetCheckout);
         const forkResult = await threadForkPrepare({
           sourceConversationId: thread.id,
           targetConversationId: created.id,

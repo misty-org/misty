@@ -1,6 +1,5 @@
 import { chatWork, type ChatWork } from "@misty/agent-kit/build/chats";
 import { chatPull } from "@misty/agent-kit/build/fixes";
-import { chatPlace, machineState } from "@misty/agent-kit/build/machines";
 import { chatProof, type ChatProof } from "@misty/agent-kit/build/proof";
 import { swarmOf, swarmState } from "@misty/agent-kit/build/swarms";
 import { Badge, GroupRow, RowGroup } from "@misty-ui/mobile";
@@ -9,13 +8,11 @@ import {
   GitPullRequest,
   Network,
   Repeat,
-  SquareDashedBottom,
 } from "lucide-react-native";
 import type { Conversation } from "@/state/types";
 import type { PagesNavigation } from "@/app/shell/pages";
 import { swarmState as howItStands } from "@/features/build/swarms/swarmWords";
 import { Part, useChatBuild } from "./BuildPage";
-import { stageWords } from "./machineWords";
 import { pullBadge } from "./pullWords";
 
 /** The proof in a few words. Something that shows older code never counts as shown. */
@@ -73,10 +70,6 @@ export function BuildRows({
   const { asked: work } = useChatBuild(conversation, "chats", "work", (host) =>
     chatWork(conversationId, host),
   );
-  const { asked: machine } = useChatBuild(conversation, "machines", "row", async (host) => {
-    const { place } = await chatPlace(chat, host);
-    return place === "machine" ? await machineState(chat, host) : null;
-  });
   const { computer, asked: swarm } = useChatBuild(conversation, "swarms", "row", async (host) => {
     const { swarm: id } = await swarmOf(conversationId, host);
     return id ? await swarmState({ swarm: id }, host) : null;
@@ -106,14 +99,6 @@ export function BuildRows({
           value={work.answer && workWords(work.answer)}
           onPress={() => navigation.navigate("ByItself", { conversationId })}
         />
-        {machine.answer ? (
-          <GroupRow
-            icon={SquareDashedBottom}
-            label="Its own computer"
-            value={stageWords(machine.answer).short}
-            onPress={() => navigation.navigate("ChatMachine", { conversationId })}
-          />
-        ) : null}
         {swarm.answer && computer ? (
           <GroupRow
             icon={Network}

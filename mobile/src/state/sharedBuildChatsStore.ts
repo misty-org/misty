@@ -1,18 +1,18 @@
 import {
   createSharedBuildChatsApi,
   mergeSharedBuildTurns,
-  saveChatShare,
+  sharedHereEveryMs,
   type BuildChatShareState,
-  type SharedBuildChatChoice,
   type SharedBuildChatSummary,
   type SharedBuildChatTurn,
 } from "@misty/live/spaces/sharedBuildChats";
+import { useEffect } from "react";
+import { AppState } from "react-native";
 import { create } from "zustand";
 import { isOnScreen, onScreen } from "./onScreen";
 import { ownerServer } from "./ownerServer";
 import { reasonOf } from "./reason";
 import { ServerError } from "./server";
-import { useSharedBuildWork } from "./sharedBuildWork";
 
 const api = createSharedBuildChatsApi(ownerServer);
 
@@ -33,12 +33,11 @@ type SharedBuildChatsState = {
   sessionProblems: Record<string, string>;
   loadList: () => Promise<void>;
   loadShare: (sessionId: string) => Promise<BuildChatShareState>;
-  /** `host` is the computer the chat runs on. Nobody left ends the sharing. */
+  /** Nobody left ends the sharing. */
   setShare: (
     sessionId: string,
-    host: string,
     spaceId: string,
-    people: readonly SharedBuildChatChoice[],
+    viewerIds: readonly string[],
   ) => Promise<BuildChatShareState>;
   /** Asks someone it is shared with to carry on with it in their own copy, or takes that back. */
   handOver: (sessionId: string, userId: string, on: boolean) => Promise<BuildChatShareState>;
@@ -92,9 +91,8 @@ export const useSharedBuildChats = create<SharedBuildChatsState>((set, get) => (
       throw reason;
     }
   },
-  setShare: async (sessionId, host, spaceId, people) => {
-    const inMachine = get().shareBySession[sessionId]?.in_machine;
-    const updated = await saveChatShare(api, { id: sessionId, host, inMachine }, spaceId, people);
+  setShare: async (sessionId, spaceId, viewerIds) => {
+    const updated = await api.setShare(sessionId, spaceId, viewerIds);
     set((prev) => ({ shareBySession: { ...prev.shareBySession, [sessionId]: updated } }));
     return updated;
   },
@@ -209,10 +207,7 @@ export const useSharedBuildChats = create<SharedBuildChatsState>((set, get) => (
         revoked: nextRevoked,
       };
     }),
-  reset: () => {
-    useSharedBuildWork.getState().reset();
-    set(initialState);
-  },
+  reset: () => set(initialState),
 }));
 
 /** Reloads shared-with-me list and any open shared Build chat screen (e.g. after reconnect). */
@@ -236,15 +231,23 @@ export function takeSharedBuildChatEvent(
   if (sessionId && (shareBySession[sessionId] || isOnScreen(`conversation:${sessionId}`))) {
     soon(`shared-build-chat:share:${sessionId}`, 250, () => loadShare(sessionId));
   }
-  takeSharedBuildHereEvent(sessionId, soon);
 }
 
-/** Someone came, left, is typing or did something in a shared chat that is open here. */
-export function takeSharedBuildHereEvent(
-  sessionId: string,
-  soon: (key: string, ms: number, run: () => Promise<unknown>) => void,
-) {
-  if (!sessionId || !useSharedBuildWork.getState().bySession[sessionId]) return;
-  if (!isOnScreen(`shared build chat:${sessionId}`) && !isOnScreen(`conversation:${sessionId}`)) return;
-  soon(`shared-build-chat:here:${sessionId}`, 150, () => useSharedBuildWork.getState().load(sessionId));
+/** Tells the others that this person looks at a shared chat, while its screen is open. */
+export function useHereInSharedChat(sessionId: string, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    const say = () => {
+      if (AppState.currentState === "active")
+        void api.here(sessionId, true).catch(() => undefined);
+    };
+    say();
+    const again = setInterval(say, sharedHereEveryMs);
+    const state = AppState.addEventListener("change", say);
+    return () => {
+      clearInterval(again);
+      state.remove();
+      void api.here(sessionId, false).catch(() => undefined);
+    };
+  }, [enabled, sessionId]);
 }

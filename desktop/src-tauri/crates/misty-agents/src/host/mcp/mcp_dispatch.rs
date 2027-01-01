@@ -187,9 +187,6 @@ impl HostMcpServer {
                 self.exec_browser_via_app(config, browser_action, args)
                     .await
             }
-            HostAction::Screen(screen_action) => {
-                self.exec_screen(config, screen_action, args).await
-            }
             HostAction::Office(office_action) => {
                 self.exec_headless_office(config, ctx, office_action, args)
                     .await
@@ -213,7 +210,6 @@ impl HostMcpServer {
         if let Some(ask) = ask(action, args) {
             return self.exec_ask(config, ctx, action, args, ask).await;
         }
-        self.bring_back_files(config, action).await?;
         match action {
             // 1. Local host execution (code work, real forge push/PR, bounded scratch/project files, agents).
             HostAction::CommandClonePrepare => {
@@ -1026,8 +1022,6 @@ impl HostMcpServer {
         } else {
             "command.run"
         };
-        // It stays on until the command is over.
-        let (computer, _used) = self.ready_computer(config).await?.unzip();
         report_progress(format!("Running {label}: {}...", argv.join(" "))).await;
         let req = LockedCommandRequest {
             clone_dir,
@@ -1038,7 +1032,6 @@ impl HostMcpServer {
             timeout,
             setup_diff_approved: false,
             baseline_setup_hashes,
-            computer,
         };
         let sent = crate::host::mcp::mcp_call::change_sent(false);
         let stop = StopOnDrop::default();
@@ -1057,9 +1050,7 @@ impl HostMcpServer {
                 }
             }
         };
-        if !outcome.as_ref().is_err_and(CodeWorkError::may_have_run) {
-            sent.answered();
-        }
+        sent.answered();
         match outcome {
             Ok(outcome) => {
                 self.record_fact_public(config, outcome.proof_fact.clone());

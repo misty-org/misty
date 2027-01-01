@@ -2,7 +2,6 @@ import { useCallback } from "react";
 import { notify } from "@misty-ui/desktop";
 import { errorText } from "@shared/lib/format";
 import { canShareBuildChat } from "@misty/live/spaces/sharedBuildChats";
-import { hostOfChat, useSharedBuildTogether } from "./shared/sharedBuildWorkStore";
 import {
   saveBuildChatShareState,
   stopBuildChatShare,
@@ -10,12 +9,8 @@ import {
 } from "./shared/sharedBuildChatStore";
 import type { BuildThread } from "./buildThreads";
 
-/** Who can read a chat or work in it, and who is there now. */
-export function useBuildChatSharing(
-  account: string,
-  thread: BuildThread,
-  currentDeviceId: string | null,
-) {
+/** Who can read a chat, and the way to end that. */
+export function useBuildChatSharing(account: string, thread: BuildThread) {
   const canShare =
     Boolean(account && account !== "local") &&
     canShareBuildChat({
@@ -26,12 +21,11 @@ export function useBuildChatSharing(
       archived: thread.archived,
     });
   const shareState = useBuildChatShareState(account, thread.id, canShare);
-  const shareHost = hostOfChat(thread, currentDeviceId);
-  const stopSharingWithUndo = useCallback(() => {
+  const stopSharing = useCallback(() => {
     if (!shareState?.shared) return;
     const prevSpaceId = shareState.space_id ?? "";
-    const before = shareState.viewers.map(({ user_id, level }) => ({ user_id, level }));
-    void stopBuildChatShare(thread.id, shareHost)
+    const before = shareState.viewers.map((viewer) => viewer.user_id);
+    void stopBuildChatShare(thread.id)
       .then(() => {
         notify({
           message: `Stopped sharing “${thread.title}”`,
@@ -40,21 +34,15 @@ export function useBuildChatSharing(
               ? {
                   label: "Undo",
                   onSelect: () =>
-                    void saveBuildChatShareState(thread.id, prevSpaceId, before, shareHost).catch(
-                      (cause) => notify({ tone: "error", message: errorText(cause) }),
+                    void saveBuildChatShareState(thread.id, prevSpaceId, before).catch((cause) =>
+                      notify({ tone: "error", message: errorText(cause) }),
                     ),
                 }
               : undefined,
         });
       })
       .catch((cause) => notify({ tone: "error", message: errorText(cause) }));
-  }, [shareHost, shareState, thread.id, thread.title]);
-  const { together } = useSharedBuildTogether(account, thread.id, {
-    enabled: Boolean(shareState?.shared),
-    present: false,
-  });
-  const workers = shareState?.viewers.filter((viewer) => viewer.level === "work") ?? [];
-  const readers = shareState?.viewers.filter((viewer) => viewer.level !== "work") ?? [];
+  }, [shareState, thread.id, thread.title]);
 
-  return { shareState, together, workers, readers, stopSharing: stopSharingWithUndo };
+  return { shareState, stopSharing };
 }

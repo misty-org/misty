@@ -228,11 +228,8 @@ fn expand_terms(raw_query: &str) -> Vec<String> {
             "later" | "timer" | "background" | "poll" => {
                 extra.push("wake");
             }
-            "vm" | "sandbox" | "shell" | "run" => {
-                extra.push("machine");
-            }
             "screen" | "desktop" | "click" | "screenshot" => {
-                extra.extend(["computer", "browser", "screen"]);
+                extra.extend(["computer", "browser"]);
             }
             _ => {}
         }

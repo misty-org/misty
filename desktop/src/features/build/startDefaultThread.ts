@@ -11,8 +11,11 @@ import {
   type BuildThread,
 } from "./buildThreads";
 import { isEmptyChat } from "./list/listView";
-import { takeFolderPlace } from "./machine/runPlace";
-import { updateLocalRepository, type LocalRepositoryEntry } from "./repositoryRegistry";
+import {
+  updateLocalRepository,
+  usualCheckout,
+  type LocalRepositoryEntry,
+} from "./repositoryRegistry";
 import { getAccountDrafts } from "./workspaces/useSessionDraft";
 
 /** A chat of this folder that was opened and closed without a word in it, so they don't pile up out of sight. */
@@ -39,16 +42,18 @@ function unusedChat(
 
 /**
  * Starts a new Build thread in `repo`, defaulting to the last-used agent, model and effort,
- * unfolding the folder in the sidebar, and applying its configured run place (folder, worktree or VM).
+ * unfolding the folder in the sidebar, and giving it a worktree when the folder's new chats get one.
  */
 export function startDefaultBuildThread(input: {
   account: string;
   scope: string;
-  repo: Pick<LocalRepositoryEntry, "id" | "path" | "isGit" | "folded">;
+  repo: Pick<LocalRepositoryEntry, "id" | "path" | "isGit" | "folded" | "chatsInWorktree">;
   mode?: BuildCheckoutMode;
   engine?: TerminalAgentId;
 }): BuildThread {
-  const mode: BuildCheckoutMode = input.repo.isGit ? (input.mode ?? "local") : "local";
+  const mode: BuildCheckoutMode = input.repo.isGit
+    ? (input.mode ?? usualCheckout(input.repo))
+    : "local";
   const engine = input.engine ?? defaultBuildEngine(input.scope);
   const unused = unusedChat(input.account, input.scope, input.repo.id, mode);
   if (unused) updateBuildThread(input.scope, unused.id, { engine });
@@ -62,6 +67,5 @@ export function startDefaultBuildThread(input: {
       });
   seedEngineChoices(input.account, created.id, created.engine);
   if (input.repo.folded) updateLocalRepository(input.scope, input.repo.id, { folded: false });
-  void takeFolderPlace(input.scope, created);
   return created;
 }

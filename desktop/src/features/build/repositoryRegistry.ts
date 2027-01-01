@@ -14,6 +14,8 @@ export interface LocalRepositoryEntry {
   pinned?: boolean;
   hidden?: boolean;
   folded?: boolean;
+  /** New chats in it get a worktree of their own, unless another place is asked for. */
+  chatsInWorktree?: boolean;
   addedAt: number;
   /** The Spaces whose Work lists it. One from before that has none, and shows in each. */
   spaceIds?: string[];
@@ -66,6 +68,7 @@ export function normalizeRepositoryList(raw: unknown): LocalRepositoryEntry[] | 
       ...(entry.pinned === true ? { pinned: true } : {}),
       ...(entry.hidden === true ? { hidden: true } : {}),
       ...(entry.folded === true ? { folded: true } : {}),
+      ...(entry.chatsInWorktree === true ? { chatsInWorktree: true } : {}),
       addedAt:
         typeof entry.addedAt === "number" && Number.isFinite(entry.addedAt) && entry.addedAt > 0
           ? entry.addedAt
@@ -185,7 +188,14 @@ export function updateLocalRepository(
   patch: Partial<
     Pick<
       LocalRepositoryEntry,
-      "name" | "isGit" | "pinned" | "hidden" | "folded" | "spaceIds" | "linkedSpaceProjects"
+      | "name"
+      | "isGit"
+      | "pinned"
+      | "hidden"
+      | "folded"
+      | "chatsInWorktree"
+      | "spaceIds"
+      | "linkedSpaceProjects"
     >
   >,
 ) {
@@ -201,6 +211,11 @@ export function updateLocalRepository(
     ),
   );
 }
+
+/** Where a new chat in a folder works when nobody asked for a place. */
+export const usualCheckout = (
+  repo: Pick<LocalRepositoryEntry, "isGit" | "chatsInWorktree">,
+): "local" | "worktree" => (repo.isGit && repo.chatsInWorktree ? "worktree" : "local");
 
 export function removeLocalRepository(scope: string, id: string) {
   storage.set(scope, (prev = empty) => prev.filter((item) => item.id !== id));

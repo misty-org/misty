@@ -24,7 +24,6 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::host::bots::bot_jobs::{BotJobChange, BotJobChangeFile, RecordedFact};
-use crate::host::bots::bot_machine::{BotComputer, JobCommand};
 use crate::host::projects::job_copy::{command_home, pushed_to, JobCopy};
 
 const DEFAULT_CMD_TIMEOUT: Duration = Duration::from_secs(300);
@@ -63,31 +62,11 @@ const SENSITIVE_SETUP_FILES: &[&str] = &[
 pub enum CodeWorkError {
     ProtectedBranch(String),
     DraftPrRequired,
-    SetupApprovalRequired {
-        changed_files: Vec<String>,
-    },
+    SetupApprovalRequired { changed_files: Vec<String> },
     CannotRunHere(String),
-    /// The Bot's own computer couldn't run it, or nobody knows how far it came.
-    OwnComputer {
-        why: String,
-        may_have_run: bool,
-    },
     InvalidArgs(String),
     GitFailed(String),
     Io(String),
-}
-
-impl CodeWorkError {
-    /// Nobody can say whether the command ran.
-    pub(crate) fn may_have_run(&self) -> bool {
-        matches!(
-            self,
-            Self::OwnComputer {
-                may_have_run: true,
-                ..
-            }
-        )
-    }
 }
 
 impl std::fmt::Display for CodeWorkError {
@@ -106,7 +85,6 @@ impl std::fmt::Display for CodeWorkError {
                 changed_files.join(", ")
             ),
             Self::CannotRunHere(why) => write!(f, "can't run here: {why}"),
-            Self::OwnComputer { why, .. } => write!(f, "{why}"),
             Self::InvalidArgs(why) => write!(f, "Invalid command arguments: {why}"),
             Self::GitFailed(why) => write!(f, "Git error: {why}"),
             Self::Io(why) => write!(f, "I/O error: {why}"),
@@ -152,8 +130,6 @@ pub struct LockedCommandRequest {
     /// When false, running a command after lockfile/setup-script edits returns `SetupApprovalRequired`.
     pub setup_diff_approved: bool,
     pub baseline_setup_hashes: BTreeMap<String, String>,
-    /// The Bot's own computer, when its signed card says that it has one. The command then runs there or not at all.
-    pub(crate) computer: Option<BotComputer>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -817,13 +793,9 @@ pub(crate) fn push_working_branch(
     never_the_main_branch(repo_dir, branch)?;
     let branch = branch.trim();
     let refspec = format!("HEAD:refs/heads/{branch}");
-    let mut push = git_cmd();
-    push.arg("-C").arg(repo_dir);
-    if misty_core::project::git::is_from_own_computer(repo_dir) {
-        // The chat's computer could have changed the hooks, and they would run on this one.
-        push.args(["-c", "core.hooksPath=/dev/null"]);
-    }
-    let out = push
+    let out = git_cmd()
+        .arg("-C")
+        .arg(repo_dir)
         .args(["push", "origin", &refspec])
         .output()
         .map_err(|e| CodeWorkError::GitFailed(e.to_string()))?;
@@ -947,7 +919,7 @@ pub(crate) fn run_locked_command_until(
 ) -> Result<CommandOutcome, CodeWorkError> {
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
-        let _ = (req, stopped, in_own_computer);
+        let _ = (req, stopped);
         return Err(CodeWorkError::CannotRunHere(
             "Misty's command lock is not available on Windows yet. Offer an ordinary agent instead."
                 .into(),
@@ -969,10 +941,7 @@ pub(crate) fn run_locked_command_until(
             }
         }
         let timeout_secs = req.timeout.unwrap_or(DEFAULT_CMD_TIMEOUT).as_secs().max(1);
-        let (exit_code, stdout, stderr) = match &req.computer {
-            Some(computer) => in_own_computer(computer, req, timeout_secs, stopped)?,
-            None => in_the_lock(program, args, req, timeout_secs, stopped)?,
-        };
+        let (exit_code, stdout, stderr) = in_the_lock(program, args, req, timeout_secs, stopped)?;
         let copy = JobCopy::of(&req.clone_dir);
         let diff_stat = if copy.is_there() {
             copy.started_at()
@@ -1052,55 +1021,6 @@ fn in_the_lock(
     Ok((exit_code, stdout, stderr))
 }
 
-/// Runs a command in the Bot's own computer. Whatever goes wrong there, it is never run on the owner's instead.
-fn in_own_computer(
-    computer: &BotComputer,
-    req: &LockedCommandRequest,
-    timeout_secs: u64,
-    stopped: &std::sync::atomic::AtomicBool,
-) -> Result<(i32, String, String), CodeWorkError> {
-    if let Some(why) = req
-        .network_hosts
-        .iter()
-        .find_map(|host| never_reached(host))
-    {
-        return Err(CodeWorkError::InvalidArgs(why));
-    }
-    let copy = JobCopy::of(&req.clone_dir);
-    let always = if copy.is_there() {
-        copy.kept_though_ignored()?
-    } else {
-        Vec::new()
-    };
-    let command = JobCommand {
-        root: &req.clone_dir,
-        dir: req.work_dir.as_deref(),
-        argv: &req.argv,
-        hosts: &req.network_hosts,
-        timeout: Duration::from_secs(timeout_secs),
-        always: &always,
-    };
-    let ran = computer
-        .run(&command, stopped)
-        .map_err(|why| CodeWorkError::OwnComputer {
-            may_have_run: why.may_have_happened(),
-            why: why.message,
-        })?;
-    Ok((
-        ran.code,
-        truncate_utf8(ran.stdout.as_bytes(), MAX_OUTPUT_BYTES),
-        truncate_utf8(ran.stderr.as_bytes(), MAX_OUTPUT_BYTES),
-    ))
-}
-
-#[cfg(unix)]
-use misty_core::files::sandbox::never_for_bots as never_reached;
-
-#[cfg(not(unix))]
-fn never_reached(_: &str) -> Option<String> {
-    None
-}
-
 fn truncate_utf8(bytes: &[u8], cap: usize) -> String {
     let slice = if bytes.len() > cap {
         &bytes[..cap]
@@ -1159,7 +1079,6 @@ mod tests {
             timeout: Some(Duration::from_secs(10)),
             setup_diff_approved: false,
             baseline_setup_hashes: clone.setup_file_hashes.clone(),
-            computer: None,
         })
         .unwrap();
         assert!(outcome.passed);
@@ -1177,7 +1096,6 @@ mod tests {
             timeout: Some(Duration::from_secs(10)),
             setup_diff_approved: false,
             baseline_setup_hashes: clone.setup_file_hashes.clone(),
-            computer: None,
         })
         .unwrap_err();
         assert!(matches!(err, CodeWorkError::SetupApprovalRequired { .. }));

@@ -115,9 +115,6 @@ Under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2
     The Automations page's workflows: their blocks and how a run goes through them in
     packages/runtime/agent/workflows, and the services packed in desktop/src-tauri/crates/misty-agents/src/workflows, changed to
     run on this computer. Nothing from its Enterprise directories.
-  Microsandbox (https://github.com/superradcompany/microsandbox)
-    Runs a Bot's own computer: its program msb, unchanged, and its library in
-    desktop/src-tauri/vm. scripts/bot_computer.json has the exact version.
   Playwright (https://github.com/microsoft/playwright)
     Copyright (c) Microsoft Corporation
     The browser tools' names and answers. Playwright's notice: This software contains code derived
@@ -163,16 +160,6 @@ Under the BSD 3-Clause License (text at the end of this section)
   DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
   IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
   OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-Under the GNU General Public License 2.0 and the GNU Lesser General Public License 2.1
-
-  libkrunfw (https://github.com/superradcompany/libkrunfw), LGPL-2.1-only, with the Linux kernel it
-    holds (https://www.kernel.org), GPL-2.0-only. Both come unchanged with the app for a Bot's own
-    computer, as a file of their own that can be replaced. Their complete source is beside each
-    release of Misty that has them; scripts/bot_computer.json names it.
-  The system for a Bot's own computer is a separate download made of Debian's packages
-    (https://www.debian.org), each under its own license in /usr/share/doc there. Their source is in
-    Debian's archive for the day the system was built, and beside the download.
 
 Fonts, icons and data
 

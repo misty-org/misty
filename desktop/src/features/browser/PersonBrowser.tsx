@@ -12,6 +12,7 @@ import { FavoritesBar } from "./place/FavoritesBar";
 import { useFindRequest } from "./place/findRequest";
 import { PermissionDialog } from "./place/PermissionDialog";
 import { useBrowserPlace } from "./place/useBrowserPlace";
+import { leaveAgentPages } from "./place/agentPages";
 import { useBrowserShortcuts } from "./place/useBrowserShortcuts";
 import { useWebPageEvents } from "./place/useWebPageEvents";
 import { WebPage } from "./place/WebPage";
@@ -48,6 +49,7 @@ function OpenBrowser() {
   useBrowserShortcuts(root, {
     find: () => useFindRequest.getState().ask(),
     history: () => setDialog("history"),
+    closeAgentPage: leaveAgentPages,
   });
   return (
     <div

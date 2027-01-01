@@ -414,11 +414,7 @@ function Opened({ bot, navigation }: { bot: SignedBotRecord; navigation: PagesNa
             label="Commands"
             value={card.command_line_enabled ? undefined : "Asks the first time"}
             line={
-              !card.command_line_enabled
-                ? undefined
-                : card.own_computer
-                  ? "In its own computer"
-                  : "In a locked copy of the project"
+              card.command_line_enabled ? "In a locked copy of the project" : undefined
             }
             end={
               card.command_line_enabled ? (

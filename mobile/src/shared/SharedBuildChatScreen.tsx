@@ -2,9 +2,7 @@ import {
   sharedBuildTurnsAsSharedTurns,
   type SharedBuildChatSummary,
 } from "@misty/live/spaces/sharedBuildChats";
-import { withSenders } from "@misty/live/spaces/sharedBuildWork";
 import type { SharedChat, SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
-import { engineName } from "@misty/agent-kit/engines/engineNames";
 import {
   Badge,
   Button,
@@ -21,17 +19,14 @@ import { CopyPlus } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { me } from "@/state/chatStore";
 import { useOnScreen } from "@/state/onScreen";
-import { useSharedBuildChats } from "@/state/sharedBuildChatsStore";
-import { useTogether } from "@/state/sharedBuildWork";
+import { useHereInSharedChat, useSharedBuildChats } from "@/state/sharedBuildChatsStore";
 import { turnOfShared } from "@/state/sharedTurns";
 import type { Pages } from "@/app/shell/pages";
 import { Closed } from "@/features/build/Closed";
 import { Turn } from "@/features/build/Turn";
 import { useFollowing } from "@/features/build/useFollowing";
 import { CopySharedChatSheet } from "./CopySharedChatSheet";
-import { SharedBuildFoot, SharedBuildHistory } from "./SharedBuildFoot";
 
 function syntheticWorkspace(chat: SharedBuildChatSummary): SharedWorkspace {
   return {
@@ -54,10 +49,7 @@ function syntheticWorkspace(chat: SharedBuildChatSummary): SharedWorkspace {
   };
 }
 
-/**
- * A Build chat someone shared with the signed-in person. Who may only read can copy it to their own agent. Who may work
- * in it can also write, steer, stop and approve commands inside the chat's own computer.
- */
+/** A Build chat someone shared with the signed-in person, who can read it and copy it to their own agent. */
 export function SharedBuildChatScreen({
   route,
   navigation,
@@ -77,26 +69,14 @@ export function SharedBuildChatScreen({
   }, [loadTurns, sessionId]);
 
   const chat = data?.chat;
-  const { together, typed, act } = useTogether(sessionId, Boolean(chat) && !revoked, true);
-  const works = (together?.level ?? chat?.level) === "work";
+  useHereInSharedChat(sessionId, Boolean(chat) && !revoked);
   const sharedTurns = useMemo(
     () =>
       chat && data
-        ? withSenders(sharedBuildTurnsAsSharedTurns(chat, data.turns), together?.actions ?? [])
+        ? sharedBuildTurnsAsSharedTurns(chat, data.turns)
         : [],
-    [chat, data, together?.actions],
+    [chat, data],
   );
-  const known = useMemo(
-    () => new Set(sharedTurns.map((turn) => turn.turn?.run.id ?? turn.id)),
-    [sharedTurns],
-  );
-  const working = sharedTurns.some((turn) => turn.state === "running");
-  const nameOf = (id: string) =>
-    id === chat?.owner_user_id
-      ? chat.owner_name
-      : id === me
-        ? "You"
-        : (together?.people.find((person) => person.user_id === id)?.name ?? "Someone");
   const following = useFollowing(`${sharedTurns.length}:${data?.change ?? 0}`);
 
   const syntheticChat = useMemo<SharedChat | undefined>(
@@ -147,7 +127,7 @@ export function SharedBuildChatScreen({
         onBack={navigation.goBack}
         actions={
           <>
-            <Badge label={works ? "You can work here" : "View only"} />
+            <Badge label="View only" />
             <IconButton
               label="Copy to my agent"
               icon={CopyPlus}
@@ -159,29 +139,16 @@ export function SharedBuildChatScreen({
       <KeyboardPage
         reading
         foot={
-          works ? (
-            <SharedBuildFoot
-              sessionId={sessionId}
-              ownerName={chat.owner_name}
-              agentName={engineName(chat.engine_id || "claude")}
-              working={working}
-              known={known}
-              together={together}
-              typed={typed}
-              act={act}
+          <View style={{ paddingBottom: Math.max(bottom, 8) }}>
+            <Closed
+              line={
+                chat.handed
+                  ? `${chat.owner_name} handed this chat to you. Copy it to your own agent and carry on there.`
+                  : "View only. Copy this chat to your own agent to continue privately."
+              }
+              action={{ label: "Copy to my agent", onPress: () => setCopyOpen(true) }}
             />
-          ) : (
-            <View style={{ paddingBottom: Math.max(bottom, 8) }}>
-              <Closed
-                line={
-                  chat.handed
-                    ? `${chat.owner_name} handed this chat to you. Copy it to your own agent and carry on there.`
-                    : "View only. Copy this chat to your own agent to continue privately."
-                }
-                action={{ label: "Copy to my agent", onPress: () => setCopyOpen(true) }}
-              />
-            </View>
-          )
+          </View>
         }
       >
         {problem ? (
@@ -220,13 +187,12 @@ export function SharedBuildChatScreen({
               <View key={turn.id} className="gap-2">
                 <View className="flex-row items-center justify-end gap-2">
                   <Text size="meta" tone="muted">
-                    {nameOf(turn.user_id)}
+                    {chat.owner_name}
                   </Text>
                 </View>
-                <Turn turn={turnOfShared(turn, nameOf(turn.user_id))} />
+                <Turn turn={turnOfShared(turn, chat.owner_name)} />
               </View>
             ))}
-            <SharedBuildHistory together={together} />
           </ScrollView>
         )}
       </KeyboardPage>

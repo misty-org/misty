@@ -21,7 +21,6 @@ export function useToolShortcuts(): Record<Exclude<ChatTool, "memory"> | "toolki
     files: useShortcutLabel(chatToolInfo.files.command),
     terminal: useShortcutLabel(chatToolInfo.terminal.command),
     ports: useShortcutLabel(chatToolInfo.ports.command),
-    machine: useShortcutLabel(chatToolInfo.machine.command),
     swarm: useShortcutLabel(chatToolInfo.swarm.command),
     tasks: useShortcutLabel(chatToolInfo.tasks.command),
     simulator: useShortcutLabel(chatToolInfo.simulator.command),

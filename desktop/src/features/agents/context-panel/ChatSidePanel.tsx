@@ -18,10 +18,7 @@ import {
 } from "@misty-ui/desktop";
 import type { AgentProfile } from "@shared/schemas";
 import { useWorkspaceViewId } from "@app/windows";
-import {
-  browserPageScope,
-  useBrowserPages,
-} from "@features/agents/agent-browser/AgentBrowserTabs";
+import { browserPageScope, useBrowserPages } from "@features/agents/agent-browser/AgentBrowserTabs";
 import { setBrowserExpanded } from "@features/agents/agent-browser/agentBrowserStore";
 import { newTab } from "@features/browser";
 import { isWebTab, moveWebTab, useWebTabs } from "@features/browser/WebTabs";
@@ -73,7 +70,7 @@ function usePaneAvailable() {
   return (pane: ChatPane) => {
     if (pane === "browser" && !browserAvailable()) return false;
     if (tools[pane]) return true;
-    return pane !== "simulator" && pane !== "machine" && pane !== "swarm";
+    return pane !== "simulator" && pane !== "swarm";
   };
 }
 
@@ -222,7 +219,6 @@ function OpenPane(props: {
       case "tasks":
         return <TasksPane key={props.tabId} conversationId={props.conversationId} />;
       case "simulator":
-      case "machine":
       case "swarm":
         return null;
     }

@@ -194,20 +194,10 @@ impl RemoteControl {
             mode,
             card: BotCardScope {
                 allowed_spaces: granted.spaces.clone(),
-                allowed_projects: {
-                    let mut all: Vec<String> = Some(folder.clone())
-                        .filter(|folder| !folder.is_empty())
-                        .into_iter()
-                        .collect();
-                    // The other repositories of a chat with its own computer.
-                    for one in crate::host::build::machines::folders(self, session) {
-                        if !all.contains(&one) {
-                            all.push(one);
-                        }
-                    }
-                    all
-                },
-                own_computer: self.build.machines.has(session),
+                allowed_projects: Some(folder.clone())
+                    .filter(|folder| !folder.is_empty())
+                    .into_iter()
+                    .collect(),
                 ..BotCardScope::default()
             },
             daily_minutes_limit: 0,
@@ -272,9 +262,6 @@ impl RemoteControl {
         };
         self.agent_runs.insert(tracked.clone());
         self.tell_chat_agents(&tracked.parent_session);
-        if !tracked.own_family.is_empty() {
-            self.own_turn_began(session, run_id, &tracked.own_family);
-        }
 
         if !session.is_empty() {
             let saved = self.wakes.save_chat_wake_context(&ChatWakeContext {

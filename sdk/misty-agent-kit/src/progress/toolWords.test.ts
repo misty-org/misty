@@ -41,10 +41,6 @@ describe("what a step says it did", () => {
     expect(toolLabel("mcp__misty__files", false, { action: "grep", pattern: "menu" })).toBe(
       "Searched menu",
     );
-    expect(toolLabel("mcp__misty__screen_type", false, { control: 3, text: "private" })).toBe(
-      "Typed on its screen",
-    );
-    expect(toolLabel("mcp__misty__screen_open", true, { app: "Writer" })).toBe("Opening Writer");
     expect(toolLabel("mcp__misty__browser", false, { action: "snapshot", tabId: "1" })).toBe(
       "Looked at a page",
     );

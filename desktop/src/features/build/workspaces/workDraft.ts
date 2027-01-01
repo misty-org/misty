@@ -15,9 +15,9 @@ import {
   normalizeRepositoryPath,
   repositoryNameFromPath,
   updateLocalRepository,
+  usualCheckout,
 } from "@features/build/repositoryRegistry";
 import { requestOpenRoute } from "@shared/lib/openRoute";
-import { takeFolderPlace } from "@features/build/machine/runPlace";
 import { appendSessionDraft } from "./useSessionDraft";
 
 const THREAD_TARGET_PREFIX = "build-thread:";
@@ -161,10 +161,9 @@ function writeWorkDraft(id: string, text: string, navigate: boolean): string {
     const created = createBuildThread(scope, {
       folderId: repo.id,
       folderPath: repo.path,
-      worktreeMode: "local",
+      worktreeMode: usualCheckout(repo),
       engine: buildState.lastEngine,
     });
-    void takeFolderPlace(scope, created);
     if (repo.folded) updateLocalRepository(scope, repo.id, { folded: false });
     return writeBuildThreadDraft(scope, created, text, navigate);
   }
@@ -181,10 +180,9 @@ function writeWorkDraft(id: string, text: string, navigate: boolean): string {
     const created = createBuildThread(scope, {
       folderId: repo.id,
       folderPath: repo.path,
-      worktreeMode: "local",
+      worktreeMode: usualCheckout(repo),
       engine: buildState.lastEngine,
     });
-    void takeFolderPlace(scope, created);
     if (repo.folded) updateLocalRepository(scope, repo.id, { folded: false });
     return writeBuildThreadDraft(scope, created, text, navigate);
   }

@@ -14,7 +14,7 @@ const TABLES: &str = "
 CREATE TABLE IF NOT EXISTS build_proof_checks (
     account TEXT NOT NULL, conversation TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, label TEXT NOT NULL,
     argv TEXT NOT NULL, cwd TEXT NOT NULL, state TEXT NOT NULL, exit_code INTEGER, seconds INTEGER NOT NULL DEFAULT 0,
-    commit_id TEXT NOT NULL, tree TEXT NOT NULL, changed_files INTEGER NOT NULL, on_machine INTEGER NOT NULL,
+    commit_id TEXT NOT NULL, tree TEXT NOT NULL, changed_files INTEGER NOT NULL,
     output TEXT NOT NULL DEFAULT '', cut INTEGER NOT NULL DEFAULT 0, started_at INTEGER NOT NULL,
     PRIMARY KEY (account, conversation, id));
 CREATE TABLE IF NOT EXISTS build_proof_pictures (
@@ -47,7 +47,6 @@ pub(super) struct Check {
     /// What the folder held when the command began.
     pub tree: String,
     pub changed_files: bool,
-    pub on_machine: bool,
     pub started_at: i64,
 }
 
@@ -73,7 +72,6 @@ impl Check {
             "commit": self.commit,
             "changed_files": self.changed_files,
             "stale": self.state != "running" && !self.fits(tree),
-            "on_machine": self.on_machine,
             "started_at": self.started_at,
         })
     }
@@ -178,8 +176,7 @@ fn a_check(row: &Row<'_>) -> rusqlite::Result<Check> {
         commit: row.get(8)?,
         tree: row.get(9)?,
         changed_files: row.get(10)?,
-        on_machine: row.get(11)?,
-        started_at: row.get(12)?,
+        started_at: row.get(11)?,
     })
 }
 
@@ -209,7 +206,7 @@ impl RemoteControl {
         let mut checks = db
             .prepare(
                 "SELECT id, kind, label, argv, cwd, state, exit_code, seconds, commit_id, tree, changed_files,
-                 on_machine, started_at FROM build_proof_checks WHERE account = ?1 AND conversation = ?2
+                 started_at FROM build_proof_checks WHERE account = ?1 AND conversation = ?2
                  ORDER BY started_at DESC, rowid DESC",
             )
             .map_err(plain)?;
@@ -271,8 +268,8 @@ impl RemoteControl {
         let (db, account) = self.proof_db()?;
         db.execute(
             "INSERT INTO build_proof_checks (account, conversation, id, kind, label, argv, cwd, state, commit_id, tree,
-             changed_files, on_machine, started_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'running', ?8, ?9, ?10, ?11, ?12)",
+             changed_files, started_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'running', ?8, ?9, ?10, ?11)",
             params![
                 account,
                 conversation,
@@ -284,7 +281,6 @@ impl RemoteControl {
                 check.commit,
                 check.tree,
                 check.changed_files,
-                check.on_machine,
                 check.started_at
             ],
         )

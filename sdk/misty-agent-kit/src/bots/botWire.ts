@@ -1,16 +1,14 @@
-import { wireList, wireMaybe, wireNumber, wireOf, wireText, type Wire } from "@misty/core/wireFields";
+import {
+  wireList,
+  wireMaybe,
+  wireNumber,
+  wireOf,
+  wireText,
+  type Wire,
+} from "@misty/core/wireFields";
 import type { BotCardSpec, BotCardVersionRecord, SignedBotRecord } from "./botCardTypes";
-import type {
-  BotExchangeRecord,
-  BotGroupMessageRecord,
-  BotGroupRecord,
-} from "./botExchangeTypes";
-import type {
-  BotApprovalQuestion,
-  BotDailyUsage,
-  BotJobRecord,
-  BotJobReport,
-} from "./botJobTypes";
+import type { BotExchangeRecord, BotGroupMessageRecord, BotGroupRecord } from "./botExchangeTypes";
+import type { BotApprovalQuestion, BotDailyUsage, BotJobRecord, BotJobReport } from "./botJobTypes";
 
 const texts = (raw: Wire, ...names: string[]) =>
   Object.fromEntries(names.map((name) => [name, wireText(raw[name])]));
@@ -19,10 +17,20 @@ const maybes = (raw: Wire, ...names: string[]) =>
 const numbers = (raw: Wire, ...names: string[]) =>
   Object.fromEntries(names.map((name) => [name, wireNumber(raw[name])]));
 
+/**
+ * A card from an earlier Misty can put its Bot's commands in a small computer that isn't there any more. It works again
+ * once its owner has confirmed it without that part.
+ */
+const wantsOwnComputer = (card: unknown) => wireOf(card).own_computer === true;
+
 /** A Bot's card with every field. What the card itself leaves out comes from the Bot. */
 export function botCardOf(value: unknown, bot: Wire = {}): BotCardSpec {
   const card = wireOf(value);
-  const { allowed_mcp_servers: rawAllowedMcp, ...restCard } = card as Partial<BotCardSpec>;
+  const {
+    allowed_mcp_servers: rawAllowedMcp,
+    own_computer: _,
+    ...restCard
+  } = card as Partial<BotCardSpec> & { own_computer?: boolean };
   const allowedMcp = Array.isArray(rawAllowedMcp) ? wireList<string>(rawAllowedMcp) : [];
   const from = (name: string) => card[name] ?? bot[name];
   return {
@@ -57,7 +65,8 @@ export function signedBotOf(value: unknown): SignedBotRecord {
     ...maybes(raw, "disabled_at", "archived_at"),
     ...numbers(raw, "daily_minutes_limit", "daily_usd_limit_cents", "card_version", "revision"),
     permission_mode: raw.permission_mode ?? "ask",
-    requires_reconfirm: raw.requires_reconfirm === true,
+    requires_reconfirm:
+      raw.requires_reconfirm === true || wantsOwnComputer(raw.card_json ?? raw.card),
     is_lead: raw.is_lead === true,
     card: botCardOf(raw.card_json ?? raw.card, raw),
   } as SignedBotRecord;

@@ -38,8 +38,6 @@ export type Pages = {
   ChatPull: { conversationId: string };
   /** What a chat waits for, repeats and works towards by itself. */
   ByItself: { conversationId: string };
-  /** The small computer a chat has for itself. */
-  ChatMachine: { conversationId: string };
   /** What starts chats by itself on a computer, and what waits for the person there. */
   Triggers: { computerId?: string } | undefined;
   NewTrigger: { computerId: string };

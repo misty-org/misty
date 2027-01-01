@@ -530,10 +530,6 @@ pub enum ClientMessage {
     Workflows {
         ask: String,
     },
-    /// One question about a Bot's own computer, as JSON (`host::bots::bot_machine`).
-    BotComputer {
-        ask: String,
-    },
     /// One question about Build, as JSON, for one area of it (`host::build`).
     Build {
         area: String,
@@ -620,7 +616,6 @@ impl ClientMessage {
             Self::AppCallAnswer { .. } => "app_call.answer",
             Self::Threads { .. } => "threads",
             Self::Workflows { .. } => "workflows",
-            Self::BotComputer { .. } => "bot.computer",
             Self::Build { .. } => "build",
         }
     }
@@ -640,7 +635,6 @@ impl ClientMessage {
                 | Self::ProjectCall { .. }
                 | Self::ProjectCallParts { .. }
                 | Self::Workflows { .. }
-                | Self::BotComputer { .. }
                 | Self::Build { .. }
                 | Self::Threads { .. }
         )

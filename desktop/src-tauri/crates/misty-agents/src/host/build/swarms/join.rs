@@ -3,16 +3,14 @@
 //! own branch is only read.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
-use misty_core::project::git::{self, Failure, Repo, LONG};
+use misty_core::project::git::{Failure, Repo, LONG};
 use misty_core::project::{git_ops, repo_scripts};
 use misty_core::protocol::{Reply, WorktreeRequest};
 
+use super::short;
 use super::store::{Part, Swarm};
-use super::{short, RemoteControl};
-use crate::host::build::{machines, Caller};
 use crate::host::projects::git::Worktrees;
 
 /// Every branch a swarm makes starts with this, so nothing else is ever written to.
@@ -112,33 +110,21 @@ pub(super) struct Made {
     pub note: String,
 }
 
-/// Makes a part's worktree from what the swarm's branch holds by now. With `own_computers`, what stands in it can come
-/// from a small computer, so nothing of the repository runs here: neither its setup nor its hooks.
-pub(super) fn make_checkout(
-    swarm: &Swarm,
-    branch: &str,
-    own_computers: bool,
-) -> Result<Made, String> {
+/// Makes a part's worktree from what the swarm's branch holds by now.
+pub(super) fn make_checkout(swarm: &Swarm, branch: &str) -> Result<Made, String> {
     if repo_scripts::read_agent_worktree_policy() == repo_scripts::AgentWorktreePolicy::Never {
         return Err(
             "You turned off worktrees for agents in Hub, under Git, and a swarm needs them.".into(),
         );
     }
-    let own = own_checkout(swarm)?;
-    if own_computers {
-        git::note_own_computer(&own, true)?;
-    }
-    let base = Repo::read(&own)?
+    let base = Repo::read(&own_checkout(swarm)?)?
         .head()
         .ok_or("The swarm's branch has no commit.")?;
     let folder = Path::new(&swarm.folder);
     let name = folder_name(branch);
     let is_new = !folder.join(".worktrees").join(&name).is_dir();
     let checkout = worktree(folder, branch, &base, &name)?;
-    if own_computers {
-        git::note_own_computer(&checkout, true)?;
-    }
-    let note = if is_new && !own_computers {
+    let note = if is_new {
         repo_scripts::apply_worktree_create_hooks(folder, &checkout)
             .err()
             .map(|why| {
@@ -186,81 +172,6 @@ pub(super) fn head_of(part: &Part) -> Result<String, String> {
     }
     repo.head()
         .ok_or_else(|| "Your branch has no commit.".to_owned())
-}
-
-/// Commits what a chat on a computer of its own left in its checkout. There is no Git in that computer, so the chat
-/// can't do it itself. The repository's hooks don't run, because the chat could have changed them.
-pub(super) fn commit_rest(part: &Part) -> Result<(), String> {
-    let checkout = Path::new(&part.checkout);
-    let repo = Repo::write_files(checkout)?;
-    is_ours(&part.branch)?;
-    if repo.branch().as_deref() != Some(part.branch.as_str()) {
-        return Err(format!(
-            "The checkout isn't on its own branch {} any more, so nothing was committed.",
-            part.branch
-        ));
-    }
-    let said = |error: Failure| error.plain(None);
-    repo.run()
-        .timeout(LONG)
-        .args(["add", "-A"])
-        .run()
-        .map_err(said)?;
-    let merges = repo.unfinished().is_some();
-    if merges {
-        let checked = repo.run().args(["diff", "--cached", "--check"]).run();
-        if let Err(failure) = checked {
-            let marks: Vec<&str> = failure
-                .stdout()
-                .lines()
-                .filter(|line| line.contains("leftover conflict marker"))
-                .take(10)
-                .collect();
-            if !marks.is_empty() {
-                return Err(format!(
-                    "These conflicts aren't solved yet:\n{}",
-                    marks.join("\n")
-                ));
-            }
-        }
-    } else if repo.run().args(["diff", "--cached", "--quiet"]).ok() {
-        return Ok(());
-    }
-    let (chosen, _) = git_ops::git_commit_author(checkout)?;
-    let mut run = repo.run().args(["commit", "--no-gpg-sign"]);
-    if let Some(author) = chosen {
-        run = run.arg(format!("--author={} <{}>", author.name, author.email));
-    }
-    run.arg("-m")
-        .arg(short(&part.title, 100))
-        .run()
-        .map(drop)
-        .map_err(said)
-}
-
-/// Puts the swarm's branch into the files of a chat that has no Git, with the conflicts marked, so that it can solve
-/// them. `commit_rest` ends the merge.
-pub(super) fn leave_conflict(swarm: &Swarm, part: &Part) -> Result<(), String> {
-    is_ours(&part.branch)?;
-    is_ours(&swarm.branch)?;
-    let repo = Repo::write_files(Path::new(&part.checkout))?;
-    if repo.branch().as_deref() != Some(part.branch.as_str()) {
-        return Err(format!("The checkout isn't on {} any more.", part.branch));
-    }
-    if repo.unfinished().is_some() {
-        return Ok(());
-    }
-    let merged = repo
-        .run()
-        .timeout(LONG)
-        .args(["merge", "--no-commit", "--no-ff", "--no-gpg-sign"])
-        .arg(&swarm.branch)
-        .run();
-    match merged {
-        Ok(_) => Ok(()),
-        Err(_) if repo.unfinished().is_some() => Ok(()),
-        Err(failure) => Err(failure.plain(None)),
-    }
 }
 
 /// Whether nothing was changed by hand in the swarm's own checkout.
@@ -516,46 +427,6 @@ pub(super) async fn check(argv: &[String], folder: &Path) -> Ran {
     }
 }
 
-/// Runs a check on a small computer that has the swarm's joined files, for a swarm that works on such computers. It
-/// waits for that computer, and never runs here instead.
-pub(super) async fn check_on_machine(
-    control: &Arc<RemoteControl>,
-    swarm: &Swarm,
-    argv: &[String],
-) -> Result<Ran, String> {
-    let conversation = result_machine(swarm);
-    let mut place = serde_json::json!({
-        "ask": "choose_place", "conversation": conversation, "folder": swarm.folder,
-        "checkout": swarm.checkout, "place": "machine",
-    });
-    if !swarm.setup.machine_size.is_empty() {
-        place["size"] = serde_json::json!(swarm.setup.machine_size);
-    }
-    machines::handle(control, place, Caller::App).await?;
-    let ran = machines::run_in(control, &conversation, argv, None, CHECK_SECONDS).await?;
-    let said = crate::engine::redact::redact_secrets(ran.output.trim());
-    let count = said.chars().count();
-    let mut output: String = said
-        .chars()
-        .skip(count.saturating_sub(KEPT_OUTPUT))
-        .collect();
-    if ran.timed_out {
-        output.push_str(&format!(
-            "\nIt was stopped after {} minutes.",
-            CHECK_SECONDS / 60
-        ));
-    }
-    Ok(Ran {
-        passed: ran.exit_code == Some(0) && !ran.timed_out,
-        output,
-    })
-}
-
-/// The name of the small computer where a swarm's joined files are checked.
-pub(super) fn result_machine(swarm: &Swarm) -> String {
-    format!("{}-result", swarm.id)
-}
-
 /// What a check left running ends with it.
 fn end_group(group: Option<u32>) {
     #[cfg(unix)]
@@ -576,49 +447,4 @@ pub(super) async fn blocking<T: Send + 'static>(
     tokio::task::spawn_blocking(work)
         .await
         .map_err(|error| error.to_string())?
-}
-
-/// Starts a part's own small computer and waits until it runs. It never falls back to the folder.
-pub(super) async fn start_machine(
-    control: &Arc<RemoteControl>,
-    swarm: &Swarm,
-    part: &Part,
-    mut waits: impl FnMut(&str) -> bool + Send,
-) -> Result<(), String> {
-    let ask = |ask: serde_json::Value| machines::handle(control, ask, Caller::App);
-    let mut place = serde_json::json!({
-        "ask": "choose_place", "conversation": part.conversation, "folder": swarm.folder,
-        "checkout": part.checkout, "place": "machine",
-    });
-    if !swarm.setup.machine_size.is_empty() {
-        place["size"] = serde_json::json!(swarm.setup.machine_size);
-    }
-    ask(place).await?;
-    ask(serde_json::json!({ "ask": "start", "conversation": part.conversation })).await?;
-    loop {
-        let state =
-            ask(serde_json::json!({ "ask": "state", "conversation": part.conversation })).await?;
-        let reason = state["reason"].as_str().unwrap_or_default().to_owned();
-        let said = |usual: &str| {
-            if reason.is_empty() {
-                usual.to_owned()
-            } else {
-                reason.clone()
-            }
-        };
-        if state["available"] == false {
-            return Err(said("This computer can't run a small computer for a chat."));
-        }
-        match state["stage"].as_str().unwrap_or_default() {
-            "running" | "setting_up" => return Ok(()),
-            "failed" | "stopped" | "none" => {
-                return Err(said("Its own computer didn't start."));
-            }
-            _ => {}
-        }
-        if !waits(&said("Its own computer is starting.")) {
-            return Err("The swarm was stopped.".into());
-        }
-        tokio::time::sleep(Duration::from_secs(3)).await;
-    }
 }

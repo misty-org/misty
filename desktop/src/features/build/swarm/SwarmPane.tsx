@@ -15,13 +15,9 @@ import {
 } from "@misty-ui/desktop";
 import { resumeSwarm, swarmState, type SwarmDetails } from "@misty/agent-kit/build/swarms";
 import { useCurrentDeviceId } from "@features/account/remoteDevices";
-import {
-  buildThreadPath,
-  useBuildThreads,
-  type BuildThread,
-} from "@features/build/buildThreads";
+import { buildThreadPath, useBuildThreads, type BuildThread } from "@features/build/buildThreads";
 import { chatHost } from "@features/build/list/chatFacts";
-import { useOnScreen } from "@features/build/machine/useMachine";
+import { useOnScreen } from "@shared/lib/useOnScreen";
 import { SwarmAsks } from "./SwarmAsks";
 import { SwarmItems, stopWholeSwarm } from "./SwarmItems";
 import { SwarmNotes } from "./SwarmNotes";

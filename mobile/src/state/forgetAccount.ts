@@ -23,7 +23,6 @@ import { usePermissions } from "./permissionStore";
 import { dropPictures } from "./phoneStorage";
 import { useSearchUses } from "./searchStore";
 import { useSharedBuildChats } from "./sharedBuildChatsStore";
-import { useSharedBuildWork } from "./sharedBuildWork";
 import { useShared } from "./sharedStore";
 import { forgetSpaceFiles } from "./spaceFiles";
 import { useSpaces } from "./spaceStore";
@@ -51,7 +50,6 @@ function forgetAccount() {
   clear(usePermissions);
   clear(useShared);
   clear(useSharedBuildChats);
-  clear(useSharedBuildWork);
   clear(useSearchUses);
   clear(useEmojiUse);
   clear(useExtensionCache);

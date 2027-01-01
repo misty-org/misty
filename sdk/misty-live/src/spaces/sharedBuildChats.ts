@@ -1,26 +1,28 @@
-import { askBuild } from "@misty/agent-kit/build/buildRequests";
 import type { ServerRequest } from "../conversation/conversationsApi";
 import { readSavedTurn, type ConversationTurn } from "../conversation/savedTurns";
+import { isWakePrompt, wentOn } from "../conversation/wentOn";
 import { wireList, wireOf, wireText } from "@misty/core/wireFields";
 import type { SharedTurn, SharedTurnState } from "./sharedWorkspaces";
 
 /** Account event topic notifying only the owner and chosen viewers of a shared Build chat. */
 export const sharedBuildChatTopic = "shared_build_chat";
 
-/** `work` exists only while the chat runs on a computer of its own. */
-export type SharedBuildChatLevel = "read" | "work";
+/** Someone opened a shared chat or left it. */
+export const sharedBuildChatHereTopic = "shared_build_chat_here";
+
+/** How often someone who looks at a shared chat says that they still do. The server forgets them after 45 seconds. */
+export const sharedHereEveryMs = 20_000;
 
 export interface SharedBuildChatViewer {
   user_id: string;
   name: string;
   username: string;
   avatar_version: number;
-  level: SharedBuildChatLevel;
   /** The owner asked them to carry on with it in a copy of their own. */
   handed: boolean;
 }
 
-export type SharedBuildChatChoice = Pick<SharedBuildChatViewer, "user_id" | "level">;
+export type SharedBuildChatPerson = Pick<SharedBuildChatViewer, "user_id" | "name">;
 
 export interface BuildChatShareState {
   session_id: string;
@@ -28,8 +30,6 @@ export interface BuildChatShareState {
   space_id?: string;
   space_name?: string;
   viewers: SharedBuildChatViewer[];
-  /** The chat runs on a computer of its own, so people can be let in to work. */
-  in_machine?: boolean;
   updated_at?: string;
 }
 
@@ -45,8 +45,6 @@ export interface SharedBuildChatSummary {
   status: string;
   updated_at: string;
   shared_at: string;
-  level: SharedBuildChatLevel;
-  in_machine: boolean;
   /** Its owner asked this person to carry on with it in a copy of their own. */
   handed: boolean;
 }
@@ -122,7 +120,6 @@ const viewerOf = (value: unknown): SharedBuildChatViewer | null => {
     name,
     username: username || name,
     avatar_version: Number(raw.avatar_version) || 0,
-    level: raw.level === "work" ? "work" : "read",
     handed: Boolean(raw.handed_at),
   };
 };
@@ -141,7 +138,6 @@ const shareStateOf = (value: unknown, fallbackSessionId = ""): BuildChatShareSta
     ...(spaceId ? { space_id: spaceId } : {}),
     ...(spaceName ? { space_name: spaceName } : {}),
     viewers,
-    in_machine: raw.in_machine === true,
     ...(updatedAt ? { updated_at: updatedAt } : {}),
   };
 };
@@ -160,8 +156,6 @@ const summaryOf = (value: unknown): SharedBuildChatSummary => {
     status: wireText(raw.status) || "idle",
     updated_at: wireText(raw.updated_at),
     shared_at: wireText(raw.shared_at),
-    level: raw.level === "work" ? "work" : "read",
-    in_machine: raw.in_machine === true,
     handed: Boolean(raw.handed_at),
   };
 };
@@ -180,25 +174,6 @@ const buildTurnOf = (value: unknown): SharedBuildChatTurn => {
 
 const enc = encodeURIComponent;
 
-/** Whether the computer the chat runs on has given it one of its own. */
-export const chatInMachine = async (conversation: string, host?: string | null) =>
-  (await askBuild<{ in_machine: boolean }>("sharing", { ask: "get", conversation }, host))
-    .in_machine;
-
-/**
- * Sets the people of a chat that runs on its own computer. The computer it runs on keeps the list too and holds everyone
- * to it, so it is asked and not the server. No people ends it.
- */
-export const setMachineShare = async (
-  conversation: string,
-  spaceId: string,
-  people: readonly SharedBuildChatChoice[],
-  host?: string | null,
-): Promise<BuildChatShareState> =>
-  shareStateOf(
-    await askBuild("sharing", { ask: "set", conversation, space_id: spaceId, people }, host),
-    conversation,
-  );
 const send = (method: string, body: unknown = {}) => ({ method, body: JSON.stringify(body) });
 
 export function createSharedBuildChatsApi(request: ServerRequest) {
@@ -207,15 +182,20 @@ export function createSharedBuildChatsApi(request: ServerRequest) {
     getShare: async (sessionId: string): Promise<BuildChatShareState> =>
       shareStateOf(await request(`/me/build-chats/${enc(sessionId)}/share`), sessionId),
 
-    /** Sets the people of a chat that has no computer of its own, so everyone can only read it. */
+    /** Shares a Build chat with exactly these people of one Space. Nobody left ends the sharing at once. */
     setShare: async (
       sessionId: string,
-      input: { space_id: string; people: readonly SharedBuildChatChoice[] },
-    ): Promise<BuildChatShareState> =>
-      shareStateOf(
-        await request(`/me/build-chats/${enc(sessionId)}/share`, send("PUT", input)),
-        sessionId,
-      ),
+      spaceId: string,
+      viewerIds: readonly string[],
+    ): Promise<BuildChatShareState> => {
+      const at = `/me/build-chats/${enc(sessionId)}/share`;
+      if (!viewerIds.length) {
+        await request<void>(at, { method: "DELETE" });
+        return { session_id: sessionId, shared: false, viewers: [] };
+      }
+      const body = { space_id: spaceId, viewer_user_ids: viewerIds };
+      return shareStateOf(await request(at, send("PUT", body)), sessionId);
+    },
 
     /** Asks someone it is shared with to carry on with it in a copy of their own, or takes that back. */
     handOver: async (
@@ -230,10 +210,6 @@ export function createSharedBuildChatsApi(request: ServerRequest) {
         ),
         sessionId,
       ),
-
-    /** Ends sharing for this Build chat immediately. */
-    stopShare: (sessionId: string) =>
-      request<void>(`/me/build-chats/${enc(sessionId)}/share`, { method: "DELETE" }),
 
     /** Lists read-only Build chats currently shared with the signed-in user. */
     listSharedWithMe: async (spaceId?: string): Promise<SharedBuildChatSummary[]> => {
@@ -264,33 +240,23 @@ export function createSharedBuildChatsApi(request: ServerRequest) {
         hasMore: answer.has_more === true,
       };
     },
+
+    /** Who looks at the chat now, its owner included. */
+    peopleHere: async (sessionId: string): Promise<SharedBuildChatPerson[]> => {
+      const answer = wireOf(await request(`/me/shared-build-chats/${enc(sessionId)}/together`));
+      return wireList<unknown>(answer.people)
+        .map(wireOf)
+        .filter((person) => person.here === true)
+        .map((person) => ({
+          user_id: wireText(person.user_id),
+          name: wireText(person.name) || "Someone",
+        }));
+    },
+
+    /** Tells the others whether this person looks at the chat. */
+    here: (sessionId: string, here: boolean) =>
+      request<void>(`/me/shared-build-chats/${enc(sessionId)}/here`, send("POST", { here })),
   };
-}
-
-export type SharedBuildChatsApi = ReturnType<typeof createSharedBuildChatsApi>;
-
-/**
- * Saves who a chat is shared with, through the computer it runs on when it has one of its own there. Ending it works
- * without that computer too, because both lists have to name a person.
- */
-export async function saveChatShare(
-  api: SharedBuildChatsApi,
-  chat: { id: string; host?: string | null; inMachine?: boolean },
-  spaceId: string,
-  people: readonly SharedBuildChatChoice[],
-): Promise<BuildChatShareState> {
-  const inMachine = chat.inMachine || (await chatInMachine(chat.id, chat.host).catch(() => false));
-  if (!people.length) {
-    if (inMachine) {
-      const ended = await setMachineShare(chat.id, "", [], chat.host).catch(() => null);
-      if (ended) return ended;
-    }
-    await api.stopShare(chat.id);
-    return { session_id: chat.id, shared: false, viewers: [], in_machine: inMachine };
-  }
-  return inMachine
-    ? setMachineShare(chat.id, spaceId, people, chat.host)
-    : api.setShare(chat.id, { space_id: spaceId, people });
 }
 
 const timeOf = (at: string | undefined) => Date.parse(at ?? "") || 0;
@@ -324,6 +290,9 @@ function mapBuildTurnState(state: string): SharedTurnState {
   }
 }
 
+/** What someone wrote, or why the chat went on by itself. */
+const promptOf = (prompt: string) => (isWakePrompt(prompt) ? wentOn(prompt).why : prompt);
+
 /**
  * Adapts strictly sanitized shared Build chat turns into `SharedTurn[]` so viewers can reuse
  * Misty's shared transcript renderer and copy-to-my-agent dialogs without duplication.
@@ -338,7 +307,7 @@ export function sharedBuildTurnsAsSharedTurns(
     user_id: chat.owner_user_id,
     device_id: "",
     engine_id: chat.engine_id || "claude",
-    text: entry.turn?.run.prompt ?? "",
+    text: promptOf(entry.turn?.run.prompt ?? ""),
     state: mapBuildTurnState(entry.state),
     reason: "",
     position: index,

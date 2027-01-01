@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Hand, Lock, MonitorOff } from "lucide-react";
-import { Button, ChoiceGroup, EmptyState, Text, notify } from "@misty-ui/desktop";
+import { Button, EmptyState, Text, notify } from "@misty-ui/desktop";
 import { localPageKey, useLocalPageGeometry } from "@features/agents";
 import { useBrowserRuntimeStore } from "@app/windows";
 import { usePresentedPageHost } from "@features/browser";
@@ -12,7 +12,6 @@ import {
 } from "@api/native/agentControl";
 import { errorText } from "@shared/lib/format";
 import { browserAvailable } from "@shared/platform/os";
-import { BotComputerScreen } from "./BotComputerScreen";
 import type { BotComputer } from "./useComputers";
 
 /** The real page, for the owner to click and type in. */
@@ -33,39 +32,19 @@ function LivePage({ tabId }: { tabId: string }) {
   );
 }
 
-type ScreenProps = { bot: StoredBotRecord; computer: BotComputer; signInTab: string };
-type Shown = "computer" | "browser";
-
-const screens: { value: Shown; label: string }[] = [
-  { value: "computer", label: "Computer" },
-  { value: "browser", label: "Browser" },
-];
-
-/** What a Bot has on its screen. One with a computer of its own has two: that one, and Misty's browser. */
-export function BotScreenPanel(props: ScreenProps) {
-  const [shown, setShown] = useState<Shown>("computer");
-  if (!props.bot.card.own_computer || !props.computer.here || props.signInTab)
-    return <BrowserScreen {...props} />;
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 px-3 pt-2">
-        <ChoiceGroup<Shown>
-          label="Which screen"
-          value={shown}
-          options={screens}
-          onChange={setShown}
-        />
-      </div>
-      {shown === "computer" ? <BotComputerScreen bot={props.bot} /> : <BrowserScreen {...props} />}
-    </div>
-  );
-}
-
 /**
  * The page a Bot is on, to watch it or take over. A sign-in page is never pictured: the owner opens it as `signInTab` and
  * types in the page itself.
  */
-function BrowserScreen({ bot, computer, signInTab }: ScreenProps) {
+export function BotScreenPanel({
+  bot,
+  computer,
+  signInTab,
+}: {
+  bot: StoredBotRecord;
+  computer: BotComputer;
+  signInTab: string;
+}) {
   const watchable = computer.here && browserAvailable();
   const [frame, setFrame] = useState<BotWatchFrame | null>(null);
   const [mine, setMine] = useState("");

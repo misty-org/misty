@@ -398,18 +398,8 @@ pub fn thread_config(open: &OpenSession, extra: &Value, mode: &CodexMode) -> (Op
     (Some(Value::Object(config)), !profiled)
 }
 
-/// The mode a thread opens in. In a chat with its own computer Codex may change nothing here, whatever the mode is.
-pub(super) fn opening_mode(policy: &RuntimePolicy, extra: &Value) -> CodexMode {
-    let mut mode = native_mode(policy);
-    if BotLockdownConfig::from_thread_config(extra).is_some_and(|lockdown| lockdown.chat) {
-        mode.sandbox = "read-only".into();
-        mode.approval = "untrusted".into();
-    }
-    mode
-}
-
 pub fn thread_start(open: &OpenSession, extra: &Value) -> wire::ThreadStartParams {
-    let mode = opening_mode(&open.policy, extra);
+    let mode = native_mode(&open.policy);
     let (config, keep_sandbox) = thread_config(open, extra, &mode);
     wire::ThreadStartParams {
         approval_policy: Some(approval(&mode.approval)),
@@ -424,7 +414,7 @@ pub fn thread_start(open: &OpenSession, extra: &Value) -> wire::ThreadStartParam
 }
 
 pub fn thread_resume(open: &OpenSession, extra: &Value, thread: &str) -> wire::ThreadResumeParams {
-    let mode = opening_mode(&open.policy, extra);
+    let mode = native_mode(&open.policy);
     let (config, keep_sandbox) = thread_config(open, extra, &mode);
     wire::ThreadResumeParams {
         approval_policy: Some(approval(&mode.approval)),
@@ -446,7 +436,7 @@ pub fn thread_fork(
     last_turn_id: Option<String>,
     cwd: Option<String>,
 ) -> wire::ThreadForkParams {
-    let mode = opening_mode(&open.policy, extra);
+    let mode = native_mode(&open.policy);
     let (config, keep_sandbox) = thread_config(open, extra, &mode);
     let cwd = cwd
         .filter(|folder| !folder.is_empty())

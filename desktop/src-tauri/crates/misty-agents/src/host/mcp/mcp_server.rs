@@ -86,8 +86,6 @@ mod pass;
 mod permit;
 #[path = "mcp_requests.rs"]
 mod requests;
-#[path = "mcp_screen.rs"]
-mod screen;
 #[path = "mcp_teams.rs"]
 mod teams;
 
@@ -310,7 +308,6 @@ impl RunRuntime {
             browser_enabled: self.browser_enabled,
             space_id: self.space_id.clone(),
             buddy: self.buddy,
-            own_computer: self.config.card.own_computer,
             in_swarm: self.in_swarm,
         }
     }
@@ -972,7 +969,7 @@ impl HostMcpServer {
             let input_obj: JsonObject = in_schema.as_object().cloned().unwrap_or_default();
             let output_obj: JsonObject =
                 output_schema(spec).as_object().cloned().unwrap_or_default();
-            let open_world = matches!(spec.domain, "browser" | "forge" | "screen")
+            let open_world = matches!(spec.domain, "browser" | "forge")
                 || spec.audience == ResultAudience::External
                 || matches!(spec.id, ActionId::CommandInstall);
             let annotations = ToolAnnotations::with_title(spec.title)
@@ -1244,16 +1241,6 @@ impl HostMcpServer {
                         .and_then(HelperPlan::requires_owner_confirmation)
                     {
                         GateDecision::Ask { reason, add: None }
-                    } else if !matches!(spec.domain, "machine" | "screen")
-                        && now.config.card.own_computer
-                        && self
-                            .control()
-                            .is_ok_and(|control| control.others_wrote_in(&now.config.session_id))
-                    {
-                        GateDecision::Ask {
-                            reason: format!("Someone you let work in this chat may have asked for {full_name}, and it reaches outside the chat's own computer."),
-                            add: None,
-                        }
                     } else {
                         GateDecision::Allow
                     }
@@ -2429,39 +2416,9 @@ impl HostMcpServer {
             run_id: config.job_id.clone(),
             question: created,
         });
-        // Only a command inside the chat's own computer. A new address, a push or a secret is another question.
-        let offered = control
-            .as_ref()
-            .filter(|_| question.action == "machine.run" && config.card.own_computer)
-            .and_then(|control| {
-                let details = match &question.details {
-                    Value::String(text) => text.clone(),
-                    other => serde_json::to_string_pretty(other).unwrap_or_default(),
-                };
-                control.offer_to_others(&config.session_id, &qid, &question.summary, &details)
-            });
-        let answered =
-            self.wait_for_answer(config, base, &qid, question, patience.wait, open, &bell);
-        let mut by_another = false;
-        let outcome = match offered {
-            None => answered.await,
-            Some(mut offered) => tokio::select! {
-                biased;
-                outcome = answered => outcome,
-                Ok(said) = &mut offered.answer => {
-                    by_another = true;
-                    if said.allows {
-                        InternalApprovalOutcome::AllowedOnce(qid.clone())
-                    } else {
-                        InternalApprovalOutcome::Refused(format!("{} said no", said.name))
-                    }
-                }
-            },
-        };
-        if by_another {
-            // The owner's devices stop asking.
-            self.withdraw_question(config, base, &qid);
-        }
+        let outcome = self
+            .wait_for_answer(config, base, &qid, question, patience.wait, open, &bell)
+            .await;
         if matches!(outcome, InternalApprovalOutcome::TimedOut { .. }) {
             drop(bell);
         } else {
@@ -2976,7 +2933,6 @@ pub(in crate::host) fn offered(spec: &crate::tools::ActionSpec, view: &ToolView)
             || view.browser_enabled
             || spec.domain != "browser")
         && (view.buddy || spec.domain != "computer")
-        && (view.own_computer || !matches!(spec.domain, "screen" | "machine"))
         && (view.in_swarm || spec.domain != "swarm")
         && view
             .allowed_tools

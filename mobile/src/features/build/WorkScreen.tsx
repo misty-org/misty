@@ -172,11 +172,7 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
                 hint={`${item.owner_name} · ${item.space_name}`}
                 end={
                   <Text size="meta" tone="muted">
-                    {item.handed
-                      ? "Handed to you"
-                      : item.level === "work"
-                        ? "Can work"
-                        : "View only"}
+                    {item.handed ? "Handed to you" : "View only"}
                   </Text>
                 }
                 active={opened.is("SharedBuildChat", { sessionId: item.session_id })}

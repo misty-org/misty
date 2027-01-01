@@ -272,42 +272,6 @@ impl JobCopy {
         )
     }
 
-    /// Files that belong to the project although one of its own rules says to ignore them. A Bot's own computer gets
-    /// everything that isn't ignored, and these too.
-    pub(crate) fn kept_though_ignored(&self) -> Result<Vec<String>, CodeWorkError> {
-        let _turn = turn_for(&self.repo);
-        let at = |path: PathBuf| path.to_string_lossy().into_owned();
-        let env = [
-            ("GIT_DIR", at(self.git())),
-            ("GIT_WORK_TREE", at(self.repo.clone())),
-            ("GIT_INDEX_FILE", at(self.space().join("index"))),
-        ]
-        .map(|(name, value)| (name.to_owned(), value))
-        .to_vec();
-        let said = held(
-            &self.repo,
-            &self.space(),
-            vec![self.git()],
-            env,
-            &[
-                "ls-files",
-                "--cached",
-                "--ignored",
-                "--exclude-standard",
-                "-z",
-            ],
-        )?;
-        if !said.ok {
-            return Err(failed(said.stderr.trim()));
-        }
-        Ok(said
-            .stdout
-            .split('\0')
-            .filter(|path| !path.is_empty())
-            .map(str::to_owned)
-            .collect())
-    }
-
     /// Everything the copy holds now, as one tree in Misty's own Git folder.
     fn tree(&self) -> Result<String, CodeWorkError> {
         let _turn = turn_for(&self.repo);

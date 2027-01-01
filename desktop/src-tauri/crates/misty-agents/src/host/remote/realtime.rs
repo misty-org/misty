@@ -891,11 +891,6 @@ impl Realtime {
         self.call_method(reqwest::Method::PUT, path, body).await
     }
 
-    pub(crate) async fn delete(&self, path: &str) -> Result<serde_json::Value, Failure> {
-        self.call_method(reqwest::Method::DELETE, path, serde_json::Value::Null)
-            .await
-    }
-
     pub(crate) async fn patch(
         &self,
         path: &str,

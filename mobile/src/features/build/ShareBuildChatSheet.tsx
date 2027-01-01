@@ -1,11 +1,7 @@
 import {
-  chatInMachine,
   formatViewerNames,
   type BuildChatShareState,
-  type SharedBuildChatChoice,
-  type SharedBuildChatLevel,
 } from "@misty/live/spaces/sharedBuildChats";
-import { workingTogetherWarning } from "@misty/live/spaces/sharedBuildWork";
 import {
   BottomSheet,
   Button,
@@ -29,12 +25,11 @@ import type { Conversation } from "@/state/types";
 import { say } from "@/features/settings/notices/passing";
 import { usePersonOf } from "@/shared/people";
 
-const choicesOf = (share: BuildChatShareState | null): SharedBuildChatChoice[] =>
-  share?.shared ? share.viewers.map(({ user_id, level }) => ({ user_id, level })) : [];
+const viewerIdsOf = (share: BuildChatShareState | null): string[] =>
+  share?.shared ? share.viewers.map((viewer) => viewer.user_id) : [];
 
 /**
- * Lets a Build conversation's owner share it with chosen people in one Space. In a chat that runs in its own computer
- * each of them can also be let in to work.
+ * Lets a Build conversation’s owner share it, to read only, with chosen people in one Space.
  * Changes save themselves immediately with Undo.
  */
 export function ShareBuildChatSheet({
@@ -58,20 +53,6 @@ export function ShareBuildChatSheet({
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const [inMachine, setInMachine] = useState(false);
-  const host = conversation.device_id;
-
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    void chatInMachine(conversation.id, host).then(
-      (yes) => active && setInMachine(yes),
-      () => active && setInMachine(false),
-    );
-    return () => {
-      active = false;
-    };
-  }, [conversation.id, host, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -108,46 +89,36 @@ export function ShareBuildChatSheet({
     [effectiveSpaceId, records],
   );
 
-  const selectedIds = useMemo(() => {
-    if (!share?.shared || share.space_id !== effectiveSpaceId)
-      return new Map<string, SharedBuildChatLevel>();
-    return new Map(share.viewers.map((v) => [v.user_id, v.level]));
-  }, [effectiveSpaceId, share]);
+  const selectedIds = useMemo(
+    () => new Set(share?.space_id === effectiveSpaceId ? viewerIdsOf(share) : []),
+    [effectiveSpaceId, share],
+  );
 
-  const setLevel = async (
-    memberUserId: string,
-    memberName: string,
-    level?: SharedBuildChatLevel,
-  ) => {
+  const setShared = async (memberUserId: string, memberName: string, shared: boolean) => {
     if (!effectiveSpaceId || busy) return;
     const prevSpaceId = share?.space_id ?? effectiveSpaceId;
-    const before = choicesOf(share);
-    const kept = (share?.space_id === effectiveSpaceId ? before : []).filter(
-      (person) => person.user_id !== memberUserId,
-    );
-    const next = level ? [...kept, { user_id: memberUserId, level }] : kept;
+    const before = viewerIdsOf(share);
+    const kept = [...selectedIds].filter((id) => id !== memberUserId);
+    const next = shared ? [...kept, memberUserId] : kept;
 
     setBusy(true);
     setProblem(undefined);
     const noticeId = `share-build-chat:${conversation.id}`;
     try {
-      setShareState(await setShare(conversation.id, host, effectiveSpaceId, next));
+      setShareState(await setShare(conversation.id, effectiveSpaceId, next));
       const title = conversation.title || "this chat";
-      const message =
-        level === "work"
-          ? `${memberName} can work in “${title}”`
-          : level === "read"
-            ? `${memberName} can read “${title}”`
-            : next.length === 0
-              ? `Stopped sharing “${title}”`
-              : `Removed ${memberName} from “${title}”`;
+      const message = shared
+        ? `${memberName} can read “${title}”`
+        : next.length === 0
+          ? `Stopped sharing “${title}”`
+          : `Removed ${memberName} from “${title}”`;
       say({
         id: noticeId,
         message,
         action: {
           label: "Undo",
           onPress: () =>
-            void setShare(conversation.id, host, prevSpaceId, before)
+            void setShare(conversation.id, prevSpaceId, before)
               .then(setShareState)
               .catch((reason: unknown) =>
                 say({ id: noticeId, tone: "error", message: reasonOf(reason) }),
@@ -177,19 +148,19 @@ export function ShareBuildChatSheet({
   const handleStopSharing = async () => {
     if (!share?.shared || busy) return;
     const prevSpaceId = share.space_id ?? effectiveSpaceId;
-    const before = choicesOf(share);
+    const before = viewerIdsOf(share);
     setBusy(true);
     setProblem(undefined);
     const noticeId = `share-build-chat:${conversation.id}`;
     try {
-      setShareState(await setShare(conversation.id, host, "", []));
+      setShareState(await setShare(conversation.id, "", []));
       say({
         id: noticeId,
         message: `Stopped sharing “${conversation.title || "this chat"}”`,
         action: {
           label: "Undo",
           onPress: () =>
-            void setShare(conversation.id, host, prevSpaceId, before)
+            void setShare(conversation.id, prevSpaceId, before)
               .then(setShareState)
               .catch((reason: unknown) =>
                 say({ id: noticeId, tone: "error", message: reasonOf(reason) }),
@@ -238,9 +209,8 @@ export function ShareBuildChatSheet({
             and known secrets.
           </Text>
           <Text size="meta" tone="muted">
-            {inMachine
-              ? `People who can read can also copy it into their own agent. If you let someone work here: ${workingTogetherWarning.join(" ")}`
-              : "Viewers can only read and copy it into their own agent — they cannot write, answer, approve, steer, or stop it. Letting someone work in a chat needs one with its own computer."}
+            Viewers can only read and copy it into their own agent — they cannot write, answer,
+            approve, steer, or stop it.
           </Text>
           <Text size="meta" tone="muted">
             You can stop sharing at any time. Copies viewers already made stay in their own account.
@@ -295,7 +265,7 @@ export function ShareBuildChatSheet({
               ) : (
                 <RowGroup note="Changes save right away.">
                   {members.map((member) => {
-                    const level = selectedIds.get(member.user_id);
+                    const shared = selectedIds.has(member.user_id);
                     const person = personOf(member.user_id);
                     const displayName = person.name !== "Someone" ? person.name : member.name;
                     return (
@@ -303,14 +273,12 @@ export function ShareBuildChatSheet({
                         <SwitchRow
                           face={<Face person={person} size="sm" />}
                           label={displayName}
-                          line={level ? "Can view & copy" : undefined}
-                          on={Boolean(level)}
+                          line={shared ? "Can view & copy" : undefined}
+                          on={shared}
                           disabled={busy}
-                          onChange={(on) =>
-                            void setLevel(member.user_id, displayName, on ? "read" : undefined)
-                          }
+                          onChange={(on) => void setShared(member.user_id, displayName, on)}
                         />
-                        {level ? (
+                        {shared ? (
                           <SwitchRow
                             label={`Hand over to ${displayName}`}
                             line="They carry on in a copy of their own"
@@ -319,17 +287,6 @@ export function ShareBuildChatSheet({
                             )}
                             disabled={busy}
                             onChange={(on) => void setHanded(member.user_id, on)}
-                          />
-                        ) : null}
-                        {level && (inMachine || level === "work") ? (
-                          <SwitchRow
-                            label={`Let ${displayName} work here`}
-                            line="Uses your agent account and limits"
-                            on={level === "work"}
-                            disabled={busy}
-                            onChange={(on) =>
-                              void setLevel(member.user_id, displayName, on ? "work" : "read")
-                            }
                           />
                         ) : null}
                       </View>

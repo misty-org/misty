@@ -7,8 +7,6 @@ import {
   SideQuestionPanel,
   AgentProposalAndSecretCards,
 } from "@features/agents/transcript";
-import { MachineLine } from "./machine/MachineLine";
-import { SharedChatTypingBar } from "./shared/SharedChatTypingBar";
 import { updateBuildThread, type BuildThread } from "./buildThreads";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { AgentVoiceCallBar } from "@features/agents/voiceCalls";
@@ -44,7 +42,6 @@ export function BuildThreadDockNotices({
   profile,
   canAct,
   endedMessage,
-  typing,
   onOpenModelPicker,
 }: {
   account: string;
@@ -61,8 +58,6 @@ export function BuildThreadDockNotices({
   canAct: boolean;
   /** Why the chat ended, if its agent stopped. */
   endedMessage: ReturnType<typeof useChatEnded>;
-  /** Who else is typing, in a chat other people may work in. */
-  typing?: string[];
   onOpenModelPicker(): void;
 }) {
   const localDevice = useMemo(() => localPlatformInfo(), []);
@@ -75,9 +70,7 @@ export function BuildThreadDockNotices({
         runs={structured.runs}
         localDeviceLabel={localDevice.label}
       />
-      <MachineLine scope={scope} thread={thread} />
       <ChatEndedNote message={endedMessage} />
-      {typing ? <SharedChatTypingBar names={typing} /> : null}
       <AgentVoiceCallBar
         conversationId={thread.id}
         agentName={profile.name}

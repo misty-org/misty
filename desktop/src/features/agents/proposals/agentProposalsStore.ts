@@ -1,7 +1,6 @@
 import { create } from "zustand";
 
-export type AgentProposalKind =
-  "trigger" | "connector" | "sandbox_setup" | "skill_change" | "dashboard_metric";
+export type AgentProposalKind = "trigger" | "connector" | "skill_change" | "dashboard_metric";
 
 export interface AgentProposalItem {
   id: string;
@@ -78,7 +77,6 @@ interface ProposalsStore {
 const VALID_KINDS = new Set<AgentProposalKind>([
   "trigger",
   "connector",
-  "sandbox_setup",
   "skill_change",
   "dashboard_metric",
 ]);

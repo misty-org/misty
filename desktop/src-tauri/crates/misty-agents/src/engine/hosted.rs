@@ -1711,25 +1711,10 @@ pub fn open(spec: &HostedSpec, hooks: Hooks) -> Arc<dyn Driver> {
         waker,
     } = hooks;
     let gate = crate::engine::memory_folder::gate(gate, &spec.extra_dirs);
-    // Every agent starts here, whoever or whatever started the turn. In a chat with its own computer none of the CLI's
-    // own tools for this one stay on.
-    let held = crate::engine::own_computer::hold(spec, &spawner, &gate);
-    let (spec, spawner, gate) = match &held {
-        Some(held) => (
-            &held.spec,
-            Arc::clone(&held.spawner),
-            Arc::clone(&held.gate),
-        ),
-        None => (spec, spawner, gate),
-    };
     let core = RunnerCore::new(spec.runner_config(), out);
     core.set_waker(waker);
     let tracker = Arc::new(Mutex::new(TrackedBackground::new(spec.engine)));
     let observer = observer_of(spec, frames, Arc::clone(&tracker));
-    let observer = match &held {
-        Some(held) => held.watch(observer),
-        None => observer,
-    };
     let skills: Arc<Mutex<Vec<(String, String)>>> = Arc::default();
     let open = spec.open_session();
     let lockdown = BotLockdownConfig::from_thread_config(&spec.thread_config);

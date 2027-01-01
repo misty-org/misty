@@ -179,7 +179,7 @@ fn own_folder(input: &OpenSession, bot: Option<&BotLockdownConfig>) -> Option<Pa
             .or_else(|| std::env::var_os(name))
             .filter(|value| !value.is_empty())
     };
-    match bot.filter(|bot| !bot.chat) {
+    match bot {
         Some(bot) => Some(bot.isolated_config_dir.clone()),
         None => known("CLAUDE_CONFIG_DIR").map(PathBuf::from).or_else(|| {
             ["HOME", "USERPROFILE"]

@@ -675,15 +675,7 @@ async fn report(asker: &Asker<'_>) -> Result<Value, String> {
     };
     let mut head = String::new();
     if outcome == "done" && !part.branch.is_empty() {
-        let without_git = asker.control.build.machines.has(&part.conversation);
-        let it = part.clone();
-        head = join::blocking(move || {
-            if without_git {
-                join::commit_rest(&it)?;
-            }
-            join::head_of(&it)
-        })
-        .await?;
+        head = join::blocking(move || join::head_of(&part)).await?;
     }
     asker.change(|db| {
         let mut part = store::part(db, &asker.account, &asker.swarm, &asker.part)?;
@@ -1004,7 +996,6 @@ async fn run_checks(
             own.display()
         ));
     }
-    let on_machine = run::on_own_computers(asker.control, swarm);
     let mut results = Vec::new();
     for argv in checks {
         let asked = json!({ "argv": argv, "checkKind": "test" });
@@ -1020,15 +1011,8 @@ async fn run_checks(
             at: now(),
         };
         if allowed.allowed {
-            let work = async {
-                if on_machine {
-                    join::check_on_machine(asker.control, swarm, &argv).await
-                } else {
-                    Ok(join::check(&argv, &own).await)
-                }
-            };
             let ran = tokio::select! {
-                ran = work => ran,
+                ran = join::check(&argv, &own) => Ok(ran),
                 () = stopped(asker) => Err("The swarm was stopped.".into()),
             };
             match ran {
@@ -1138,7 +1122,6 @@ async fn finish(asker: &Asker<'_>) -> Result<Value, String> {
             severity: NotificationSeverity::Done,
         }],
     );
-    run::let_go_of_result_machine(asker.control, &swarm);
     Ok(json!({
         "ok": true, "branch": branch, "checkout": checkout,
         "next": "Tell the owner what was done, what wasn't checked, and that the result is on this branch. Nothing was \

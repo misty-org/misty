@@ -1,4 +1,4 @@
-//! Build's way to the background program, which looks after pull requests, chats' own computers and swarms.
+//! Build's way to the background program, which looks after pull requests, chats and swarms.
 
 use misty_core::protocol::{ClientMessage, Reply};
 

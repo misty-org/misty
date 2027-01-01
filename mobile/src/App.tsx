@@ -141,7 +141,6 @@ import { SwarmScreen } from "./swarms/SwarmScreen";
 import { SwarmsScreen } from "./swarms/SwarmsScreen";
 import { ByItselfScreen } from "./work/chat_work/ByItselfScreen";
 import { ChatPullScreen } from "./work/chat_work/ChatPullScreen";
-import { MachineScreen } from "./work/chat_work/MachineScreen";
 import { ProofCheckScreen } from "./work/chat_work/ProofCheckScreen";
 import { ProofPictureScreen } from "./work/chat_work/ProofPictureScreen";
 import { ProofScreen } from "./work/chat_work/ProofScreen";
@@ -300,7 +299,6 @@ export function App() {
                       <Stack.Screen name="Swarms" component={SwarmsScreen} />
                       <Stack.Screen name="Swarm" component={SwarmScreen} />
                       <Stack.Screen name="SwarmPart" component={SwarmPartScreen} />
-                      <Stack.Screen name="ChatMachine" component={MachineScreen} />
                       <Stack.Screen name="AgentActivityMap" component={AgentActivityMapScreen} />
                       <Stack.Screen name="SharedWorkspace" component={SharedWorkspaceScreen} />
                       <Stack.Screen name="SharedChat" component={SharedChatScreen} />

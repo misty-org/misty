@@ -18,7 +18,6 @@ import {
 const KIND_LABELS: Record<AgentProposalKind, string> = {
   trigger: "Trigger proposal",
   connector: "MCP service proposal",
-  sandbox_setup: "Bot computer setup proposal",
   skill_change: "Skill change proposal",
   dashboard_metric: "Dashboard metric proposal",
 };

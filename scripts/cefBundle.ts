@@ -1,7 +1,6 @@
 // Bundles proprietary-codec CEF runtime assets and helper bundles into `npm run tauri -- build`
-// and `bundle` across macOS, Linux, and Windows via Tauri's `--config` injection, matching
-// `tasks/botComputer.ts`. Needed because `tauri-runtime-cef` is folded into `misty-cef`, so
-// `@tauri-apps/cli` does not auto-detect CEF from Cargo metadata.
+// and `bundle` across macOS, Linux, and Windows via Tauri's `--config` injection.
+// Needed because `tauri-runtime-cef` is folded into `misty-cef`, so `@tauri-apps/cli` does not auto-detect CEF from Cargo metadata.
 
 import { execFileSync } from "node:child_process";
 import {

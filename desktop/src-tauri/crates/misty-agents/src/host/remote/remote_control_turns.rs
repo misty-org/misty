@@ -1111,9 +1111,6 @@ impl RemoteControl {
         let mut used = (0, 0);
         let path = format!("/me/bots/{}/jobs/{}", encoded(&bot_id), encoded(&job_id));
         if let Some(job) = &job {
-            if let Err(why) = self.bring_back_files(&bot_id, job).await {
-                tracing::warn!(%job_id, %why, "what a Bot's apps saved last isn't in its report");
-            }
             let (report, done_when) = {
                 let job = lock(job);
                 taint.clone_from(&job.taint);

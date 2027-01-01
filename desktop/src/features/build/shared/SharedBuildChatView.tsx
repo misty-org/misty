@@ -8,7 +8,6 @@ import {
   ErrorState,
   PaneLoading,
   Text,
-  composerScrollClass,
 } from "@misty-ui/desktop";
 import { useAuth } from "@features/account";
 import { engineDisplayName } from "@features/agents/engineCatalog";
@@ -24,16 +23,13 @@ import {
   sharedBuildTurnsAsSharedTurns,
   type SharedBuildChatSummary,
 } from "@misty/live/spaces/sharedBuildChats";
-import { withSenders } from "@misty/live/spaces/sharedBuildWork";
 import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
 import { CloseSplit } from "@features/build/CloseSplit";
 import { useTranscriptScroll } from "@features/build/workspaces/useTranscriptScroll";
 import { workspaceAgentProfile } from "@features/build/workspaces/workspaceAgentProfile";
 import { SharedChatCopyDialog } from "./SharedChatCopyDialog";
 import { useOpenSharedBuildChat } from "./sharedBuildChatStore";
-import { SharedBuildComposer } from "./SharedBuildComposer";
-import { SharedBuildFaces, SharedBuildHistory, SharedBuildPreviews } from "./SharedBuildTogether";
-import { useSharedBuildTogether } from "./sharedBuildWorkStore";
+import { SharedBuildFaces } from "./SharedBuildFaces";
 import { sharedConversation, type SharedTurnView } from "./sharedTranscript";
 
 const readOnlyAnswers: TurnAnswers = {
@@ -80,9 +76,8 @@ function syntheticWorkspaceForCopy(chat: SharedBuildChatSummary): SharedWorkspac
 }
 
 /**
- * A Build chat someone shared with the signed-in person. Who may only read has no composer and no control over the
- * owner's agent. Who may work in it can write, steer, stop and approve commands inside the chat's own computer. Nobody
- * here gets the owner's folder, terminal or browser.
+ * A Build chat someone shared with the signed-in person. It has no composer, no control over the owner's agent and no way
+ * to the owner's folder, terminal or browser.
  */
 export function SharedBuildChatView({
   sessionId,
@@ -100,31 +95,20 @@ export function SharedBuildChatView({
   const [copyOpen, setCopyOpen] = useState(false);
 
   const chat = data?.chat;
-  const { together, typed, act } = useSharedBuildTogether(account, sessionId, {
-    enabled: Boolean(chat) && !revoked,
-    present: true,
-  });
-  const works = (together?.level ?? chat?.level) === "work";
   useWorkspaceViewTitleSafe(tabId, chat?.title ?? "Shared chat");
 
   const sharedTurns = useMemo(
-    () =>
-      chat && data
-        ? withSenders(sharedBuildTurnsAsSharedTurns(chat, data.turns), together?.actions ?? [])
-        : [],
-    [chat, data, together?.actions],
+    () => (chat && data ? sharedBuildTurnsAsSharedTurns(chat, data.turns) : []),
+    [chat, data],
   );
-  const viewerPeople = useMemo(() => {
-    const person = (uid: string) => together?.people.find((item) => item.user_id === uid);
-    return {
-      nameOf: (uid: string) =>
-        chat && uid === chat.owner_user_id ? chat.owner_name : (person(uid)?.name ?? "Someone"),
+  const viewerPeople = useMemo(
+    () => ({
+      nameOf: (uid: string) => (chat && uid === chat.owner_user_id ? chat.owner_name : "Someone"),
       avatarOf: (uid: string) =>
-        chat && uid === chat.owner_user_id
-          ? chat.owner_avatar_version
-          : (person(uid)?.avatar_version ?? 0),
-    };
-  }, [chat, together?.people]);
+        chat && uid === chat.owner_user_id ? chat.owner_avatar_version : 0,
+    }),
+    [chat],
+  );
   const viewer = useMemo(() => ({ id: userId, ...viewerPeople }), [userId, viewerPeople]);
   const syntheticChat = useMemo<SharedChat | undefined>(
     () =>
@@ -146,7 +130,6 @@ export function SharedBuildChatView({
     [sharedTurns, syntheticChat, viewer],
   );
   useSeedViewerItems(views);
-  const known = useMemo(() => new Set(views.map((view) => view.runId)), [views]);
 
   const working = views.some((v) => v.live);
   const agentName = engineDisplayName(chat?.engine_id || "claude");
@@ -214,9 +197,8 @@ export function SharedBuildChatView({
         topic={`Shared by ${chat.owner_name} in ${chat.space_name}`}
         end={
           <>
-            <SharedBuildFaces together={together} />
-            <SharedBuildPreviews together={together} />
-            <Badge variant="outline">{works ? "You can work here" : "View only"}</Badge>
+            <SharedBuildFaces account={account} sessionId={sessionId} spaceId={chat.space_id} />
+            <Badge variant="outline">View only</Badge>
             <Button
               size="sm"
               variant={chat.handed ? "primary" : "secondary"}
@@ -233,7 +215,7 @@ export function SharedBuildChatView({
         ref={transcriptRef}
         data-slot="shared-build-chat-stream"
         onScroll={showEarlier}
-        className={`misty-scrollbar-stable flex min-h-0 min-w-0 flex-1 select-text flex-col overflow-y-auto pt-3 ${works ? composerScrollClass : "pb-8"}`}
+        className="misty-scrollbar-stable flex min-h-0 min-w-0 flex-1 select-text flex-col overflow-y-auto pb-8 pt-3"
       >
         <div className="flex min-h-full w-full shrink-0 flex-col gap-4">
           <div className="mx-auto w-full max-w-3xl px-4">
@@ -242,12 +224,10 @@ export function SharedBuildChatView({
                 {chat.handed
                   ? `${chat.owner_name} handed this chat to you. Copy it to your own agent and carry on there. `
                   : ""}
-                {works
-                  ? `${chat.owner_name} let you work in this chat in ${chat.space_name}. It runs on their computer with their agent account, inside a computer of its own. Everyone in it sees what you write.`
-                  : `View-only Build chat shared by ${chat.owner_name} in ${chat.space_name}. Copy it to your own agent to continue privately.`}
+                View-only Build chat shared by {chat.owner_name} in {chat.space_name}. Copy it to
+                your own agent to continue privately.
               </Text>
             </div>
-            <SharedBuildHistory together={together} userId={userId} />
           </div>
           <TurnAnswersContext.Provider value={readOnlyAnswers}>
             <AgentConversationTranscript
@@ -271,20 +251,6 @@ export function SharedBuildChatView({
           </TurnAnswersContext.Provider>
         </div>
       </div>
-      {works ? (
-        <SharedBuildComposer
-          scope={scope}
-          sessionId={sessionId}
-          agentName={agentName}
-          ownerName={chat.owner_name}
-          userId={userId}
-          working={working}
-          known={known}
-          together={together}
-          typed={typed}
-          act={act}
-        />
-      ) : null}
       <SharedChatCopyDialog
         open={copyOpen}
         onOpenChange={setCopyOpen}

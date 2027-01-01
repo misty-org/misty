@@ -12,7 +12,6 @@ import { invoke } from "@api/native/invoke";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
 import { expandWorkflowSkillPrompt } from "@misty/agent-kit/composer/workflowSkills";
 import { spaceWindow } from "@app/windows";
-import { settleMachinePlace } from "./machine/runPlace";
 import {
   autoTitleFromPrompt,
   noteThreadEngine,
@@ -272,7 +271,7 @@ export function useBuildThreadSender({
           null;
         if (!thread.started) {
           if (
-            (thread.worktreeMode === "worktree" || thread.worktreeMode === "machine") &&
+            thread.worktreeMode === "worktree" &&
             thread.checkoutPath === thread.folderPath &&
             folder?.git
           ) {
@@ -304,22 +303,10 @@ export function useBuildThreadSender({
                 targetWorktree: created.path,
               });
             }
-            // The chat's own computer runs the setup commands itself, after its owner has read them.
-            const setup =
-              thread.worktreeMode === "machine"
-                ? null
-                : await readWorktreeSetup(scope, thread.folderPath);
+            const setup = await readWorktreeSetup(scope, thread.folderPath);
             if (setup) {
               setupToWait = { ...setup, worktreePath: created.path };
             }
-          }
-          if (thread.worktreeMode === "machine") {
-            // Kept first, so sending again after a refusal goes on in the same checkout.
-            updateBuildThread(scope, thread.id, {
-              checkoutPath: targetFolder,
-              worktreeBranch: nextBranch,
-            });
-            await settleMachinePlace(thread, targetFolder);
           }
           if (!thread.customTitle) {
             nextTitle = autoTitleFromPrompt(text);

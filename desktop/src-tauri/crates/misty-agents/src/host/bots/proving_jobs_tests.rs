@@ -102,7 +102,6 @@ fn proving_job_2_code_work_clean_clone_locked_tests_containment_and_pr_rules() {
         timeout: Some(Duration::from_secs(15)),
         setup_diff_approved: false,
         baseline_setup_hashes: clone.setup_file_hashes.clone(),
-        computer: None,
     })
     .unwrap();
     assert!(!fail_out.passed);
@@ -120,7 +119,6 @@ fn proving_job_2_code_work_clean_clone_locked_tests_containment_and_pr_rules() {
         timeout: Some(Duration::from_secs(15)),
         setup_diff_approved: false,
         baseline_setup_hashes: clone.setup_file_hashes.clone(),
-        computer: None,
     })
     .unwrap();
     assert!(pass_out.passed);
@@ -145,7 +143,6 @@ fn proving_job_2_code_work_clean_clone_locked_tests_containment_and_pr_rules() {
             timeout: Some(Duration::from_secs(10)),
             setup_diff_approved: false,
             baseline_setup_hashes: BTreeMap::new(),
-            computer: None,
         })
         .unwrap();
         assert!(

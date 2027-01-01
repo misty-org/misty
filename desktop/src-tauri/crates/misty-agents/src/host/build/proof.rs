@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use tokio::sync::watch;
 
 use super::tools::ToolCall;
-use super::{machines, now, text, Caller, RemoteControl, TurnEnd};
+use super::{now, text, Caller, RemoteControl, TurnEnd};
 use crate::engine::redact::{clip, keep_tail, redact_secrets};
 use crate::host::remote::remote_control::random_id;
 use crate::tools::ChatWorkAction;
@@ -232,7 +232,6 @@ impl RemoteControl {
             commit: code.commit,
             tree: code.tree,
             changed_files: code.changed_files,
-            on_machine: self.build.machines.has(conversation),
             started_at: now(),
         };
         let (send, stop) = watch::channel(false);
@@ -274,38 +273,12 @@ impl RemoteControl {
             folder,
             place,
             limit,
-            mut stop,
+            stop,
             running,
         } = begun;
         let conversation = running.conversation.clone();
         let began = Instant::now();
-        let ran = if check.on_machine {
-            // Everything a chat with a computer of its own runs, runs there, and nowhere else when it can't.
-            let cwd = (!check.cwd.is_empty()).then_some(check.cwd.as_str());
-            tokio::select! {
-                ran = machines::run_in(self, &conversation, &check.argv, cwd, limit) => ran.map(|ran| {
-                    let (output, cut) = keep_tail(&ran.output, run::MOST_OUTPUT);
-                    Ran {
-                        state: match ran.exit_code {
-                            _ if ran.timed_out => "timed_out",
-                            Some(0) => "passed",
-                            _ => "failed",
-                        },
-                        exit_code: ran.exit_code,
-                        output: output.to_owned(),
-                        cut,
-                    }
-                }),
-                () = run::told_to_stop(&mut stop) => Ok(Ran {
-                    state: "stopped",
-                    exit_code: None,
-                    output: String::new(),
-                    cut: false,
-                }),
-            }
-        } else {
-            run::run(&check.argv, &place, Duration::from_secs(limit), stop).await
-        };
+        let ran = run::run(&check.argv, &place, Duration::from_secs(limit), stop).await;
         let ran = ran.unwrap_or_else(|why| Ran {
             state: "failed",
             exit_code: None,

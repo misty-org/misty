@@ -33,7 +33,7 @@ import {
 import { formatBytes } from "@shared/lib/format";
 
 type Sample = HostResources & { time: number };
-type ProcessFilter = "all" | "agent" | "shell" | "vm";
+type ProcessFilter = "all" | "agent" | "shell";
 
 const periods = [
   { value: "1", label: "1 minute" },
@@ -100,7 +100,6 @@ export function ResourceHistory() {
 
   const agentCount = processes.filter((p) => p.kind === "agent").length;
   const shellCount = processes.filter((p) => p.kind === "shell").length;
-  const vmCount = processes.filter((p) => p.kind === "vm").length;
 
   const actProcess = async (proc: HostProcessUsage, force: boolean) => {
     try {
@@ -184,7 +183,7 @@ export function ResourceHistory() {
                 {processes.length} {processes.length === 1 ? "process" : "processes"}
               </Text>
               <Text size="caption" tone="muted">
-                {agentCount} agents, {shellCount} shells, {vmCount} VMs
+                {agentCount} agents, {shellCount} shells
               </Text>
             </Surface>
           </div>
@@ -204,7 +203,6 @@ export function ResourceHistory() {
                   { value: "all", label: `All (${processes.length})` },
                   { value: "agent", label: `Agents (${agentCount})` },
                   { value: "shell", label: `Shells (${shellCount})` },
-                  { value: "vm", label: `VMs (${vmCount})` },
                 ]}
               />
               <Text size="caption" tone="muted" className="tabular-nums">
@@ -242,11 +240,9 @@ export function ResourceHistory() {
                           tone={
                             proc.kind === "agent"
                               ? "blue"
-                              : proc.kind === "vm"
-                                ? "violet"
-                                : proc.kind === "shell"
-                                  ? "green"
-                                  : undefined
+                              : proc.kind === "shell"
+                                ? "green"
+                                : undefined
                           }
                         >
                           {proc.kind}

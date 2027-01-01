@@ -78,7 +78,6 @@ impl Host {
                 | ClientMessage::AppCallAnswer { .. }
                 | ClientMessage::Threads { .. }
                 | ClientMessage::Workflows { .. }
-                | ClientMessage::BotComputer { .. }
                 | ClientMessage::Build { .. }
                 | ClientMessage::StopAllBots
         ) && (peer.class != PeerClass::App || *hello != Some(ClientKind::App))
@@ -504,11 +503,6 @@ impl Host {
             ClientMessage::Workflows { ask } => {
                 let remote = self.remote.clone();
                 let fut = Box::pin(async move { remote.handle_workflows(&ask).await });
-                self.engine_later(client, req, Ok(fut))
-            }
-            ClientMessage::BotComputer { ask } => {
-                let remote = self.remote.clone();
-                let fut = Box::pin(async move { remote.handle_bot_computer(&ask).await });
                 self.engine_later(client, req, Ok(fut))
             }
             ClientMessage::Build { area, ask } => {

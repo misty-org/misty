@@ -18,7 +18,7 @@ export { THREAD_LABEL_PRESETS, type BuildExtraFolder, type BuildThreadLabel };
 export type BuildCheckoutMode = BuildCheckoutModeValue;
 
 const remoteMode = (mode: string | undefined): BuildCheckoutMode =>
-  mode === "worktree" || mode === "machine" ? mode : "local";
+  mode === "worktree" ? mode : "local";
 
 export interface SyncedBuildThread {
   thread_id: string;
@@ -219,9 +219,7 @@ function normalizeThread(raw: unknown): BuildThread | null {
       ? item.checkoutPath
       : item.folderPath;
   const worktreeMode: BuildCheckoutMode =
-    item.worktreeMode === "worktree" ||
-    item.worktreeMode === "existing_worktree" ||
-    item.worktreeMode === "machine"
+    item.worktreeMode === "worktree" || item.worktreeMode === "existing_worktree"
       ? item.worktreeMode
       : "local";
   const createdAt =

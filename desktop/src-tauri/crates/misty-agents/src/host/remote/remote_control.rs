@@ -54,15 +54,12 @@ mod remote_control_streams;
 #[path = "remote_control_turns.rs"]
 mod remote_control_turns;
 pub(crate) use remote_control_turns::{parse_saved_turns, seed_isolated_cli_auth};
-#[path = "../bots/bot_computers.rs"]
-mod bot_computers;
+#[path = "../runs/workflows.rs"]
+mod hosted_workflows;
 #[path = "remote_control_types.rs"]
 mod remote_control_types;
 #[path = "remote_projects.rs"]
 mod remote_projects;
-pub(crate) use bot_computers::kept_files;
-#[path = "../runs/workflows.rs"]
-mod hosted_workflows;
 #[path = "../projects/shared_turn.rs"]
 mod shared_turn;
 #[path = "../projects/shared_workspaces.rs"]
@@ -116,8 +113,6 @@ pub(crate) struct RemoteControl {
     workflows: hosted_workflows::Hosted,
     pub(crate) build: crate::host::build::Build,
     pub(crate) active_jobs: Arc<ActiveJobs>,
-    /// The small computers of the Bots whose owner turned them on.
-    machines: Arc<crate::host::bots::bot_machine::Machines>,
     /// The key this computer's app signed in with, told by the app itself and forgotten with this process.
     own_sign_in: Mutex<Option<String>>,
     /// The agents each Bot job started.
@@ -297,10 +292,6 @@ impl RemoteControl {
             workflows: hosted_workflows::Hosted::default(),
             build: crate::host::build::Build::new(dir),
             active_jobs: Arc::new(ActiveJobs::default()),
-            machines: crate::host::bots::bot_machine::Machines::new(
-                crate::host::bots::bot_machine::machines_folder(dir),
-                runtime.clone(),
-            ),
             own_sign_in: Mutex::new(None),
             helpers: crate::host::bots::bot_helpers::BotHelpers::default(),
             exchanges,
@@ -381,9 +372,6 @@ impl RemoteControl {
         for run_id in &helpers {
             self.halt_helper(run_id);
         }
-        // Their commands end with their computers. Nobody waits for that: a computer takes a moment to stop.
-        let machines = Arc::clone(&self.machines);
-        self.runtime.spawn(async move { machines.stop_all().await });
         let mut stopped = Vec::new();
         let mut sessions: Vec<String> = Vec::new();
         for (job_id, session) in jobs {
@@ -430,7 +418,6 @@ impl RemoteControl {
                 this.mcp_server.tidy();
                 this.helpers
                     .tidy(now_ms().saturating_sub(24 * 60 * 60 * 1000));
-                this.forget_deleted_computers().await;
                 let now = i64::try_from(now_secs()).unwrap_or(i64::MAX);
                 if let Err(why) = this.wakes.tidy(now) {
                     tracing::warn!(%why, "old wake events couldn't be cleared");
@@ -451,10 +438,6 @@ impl RemoteControl {
 
     pub(crate) fn active_jobs(&self) -> &Arc<ActiveJobs> {
         &self.active_jobs
-    }
-
-    pub(crate) fn machines(&self) -> &Arc<crate::host::bots::bot_machine::Machines> {
-        &self.machines
     }
 
     pub(crate) fn permits(&self) -> &Arc<Permits> {
@@ -834,9 +817,6 @@ impl RemoteControl {
                             }
                         });
                     }
-                    Some("shared_build_chat" | "shared_build_chat_work") => {
-                        self.heard_shared_chat(event["entity_id"].as_str().unwrap_or(""));
-                    }
                     Some("permissions") => {
                         // One of the owner's own. Without a page it may be any of them.
                         let page = event["entity_id"].as_str().filter(|page| !page.is_empty());
@@ -851,21 +831,6 @@ impl RemoteControl {
                     ) => self.sync_account_trust(),
                     _ => {}
                 }
-                return;
-            }
-            // Someone a chat is shared with, never a device of the owner's. It can ask for one thing only.
-            Some("host.shared_chat") => {
-                let request_id = frame["request_id"].as_str().unwrap_or("").to_owned();
-                if request_id.is_empty() || frame["op"] != "preview" {
-                    return;
-                }
-                let (this, args) = (self.clone(), frame["args"].clone());
-                self.runtime.spawn(async move {
-                    match this.shared_preview(&args).await {
-                        Ok(answer) => this.reply_ok(&request_id, answer),
-                        Err((code, why)) => this.reply_error(&request_id, code, &why),
-                    }
-                });
                 return;
             }
             Some("host.request") => {}

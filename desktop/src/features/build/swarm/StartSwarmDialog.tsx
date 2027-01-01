@@ -22,7 +22,7 @@ import {
   type SwarmSetup,
 } from "@misty/agent-kit/build/swarms";
 import { errorText } from "@shared/lib/format";
-import { useMachineChat } from "@features/build/machine/useMachine";
+import { useThreadPlace } from "@features/build/threadPlace";
 import { SwarmSetupFields, usualSetup } from "./SwarmSetupFields";
 import { useSwarmTemplates } from "./SwarmTemplates";
 import { keepFirstMessage, useSwarmStart, type SwarmStart } from "./startSwarm";
@@ -54,7 +54,7 @@ function StartFields({ scope, start }: { scope: string; start: SwarmStart }) {
   const [planner, setPlanner] = useState(start.thread.id);
   const thread = chats.find((chat) => chat.id === planner) ?? start.thread;
   const others = chats.filter((chat) => chat.id !== thread.id);
-  const { host, checkout, refused } = useMachineChat(thread);
+  const { host, checkout, onServer } = useThreadPlace(thread);
   const { data: templates } = useSwarmTemplates(host, true);
   const [goal, setGoal] = useState("");
   const [template, setTemplate] = useState("");
@@ -65,10 +65,7 @@ function StartFields({ scope, start }: { scope: string; start: SwarmStart }) {
   const [error, setError] = useState("");
   const from = templates?.find((item) => item.id === template);
   const setup: SwarmSetup = {
-    ...(from?.setup ?? {
-      ...usualSetup,
-      place: thread.worktreeMode === "machine" ? "machine" : "worktree",
-    }),
+    ...(from?.setup ?? usualSetup),
     ...chosen,
   };
 
@@ -84,7 +81,6 @@ function StartFields({ scope, start }: { scope: string; start: SwarmStart }) {
           goal: words,
           template: template || undefined,
           ...(host ? {} : { folder: checkout }),
-          ...(from ? {} : { place: setup.place }),
           ...chosen,
         },
         host,
@@ -177,13 +173,15 @@ function StartFields({ scope, start }: { scope: string; start: SwarmStart }) {
             onLimitProblem={setLimitWrong}
             onChange={(change) => setChosen((current) => ({ ...current, ...change }))}
           />
-          <FieldError message={error || refused} />
+          <FieldError
+            message={error || (onServer ? "A swarm can’t work in a folder on a server" : "")}
+          />
         </RowGroupStack>
       </DialogBody>
       <DialogFooter>
         <Button
           variant="primary"
-          disabled={busy || !goal.trim() || limitWrong || Boolean(refused)}
+          disabled={busy || !goal.trim() || limitWrong || onServer}
           onClick={() => void begin()}
         >
           Start

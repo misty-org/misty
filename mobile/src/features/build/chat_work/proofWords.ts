@@ -26,7 +26,6 @@ export const checkLine = (check: ProofCheck) =>
     check.stale ? STALE : undefined,
     check.state === "running" ? undefined : tookText(check.seconds * 1000),
     agoText(millis(check.started_at)),
-    check.on_machine ? "On the chat’s own computer" : undefined,
   ]
     .filter(Boolean)
     .join(" · ");

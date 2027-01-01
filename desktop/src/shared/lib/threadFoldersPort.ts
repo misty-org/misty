@@ -5,7 +5,7 @@ export interface ThreadExtraFolderSummary {
   folderId: string;
   folderPath: string;
   checkoutPath: string;
-  worktreeMode: "local" | "worktree" | "existing_worktree" | "machine";
+  worktreeMode: "local" | "worktree" | "existing_worktree";
   worktreeBranch?: string;
 }
 

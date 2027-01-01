@@ -248,8 +248,6 @@ pub(crate) struct ToolView {
     pub browser_enabled: bool,
     pub space_id: String,
     pub buddy: bool,
-    /// The Bot or the chat has a small computer of its own, with a screen.
-    pub own_computer: bool,
     /// The chat is part of a swarm, or coordinates one.
     pub in_swarm: bool,
 }

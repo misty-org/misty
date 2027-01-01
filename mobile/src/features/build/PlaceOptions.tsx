@@ -1,15 +1,6 @@
-import {
-  folderPlace,
-  machineSizes,
-  machineState,
-  type MachineSizeInfo,
-} from "@misty/agent-kit/build/machines";
-import { formatBytes } from "@misty/core/files/fileKinds";
-import { diskPathOf } from "@misty/core/project/remoteFolder";
 import { branchProblem, suggestedWorktreeBase } from "@misty/core/workspaces/worktreeNames";
 import { branchRefLabel } from "@misty-ui/shared/review";
 import {
-  ActionSheet,
   ChoiceGroup,
   Field,
   GroupRow,
@@ -19,22 +10,16 @@ import {
   RowGroup,
   SectionHeading,
 } from "@misty-ui/mobile";
-import { Cpu, Folder, FolderGit2, GitBranch, Monitor } from "lucide-react-native";
+import { Folder, FolderGit2, GitBranch } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useAsked } from "@/state/asked";
-import { useLoaded } from "@/state/loaded";
 import type { Computer, Workspace } from "@/state/types";
 import { BranchChoiceSheet, BranchSheet } from "@/features/build/workspaces/BranchSheet";
-import { findFolder } from "@/features/build/workspaces/projects";
-import { OWN_COMPUTER_LINE, placeName, sizeName } from "./chat_work/machineWords";
-import { mainWorkspace, type StartPlace } from "./startPlace";
+import type { StartPlace } from "./startPlace";
 
 /** What was picked in the sheet so far. What is left out follows the folder. */
 export type PickedPlace = Partial<StartPlace> & { mode?: "new" | "existing" };
-
-const sizeLine = (info: MachineSizeInfo) =>
-  `${info.cpus} CPUs, ${formatBytes(info.memory_mib * 1024 * 1024)} of memory`;
 
 /** Where a new conversation can work, as its computer says, and what is picked. */
 export function useStartPlace(
@@ -47,20 +32,6 @@ export function useStartPlace(
   const about = workspace ? { workspace: workspace.id } : undefined;
   const defaults = useAsked(online, "workspaces.worktree.defaults", about);
   const branches = useAsked(online, "git.branches", about);
-  const usual = useLoaded(online && workspace ? `${online} ${workspace.id}` : "", async () =>
-    folderPlace(
-      diskPathOf(await findFolder(await mainWorkspace(online ?? "", workspace?.id ?? ""))),
-      online,
-    ),
-  );
-  // Any chat's answer says whether this computer can run one at all.
-  const machine = useLoaded(online ?? "", async () => {
-    const [state, { sizes }] = await Promise.all([
-      machineState({ conversation: "new" }, online),
-      machineSizes(online),
-    ]);
-    return { available: state.available, reason: state.reason, sizes };
-  });
 
   const away = computer?.online
     ? undefined
@@ -72,20 +43,12 @@ export function useStartPlace(
       : defaults.answer?.beside === false
         ? "Misty isn’t allowed in the folder that holds this repository. Make the worktree on the workspace’s page."
         : undefined);
-  const noMachine =
-    noTree ??
-    (machine.problem && !machine.answer
-      ? machine.problem
-      : machine.answer?.available === false
-        ? machine.answer.reason || "This computer can’t run one"
-        : undefined);
 
-  const place = picked.place ?? usual.answer?.place ?? "folder";
+  const place = picked.place ?? (defaults.answer?.usual ? "worktree" : "folder");
   const existing = picked.mode === "existing";
   const branch = picked.branch ?? "";
   const at: StartPlace = {
     place,
-    size: picked.size ?? usual.answer?.size,
     ...(existing ? { existing: picked.existing } : {}),
     branch,
     base:
@@ -97,10 +60,10 @@ export function useStartPlace(
   /** Why it can't start like this. */
   const wrong =
     place === "folder"
-      ? !picked.place && usual.loading && !usual.answer
+      ? !picked.place && defaults.loading && !defaults.answer
         ? "Misty is still reading where this folder’s chats work. Try again in a moment."
         : undefined
-      : ((place === "machine" ? noMachine : noTree) ??
+      : (noTree ??
         (existing
           ? picked.existing
             ? undefined
@@ -113,8 +76,6 @@ export function useStartPlace(
     wrong,
     away: Boolean(away),
     noTree,
-    noMachine,
-    sizes: machine.answer?.sizes ?? [],
     prefix: defaults.answer?.prefix ?? "",
     current: branches.answer?.current ?? undefined,
   };
@@ -132,8 +93,8 @@ export function PlaceOptions({
   onPick: (picked: PickedPlace) => void;
   start: ReturnType<typeof useStartPlace>;
 }) {
-  const { at, wrong, away, noTree, noMachine, sizes, prefix, current } = start;
-  const [sheet, setSheet] = useState<"base" | "existing" | "switch" | "size">();
+  const { at, wrong, away, noTree, prefix, current } = start;
+  const [sheet, setSheet] = useState<"base" | "existing" | "switch">();
   const close = () => setSheet(undefined);
   const put = (next: PickedPlace) => onPick({ ...picked, ...next });
   const mode = picked.mode ?? "new";
@@ -143,7 +104,7 @@ export function PlaceOptions({
       <View accessibilityRole="radiogroup" accessibilityLabel="Where it works">
         <SectionHeading title="Where it works" />
         <OptionRow
-          label={placeName.folder}
+          label="This folder"
           line={
             away
               ? "In the folder as it is, once its computer is back"
@@ -154,20 +115,12 @@ export function PlaceOptions({
           onPress={() => put({ place: "folder" })}
         />
         <OptionRow
-          label={placeName.worktree}
+          label="A worktree"
           line={noTree ?? "In a copy of its own, on a branch of its own"}
           mark={<Icon icon={FolderGit2} color="cream-muted" />}
           disabled={Boolean(noTree)}
           selected={at.place === "worktree"}
           onPress={() => put({ place: "worktree" })}
-        />
-        <OptionRow
-          label={placeName.machine}
-          line={noMachine ?? OWN_COMPUTER_LINE}
-          mark={<Icon icon={Monitor} color="cream-muted" />}
-          disabled={Boolean(noMachine)}
-          selected={at.place === "machine"}
-          onPress={() => put({ place: "machine" })}
         />
       </View>
       {mine ? (
@@ -225,15 +178,6 @@ export function PlaceOptions({
               onPress={() => setSheet("existing")}
             />
           )}
-          {at.place === "machine" && at.size ? (
-            <GroupRow
-              icon={Cpu}
-              label="Size"
-              value={sizeName[at.size]}
-              acts
-              onPress={() => setSheet("size")}
-            />
-          ) : null}
         </RowGroup>
       ) : null}
       {mine && wrong ? <Notice message={wrong} className="mx-3" /> : null}
@@ -253,19 +197,6 @@ export function PlaceOptions({
         mode="existing"
         value={at.existing ?? ""}
         onPick={(existing) => put({ existing })}
-      />
-      <ActionSheet
-        open={sheet === "size"}
-        onClose={close}
-        label="Size"
-        rows={sizes
-          .filter((info) => info.fits)
-          .map((info) => ({
-            label: sizeName[info.size],
-            detail: sizeLine(info),
-            selected: info.size === at.size,
-            onPress: () => put({ size: info.size }),
-          }))}
       />
     </View>
   );

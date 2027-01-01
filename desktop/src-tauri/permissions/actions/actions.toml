@@ -24,7 +24,6 @@ permissions = [
   "allow-automation-local-schedules-discover",
   "allow-calendar-ics-fetch-url",
   "allow-calendar-apple-discover",
-  "allow-host-bot-computer",
   "allow-host-build",
   "allow-host-request-take",
   "allow-host-request-answer",

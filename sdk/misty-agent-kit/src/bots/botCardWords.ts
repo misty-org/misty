@@ -106,8 +106,6 @@ export function isRaisingBotPowers(before: BotCardSpec | null, next: BotCardSpec
   if (dollarsAllowed(next) > dollarsAllowed(before)) return true;
   if (next.open_web_enabled && !before.open_web_enabled) return true;
   if (next.command_line_enabled && !before.command_line_enabled) return true;
-  // On, it gives the Bot a screen and apps. Off, its commands run on the owner's computer again.
-  if (!!next.own_computer !== !!before.own_computer) return true;
 
   // A card without Spaces on it reaches every Space the permits allow.
   if (before.allowed_spaces.length) {

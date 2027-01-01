@@ -1,8 +1,7 @@
 import { hostTransport } from "../host/hostRequests";
 
 /** The parts of Build that a computer's background program looks after by itself. */
-export type BuildArea =
-  "proof" | "fixes" | "chats" | "machines" | "sharing" | "swarms" | "triggers";
+export type BuildArea = "proof" | "fixes" | "chats" | "swarms" | "triggers";
 
 /** A question about Build. What each area understands is written beside its own types. */
 export type BuildAsk = { ask: string } & Record<string, unknown>;

@@ -14,25 +14,24 @@ import {
   FieldError,
   IconButton,
   Input,
+  OptionSelect,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingsRow,
+  SettingsSection,
   Spinner,
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { addMachineRepository } from "@misty/agent-kit/build/machines";
-import { diskPathOf } from "@misty/core/project/remoteFolder";
 import { disk } from "@features/files/access";
 import { reloadFolderGrants } from "@features/agents/toolHost";
 import { invoke } from "@api/native/invoke";
 import type { BuildCheckoutMode, BuildExtraFolder, BuildThread } from "./buildThreads";
 import { updateBuildThread } from "./buildThreads";
-import { FolderRunPlace } from "./machine/FolderRunPlace";
-import { useMachineChat } from "./machine/useMachine";
-import { useRepositoryRegistry } from "./repositoryRegistry";
+import { updateLocalRepository, useRepositoryRegistry } from "./repositoryRegistry";
 import {
   addRepoWorktreeUnique,
   failureText,
@@ -54,7 +53,6 @@ export function BuildFoldersDialog({
   onClose(): void;
 }) {
   const repos = useRepositoryRegistry(scope);
-  const machineChat = useMachineChat(thread);
   const primary = repos.find((repo) => repo.id === thread.folderId);
   const attached = thread.extraFolders ?? [];
   const availableRepos = repos.filter(
@@ -147,12 +145,6 @@ export function BuildFoldersDialog({
         writes: true,
       });
       await reloadFolderGrants();
-      // A chat with its own computer works there, so the folder has to be copied into it too.
-      if (thread.worktreeMode === "machine")
-        await addMachineRepository(
-          { conversation: thread.id, folder: diskPathOf(checkoutPath) },
-          machineChat.host,
-        );
 
       const nextExtra: BuildExtraFolder = {
         id: `ef_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -210,9 +202,7 @@ export function BuildFoldersDialog({
                       {thread.folderPath.split(/[\\/]/).filter(Boolean).pop() ?? thread.folderPath}
                     </Text>
                     <Text size="caption" tone="muted">
-                      {thread.worktreeMode === "machine"
-                        ? "Runs in its own computer"
-                        : `Primary, ${thread.worktreeBranch || thread.worktreeMode}`}
+                      {`Primary, ${thread.worktreeBranch || thread.worktreeMode}`}
                     </Text>
                   </div>
                 </div>
@@ -257,15 +247,25 @@ export function BuildFoldersDialog({
               })}
             </div>
 
-            <FolderRunPlace
-              folderPath={thread.folderPath}
-              name={
-                primary?.name ??
-                thread.folderPath.split(/[\\/]/).filter(Boolean).pop() ??
-                "this folder"
-              }
-              git={Boolean(primary?.isGit)}
-            />
+            {primary?.isGit ? (
+              <SettingsSection title={`New chats in ${primary.name}`}>
+                <SettingsRow label="Where they run">
+                  <OptionSelect
+                    aria-label="Where new chats run"
+                    value={primary.chatsInWorktree ? "worktree" : "folder"}
+                    onValueChange={(next) =>
+                      updateLocalRepository(scope, primary.id, {
+                        chatsInWorktree: next === "worktree",
+                      })
+                    }
+                    options={[
+                      { value: "folder", label: "This folder" },
+                      { value: "worktree", label: "A worktree" },
+                    ]}
+                  />
+                </SettingsRow>
+              </SettingsSection>
+            ) : null}
 
             {availableRepos.length > 0 ? (
               <div className="flex flex-col gap-3 border-t border-[var(--workbench-divider)] pt-3">

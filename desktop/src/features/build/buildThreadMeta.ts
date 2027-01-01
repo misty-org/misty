@@ -3,7 +3,7 @@ export interface BuildThreadLabel {
   name: string;
 }
 
-export type BuildCheckoutModeValue = "local" | "worktree" | "existing_worktree" | "machine";
+export type BuildCheckoutModeValue = "local" | "worktree" | "existing_worktree";
 
 export interface BuildExtraFolder {
   id: string;

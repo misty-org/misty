@@ -23,15 +23,7 @@ import { useAuth } from "@features/account";
 import { useCurrentDeviceId } from "@features/account/remoteDevices";
 import { loadSpaceMembers, useSpacesStore, useWindowSpace } from "@features/spaces";
 import { errorText } from "@shared/lib/format";
-import {
-  chatInMachine,
-  formatViewerNames,
-  type BuildChatShareState,
-  type SharedBuildChatChoice,
-  type SharedBuildChatLevel,
-} from "@misty/live/spaces/sharedBuildChats";
-import { workingTogetherWarning } from "@misty/live/spaces/sharedBuildWork";
-import { hostOfChat } from "./sharedBuildWorkStore";
+import { formatViewerNames, type BuildChatShareState } from "@misty/live/spaces/sharedBuildChats";
 import type { BuildThread } from "@features/build/buildThreads";
 import { SharedFace } from "./SharedFaces";
 import {
@@ -49,12 +41,12 @@ export interface ShareBuildChatDialogProps {
   thread: BuildThread;
 }
 
-const choicesOf = (share: BuildChatShareState | null): SharedBuildChatChoice[] =>
-  share?.shared ? share.viewers.map(({ user_id, level }) => ({ user_id, level })) : [];
+const viewerIdsOf = (share: BuildChatShareState | null): string[] =>
+  share?.shared ? share.viewers.map((viewer) => viewer.user_id) : [];
 
 /**
- * Lets a Build chat's owner share it with chosen people in one Space. In a chat with its own computer each of them can
- * be let in to work. Changes save immediately with Undo. Bot, helper, and page chats never open this dialog.
+ * Lets a Build chat's owner share it, to read only, with chosen people in one Space. Changes save immediately with Undo.
+ * Bot, helper, and page chats never open this dialog.
  */
 export function ShareBuildChatDialog({
   open,
@@ -73,22 +65,6 @@ export function ShareBuildChatDialog({
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [inMachine, setInMachine] = useState(false);
-  /** Who the owner wants to let in to work, while they read what that means. */
-  const [asking, setAsking] = useState<{ id: string; name: string } | null>(null);
-  const host = hostOfChat(thread, deviceId);
-
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    void chatInMachine(thread.id, host).then(
-      (yes) => active && setInMachine(yes),
-      () => active && setInMachine(false),
-    );
-    return () => {
-      active = false;
-    };
-  }, [host, open, thread.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -130,17 +106,15 @@ export function ShareBuildChatDialog({
     [effectiveSpaceId, membersBySpace, userId],
   );
 
-  const selectedInSpace = useMemo(() => {
-    if (!share?.shared || share.space_id !== effectiveSpaceId) {
-      return new Map<string, SharedBuildChatLevel>();
-    }
-    return new Map(share.viewers.map((v) => [v.user_id, v.level]));
-  }, [effectiveSpaceId, share]);
+  const selectedInSpace = useMemo(
+    () => new Set(share?.space_id === effectiveSpaceId ? viewerIdsOf(share) : []),
+    [effectiveSpaceId, share],
+  );
 
   const applyViewers = async (
     targetSpaceId: string,
-    next: SharedBuildChatChoice[],
-    undo: { spaceId: string; people: SharedBuildChatChoice[]; message: string },
+    next: string[],
+    undo: { spaceId: string; viewerIds: string[]; message: string },
   ) => {
     if (busy) return;
     setBusy(true);
@@ -149,13 +123,13 @@ export function ShareBuildChatDialog({
       if (next.length > 0) {
         await ensureBuildChatUploadedForShare(account, thread, deviceId);
       }
-      setShare(await saveBuildChatShareState(thread.id, targetSpaceId, next, host));
+      setShare(await saveBuildChatShareState(thread.id, targetSpaceId, next));
       notify({
         message: undo.message,
         action: {
           label: "Undo",
           onSelect: () =>
-            void saveBuildChatShareState(thread.id, undo.spaceId, undo.people, host)
+            void saveBuildChatShareState(thread.id, undo.spaceId, undo.viewerIds)
               .then(setShare)
               .catch((cause) => notify({ tone: "error", message: errorText(cause) })),
         },
@@ -167,28 +141,18 @@ export function ShareBuildChatDialog({
     }
   };
 
-  const setLevel = (
-    memberUserId: string,
-    memberName: string,
-    level: "none" | SharedBuildChatLevel,
-  ) => {
+  const setShared = (memberUserId: string, memberName: string, shared: boolean) => {
     if (!effectiveSpaceId || busy) return;
-    const before = choicesOf(share);
-    const kept = (share?.space_id === effectiveSpaceId ? before : []).filter(
-      (person) => person.user_id !== memberUserId,
-    );
-    const next = level === "none" ? kept : [...kept, { user_id: memberUserId, level }];
-    const message =
-      level === "work"
-        ? `${memberName} can work in “${thread.title}”`
-        : level === "read"
-          ? `${memberName} can read “${thread.title}”`
-          : next.length === 0
-            ? `Stopped sharing “${thread.title}”`
-            : `Removed ${memberName} from “${thread.title}”`;
+    const kept = [...selectedInSpace].filter((id) => id !== memberUserId);
+    const next = shared ? [...kept, memberUserId] : kept;
+    const message = shared
+      ? `${memberName} can read “${thread.title}”`
+      : next.length === 0
+        ? `Stopped sharing “${thread.title}”`
+        : `Removed ${memberName} from “${thread.title}”`;
     void applyViewers(effectiveSpaceId, next, {
       spaceId: share?.space_id ?? effectiveSpaceId,
-      people: before,
+      viewerIds: viewerIdsOf(share),
       message,
     });
   };
@@ -221,17 +185,17 @@ export function ShareBuildChatDialog({
   const handleStopSharing = async () => {
     if (!share?.shared || busy) return;
     const prevSpaceId = share.space_id ?? effectiveSpaceId;
-    const before = choicesOf(share);
+    const before = viewerIdsOf(share);
     setBusy(true);
     setError("");
     try {
-      setShare(await stopBuildChatShare(thread.id, host));
+      setShare(await stopBuildChatShare(thread.id));
       notify({
         message: `Stopped sharing “${thread.title}”`,
         action: {
           label: "Undo",
           onSelect: () =>
-            void saveBuildChatShareState(thread.id, prevSpaceId, before, host)
+            void saveBuildChatShareState(thread.id, prevSpaceId, before)
               .then(setShare)
               .catch((cause) => notify({ tone: "error", message: errorText(cause) })),
         },
@@ -253,9 +217,7 @@ export function ShareBuildChatDialog({
         <DialogHeader>
           <DialogTitle>Share chat</DialogTitle>
           <DialogDescription>
-            {inMachine
-              ? `Let chosen people of one Space read “${thread.title}” or work in it.`
-              : `Share “${thread.title}” view-only with chosen people in one Space.`}
+            Share “{thread.title}” view-only with chosen people in one Space.
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="grid content-start gap-4">
@@ -268,9 +230,8 @@ export function ShareBuildChatDialog({
               names, and known secrets.
             </Text>
             <Text size="meta" tone="muted" wrap>
-              {inMachine
-                ? "People who can read can also copy it into their own agent and open its previews. They can’t write, approve, steer or stop. Whoever you let in to work can, inside this chat’s own computer."
-                : "Viewers can only read and copy it into their own agent — they cannot write, answer, approve, steer, or stop it. Letting someone work in a chat needs one with its own computer."}
+              Viewers can only read and copy it into their own agent — they cannot write, answer,
+              approve, steer, or stop it.
             </Text>
             <Text size="meta" tone="muted" wrap>
               You can stop sharing at any time. Copies viewers already made stay in their own
@@ -317,7 +278,7 @@ export function ShareBuildChatDialog({
                   </Text>
                 ) : (
                   members.map((member) => {
-                    const level = selectedInSpace.get(member.user_id) ?? "none";
+                    const shared = selectedInSpace.has(member.user_id);
                     const handed = share?.viewers.some(
                       (v) => v.user_id === member.user_id && v.handed,
                     );
@@ -333,26 +294,12 @@ export function ShareBuildChatDialog({
                         }
                         label={member.name}
                         description={
-                          asking?.id === member.user_id
-                            ? workingTogetherWarning.join(" ")
-                            : level !== "none" && handed
-                              ? "You handed it over. They carry on in a copy of their own."
-                              : undefined
+                          shared && handed
+                            ? "You handed it over. They carry on in a copy of their own."
+                            : undefined
                         }
                       >
-                        {asking?.id === member.user_id ? (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            disabled={busy}
-                            onClick={() => {
-                              setAsking(null);
-                              setLevel(member.user_id, member.name, "work");
-                            }}
-                          >
-                            Let {member.name} work here
-                          </Button>
-                        ) : level !== "none" ? (
+                        {shared ? (
                           <Button
                             size="sm"
                             variant="quiet"
@@ -364,29 +311,15 @@ export function ShareBuildChatDialog({
                         ) : null}
                         <OptionSelect
                           aria-label={`What ${member.name} can do`}
-                          value={asking?.id === member.user_id ? "work" : level}
+                          value={shared ? "read" : "none"}
                           disabled={busy}
                           options={[
                             { value: "none", label: "Not shared" },
                             { value: "read", label: "Can read" },
-                            ...(inMachine || level === "work"
-                              ? [{ value: "work", label: "Can work in it" }]
-                              : []),
                           ]}
                           onValueChange={(next) => {
-                            if (next === "work") {
-                              if (level !== "work")
-                                setAsking({ id: member.user_id, name: member.name });
-                              return;
-                            }
-                            setAsking(null);
-                            if (next !== level) {
-                              setLevel(
-                                member.user_id,
-                                member.name,
-                                next === "read" ? "read" : "none",
-                              );
-                            }
+                            if ((next === "read") !== shared)
+                              setShared(member.user_id, member.name, next === "read");
                           }}
                         />
                       </SettingsRow>

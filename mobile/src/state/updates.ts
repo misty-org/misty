@@ -7,7 +7,6 @@ import type { SpaceEvent } from "@misty/live/realtime/liveTypes";
 import { runsTopic } from "@misty/agent-kit/runs/ownerRuns";
 import { messageFromSpaceEvent, patchedBySpaceEvent } from "@misty/live/spaces/messageList";
 import { sharedBuildChatTopic } from "@misty/live/spaces/sharedBuildChats";
-import { sharedBuildChatHereTopic } from "@misty/live/spaces/sharedBuildWork";
 import {
   sharedWorkspaceReactionTopic,
   sharedWorkspaceTopic,
@@ -39,11 +38,7 @@ import {
 } from "./live";
 import { onScreen } from "./onScreen";
 import { reloadPermissions } from "./permissionStore";
-import {
-  reloadSharedBuildChats,
-  takeSharedBuildChatEvent,
-  takeSharedBuildHereEvent,
-} from "./sharedBuildChatsStore";
+import { reloadSharedBuildChats, takeSharedBuildChatEvent } from "./sharedBuildChatsStore";
 import { reloadShared, takeSharedEvent, useShared } from "./sharedStore";
 import { useSpaces } from "./spaceStore";
 import { useStore } from "./store";
@@ -332,8 +327,6 @@ function takeAccountEvent(event: AccountEvent) {
       return id ? takeConversation(id) : reloadWork();
     case sharedBuildChatTopic:
       return takeSharedBuildChatEvent(id, soon);
-    case sharedBuildChatHereTopic:
-      return takeSharedBuildHereEvent(id, soon);
     case botConversationTopic:
       return soon("bot conversations", 300, () => useBots.getState().loadConversations());
     case waitingTopic:

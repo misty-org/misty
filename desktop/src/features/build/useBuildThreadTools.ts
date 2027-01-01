@@ -19,7 +19,6 @@ import {
 import { useWorkspaceViewFocused, useWorkspaceViewShown } from "@app/windows";
 import type { Space } from "@features/spaces";
 import type { BuildThread } from "./buildThreads";
-import { MachinePane } from "./machine/MachinePane";
 import { SwarmPane } from "./swarm/SwarmPane";
 import { useInSwarm } from "./swarm/useSwarms";
 import { failureText } from "./worktrees";
@@ -254,10 +253,6 @@ export function useBuildThreadTools({
         onClose: setKillingShellId,
         onAgain: () => void launchTerminal(),
       }),
-    machine:
-      thread.worktreeMode === "machine"
-        ? () => createElement(MachinePane, { scope, thread })
-        : undefined,
     swarm: inSwarm ? () => createElement(SwarmPane, { scope, thread }) : undefined,
   });
 

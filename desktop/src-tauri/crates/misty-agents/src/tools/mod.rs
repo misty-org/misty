@@ -22,8 +22,8 @@ mod tests;
 
 pub use action_id::{
     ActionId, BrowserHostAction, ChatWorkAction, DesktopAction, DeviceHostAction, FilesExtraAction,
-    ForgeExtraAction, HeadlessOfficeAction, HostAction, HostExtraServerAction, ScreenHostAction,
-    TeamAction, WindowAction, WorktreeHostAction,
+    ForgeExtraAction, HeadlessOfficeAction, HostAction, HostExtraServerAction, TeamAction,
+    WindowAction, WorktreeHostAction,
 };
 pub use card_gaps::{extract_host, site_origin, CardAddition, SiteAddition, SiteMode};
 pub use catalog::{

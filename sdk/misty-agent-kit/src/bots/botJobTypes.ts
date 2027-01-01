@@ -1,5 +1,12 @@
 export type BotJobState =
-  "queued" | "running" | "waiting" | "completed" | "interrupted" | "stopped" | "failed" | "stuck";
+  | "queued"
+  | "running"
+  | "waiting"
+  | "completed"
+  | "interrupted"
+  | "stopped"
+  | "failed"
+  | "stuck";
 
 export type BotJobOriginKind = "user" | "automation" | "bot" | "mention";
 
@@ -211,11 +218,10 @@ export type BotDailyUsage = {
 
 /**
  * How far one answer can reach. Starting agents is asked every time, because each start has its own tasks. What one
- * of those agents asks for can be allowed until it finishes, but never saved on the Bot's card. Trying to start a Bot's
- * own computer again is one try.
+ * of those agents asks for can be allowed until it finishes, but never saved on the Bot's card.
  */
 export const approvalReach = (action: string): "once" | "run" | "always" =>
-  action === "agents.start" || action === "command.install" || action === "screen.start"
+  action === "agents.start" || action === "command.install"
     ? "once"
     : action.startsWith("agents.")
       ? "run"

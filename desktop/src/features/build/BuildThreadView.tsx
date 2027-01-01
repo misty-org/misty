@@ -4,7 +4,6 @@ import { ComposerDock, EmptyState, composerScrollClass } from "@misty-ui/desktop
 import { WorkspaceToolsContext } from "@features/agents";
 import { useChatEnded, useWaitingAgents, ChatForkDialog } from "@features/agents/transcript";
 import { AgentWorkspaceFrame } from "@features/agents/workScreens";
-import { useCurrentDeviceId } from "@features/account/remoteDevices";
 import { ChatFind, buildThreadFindKey } from "@features/agents/chat-find";
 import type { Space } from "@features/spaces";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
@@ -144,7 +143,6 @@ function BuildThreadView({
       spaceId: space?.id,
     });
 
-  const currentDeviceId = useCurrentDeviceId();
   const { threadHostState, offlineReadOnly, structured, older } = useThreadConversation({
     scope,
     thread,
@@ -242,7 +240,7 @@ function BuildThreadView({
     thread.worktreeBranch ||
     verified.folder?.git?.branch?.replace(/^refs\/heads\//, "") ||
     undefined;
-  const sharing = useBuildChatSharing(account, thread, currentDeviceId);
+  const sharing = useBuildChatSharing(account, thread);
 
   const { composerItems, device, deviceReadiness, openModelPicker } = useThreadComposerControls({
     account,
@@ -323,11 +321,7 @@ function BuildThreadView({
               className={`misty-scrollbar-stable flex min-h-0 min-w-0 flex-1 select-text flex-col overflow-y-auto pt-3 ${composerScrollClass}`}
             >
               <div className="flex min-h-full w-full shrink-0 flex-col gap-4">
-                <BuildChatShareBanner
-                  sharing={sharing}
-                  viewerUserId={viewerUserId}
-                  onManage={openShare}
-                />
+                <BuildChatShareBanner sharing={sharing} onManage={openShare} />
                 {verified.error ||
                 preview.recovery ||
                 (!verified.busy && explorer.unavailable.length > 0) ? (
@@ -386,13 +380,6 @@ function BuildThreadView({
                 profile={profile}
                 canAct={deviceReadiness.canSend}
                 endedMessage={endedMessage}
-                typing={
-                  sharing.workers.length
-                    ? sharing.together?.people
-                        .filter((person) => person.typing)
-                        .map(({ name }) => name)
-                    : undefined
-                }
                 onOpenModelPicker={openModelPicker}
               />
               <BuildThreadComposer

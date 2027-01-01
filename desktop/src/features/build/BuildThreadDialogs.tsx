@@ -16,7 +16,6 @@ import {
   Text,
 } from "@misty-ui/desktop";
 import { useSessionRegistry } from "@features/agents/sessions";
-import { dropMachine } from "./machine/runPlace";
 import { removeBuildThread, type BuildThread } from "./buildThreads";
 import { ScriptTrustDialog, type ScriptTrustPrompt } from "./ScriptTrustDialog";
 import { forgetSavedConversation } from "./workspaces/sessionSaving";
@@ -108,9 +107,7 @@ export function DeleteBuildThreadDialog({
   onClose(): void;
 }) {
   const isWorktree = Boolean(
-    thread &&
-    (thread.worktreeMode === "worktree" || thread.worktreeMode === "machine") &&
-    thread.checkoutPath !== thread.folderPath,
+    thread && thread.worktreeMode === "worktree" && thread.checkoutPath !== thread.folderPath,
   );
   const [cleanWorktree, setCleanWorktree] = useState(true);
   const [needsForce, setNeedsForce] = useState(false);
@@ -147,7 +144,6 @@ export function DeleteBuildThreadDialog({
   const finishRemoval = async (force: boolean) => {
     if (!thread) return;
     setStage("remove");
-    await dropMachine(thread);
     await removeWorktree(account, thread.checkoutPath, force);
     removeBuildThread(scope, thread.id);
     await forgetSavedConversation(account, thread.id).catch(() => undefined);
@@ -196,7 +192,6 @@ export function DeleteBuildThreadDialog({
         await finishRemoval(options.force);
         return;
       }
-      await dropMachine(thread);
       removeBuildThread(scope, thread.id);
       await forgetSavedConversation(account, thread.id).catch(() => undefined);
       useSessionRegistry.getState().archiveSession(thread.id);
@@ -248,12 +243,6 @@ export function DeleteBuildThreadDialog({
                 This removes the thread from Build. Your repository files stay intact unless you
                 choose to remove its isolated worktree below.
               </Text>
-              {thread?.worktreeMode === "machine" ? (
-                <Text size="meta" tone="muted" wrap>
-                  Its own computer is removed too, with everything in it that isn’t in the chat’s
-                  folder.
-                </Text>
-              ) : null}
               {isWorktree && thread ? (
                 <label className="flex cursor-pointer items-start gap-2.5">
                   <Checkbox

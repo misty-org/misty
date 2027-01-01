@@ -1,8 +1,6 @@
-import { chooseChatPlace, type MachineSize, type RunPlace } from "@misty/agent-kit/build/machines";
 import { expandWorkflowSkillPrompt } from "@misty/agent-kit/composer/workflowSkills";
 import type { EngineId } from "@misty/agent-kit/engines/engineNames";
 import { askApp } from "@misty/agent-kit/host/appRequests";
-import { diskPathOf } from "@misty/core/project/remoteFolder";
 import type { WorktreeSetup } from "@misty/core/workspaces/workspaceRequests";
 import { slugifyForWorkspaceName } from "@misty/core/workspaces/workspaceName";
 import { create } from "zustand";
@@ -14,12 +12,10 @@ import { newId } from "@/state/turnEvents";
 import type { Computer, Workspace } from "@/state/types";
 import { askWorkspaces, readTree } from "@/state/workspaceStore";
 import { say } from "@/features/settings/notices/passing";
-import { findFolder } from "@/features/build/workspaces/projects";
 
 /** Where a new conversation works, and on which branch. */
 export type StartPlace = {
-  place: RunPlace;
-  size?: MachineSize;
+  place: "folder" | "worktree";
   /** What a worktree checks out: a branch that is there, or a new one that starts from `base`. */
   existing?: string;
   /** Left empty, a new branch is named after the message. */
@@ -38,7 +34,6 @@ type Prepared = {
   tried?: boolean;
   /** The worktree's own workspace, once it is there. */
   madeIn?: string;
-  machine?: boolean;
   at: number;
 };
 /** After this, someone who starts a conversation means another one. */
@@ -51,13 +46,6 @@ const whatOf = ({ existing, branch, base }: StartPlace) => JSON.stringify(existi
 export function branchFrom(text: string, prefix: string) {
   const words = slugifyForWorkspaceName(text.split("\n", 1)[0] ?? "").slice(0, 32).replace(/[-._]+$/, "");
   return `${prefix}${words || "work"}-${newId().slice(0, 4)}`;
-}
-
-/** The workspace of the repository's main folder, which a repository's settings belong to. */
-export async function mainWorkspace(computerId: string, workspaceId: string) {
-  const { repositories } = await askApp(computerId, "workspaces.list", { space: currentSpaceId() });
-  const repository = repositories.find((item) => item.workspace === workspaceId || item.checkouts.some((checkout) => checkout.workspace === workspaceId));
-  return repository?.checkouts.find((checkout) => checkout.main)?.workspace ?? repository?.workspace ?? workspaceId;
 }
 
 /** The worktree a branch has, such as from an earlier try whose answer never came. */
@@ -98,7 +86,7 @@ export async function startInPlace({
     }),
   });
   if (at.place === "folder") return start({ message: expand(), workspaceId: workspace.id, engine, threadId, title });
-  if (!computer?.online) throw new Error(`${computer?.name ?? "Its computer"} is asleep or offline, so it can’t get ${at.place === "machine" ? "the chat’s own computer" : "the worktree"} ready. Nothing was sent.`);
+  if (!computer?.online) throw new Error(`${computer?.name ?? "Its computer"} is asleep or offline, so it can’t get the worktree ready. Nothing was sent.`);
 
   if (message.deviceId && message.deviceId !== computer.id) throw new Error(`This workspace is on ${computer.name}, so only an agent there can work in a worktree of it.`);
 
@@ -132,19 +120,13 @@ export async function startInPlace({
     });
     keep((ready = { ...ready, madeIn: made.id }));
     if (setupProblem) say({ id: `setup ${made.id}`, tone: "error", message: `The worktree is ready, but its setup failed: ${setupProblem}`, stays: true });
-    // The chat's own computer has a setup of its own, and nothing of the chat runs outside it.
-    if (setup && at.place !== "machine" && (await askSetup(setup)))
+    if (setup && (await askSetup(setup)))
       await askWorkspaces(computer.id, "workspaces.setup", { workspace: made.id, sha256: setup.sha256 }).catch((reason: Error) =>
         say({ id: `setup ${made.id}`, tone: "error", message: `The worktree is ready, but its setup failed: ${reason.message}`, stays: true }),
       );
   }
   const worktree = ready.madeIn ?? workspace.id;
 
-  if (at.place === "machine" || ready.machine) {
-    const [folder, checkout] = await Promise.all([mainWorkspace(computer.id, workspace.id).then(findFolder), findFolder(worktree)]);
-    await chooseChatPlace({ conversation: ready.id, folder: diskPathOf(folder), checkout: diskPathOf(checkout), place: at.place, ...(at.size ? { size: at.size } : {}) }, computer.id);
-    keep((ready = { ...ready, machine: at.place === "machine" }));
-  }
   const id = start({ message: { ...expand(ready.branch), deviceId: computer.id }, workspaceId: worktree, engine, id: ready.id, title });
   usePrepared.setState({ prepared: undefined });
   return id;
