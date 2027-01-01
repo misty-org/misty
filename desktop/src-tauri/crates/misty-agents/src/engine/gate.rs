@@ -26,11 +26,21 @@ pub struct GateAsk {
 pub enum GateVerdict {
     Allow,
     Ask,
+    /// The guard holds it: only a person may allow it, this one time. No mode and no saved yes answers it.
+    Hold(String),
     Deny(String),
 }
 
 pub trait Gate: Send + Sync {
     fn decide(&self, ask: GateAsk) -> BoxFuture<'static, GateVerdict>;
+    /// Whether the guard is in front, so an engine has to show it every step.
+    fn guards(&self) -> bool {
+        false
+    }
+    /// Why the guard would hold this, without asking anyone else.
+    fn wall(&self, _ask: GateAsk) -> BoxFuture<'static, Option<String>> {
+        Box::pin(async { None })
+    }
     fn granted(&self, _grant: Grant) {}
 }
 

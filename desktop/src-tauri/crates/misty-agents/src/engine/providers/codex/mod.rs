@@ -1,6 +1,7 @@
 mod about;
 pub mod args;
 mod failures;
+mod guarded;
 mod lifecycle;
 pub mod protocol;
 pub mod translate;
@@ -24,6 +25,7 @@ use tokio::sync::{oneshot, Notify};
 use crate::engine::approvals::may_steer_or_stop;
 use crate::engine::bot_lockdown::BotLockdownConfig;
 use crate::engine::gate::SharedGate;
+use crate::engine::guard::{self, link::Link};
 use crate::engine::harness::{
     is_agent_command, AdapterError, EngineSession, ForkInput, InterruptError, NativeSession,
     OpenSession, RequestAnswer, RollbackTarget, Snapshot, SteerError, SteerInput, TurnInput,
@@ -168,6 +170,7 @@ impl CodexAdapter {
             next_id: AtomicU64::new(0),
             generation: AtomicU64::new(0),
             progress: Notify::new(),
+            steps: Mutex::new(HashMap::new()),
         });
         CodexSession { shared }
     }
@@ -183,6 +186,8 @@ pub(super) struct Proc {
     pub(super) control: Arc<dyn ProcessControl>,
     pub(super) generation: u64,
     pub(super) reader: tokio::task::JoinHandle<()>,
+    /// Codex's way to the guard, for as long as it runs.
+    pub(super) link: Option<Link>,
 }
 
 type Waiter = oneshot::Sender<Result<Value, CallError>>;
@@ -205,6 +210,8 @@ pub(super) struct Shared {
     pub(super) next_id: AtomicU64,
     pub(super) generation: AtomicU64,
     progress: Notify,
+    /// Steps the guard holds, each with its hook that waits.
+    steps: Mutex<HashMap<String, oneshot::Sender<Option<String>>>>,
 }
 
 pub(super) fn to_value<T: Serialize>(value: &T) -> Value {
@@ -289,16 +296,21 @@ fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
                     "error": { "code": translate::UNSUPPORTED_REQUEST, "message": message }
                 })));
             }
-            Effect::Gate { native, ask } => {
+            Effect::Gate {
+                native,
+                ask,
+                granted,
+            } => {
                 let shared = Arc::clone(shared);
                 tokio::spawn(async move {
-                    let verdict = shared.gate.decide(ask).await;
+                    let verdict = guard::gate::ask(&shared.gate, ask, granted).await;
                     let effects =
                         shared.state(|state| state.gate_result(&native, verdict, now_ms()));
                     run_effects(&shared, effects);
                 });
             }
             Effect::Granted(grant) => shared.gate.granted(grant),
+            Effect::Step { step, no, stop } => guarded::answered(shared, &step, no, stop),
             Effect::Steer { text } => steer_text(shared, &text),
             Effect::PlanTurn { text, plan } => {
                 let shared = Arc::clone(shared);

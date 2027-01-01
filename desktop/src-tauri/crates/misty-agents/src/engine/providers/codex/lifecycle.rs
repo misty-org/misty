@@ -10,6 +10,7 @@ use crate::engine::items::Attachment;
 use crate::engine::lock;
 
 use super::args;
+use super::guarded;
 use super::protocol as wire;
 use super::{
     read_output, to_value, typed, Proc, Shared, CALL_TIMEOUT, CLOSE_TIMEOUT, HANDSHAKE_TIMEOUT,
@@ -23,8 +24,9 @@ pub(super) async fn ensure_process(shared: &Arc<Shared>) -> Result<(), String> {
     if proc.is_some() {
         return Ok(());
     }
-    let spec =
+    let mut spec =
         args::command_with_lockdown(&lock(&shared.launch).open, shared.bot_lockdown.as_ref());
+    let link = guarded::open(shared, &mut spec);
     let spawned = shared
         .spawner
         .spawn(spec)
@@ -43,9 +45,13 @@ pub(super) async fn ensure_process(shared: &Arc<Shared>) -> Result<(), String> {
         control: spawned.control,
         generation,
         reader,
+        link,
     });
+    let hook = proc
+        .as_ref()
+        .and_then(|proc| Some(proc.link.as_ref()?.command()));
     drop(proc);
-    if let Err(error) = handshake(shared).await {
+    if let Err(error) = handshake(shared, hook.as_deref()).await {
         shut(shared).await;
         return Err(error);
     }
@@ -71,7 +77,7 @@ fn reported_tool_names(response: &Value) -> Vec<String> {
     tools
 }
 
-pub(super) async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
+pub(super) async fn handshake(shared: &Arc<Shared>, hook: Option<&str>) -> Result<(), String> {
     let init = shared
         .call(
             wire::client_request::INITIALIZE,
@@ -84,6 +90,7 @@ pub(super) async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
         verify_reported_tools(&reported_tool_names(&init), lockdown)?;
     }
     shared.notify("initialized").await?;
+    let config = guarded::trusted(shared, hook).await;
     let native = shared.state(|state| state.native_thread().map(str::to_owned));
     let (method, params) = {
         let mut launch = lock(&shared.launch);
@@ -92,7 +99,7 @@ pub(super) async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
                 wire::client_request::THREAD_FORK,
                 to_value(&args::thread_fork(
                     &launch.open,
-                    &shared.thread_config,
+                    &config,
                     &fork.session_id,
                     fork.last_turn,
                     None,
@@ -102,15 +109,11 @@ pub(super) async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
             match native.as_deref() {
                 Some(thread) => (
                     wire::client_request::THREAD_RESUME,
-                    to_value(&args::thread_resume(
-                        &launch.open,
-                        &shared.thread_config,
-                        thread,
-                    )),
+                    to_value(&args::thread_resume(&launch.open, &config, thread)),
                 ),
                 None => (
                     wire::client_request::THREAD_START,
-                    to_value(&args::thread_start(&launch.open, &shared.thread_config)),
+                    to_value(&args::thread_start(&launch.open, &config)),
                 ),
             }
         }

@@ -1369,6 +1369,8 @@ pub fn open(spec: &HostedSpec, hooks: Hooks) -> Arc<dyn Driver> {
         waker,
     } = hooks;
     let gate = crate::engine::memory_folder::gate(gate, &spec.extra_dirs);
+    // Outermost, so that nothing answers before the guard has looked.
+    let gate = crate::engine::guard::gate::gate(gate, crate::engine::guard::gate::place_of(spec));
     let core = RunnerCore::new(spec.runner_config(), out);
     core.set_waker(waker);
     let tracker = Arc::new(Mutex::new(TrackedBackground::new(spec.engine)));

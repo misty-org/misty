@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 use crate::engine::capabilities::Capabilities;
 use crate::engine::engine::{with_extra, AcpFlavor};
+use crate::engine::guard::link::Link;
 use crate::engine::harness::{
     AdapterError, OpenSession, Provider, SteerError, SteerInput, Trust, TurnInput,
 };
@@ -215,6 +216,14 @@ pub trait Agent: Sync {
     /// Whether Misty puts it in its asking mode, so the chosen mode answers for it.
     fn misty_decides(&self) -> bool {
         true
+    }
+    /// It runs a program of Misty's before each step, so the guard sees a step nobody is asked about.
+    fn has_hooks(&self) -> bool {
+        false
+    }
+    /// Gives it that program, before it starts.
+    fn hook(&self, _spec: &mut CommandSpec, _link: &Link) -> std::io::Result<()> {
+        Ok(())
     }
     /// It asks before each edit, and Misty answers for the ones inside the folder.
     fn trust(&self, _listed: &[String]) -> Trust {

@@ -9,8 +9,8 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::engine::approvals::{
-    declined_message, ApprovalAnswer, ApprovalDecision, ApprovalOption, AskContext, Grant,
-    GrantScope, OptionKind, RequestKind,
+    declined_message, once_only_options, only_once, ApprovalAnswer, ApprovalDecision,
+    ApprovalOption, AskContext, Grant, GrantScope, OptionKind, RequestKind,
 };
 use crate::engine::capabilities::Capabilities;
 use crate::engine::gate::{GateAsk, GateVerdict};
@@ -40,6 +40,8 @@ pub enum Effect {
     Gate {
         native: String,
         ask: Box<GateAsk>,
+        /// The person gave a lasting yes to this, so only the guard looks at it.
+        granted: bool,
     },
     Granted(Grant),
     Abort,
@@ -60,6 +62,8 @@ pub struct Held {
     call: Value,
     kind: RequestKind,
     rule: Option<String>,
+    /// Why the guard holds it.
+    wall: Option<String>,
 }
 
 /// What an extension asked the person, with the reply each choice stands for.
@@ -252,8 +256,11 @@ impl State {
             kind: client_policy::request_kind(&call),
             rule: client_policy::rule_of(&call),
             call: call.clone(),
+            wall: None,
         };
-        if self.grants.find(&self.ask_context(&held)).is_some() {
+        let tool = asked["tool"].as_str().unwrap_or("tool").to_owned();
+        let granted = self.grants.find(&self.ask_context(&held)).is_some();
+        if granted && crate::engine::guard::gate::may_skip(held.kind, &tool, &call) {
             return vec![Effect::Write(reply(native, ALLOW))];
         }
         let ask = Box::new(GateAsk {
@@ -261,7 +268,7 @@ impl State {
             thread: self.thread.clone(),
             turn,
             kind: held.kind,
-            tool: asked["tool"].as_str().unwrap_or("tool").to_owned(),
+            tool,
             input: call,
             rule: held.rule.clone(),
             plan_approved: false,
@@ -270,10 +277,14 @@ impl State {
         vec![Effect::Gate {
             native: native.to_owned(),
             ask,
+            granted,
         }]
     }
 
     pub fn pi_verdict(&mut self, native: &str, verdict: GateVerdict, now_ms: i64) -> Vec<Effect> {
+        if let (GateVerdict::Hold(why), Some(held)) = (&verdict, self.held.get_mut(native)) {
+            held.wall = Some(why.clone());
+        }
         let Some(held) = self.held.get(native).cloned() else {
             return Vec::new();
         };
@@ -286,7 +297,7 @@ impl State {
                 self.held.remove(native);
                 vec![Effect::Write(reply(native, &message))]
             }
-            GateVerdict::Ask => self.show_card(native, &held, now_ms),
+            GateVerdict::Ask | GateVerdict::Hold(_) => self.show_card(native, &held, now_ms),
         }
     }
 
@@ -314,8 +325,11 @@ impl State {
                     .as_str()
                     .unwrap_or("Use a tool")
                     .to_owned(),
-                reason: None,
-                options: options(),
+                reason: held.wall.clone(),
+                options: match &held.wall {
+                    Some(_) => once_only_options(),
+                    None => options(),
+                },
                 target_item: target,
                 action: None,
                 answer: None,
@@ -487,6 +501,10 @@ impl State {
             item.status == ItemStatus::Waiting && item.body.request_id() == Some(request)
         })?;
         let native = native.clone();
+        let decision = match self.held.get(&native).and_then(|held| held.wall.as_ref()) {
+            Some(_) => only_once(decision),
+            None => decision,
+        };
         if let ItemBody::ApprovalRequest { answer, .. } = &mut item.body {
             *answer = Some(ApprovalAnswer {
                 decision: decision.clone(),

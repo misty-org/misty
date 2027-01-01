@@ -24,6 +24,7 @@ use tokio::sync::{mpsc, oneshot};
 use crate::engine::approvals::may_steer_or_stop;
 use crate::engine::bot_lockdown::{verify_reported_tools, BotLockdownConfig};
 use crate::engine::gate::SharedGate;
+use crate::engine::guard;
 use crate::engine::harness::{
     is_agent_command, AdapterError, EngineSession, ForkInput, InterruptError, NativeSession,
     OpenSession, RequestAnswer, RollbackTarget, Snapshot, SteerError, SteerInput, TurnInput,
@@ -44,6 +45,8 @@ use translate::{Effect, State, Stop};
 pub const INTERRUPT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const CONTROL_TIMEOUT: Duration = Duration::from_secs(10);
 pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long Claude Code may take to say that it will show its steps. It answers once it has started.
+const GUARD_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub type Observer = Arc<dyn Fn(&Value) + Send + Sync>;
 
@@ -238,10 +241,22 @@ fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
         match effect {
             Effect::Out(output) => (shared.out)(output),
             Effect::Write(line) => drop(shared.lines.send(line)),
-            Effect::Gate { native, ask } => {
+            Effect::Wall { native, ask } => {
                 let shared = Arc::clone(shared);
                 tokio::spawn(async move {
-                    let verdict = shared.gate.decide(ask).await;
+                    let wall = shared.gate.wall(ask).await;
+                    let effects = shared.state(|state| state.wall_result(&native, wall));
+                    run_effects(&shared, effects);
+                });
+            }
+            Effect::Gate {
+                native,
+                ask,
+                granted,
+            } => {
+                let shared = Arc::clone(shared);
+                tokio::spawn(async move {
+                    let verdict = guard::gate::ask(&shared.gate, ask, granted).await;
                     let effects =
                         shared.state(|state| state.gate_result(&native, verdict, now_ms()));
                     run_effects(&shared, effects);
@@ -432,7 +447,34 @@ async fn ensure_process(shared: &Arc<Shared>) -> Result<(), AdapterError> {
         reader,
         _mcp_config: mcp_config,
     });
+    if shared.gate.guards() {
+        show_steps(shared);
+    }
     Ok(())
+}
+
+/// Asks Claude Code to show the guard every step. The message of the turn goes out right after it, and Claude Code
+/// reads the two in order. The person is told when it doesn't agree.
+fn show_steps(shared: &Arc<Shared>) {
+    shared.state(State::watch_steps);
+    let id = shared.next_request_id();
+    let (send, receive) = oneshot::channel();
+    lock(&shared.waiters).insert(id.clone(), send);
+    let asked = answers::control_request(&id, answers::show_every_step());
+    drop(shared.lines.send(asked));
+    let shared = Arc::clone(shared);
+    tokio::spawn(async move {
+        let answered = match tokio::time::timeout(GUARD_TIMEOUT, receive).await {
+            Ok(Ok(response)) => response["subtype"] == "success",
+            // It stopped, and says so itself.
+            Ok(Err(_)) => return,
+            Err(_) => false,
+        };
+        if !answered {
+            let outputs = shared.state(|state| state.unguarded(now_ms()));
+            shared.emit(outputs);
+        }
+    });
 }
 
 /// The servers carry a token, so Claude Code reads them from a file of its own.

@@ -3,8 +3,8 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{json, Value};
 
 use crate::engine::approvals::{
-    declined_message, pick_option, ApprovalAnswer, ApprovalDecision, ApprovalOption, AskContext,
-    Grants, OptionKind, RequestKind, DECLINED,
+    declined_message, once_only_options, only_once, pick_option, ApprovalAnswer, ApprovalDecision,
+    ApprovalOption, AskContext, Grants, OptionKind, RequestKind, DECLINED,
 };
 use crate::engine::engine::EngineKind;
 use crate::engine::gate::{GateAsk, GateVerdict};
@@ -73,6 +73,8 @@ pub enum Effect {
     Gate {
         native: String,
         ask: GateAsk,
+        /// The person gave a lasting yes to this, so only the guard looks at it.
+        granted: bool,
     },
     Granted(crate::engine::approvals::Grant),
     CancelPrompt,
@@ -94,6 +96,8 @@ enum Pending {
         options: Vec<ApprovalOption>,
         touched: Vec<String>,
         write: Option<Value>,
+        /// The guard holds it, so a yes counts for this one time.
+        held: bool,
     },
     Question {
         id: Value,
@@ -127,6 +131,8 @@ struct Asking {
     tool: Option<String>,
     touched: Vec<String>,
     write: Option<Value>,
+    /// Why the guard holds it. It may be allowed this once.
+    wall: Option<String>,
 }
 
 /// The message being written, and the agent's ID for it.
@@ -228,7 +234,18 @@ fn grown_output(shown: Option<&ItemBody>, now: &ItemBody) -> Option<String> {
         .then(|| more.to_owned())
 }
 
+/// Whether the guard sees the agent's steps.
+#[derive(Default)]
+struct Shown {
+    on: bool,
+    seen: bool,
+    told: bool,
+    /// The person has to hear that it doesn't, once a turn is open.
+    owed: bool,
+}
+
 pub struct State {
+    shown: Shown,
     engine: EngineKind,
     flavor: Flavor,
     thread: ThreadId,
@@ -416,6 +433,7 @@ impl State {
         session: Option<String>,
     ) -> Self {
         Self {
+            shown: Shown::default(),
             engine,
             flavor,
             thread,
@@ -570,9 +588,14 @@ impl State {
                 tool: None,
                 touched: Vec::new(),
                 write: Some(params.clone()),
+                wall: None,
             },
         );
-        vec![Effect::Gate { native, ask }]
+        vec![Effect::Gate {
+            native,
+            ask,
+            granted: false,
+        }]
     }
 
     pub fn native_session(&self) -> Option<&str> {
@@ -968,6 +991,62 @@ impl State {
         self.resumed |= loading;
     }
 
+    /// The agent was told to show every step to the guard first.
+    pub(crate) fn watch_steps(&mut self) {
+        self.shown = Shown {
+            on: true,
+            ..Shown::default()
+        };
+    }
+
+    /// The guard isn't asked. The person hears it once.
+    pub(crate) fn unguarded(&mut self, now: i64) -> Vec<EngineOutput> {
+        self.shown.owed = self.turn.is_none() && !self.shown.told;
+        if self.turn.is_none() || std::mem::replace(&mut self.shown.told, true) {
+            return Vec::new();
+        }
+        self.say(NoticeLevel::Warning, crate::engine::guard::NOT_ASKED, now)
+    }
+
+    /// The agent shows a step before it takes it. This is what the guard looks at.
+    pub(crate) fn step_seen(&mut self, step: &Value) -> GateAsk {
+        self.shown.seen = true;
+        let call = &step["toolCall"];
+        let mut input = call["args"].clone();
+        if let Some(input) = input.as_object_mut() {
+            input.entry("cwd").or_insert_with(|| step["cwd"].clone());
+        }
+        GateAsk {
+            engine: self.engine,
+            thread: self.thread.clone(),
+            turn: self
+                .turn
+                .as_ref()
+                .map(|turn| turn.record.turn_id.clone())
+                .unwrap_or_else(|| crate::engine::ids::TurnId::new("")),
+            kind: RequestKind::Command,
+            tool: call["name"].as_str().unwrap_or_default().to_owned(),
+            input,
+            rule: None,
+            plan_approved: false,
+        }
+    }
+
+    /// Says so when a command ran and the guard has not seen one step.
+    fn check_watched(&mut self, params: &Value, now: i64) -> Vec<EngineOutput> {
+        let update = &params["update"];
+        let ran = update["sessionUpdate"] == "tool_call_update"
+            && update["status"] == "completed"
+            && update["toolCallId"]
+                .as_str()
+                .and_then(|id| self.calls.get(id))
+                .is_some_and(|call| call.kind() == Some("execute"));
+        if self.shown.owed || (ran && self.shown.on && !self.shown.seen) {
+            return self.unguarded(now);
+        }
+        Vec::new()
+    }
+
     pub fn on_notification(&mut self, method: &str, params: &Value, now: i64) -> Vec<Effect> {
         if self.loading {
             // An old chat is told again. Only what it cost so far still counts.
@@ -980,6 +1059,7 @@ impl State {
             out.extend(self.told(told, now));
         }
         out.extend(self.tell_background());
+        out.extend(self.check_watched(params, now));
         out.into_iter().map(Effect::Out).collect()
     }
 
@@ -1525,11 +1605,12 @@ impl State {
         }
         let tool = tool_call_id(&call);
         let touched = self.touched(&call, kind);
-        if self
+        let title = tool_title(&call).unwrap_or_else(|| "tool".to_owned());
+        let granted = self
             .grants
             .find(&self.ask_context(kind, rule.clone()))
-            .is_some()
-        {
+            .is_some();
+        if granted && crate::engine::guard::gate::may_skip(kind, &title, &call) {
             self.allow_writes(&touched);
             self.may_be_asked_again(&options, rule.as_ref());
             return vec![Effect::Write(self.selected(
@@ -1546,7 +1627,7 @@ impl State {
             thread: self.thread.clone(),
             turn: turn.record.turn_id.clone(),
             kind,
-            tool: tool_title(&call).unwrap_or_else(|| "tool".to_owned()),
+            tool: title,
             input: call.clone(),
             rule: rule.clone(),
             plan_approved: turn.plan_approved,
@@ -1564,11 +1645,13 @@ impl State {
                 tool,
                 touched,
                 write: None,
+                wall: None,
             },
         );
         vec![Effect::Gate {
             native: native.to_owned(),
             ask,
+            granted,
         }]
     }
 
@@ -1610,9 +1693,12 @@ impl State {
     }
 
     pub fn gate_result(&mut self, native: &str, verdict: GateVerdict, now: i64) -> Vec<Effect> {
-        let Some(asking) = self.asking.remove(native) else {
+        let Some(mut asking) = self.asking.remove(native) else {
             return Vec::new();
         };
+        if let GateVerdict::Hold(why) = &verdict {
+            asking.wall = Some(why.clone());
+        }
         match verdict {
             GateVerdict::Allow => {
                 self.allow_writes(&asking.touched);
@@ -1623,7 +1709,7 @@ impl State {
                 Some(_) => rpc::error(&asking.id, WRITE_REFUSED, &message),
                 None => self.selected(&asking.id, &asking.options, &ApprovalDecision::Deny),
             })],
-            GateVerdict::Ask => {
+            GateVerdict::Ask | GateVerdict::Hold(_) => {
                 let Some(request) = self.next_request(native) else {
                     return vec![Effect::Write(match asking.write {
                         Some(_) => {
@@ -1650,14 +1736,19 @@ impl State {
                     .prompt
                     .or_else(|| tool_title(&asking.call))
                     .unwrap_or_else(|| "Use a tool".to_owned());
-                let reason = self.flavor.reason(&asking.call);
+                let held = asking.wall.is_some();
+                let reason = asking.wall.or_else(|| self.flavor.reason(&asking.call));
                 let (item, upsert) = turn.store.begin(
                     ItemBody::ApprovalRequest {
                         request_id: request.clone(),
                         kind: asking.card.kind.unwrap_or(asking.kind),
                         prompt,
                         reason,
-                        options: asking.options.clone(),
+                        options: if held {
+                            once_only_options()
+                        } else {
+                            asking.options.clone()
+                        },
                         target_item: target,
                         action: None,
                         answer: None,
@@ -1681,6 +1772,7 @@ impl State {
                         options: asking.options,
                         touched: asking.touched,
                         write: asking.write,
+                        held,
                     },
                 );
                 out.extend(self.waiting(&request));
@@ -1798,12 +1890,16 @@ impl State {
                     options,
                     touched,
                     write,
+                    held,
                 },
                 RequestAnswer::Approval(decision),
             ) => {
+                let decision = if *held { only_once(decision) } else { decision };
                 if decision.allows() {
                     self.allow_writes(touched);
-                    self.may_be_asked_again(options, rule.as_ref());
+                    if !held {
+                        self.may_be_asked_again(options, rule.as_ref());
+                    }
                     out.push(self.allowed(id, options, write.clone()));
                 } else if write.is_some() {
                     out.push(Effect::Write(rpc::error(

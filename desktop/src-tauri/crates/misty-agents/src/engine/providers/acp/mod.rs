@@ -22,6 +22,10 @@ use tokio::sync::{oneshot, watch};
 use crate::engine::approvals::may_steer_or_stop;
 use crate::engine::engine::{AcpFlavor, EngineKind};
 use crate::engine::gate::{GateVerdict, SharedGate};
+use crate::engine::guard::{
+    self,
+    link::{Answer, Link},
+};
 use crate::engine::harness::{
     is_agent_command, AdapterError, EngineSession, ForkInput, InterruptError, NativeSession,
     OpenSession, RequestAnswer, RollbackTarget, RuntimePolicy, Snapshot, SteerError, SteerInput,
@@ -33,7 +37,7 @@ use crate::engine::line_writer::LineWriter;
 pub(crate) use crate::engine::lock;
 use crate::engine::modes::{self, ModeSupport, NativeMode};
 use crate::engine::output::{EngineOutput, McpReport, McpServerStatus, OutputSink};
-use crate::engine::transport::{ProcessControl, Spawner};
+use crate::engine::transport::{CommandSpec, ProcessControl, Spawner};
 use misty_core::clock::now_ms;
 
 use agent::{Chosen, Diary, Flavor, Opened};
@@ -154,6 +158,7 @@ impl AcpAdapter {
             generation: AtomicU64::new(0),
             acp_modes: Mutex::new(Vec::new()),
             options: Mutex::new(Value::Null),
+            held_steps: Mutex::new(Vec::new()),
             ended,
         });
         AcpSession { shared }
@@ -165,6 +170,8 @@ pub(crate) struct Proc {
     generation: u64,
     reader: tokio::task::JoinHandle<()>,
     session: String,
+    /// The agent's way to the guard, for as long as it runs.
+    _link: Option<Link>,
 }
 
 pub(crate) type Waiter = oneshot::Sender<Result<Value, rpc::RpcError>>;
@@ -205,6 +212,8 @@ pub struct Shared {
     pub(crate) generation: AtomicU64,
     pub(crate) acp_modes: Mutex<Vec<String>>,
     pub(crate) options: Mutex<Value>,
+    /// What the guard held a moment ago, until the agent asks about it.
+    held_steps: Mutex<Vec<String>>,
     pub(crate) ended: watch::Sender<u64>,
 }
 
@@ -273,11 +282,17 @@ pub(crate) fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
         match effect {
             Effect::Out(output) => outputs.push(output),
             Effect::Write(line) => drop(shared.lines.send(line)),
-            Effect::Gate { native, ask } => {
+            Effect::Gate {
+                native,
+                ask,
+                granted,
+            } => {
                 let shared = Arc::clone(shared);
                 tokio::spawn(async move {
                     let call = ask.input.clone();
-                    let verdict = by_mode(&shared, &call, shared.gate.decide(ask).await);
+                    let verdict = guard::gate::ask(&shared.gate, ask, granted).await;
+                    let verdict = still_held(&shared, verdict);
+                    let verdict = by_mode(&shared, &call, verdict);
                     let effects =
                         shared.state(|state| state.gate_result(&native, verdict, now_ms()));
                     run_effects(&shared, effects);
@@ -350,6 +365,71 @@ async fn send_cancel(shared: &Arc<Shared>) {
 }
 
 /// Answers for the person where the mode they chose already does. A refusal always stands.
+/// A step the guard held through the agent's hook stays held, also when its question doesn't say enough to see why.
+fn still_held(shared: &Shared, verdict: GateVerdict) -> GateVerdict {
+    let mut held = lock(&shared.held_steps);
+    match verdict {
+        GateVerdict::Hold(why) => {
+            held.retain(|kept| *kept != why);
+            GateVerdict::Hold(why)
+        }
+        GateVerdict::Deny(_) => verdict,
+        _ => match held.pop() {
+            Some(why) => GateVerdict::Hold(why),
+            None => verdict,
+        },
+    }
+}
+
+/// Opens the way from the agent's own hooks to the guard. The agent asks the person about what the guard holds.
+fn link_steps(shared: &Arc<Shared>, spec: &mut CommandSpec) -> Option<Link> {
+    if !shared.gate.guards() || !shared.flavor.has_hooks() {
+        return None;
+    }
+    shared.state(|state| state.watch_steps());
+    let weak = Arc::downgrade(shared);
+    let opened = Link::open(
+        shared.kind,
+        Arc::new(move |step| {
+            let shared = weak.clone();
+            Box::pin(async move {
+                let Some(shared) = shared.upgrade() else {
+                    return Answer::Refuse("The agent's run is over.".into());
+                };
+                let ask = shared.state(|state| state.step_seen(&step));
+                let Some(why) = shared.gate.wall(ask).await else {
+                    return Answer::GoOn;
+                };
+                lock(&shared.held_steps).push(why.clone());
+                Answer::Ask(why)
+            })
+        }),
+    );
+    let linked = opened.and_then(|link| {
+        shared.flavor.hook(spec, &link)?;
+        Ok(link)
+    });
+    let Ok(link) = linked else {
+        unguarded(shared);
+        return None;
+    };
+    let answers = link.check();
+    let shared = Arc::downgrade(shared);
+    tokio::spawn(async move {
+        if !answers.await {
+            if let Some(shared) = shared.upgrade() {
+                unguarded(&shared);
+            }
+        }
+    });
+    Some(link)
+}
+
+fn unguarded(shared: &Shared) {
+    let outputs = shared.state(|state| state.unguarded(now_ms()));
+    shared.emit(outputs);
+}
+
 fn by_mode(shared: &Shared, call: &Value, verdict: GateVerdict) -> GateVerdict {
     if verdict != GateVerdict::Ask {
         return verdict;
@@ -531,7 +611,11 @@ fn native_mode(shared: &Shared, policy: &RuntimePolicy) -> Option<NativeMode> {
     let resolved = support.resolve(Some(policy.mode()));
     // In Misty's Auto judge mode, keep the ACP CLI in its asking mode (`Supervised`) so it never
     // enters an autonomous CLI mode that bypasses `MistyGate` and `auto_judge::evaluate`.
-    let mode_for_cli = if resolved == modes::MistyMode::Auto {
+    // In Full access it keeps asking too, and Misty says yes at once except at a wall of the guard.
+    let misty_answers = shared.gate.guards() && shared.flavor.misty_decides();
+    let mode_for_cli = if resolved == modes::MistyMode::Auto
+        || (resolved == modes::MistyMode::FullAccess && misty_answers)
+    {
         modes::MistyMode::Supervised
     } else {
         resolved
@@ -727,7 +811,8 @@ async fn ensure_process(shared: &Arc<Shared>) -> Result<String, AdapterError> {
     let open = lock(&shared.launch).clone();
     shared.flavor.check(&open)?;
     let native = native_mode(shared, &open.policy);
-    let spec = shared.flavor.command(&open, native.as_ref());
+    let mut spec = shared.flavor.command(&open, native.as_ref());
+    let link = link_steps(shared, &mut spec);
     let spawned = shared
         .spawner
         .spawn(spec)
@@ -752,6 +837,7 @@ async fn ensure_process(shared: &Arc<Shared>) -> Result<String, AdapterError> {
         generation,
         reader,
         session: String::new(),
+        _link: link,
     });
     drop(proc);
     let opened = handshake(shared, &open, native.as_ref()).await;

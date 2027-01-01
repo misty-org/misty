@@ -82,6 +82,30 @@ pub struct ApprovalOption {
     pub warning: Option<String>,
 }
 
+/// The choices for something that may be allowed this one time and never for longer.
+pub fn once_only_options() -> Vec<ApprovalOption> {
+    let option = |id: &str, label: &str, kind| ApprovalOption {
+        id: id.to_owned(),
+        label: label.to_owned(),
+        kind,
+        warning: None,
+    };
+    vec![
+        option("allow_once", "Allow once", OptionKind::AllowOnlyOnce),
+        option("deny", "Deny", OptionKind::RejectOnce),
+    ]
+}
+
+/// A yes for longer counts for this one time.
+pub fn only_once(decision: ApprovalDecision) -> ApprovalDecision {
+    match decision {
+        ApprovalDecision::AllowThread | ApprovalDecision::AllowAlways => {
+            ApprovalDecision::AllowOnce
+        }
+        decision => decision,
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApprovalAnswer {

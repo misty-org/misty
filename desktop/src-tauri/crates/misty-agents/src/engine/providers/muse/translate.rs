@@ -5,7 +5,8 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{json, Value};
 
 use crate::engine::approvals::{
-    declined_message, ApprovalAnswer, ApprovalDecision, AskContext, Grant, Grants,
+    declined_message, once_only_options, only_once, ApprovalAnswer, ApprovalDecision, AskContext,
+    Grant, Grants,
 };
 use crate::engine::engine::EngineKind;
 use crate::engine::gate::{GateAsk, GateVerdict};
@@ -49,6 +50,8 @@ pub enum Effect {
         call: Value,
         person_only: bool,
         ask: Box<GateAsk>,
+        /// The person gave a lasting yes to this, so only the guard looks at it.
+        granted: bool,
     },
     Granted(Grant),
     /// Tells Muse something about its session. The session and an ID are added on the way.
@@ -103,6 +106,8 @@ struct Asking {
     /// The part that has its answer, and what was allowed with it.
     answered: Option<Value>,
     allowed: Option<wire::Approval>,
+    /// Why the guard holds it.
+    wall: Option<String>,
 }
 
 struct Known {
@@ -1312,6 +1317,7 @@ impl State {
                 wanted,
                 answered: None,
                 allowed: None,
+                wall: None,
             },
         );
         self.ask_about(&id, now)
@@ -1369,7 +1375,9 @@ impl State {
                 .grants
                 .find(&self.ask_context(&asking.wanted))
                 .is_some();
-        if covered || granted {
+        let wanted = &asking.wanted;
+        let plain = crate::engine::guard::gate::may_skip(wanted.kind, &wanted.tool, &wanted.call);
+        if covered || (granted && plain) {
             return self.decide(id, true, now);
         }
         let turn = self
@@ -1396,6 +1404,7 @@ impl State {
             call: asking.wanted.call.clone(),
             person_only: asking.wanted.person_only,
             ask: Box::new(ask),
+            granted,
         }]
     }
 
@@ -1455,6 +1464,14 @@ impl State {
                 out
             }
             GateVerdict::Ask => self.show_approval(&id, native, now),
+            GateVerdict::Hold(why) => {
+                // Nothing of this lasts: no saved yes answers it, and none is kept.
+                if let Some(asking) = self.asking.get_mut(&id) {
+                    asking.wanted.person_only = true;
+                    asking.wall = Some(why);
+                }
+                self.show_approval(&id, native, now)
+            }
         }
     }
 
@@ -1529,6 +1546,7 @@ impl State {
             return Vec::new();
         };
         let wanted = asking.wanted.clone();
+        let wall = asking.wall.clone();
         let helper = self.helper_of(&asking.told);
         let target = asking.told.item_id.as_deref().and_then(|item| {
             let turn = self.turn.as_ref()?;
@@ -1539,8 +1557,11 @@ impl State {
                 request_id,
                 kind: wanted.kind,
                 prompt: wanted.prompt,
-                reason: wanted.reason,
-                options: Vec::new(),
+                options: match &wall {
+                    Some(_) => once_only_options(),
+                    None => Vec::new(),
+                },
+                reason: wall.or(wanted.reason),
                 target_item: target,
                 action: wanted.action,
                 answer: None,
@@ -1671,6 +1692,10 @@ impl State {
             (Pending::Approval { native, card }, RequestAnswer::Approval(decision)) => {
                 let id = self.id_of_part(native).ok_or("unknown")?;
                 let asking = &self.asking[&id];
+                let decision = match &asking.wall {
+                    Some(_) => only_once(decision),
+                    None => decision,
+                };
                 let context = self.ask_context(&asking.wanted);
                 let keeps = !asking.wanted.person_only;
                 out.extend(self.decide(&id, decision.allows(), now));

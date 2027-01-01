@@ -33,6 +33,28 @@ pub fn deny(message: &str) -> Value {
     json!({ "behavior": "deny", "message": message })
 }
 
+/// What a step gets before it runs: `ask` for the person, or `deny`.
+pub fn hook(decision: &str, why: &str) -> Value {
+    json!({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": decision,
+            "permissionDecisionReason": why,
+        },
+    })
+}
+
+/// Makes Claude Code show every step before it takes it, whatever mode it is in and whatever settings a project
+/// brings. It waits a day for the answer.
+pub fn show_every_step() -> Value {
+    json!({
+        "subtype": "initialize",
+        "hooks": {
+            "PreToolUse": [{ "matcher": null, "hookCallbackIds": ["guard"], "timeout": 86_400 }],
+        },
+    })
+}
+
 pub fn session_permissions(suggestions: &Value) -> Vec<Value> {
     suggestions
         .as_array()

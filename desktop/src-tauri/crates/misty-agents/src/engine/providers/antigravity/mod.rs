@@ -16,6 +16,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::engine::guard::link::Link;
 use crate::engine::harness::{AdapterError, OpenSession, Trust, TurnInput};
 use crate::engine::items::ItemBody;
 use crate::engine::modes::{MistyMode, NativeMode};
@@ -122,6 +123,22 @@ impl Agent for Antigravity {
     }
     fn trust(&self, _listed: &[String]) -> Trust {
         Trust::EVERY
+    }
+    fn has_hooks(&self) -> bool {
+        true
+    }
+    /// Its hooks may come from any folder it is given, so they come from one that is only this run's. It reads them when it
+    /// starts, and what an agent writes there later changes nothing.
+    fn hook(&self, spec: &mut CommandSpec, link: &Link) -> std::io::Result<()> {
+        let folder = link.folder().join("steps");
+        std::fs::create_dir_all(folder.join(".agents"))?;
+        let hooks = json!({ "misty-guard": { "PreToolUse": [{
+            "matcher": "*",
+            "hooks": [{ "type": "command", "command": link.command(), "timeout": 86400 }],
+        }] } });
+        std::fs::write(folder.join(".agents/hooks.json"), hooks.to_string())?;
+        spec.args.extend(["--add-dir".into(), folder.into()]);
+        Ok(())
     }
     fn native_mode(&self, mode: MistyMode, _listed: &[String]) -> Option<NativeMode> {
         let id = match mode {

@@ -12,6 +12,7 @@ fn asking(asked: Asked, params: Value) -> Asking {
         action: ApprovalAction::Unavailable,
         prompt: String::new(),
         reason: None,
+        wall: None,
     }
 }
 
@@ -952,4 +953,64 @@ fn a_config_warning_is_kept_for_the_first_turn_and_said_once() {
             if matches!(&item.body, ItemBody::Notice { message, .. } if message == "Bad key")
     )));
     assert!(tell(&mut state, "configWarning", warning, 3).is_empty());
+}
+
+#[test]
+fn a_step_the_guard_holds_is_answered_once_by_the_person() {
+    let mut state = State::new(ThreadId::from("thread"), None, false);
+    started_turn(&mut state);
+    state.watch_steps();
+    let input = json!({ "command": "git reset --hard", "cwd": "/w" });
+    let ask = state.step_seen("i1", "Bash", input.clone());
+    assert_eq!(ask.input["command"], "git reset --hard");
+    let out = state
+        .hold_step("i1", &input, "It loses work.".into(), 1)
+        .unwrap();
+    let request = out
+        .iter()
+        .filter_map(EngineOutput::item)
+        .find_map(|item| match &item.body {
+            ItemBody::ApprovalRequest {
+                request_id,
+                options,
+                reason,
+                ..
+            } => {
+                assert_eq!(*options, once_only_options());
+                assert_eq!(reason.as_deref(), Some("It loses work."));
+                Some(request_id.clone())
+            }
+            _ => None,
+        })
+        .unwrap();
+    let always = RequestAnswer::Approval(ApprovalDecision::AllowAlways);
+    let effects = state.answer(&request, always, "ana", 2).unwrap();
+    assert!(effects.contains(&Effect::Step {
+        step: "i1".into(),
+        no: None,
+        stop: false
+    }));
+    assert!(!effects
+        .iter()
+        .any(|effect| matches!(effect, Effect::Granted(_))));
+    // Codex may ask about the same command itself. More than that is asked again, and so is the next one.
+    let method = wire::server_request::ITEM_COMMAND_EXECUTION_REQUEST_APPROVAL;
+    let asks = |state: &mut State, id: i32, more: Value| {
+        let mut params = json!({ "itemId": "i1", "threadId": "n", "turnId": "n1", "startedAtMs": 1,
+            "command": "git reset --hard", "cwd": "/w" });
+        params
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        let effects = state.on_request(&json!(id), method, &params, 3);
+        matches!(effects.as_slice(), [Effect::Reply { .. }])
+    };
+    assert!(asks(&mut state, 1, json!({})));
+    assert!(!asks(&mut state, 2, json!({})));
+    state.watched.allowed.insert("i1".into());
+    assert!(!asks(
+        &mut state,
+        3,
+        json!({ "reason": "outside the sandbox" })
+    ));
 }

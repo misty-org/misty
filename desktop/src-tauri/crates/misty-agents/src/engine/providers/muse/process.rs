@@ -13,6 +13,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::{oneshot, Notify};
 
 use crate::engine::gate::{GateVerdict, SharedGate};
+use crate::engine::guard;
 use crate::engine::harness::OpenSession;
 use crate::engine::items::Attachment;
 use crate::engine::line_writer::LineWriter;
@@ -198,6 +199,7 @@ impl Shared {
 fn by_mode(shared: &Shared, call: &Value, person_only: bool, verdict: GateVerdict) -> GateVerdict {
     match verdict {
         GateVerdict::Deny(why) => GateVerdict::Deny(why),
+        GateVerdict::Hold(why) => GateVerdict::Hold(why),
         _ if person_only => GateVerdict::Ask,
         GateVerdict::Allow => GateVerdict::Allow,
         GateVerdict::Ask => {
@@ -219,9 +221,10 @@ pub fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
                 call,
                 person_only,
                 ask,
+                granted,
             } => {
                 tokio::spawn(async move {
-                    let verdict = shared.gate.decide(*ask).await;
+                    let verdict = guard::gate::ask(&shared.gate, *ask, granted).await;
                     let verdict = by_mode(&shared, &call, person_only, verdict);
                     let effects =
                         shared.state(|state| state.gate_result(&native, verdict, now_ms()));

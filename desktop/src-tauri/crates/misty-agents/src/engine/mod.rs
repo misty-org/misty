@@ -6,6 +6,7 @@ pub mod capabilities;
 pub mod clean_turn;
 pub mod engine;
 pub mod gate;
+pub mod guard;
 pub mod harness;
 pub mod history_seed;
 pub mod hosted;

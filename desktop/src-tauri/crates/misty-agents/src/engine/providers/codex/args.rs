@@ -53,7 +53,7 @@ pub fn command(open: &OpenSession) -> CommandSpec {
     command_with_lockdown(open, None)
 }
 
-fn toml_string(value: &str) -> String {
+pub(super) fn toml_string(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
     for ch in value.chars() {

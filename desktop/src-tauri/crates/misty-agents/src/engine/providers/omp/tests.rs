@@ -37,7 +37,7 @@ fn asks_gate(effects: Vec<Effect>) -> (String, GateAsk) {
     effects
         .into_iter()
         .find_map(|effect| match effect {
-            Effect::Gate { native, ask } => Some((native, ask)),
+            Effect::Gate { native, ask, .. } => Some((native, ask)),
             _ => None,
         })
         .expect("Misty is asked")

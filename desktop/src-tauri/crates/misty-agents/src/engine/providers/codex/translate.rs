@@ -6,7 +6,8 @@ use serde_json::{json, Value};
 
 use crate::engine::approval_action::ApprovalAction;
 use crate::engine::approvals::{
-    declined_message, ApprovalAnswer, ApprovalDecision, AskContext, Grant, Grants, RequestKind,
+    declined_message, once_only_options, only_once, ApprovalAnswer, ApprovalDecision, AskContext,
+    Grant, Grants, RequestKind,
 };
 use crate::engine::engine::EngineKind;
 use crate::engine::gate::{GateAsk, GateVerdict};
@@ -69,6 +70,14 @@ pub enum Effect {
     Gate {
         native: String,
         ask: GateAsk,
+        /// The person gave a lasting yes to this, so only the guard looks at it.
+        granted: bool,
+    },
+    /// The person answered about a step the guard holds: what Codex hears instead, or nothing for a yes.
+    Step {
+        step: String,
+        no: Option<String>,
+        stop: bool,
     },
     Granted(Grant),
     Steer {
@@ -96,6 +105,8 @@ enum Asked {
     FileChange,
     Permissions,
     Elicitation,
+    /// A step the guard holds. Its hook waits for the answer, and not a request of Codex.
+    Step,
 }
 
 #[derive(Clone, Debug)]
@@ -109,6 +120,19 @@ struct Asking {
     action: ApprovalAction,
     prompt: String,
     reason: Option<String>,
+    /// Why the guard holds it. It may be allowed this once.
+    wall: Option<String>,
+}
+
+/// What the guard has seen of Codex's steps.
+#[derive(Default)]
+struct Watched {
+    /// Codex was told to show every step first.
+    on: bool,
+    told: bool,
+    seen: HashSet<String>,
+    /// Steps the guard held and the person allowed.
+    allowed: HashSet<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -188,6 +212,7 @@ pub struct State {
     natives: HashMap<String, RequestId>,
     asking: HashMap<String, Asking>,
     grants: Grants,
+    watched: Watched,
     agents: Agents,
     outlived: Outlived,
     told_background: u32,
@@ -535,12 +560,18 @@ fn approval_reply(asking: &Asking, decision: &ApprovalDecision) -> Value {
             }
             _ => json!({ "permissions": {}, "scope": "turn" }),
         },
+        Asked::Step => Value::Null,
         Asked::Elicitation => match decision {
             ApprovalDecision::Cancel => json!({ "action": "cancel" }),
             decision if decision.allows() => json!({ "action": "accept", "content": {} }),
             _ => json!({ "action": "decline" }),
         },
     }
+}
+
+/// The key of a step the guard holds, which no request of Codex has.
+fn step_key(step: &str) -> String {
+    format!("guard:{step}")
 }
 
 fn gate_reply(asking: &Asking, verdict: &GateVerdict) -> Value {
@@ -826,6 +857,7 @@ impl State {
             natives: HashMap::new(),
             asking: HashMap::new(),
             grants: Grants::default(),
+            watched: Watched::default(),
             agents: Agents::default(),
             outlived: Outlived::default(),
             told_background: 0,
@@ -1273,10 +1305,11 @@ impl State {
             n::ITEM_STARTED | n::ITEM_COMPLETED => {
                 let item = &params["item"];
                 let completed = method == n::ITEM_COMPLETED;
-                if let Some(out) = self.late_item(item, completed, now) {
+                let mut out = self.step_done(item, completed, now);
+                if let Some(late) = self.late_item(item, completed, now) {
+                    out.extend(late);
                     return out;
                 }
-                let mut out = Vec::new();
                 if self.turn.is_none() {
                     out.extend(self.go_on(params["turnId"].as_str(), now));
                 }
@@ -2225,12 +2258,26 @@ impl State {
             target,
             prompt,
             reason,
+            wall: None,
         };
-        if self
+        // The guard asked about this very command a moment ago. A wider one is asked about again.
+        let wider = ["reason", "additionalPermissions", "networkApprovalContext"]
+            .iter()
+            .any(|key| !params[*key].is_null());
+        if kind == RequestKind::Command
+            && item_id.is_some_and(|step| self.watched.allowed.remove(step))
+            && !wider
+        {
+            return vec![Effect::Reply {
+                id: id.clone(),
+                result: approval_reply(&asking, &ApprovalDecision::AllowOnce),
+            }];
+        }
+        let granted = self
             .grants
             .find(&self.ask_context(kind, rule.clone()))
-            .is_some()
-        {
+            .is_some();
+        if granted && crate::engine::guard::gate::may_skip(kind, &tool, &input) {
             return vec![Effect::Reply {
                 id: id.clone(),
                 result: approval_reply(&asking, &ApprovalDecision::AllowThread),
@@ -2253,7 +2300,30 @@ impl State {
             plan_approved: self.plan_approved,
         };
         self.asking.insert(native.clone(), asking);
-        vec![Effect::Gate { native, ask }]
+        vec![Effect::Gate {
+            native,
+            ask,
+            granted,
+        }]
+    }
+
+    /// A command that ran and was never shown to the guard.
+    fn step_done(&mut self, item: &Value, completed: bool, now: i64) -> Vec<EngineOutput> {
+        if !completed || item["type"] != "commandExecution" {
+            return Vec::new();
+        }
+        let shown = item["id"]
+            .as_str()
+            .is_some_and(|step| self.watched.seen.remove(step));
+        // What the person runs in the chat themselves, and what is typed into an open command, has no step of its own.
+        let typed = matches!(
+            item["source"].as_str(),
+            Some("userShell" | "unifiedExecInteraction")
+        );
+        if shown || typed || !self.watched.on || item["status"] == "declined" {
+            return Vec::new();
+        }
+        self.unguarded(now)
     }
 
     fn ask_question(&mut self, id: &Value, native: &str, params: &Value, now: i64) -> Vec<Effect> {
@@ -2300,31 +2370,106 @@ impl State {
     }
 
     pub fn gate_result(&mut self, native: &str, verdict: GateVerdict, now: i64) -> Vec<Effect> {
-        let Some(asking) = self.asking.remove(native) else {
+        let Some(mut asking) = self.asking.remove(native) else {
             return Vec::new();
         };
-        if verdict != GateVerdict::Ask {
+        if let GateVerdict::Hold(why) = &verdict {
+            asking.wall = Some(why.clone());
+        } else if verdict != GateVerdict::Ask {
             return vec![Effect::Reply {
                 id: asking.id.clone(),
                 result: gate_reply(&asking, &verdict),
             }];
         }
-        let Some(request) = self.next_request(native) else {
-            return vec![Effect::Reply {
-                id: asking.id.clone(),
-                result: approval_reply(&asking, &ApprovalDecision::Deny),
-            }];
+        let refused = vec![Effect::Reply {
+            id: asking.id.clone(),
+            result: approval_reply(&asking, &ApprovalDecision::Deny),
+        }];
+        match self.show_asking(native, asking, now) {
+            Some(out) => out.into_iter().map(Effect::Out).collect(),
+            None => refused,
+        }
+    }
+
+    /// Codex shows every step to the guard first.
+    pub fn watch_steps(&mut self) {
+        self.watched = Watched {
+            on: true,
+            ..Watched::default()
         };
-        let Some(turn) = self.turn.as_mut() else {
+    }
+
+    /// The guard isn't asked. The person hears it once.
+    pub fn unguarded(&mut self, now: i64) -> Vec<EngineOutput> {
+        if std::mem::replace(&mut self.watched.told, true) {
             return Vec::new();
+        }
+        self.warn(crate::engine::guard::NOT_ASKED.to_owned(), now)
+    }
+
+    /// Codex shows a step before it takes it. This is what the guard looks at.
+    pub fn step_seen(&mut self, step: &str, tool: &str, input: Value) -> GateAsk {
+        self.watched.seen.insert(step.to_owned());
+        let turn = self
+            .turn
+            .as_ref()
+            .map(|turn| turn.record.turn_id.clone())
+            .or_else(|| self.last.as_ref().map(|last| last.0.clone()))
+            .unwrap_or_else(|| TurnId::new(""));
+        GateAsk {
+            engine: EngineKind::Codex,
+            thread: self.thread.clone(),
+            turn,
+            kind: RequestKind::Command,
+            tool: tool.to_owned(),
+            input,
+            rule: None,
+            plan_approved: self.plan_approved,
+        }
+    }
+
+    /// Asks the person about a step the guard holds. Nothing comes back when there is no turn to ask in.
+    pub fn hold_step(
+        &mut self,
+        step: &str,
+        input: &Value,
+        why: String,
+        now: i64,
+    ) -> Option<Vec<EngineOutput>> {
+        let params = json!({ "command": input["command"], "cwd": input["cwd"] });
+        let asking = Asking {
+            id: Value::String(step.to_owned()),
+            asked: Asked::Step,
+            kind: RequestKind::Command,
+            action: self.review_action(RequestKind::Command, &params, None),
+            prompt: format!("Run {}", input["command"].as_str().unwrap_or("a command")),
+            params,
+            rule: None,
+            target: None,
+            reason: None,
+            wall: Some(why),
         };
+        self.show_asking(&step_key(step), asking, now)
+    }
+
+    /// Codex stopped waiting for the answer about this step.
+    pub fn step_over(&mut self, step: &str, now: i64) -> Vec<EngineOutput> {
+        self.cancel_native(&step_key(step), now)
+    }
+
+    fn show_asking(&mut self, native: &str, asking: Asking, now: i64) -> Option<Vec<EngineOutput>> {
+        let request = self.next_request(native)?;
+        let turn = self.turn.as_mut()?;
         let (item, upsert) = turn.store.begin(
             ItemBody::ApprovalRequest {
                 request_id: request.clone(),
                 kind: asking.kind,
                 prompt: asking.prompt.clone(),
-                reason: asking.reason.clone(),
-                options: Vec::new(),
+                reason: asking.wall.clone().or_else(|| asking.reason.clone()),
+                options: match &asking.wall {
+                    Some(_) => once_only_options(),
+                    None => Vec::new(),
+                },
                 target_item: asking.target.clone(),
                 action: Some(asking.action.clone()),
                 answer: None,
@@ -2338,7 +2483,7 @@ impl State {
             .insert(request.clone(), Pending::Approval { asking, item });
         self.natives.insert(native.to_owned(), request.clone());
         out.extend(self.waiting(&request));
-        out.into_iter().map(Effect::Out).collect()
+        Some(out)
     }
 
     fn cancel_native(&mut self, native: &str, now: i64) -> Vec<EngineOutput> {
@@ -2378,9 +2523,25 @@ impl State {
                 {
                     return Err("the requested action changed");
                 }
-                out.push(Effect::Reply {
-                    id: asking.id.clone(),
-                    result: approval_reply(asking, &decision),
+                let decision = match &asking.wall {
+                    Some(_) => only_once(decision),
+                    None => decision,
+                };
+                out.push(match (asking.asked, asking.id.as_str()) {
+                    (Asked::Step, Some(step)) => {
+                        if decision.allows() {
+                            self.watched.allowed.insert(step.to_owned());
+                        }
+                        Effect::Step {
+                            step: step.to_owned(),
+                            no: (!decision.allows()).then(|| declined_message(decision.note())),
+                            stop: decision == ApprovalDecision::Cancel,
+                        }
+                    }
+                    _ => Effect::Reply {
+                        id: asking.id.clone(),
+                        result: approval_reply(asking, &decision),
+                    },
                 });
                 if let Some(grant) = self.grants.record(
                     &self.ask_context(asking.kind, asking.rule.clone()),
@@ -2394,7 +2555,11 @@ impl State {
                 if decision == ApprovalDecision::Cancel {
                     self.set_stop(Stop::Cancel);
                 }
-                if let Some(note) = decision.note().filter(|note| !note.trim().is_empty()) {
+                let told = asking.asked == Asked::Step;
+                if let Some(note) = decision
+                    .note()
+                    .filter(|note| !told && !note.trim().is_empty())
+                {
                     out.push(Effect::Steer {
                         text: declined_message(Some(note)),
                     });

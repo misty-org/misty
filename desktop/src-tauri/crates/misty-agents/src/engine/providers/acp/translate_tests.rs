@@ -78,7 +78,7 @@ fn card(state: &mut State, id: u64, command: &str) -> RequestId {
         2,
     );
     let native = match &effects[0] {
-        Effect::Gate { native, ask } => {
+        Effect::Gate { native, ask, .. } => {
             assert_eq!(
                 ask.rule.as_deref(),
                 Some(format!("execute:{command}").as_str())
@@ -449,7 +449,7 @@ fn write_params(path: &str) -> Value {
 
 fn gate_of(effects: &[Effect]) -> (String, GateAsk) {
     match effects {
-        [Effect::Gate { native, ask }] => (native.clone(), ask.clone()),
+        [Effect::Gate { native, ask, .. }] => (native.clone(), ask.clone()),
         other => panic!("expected one gate ask, got {other:?}"),
     }
 }
@@ -1079,7 +1079,7 @@ fn antigravity_s_questions_quota_and_commands_are_told_as_what_they_are() {
         4,
     );
     let native = match &effects[0] {
-        Effect::Gate { native, ask } => {
+        Effect::Gate { native, ask, .. } => {
             assert_eq!(ask.rule.as_deref(), Some("execute:make all"));
             native.clone()
         }

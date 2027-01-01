@@ -209,11 +209,17 @@ fn run_pi(shared: &Arc<Shared>, effects: Vec<pi::Effect>) {
         match effect {
             pi::Effect::Out(output) => outputs.push(output),
             pi::Effect::Write(line) => drop(shared.lines.send(line)),
-            pi::Effect::Gate { native, ask } => {
+            pi::Effect::Gate {
+                native,
+                ask,
+                granted,
+            } => {
                 let shared = Arc::clone(shared);
                 tokio::spawn(async move {
                     let call = ask.input.clone();
-                    let verdict = shared.by_mode(&call, shared.gate.decide(*ask).await);
+                    let verdict =
+                        crate::engine::guard::gate::ask(&shared.gate, *ask, granted).await;
+                    let verdict = shared.by_mode(&call, verdict);
                     let effects =
                         shared.state(|state| state.pi_verdict(&native, verdict, now_ms()));
                     run_pi(&shared, effects);

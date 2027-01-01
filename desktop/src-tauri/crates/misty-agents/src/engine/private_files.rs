@@ -142,8 +142,24 @@ fn write_in(folder: &Path, value: &Value) -> io::Result<PrivateFile> {
     Ok(written)
 }
 
-/// Writes one file for a program that is about to start.
-pub fn write_json(value: &Value) -> io::Result<PrivateFile> {
+/// One folder, removed with everything in it when the program it is for has ended.
+#[derive(Debug)]
+pub struct PrivateFolder(PathBuf);
+
+impl PrivateFolder {
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for PrivateFolder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Runs in this process's own folder, which is made when it isn't there.
+fn in_mine<T>(make: impl FnOnce(&Path) -> io::Result<T>) -> io::Result<T> {
     static MINE: Mutex<Option<Folder>> = Mutex::new(None);
     let mut mine = MINE.lock().unwrap_or_else(|held| held.into_inner());
     let kept = mine.take().filter(|folder| folder.dir.path().is_dir());
@@ -151,9 +167,28 @@ pub fn write_json(value: &Value) -> io::Result<PrivateFile> {
         Some(folder) => folder,
         None => new_folder(&home())?,
     };
-    let written = write_in(folder.dir.path(), value);
+    let made = make(folder.dir.path());
     *mine = Some(folder);
-    written
+    made
+}
+
+/// Writes one file for a program that is about to start.
+pub fn write_json(value: &Value) -> io::Result<PrivateFile> {
+    in_mine(|mine| write_in(mine, value))
+}
+
+/// Makes one folder for a program that is about to start.
+pub fn folder() -> io::Result<PrivateFolder> {
+    in_mine(|mine| {
+        let mut made = tempfile::Builder::new();
+        made.prefix("g-");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            made.permissions(std::fs::Permissions::from_mode(0o700));
+        }
+        Ok(PrivateFolder(made.tempdir_in(mine)?.keep()))
+    })
 }
 
 /// Removes what processes that are gone left behind. Called when Misty starts.

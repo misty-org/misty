@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 
 use crate::engine::approvals::{
-    ApprovalAnswer, ApprovalDecision, ApprovalOption, AskContext, Grant, Grants, OptionKind,
+    once_only_options, only_once, ApprovalAnswer, ApprovalDecision, AskContext, Grant, Grants,
     RequestKind,
 };
 use crate::engine::engine::EngineKind;
@@ -60,6 +60,13 @@ pub enum Effect {
     Out(EngineOutput),
     Write(String),
     Gate {
+        native: String,
+        ask: GateAsk,
+        /// The person gave a lasting yes to this, so only the guard looks at it.
+        granted: bool,
+    },
+    /// Claude Code is about to take this step, and the guard looks at it first.
+    Wall {
         native: String,
         ask: GateAsk,
     },
@@ -130,6 +137,22 @@ struct Asking {
     once_only: bool,
     tool_use: Option<String>,
     reason: Option<String>,
+    /// Why the guard holds it, when it saw the step before Claude Code asked.
+    wall: Option<String>,
+}
+
+/// What the guard has seen of Claude Code's steps.
+#[derive(Default)]
+struct Watched {
+    /// Claude Code was told to show every step first.
+    on: bool,
+    told: bool,
+    /// Steps that were shown, until they have a result.
+    seen: HashSet<String>,
+    /// The step each open question of Claude Code is about.
+    looking: HashMap<String, String>,
+    /// Steps the guard holds, with the reason.
+    walls: HashMap<String, String>,
 }
 
 enum Block {
@@ -268,6 +291,7 @@ pub struct State {
     spent: f64,
     /// Where pictures of steps go. Without it none are kept.
     pictures: Option<PathBuf>,
+    watched: Watched,
 }
 
 pub fn claude_kind(tool: &str) -> RequestKind {
@@ -328,19 +352,6 @@ fn summary(tool: &str, input: &Value) -> String {
         }
         None => tool.to_owned(),
     }
-}
-
-fn once_only_options() -> Vec<ApprovalOption> {
-    let option = |id: &str, label: &str, kind| ApprovalOption {
-        id: id.to_owned(),
-        label: label.to_owned(),
-        kind,
-        warning: None,
-    };
-    vec![
-        option("allow_once", "Allow once", OptionKind::AllowOnlyOnce),
-        option("deny", "Deny", OptionKind::RejectOnce),
-    ]
 }
 
 fn questions_of(input: &Value) -> Vec<Question> {
@@ -627,6 +638,7 @@ impl State {
             spent: 0.0,
             request_ordinal: 0,
             pictures: None,
+            watched: Watched::default(),
         }
     }
 
@@ -685,6 +697,89 @@ impl State {
         }
         self.asking.clear();
         self.step_calls.clear();
+        self.watched = Watched::default();
+    }
+
+    /// Claude Code is told to show every step to the guard before it takes it.
+    pub fn watch_steps(&mut self) {
+        self.watched.on = true;
+    }
+
+    /// The guard isn't asked. The person hears it once.
+    pub fn unguarded(&mut self, now: i64) -> Vec<EngineOutput> {
+        // Without a turn there is nowhere to say it yet. The first command nobody saw says it then.
+        if self.turn.is_none() || std::mem::replace(&mut self.watched.told, true) {
+            return Vec::new();
+        }
+        self.tell(
+            NoticeLevel::Warning,
+            crate::engine::guard::NOT_ASKED,
+            None,
+            now,
+        )
+    }
+
+    /// Claude Code shows a step before it takes it. Whatever goes wrong here refuses the step: an error would let it run.
+    fn on_step(&mut self, native: &str, request: &Value) -> Vec<Effect> {
+        let input = &request["input"];
+        let step = request["tool_use_id"]
+            .as_str()
+            .or_else(|| input["tool_use_id"].as_str())
+            .unwrap_or_default();
+        let Some(tool) = input["tool_name"].as_str() else {
+            return vec![Effect::Write(answers::control_response(
+                native,
+                answers::hook("deny", "Misty couldn't read this step."),
+            ))];
+        };
+        self.watched.seen.insert(step.to_owned());
+        let mut wanted = input["tool_input"].clone();
+        if let (Some(cwd), Some(wanted)) = (input["cwd"].as_str(), wanted.as_object_mut()) {
+            wanted.entry("cwd").or_insert_with(|| cwd.into());
+        }
+        let kind = claude_kind(tool);
+        if crate::engine::guard::gate::may_skip(kind, tool, &wanted) {
+            return vec![Effect::Write(answers::control_response(
+                native,
+                serde_json::json!({}),
+            ))];
+        }
+        let turn = self
+            .turn
+            .as_ref()
+            .map(|turn| turn.record.turn_id.clone())
+            .or_else(|| self.last.as_ref().map(|last| last.0.clone()))
+            .unwrap_or_else(|| TurnId::new(""));
+        self.watched
+            .looking
+            .insert(native.to_owned(), step.to_owned());
+        vec![Effect::Wall {
+            native: native.to_owned(),
+            ask: GateAsk {
+                engine: EngineKind::Claude,
+                thread: self.thread.clone(),
+                turn,
+                kind,
+                tool: tool.to_owned(),
+                input: wanted,
+                rule: None,
+                plan_approved: false,
+            },
+        }]
+    }
+
+    /// What the guard says of a step. For a wall Claude Code asks the person, in every mode.
+    pub fn wall_result(&mut self, native: &str, wall: Option<String>) -> Vec<Effect> {
+        let step = self.watched.looking.remove(native).unwrap_or_default();
+        let answer = match wall {
+            None => serde_json::json!({}),
+            Some(why) => {
+                let answer = answers::hook("ask", &why);
+                self.watched.walls.insert(step, why);
+                answer
+            }
+        };
+        vec![Effect::Write(answers::control_response(native, answer))]
     }
 
     fn session_record(&self, phase: StartupPhase, mcp: Option<McpReport>) -> EngineOutput {
@@ -2099,6 +2194,13 @@ impl State {
                         continue;
                     };
                     let native = block["tool_use_id"].as_str().unwrap_or("").to_owned();
+                    let runs = self
+                        .tool_names
+                        .get(&native)
+                        .is_some_and(|name| name == "Bash");
+                    if !self.watched.seen.remove(&native) && self.watched.on && runs {
+                        out.extend(self.unguarded(now));
+                    }
                     if let Some(id) = self.tools.get(&native).cloned() {
                         let said = beside.as_ref();
                         out.extend(self.on_tool_result(&native, &id, value, &block, said, now));
@@ -2824,6 +2926,9 @@ impl State {
         let Some(native) = value["request_id"].as_str().filter(|id| !id.is_empty()) else {
             return Vec::new();
         };
+        if request["subtype"] == "hook_callback" {
+            return self.on_step(native, request);
+        }
         let mut effects: Vec<Effect> = self.ensure_turn(now).into_iter().map(Effect::Out).collect();
         match request["subtype"].as_str().unwrap_or("") {
             "can_use_tool" => {
@@ -2845,8 +2950,13 @@ impl State {
                     let kind = claude_kind(&tool);
                     let rule = rule_of(&tool, &input, &suggestions);
                     let context = self.ask_context(kind, rule.clone());
-                    let once_only = request["suppress_always_allow_rule"].as_bool() == Some(true);
-                    if !once_only && self.grants.find(&context).is_some() {
+                    let wall = request["tool_use_id"]
+                        .as_str()
+                        .and_then(|step| self.watched.walls.remove(step));
+                    let once_only = wall.is_some()
+                        || request["suppress_always_allow_rule"].as_bool() == Some(true);
+                    let granted = !once_only && self.grants.find(&context).is_some();
+                    if granted && crate::engine::guard::gate::may_skip(kind, &tool, &input) {
                         effects.push(Effect::Write(answers::control_response(
                             native,
                             answers::allow(&input),
@@ -2883,11 +2993,13 @@ impl State {
                             once_only,
                             tool_use: request["tool_use_id"].as_str().map(str::to_owned),
                             reason,
+                            wall,
                         },
                     );
                     effects.push(Effect::Gate {
                         native: native.to_owned(),
                         ask,
+                        granted,
                     });
                 }
             }
@@ -2926,11 +3038,13 @@ impl State {
                         elicitation: true,
                         once_only: false,
                         tool_use: None,
+                        wall: None,
                     },
                 );
                 effects.push(Effect::Gate {
                     native: native.to_owned(),
                     ask,
+                    granted: false,
                 });
             }
             other => effects.push(Effect::Write(answers::control_error(
@@ -3024,17 +3138,27 @@ impl State {
     }
 
     pub fn gate_result(&mut self, native: &str, verdict: GateVerdict, now: i64) -> Vec<Effect> {
-        let Some(asking) = self.asking.remove(native) else {
+        let Some(mut asking) = self.asking.remove(native) else {
             return Vec::new();
         };
         let answer =
             |response: Value| vec![Effect::Write(answers::control_response(native, response))];
+        // What the guard held before stays held, whatever a mode says now.
+        let verdict = match (verdict, asking.wall.take()) {
+            (refused @ GateVerdict::Deny(_), _) => refused,
+            (GateVerdict::Hold(why), _) | (_, Some(why)) => {
+                asking.once_only = true;
+                asking.reason = Some(why);
+                GateVerdict::Ask
+            }
+            (verdict, None) => verdict,
+        };
         match verdict {
             GateVerdict::Allow if asking.elicitation => answer(answers::elicitation(true)),
             GateVerdict::Allow => answer(answers::allow(&asking.input)),
             GateVerdict::Deny(_) if asking.elicitation => answer(answers::elicitation(false)),
             GateVerdict::Deny(message) => answer(answers::deny(&message)),
-            GateVerdict::Ask => {
+            GateVerdict::Ask | GateVerdict::Hold(_) => {
                 let Some(request) = self.next_request(native) else {
                     return answer(if asking.elicitation {
                         answers::elicitation(false)
@@ -3146,11 +3270,10 @@ impl State {
                 },
                 RequestAnswer::Approval(decision),
             ) => {
-                let decision = match decision {
-                    ApprovalDecision::AllowThread | ApprovalDecision::AllowAlways if *once_only => {
-                        ApprovalDecision::AllowOnce
-                    }
-                    decision => decision,
+                let decision = if *once_only {
+                    only_once(decision)
+                } else {
+                    decision
                 };
                 let response = if *elicitation {
                     answers::elicitation(decision.allows())

@@ -12,7 +12,10 @@ const USAGE_ERROR: i32 = 2;
 fn main() {
     let args: Vec<OsString> = std::env::args_os().collect();
     let name = misty_core::shell::called_as(args.first().map(OsString::as_os_str));
-    let code = if name == "misty" {
+    let code = if args.get(1).is_some_and(|mode| mode == "guard-hook") {
+        // An agent's CLI starts this before each step, by the name this program happens to have.
+        misty_agents::engine::guard::link::hook(&args[2..])
+    } else if name == "misty" {
         if args.get(1).and_then(|mode| mode.to_str()) == Some("host") {
             misty_agents::host::run(&args[2..])
         } else {
