@@ -185,7 +185,18 @@ impl RemoteControl {
             };
             if worker.await.is_err() {
                 tracing::warn!(ticket = %id, "a worker crashed, and another one takes over its ticket");
-                this.take_over(&id).await;
+                let (next, left) = (this.clone(), id.clone());
+                let over = this
+                    .runtime
+                    .spawn(async move { next.take_over(&left).await });
+                // What the agent said crashes every worker. Its thread goes on without this ticket.
+                if over.await.is_err() {
+                    let (next, left) = (this.clone(), id.clone());
+                    let _ = this
+                        .runtime
+                        .spawn(async move { next.leave_crashed(&left).await })
+                        .await;
+                }
             }
             lock(&this.threads.working).remove(&id);
             this.threads.poke();
@@ -269,6 +280,7 @@ impl RemoteControl {
                 TRY_AGAIN_MS,
             ));
         }
+        self.read_card_again(ticket).await?;
         let mut prepared = self.prepare(ticket).await?;
         if self.was_stopped(ticket) {
             return Err(NoStart::stopped());
@@ -457,10 +469,7 @@ impl RemoteControl {
         // Git may be at work in the checkout, so a shared turn is stopped once its start is made.
         if let Some(shared) = &ticket.setup.shared {
             let made = self.prepare_shared_turn(ticket, shared).await;
-            if made.is_err() {
-                self.was_stopped(ticket);
-            }
-            return made;
+            return self.or_stopped(ticket, made);
         }
         lock(&self.threads.preparing).insert(ticket.id.clone(), stop);
         let making = async {
@@ -485,10 +494,18 @@ impl RemoteControl {
             Ok(()) = stopped => Err(NoStart::stopped()),
         };
         lock(&self.threads.preparing).remove(&ticket.id);
-        if made.is_err() {
-            self.was_stopped(ticket);
-        }
-        made
+        self.or_stopped(ticket, made)
+    }
+
+    /// A ticket that couldn't start isn't tried again once it was stopped.
+    fn or_stopped<T>(&self, ticket: &Ticket, made: Result<T, NoStart>) -> Result<T, NoStart> {
+        made.map_err(|no| {
+            if self.was_stopped(ticket) {
+                NoStart::stopped()
+            } else {
+                no
+            }
+        })
     }
 
     /// Misty's own label, tools and files, for this session only.
@@ -915,9 +932,24 @@ impl RemoteControl {
         }
     }
 
+    async fn leave_crashed(self: &Arc<Self>, id: &str) {
+        let Ok(store) = self.threads.store() else {
+            return;
+        };
+        if let Err(why) = store.set_state(id, State::Unknown, CRASHED) {
+            tracing::warn!(ticket = %id, %why, "a ticket that crashed its workers couldn't be ended");
+        }
+        if let Ok(Some(ticket)) = store.get(id) {
+            self.threads.runner.close(&ticket.session_key()).await;
+            self.give_back_run(id);
+            self.tell_ticket(&ticket);
+            self.ticket_over(&ticket, "").await;
+        }
+    }
+
     /// Another worker goes on with the ticket of one that crashed. The agent's program is still running, so nothing
     /// starts twice: everything it said is read again from the first word.
-    async fn take_over(self: &Arc<Self>, id: &str) {
+    pub(super) async fn take_over(self: &Arc<Self>, id: &str) {
         let Ok(store) = self.threads.store() else {
             return;
         };
@@ -930,7 +962,12 @@ impl RemoteControl {
                     .await;
             }
             State::Sending | State::Running | State::NeedsYou => {
-                match self.threads.runner.listen_again(&ticket, "") {
+                // A Bot's job has its own follower, which still tells how it ended.
+                let hears = match ticket.setup.job {
+                    Some(_) => None,
+                    None => self.threads.runner.listen_again(&ticket, ""),
+                };
+                match hears {
                     Some(hears) => {
                         let transcript = Transcript::new(&ticket);
                         let (run, after) =
@@ -974,6 +1011,10 @@ impl RemoteControl {
     }
 
     async fn settle_left(self: &Arc<Self>, mut ticket: Ticket) {
+        if ticket.state == State::Waiting {
+            self.stop_ticket(&ticket, false).await;
+            return;
+        }
         if ticket.setup.question.is_some() {
             return self.cut_off_question(ticket).await;
         }
@@ -1096,7 +1137,10 @@ impl Following {
     }
 
     fn save(&mut self, control: &RemoteControl) {
-        let why = std::mem::take(&mut self.ticket.why);
+        let why = match self.transcript.state() {
+            State::Failed => self.transcript.failure().to_owned(),
+            _ => String::new(),
+        };
         control.save(&mut self.ticket, &self.transcript, &why);
         self.dirty = false;
         self.saved = Instant::now();

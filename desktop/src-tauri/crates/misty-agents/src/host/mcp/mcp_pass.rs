@@ -334,7 +334,8 @@ impl HostMcpServer {
         config: &HostMcpRun,
         request: &PassRequest<'_>,
     ) -> Result<Value, PassFailure> {
-        let body = self.fetch_with_pass(config, request).await?;
+        // Boxed, since it is big and every tool that asks the server would hold copies of it on its stack.
+        let body = Box::pin(self.fetch_with_pass(config, request)).await?;
         if body.iter().all(u8::is_ascii_whitespace) {
             return Ok(json!({ "ok": true }));
         }

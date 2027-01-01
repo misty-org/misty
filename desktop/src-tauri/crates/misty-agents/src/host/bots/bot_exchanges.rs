@@ -160,16 +160,6 @@ pub fn mode_to_str(mode: PermissionMode) -> &'static str {
     }
 }
 
-pub fn parse_permission_mode(raw: &str) -> PermissionMode {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "bypass" | "full_access" | "full-access" => PermissionMode::Bypass,
-        "approved_ahead" | "approved-ahead" | "accept_edits" | "accept-edits" => {
-            PermissionMode::ApprovedAhead
-        }
-        _ => PermissionMode::Ask,
-    }
-}
-
 /// Signed `bot.delegate` queued message args sent to the target Bot's chosen computer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BotDelegatePayload {

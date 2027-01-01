@@ -21,10 +21,12 @@ pub(crate) struct Server {
     messages: Vec<Value>,
     posted_queued: Vec<Value>,
     pub(crate) exchange_patches: Vec<(String, Value)>,
-    questions: HashMap<String, Value>,
+    pub(crate) questions: HashMap<String, Value>,
+    /// What was kept there, such as chats and their turns.
+    pub(crate) kept: Vec<(String, Value)>,
     files: HashMap<String, Vec<u8>>,
     bots: Vec<Value>,
-    fail_bots_503: bool,
+    pub(crate) fail_bots_503: bool,
     /// How often a job said it still runs here, and what it is told.
     job_beats: usize,
     job_beat_answer: Option<u16>,
@@ -45,8 +47,22 @@ impl Server {
         if method == "GET" && path.starts_with("/me/agent-sessions?workspace_id=bot%3A") {
             return json(json!({ "sessions": [] }));
         }
-        if method == "PUT" && path.starts_with("/me/agent-sessions") {
+        if let Some(workspace) = path.strip_prefix("/me/agent-sessions?workspace_id=") {
+            let kept = self.kept.iter().rev();
+            let of_it = |(path, body): &&(String, Value)| {
+                path == "/me/agent-sessions" && body["workspace_id"] == workspace
+            };
+            let sessions: Vec<&Value> = kept.filter(of_it).map(|(_, body)| body).collect();
+            return json(json!({ "sessions": sessions }));
+        }
+        if method == "PUT" {
+            self.kept.push((path.to_owned(), body.clone()));
             return json(json!({ "ok": true }));
+        }
+        if (method, path) == ("POST", "/me/bots/questions") {
+            let id = body["id"].as_str().unwrap_or_default().to_owned();
+            self.questions.insert(id, body.clone());
+            return json(body.clone());
         }
         if (method, path) == ("GET", "/me/bots") {
             if self.fail_bots_503 {
@@ -198,9 +214,20 @@ echo '{"type":"system","subtype":"init","session_id":"s","model":"haiku","tools"
 while read -r line; do
   case "$line" in *'"type":"user"'*) ;; *) continue ;; esac
   printf '%s\n' "$line" >> "${0%/*}/work/heard.jsonl"
-  case "$line" in *"take your time"*) sleep 4 ;; *) sleep 0.3 ;; esac
+  case "$line" in
+    *"take your time"*) sleep 4 ;;
+    *"never stop"*) sleep 60 ;;
+    *"ask me first"*)
+      echo '{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"python3 -c 1","description":"Run python"},"tool_use_id":"toolu_1","display_name":"Bash"}}'
+      while read -r answer; do
+        case "$answer" in *'"control_response"'*) printf '%s\n' "$answer" >> "${0%/*}/work/heard.jsonl"; break ;; esac
+      done ;;
+    *) sleep 0.3 ;;
+  esac
+  cost=0
+  case "$line" in *"one part of a larger job"*"costs money"*) cost=1.5 ;; esac
   echo '{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"Done."}]}}'
-  echo '{"type":"result","subtype":"success","is_error":false,"result":"Done.","session_id":"s","usage":{"input_tokens":1,"output_tokens":1}}'
+  echo '{"type":"result","subtype":"success","is_error":false,"result":"Done.","session_id":"s","total_cost_usd":'$cost',"usage":{"input_tokens":1,"output_tokens":1}}'
 done
 "#;
 
@@ -330,6 +357,42 @@ impl World {
             "from_device_id": PHONE, "from_jkt": self.phone.thumbprint(),
             "op": op, "args": text, "proof": proof, "state": "waiting",
         })
+    }
+
+    /// The owner changes the Bot's card on their phone.
+    pub(crate) fn change_card(&self, change: impl FnOnce(&mut Value)) {
+        let mut server = lock(&self.server);
+        let bot = &mut server.bots[0];
+        change(&mut bot["card"]);
+        let version = bot["card_version"].as_i64().unwrap() + 1;
+        let payload =
+            crate::host::bots::bot_card::canonical_card_payload("bot-1", version, &bot["card"]);
+        bot["card_version"] = json!(version);
+        bot["card_signature"] = json!(self
+            .phone
+            .sign_record(
+                misty_core::auth::DOMAIN_BOT_CARD,
+                &payload,
+                version,
+                now_secs(),
+            )
+            .unwrap());
+    }
+
+    /// The owner answers a question on their phone, or somebody does who isn't the owner.
+    pub(crate) fn answer(&self, question: &str, state: &str, by_the_owner: bool) {
+        let payload = json!({ "decision": state, "question_id": question }).to_string();
+        let domain = misty_core::auth::DOMAIN_APPROVAL_ANSWER;
+        let signed = self
+            .phone
+            .sign_record(domain, payload.as_bytes(), 1, now_secs());
+        let mut server = lock(&self.server);
+        let asked = server.questions.get_mut(question).unwrap();
+        asked["state"] = json!(state);
+        asked["answered_by_device_id"] = json!(PHONE);
+        if by_the_owner {
+            asked["answer_signature"] = json!(signed.unwrap());
+        }
     }
 
     pub(crate) fn bot(&self, id: &str, text: &str) -> Value {

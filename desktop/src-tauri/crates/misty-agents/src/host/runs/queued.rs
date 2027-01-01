@@ -855,8 +855,7 @@ impl RemoteControl {
                 payload.exchange_id, reply.family_id
             );
             params.prompt = delegated(&from, &about, &payload.text);
-            let asked =
-                crate::host::bots::bot_exchanges::parse_permission_mode(&payload.effective_mode);
+            let asked = crate::host::bots::bot_card::parse_permission_mode(&payload.effective_mode);
             extra.initial_sources = Some(payload.wake_sources());
             extra.mode_ceiling = Some(card.permission_mode.stricter(asked));
             extra.depth = payload.depth.max(1);

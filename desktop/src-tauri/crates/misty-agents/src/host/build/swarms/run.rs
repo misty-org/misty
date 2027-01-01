@@ -15,12 +15,12 @@ use super::store::{
     self, Mail, Part, PartState, Question, Report, Swarm, SwarmState, Turn, TurnState, COORDINATOR,
 };
 use super::{join, lock, now, short, Held, Job, RemoteControl, TurnEnd, OWN_FAMILY, REMIND_AFTER};
+use crate::host::bots::bot_card::parse_permission_mode;
+use crate::host::bots::bot_exchanges::mode_to_str;
 use crate::host::build::new_chats::{NewChat, StartedBy};
 use crate::host::build::{chats, own_family, Caller, OwnTurn};
 use crate::host::remote::remote_control::random_id;
-use crate::host::runs::agent_runs::parse_mode;
 use crate::host::runs::wakes::{WakeEvent, WakeKind, WakeSources, WakeState};
-use crate::tools::PermissionMode;
 
 const MOST_FAILURES: u32 = 5;
 const MOST_CONFLICTS: u32 = 5;
@@ -1653,14 +1653,6 @@ fn briefing(
     Ok((short(&text, MOST_FACTS), sources))
 }
 
-fn mode_word(mode: PermissionMode) -> &'static str {
-    match mode {
-        PermissionMode::Ask => "ask",
-        PermissionMode::ApprovedAhead => "approved_ahead",
-        PermissionMode::Bypass => "bypass",
-    }
-}
-
 /// Gives a turn that is written down. The wake queue knows its key, so giving it twice starts it once.
 fn give(
     control: &Arc<RemoteControl>,
@@ -1745,13 +1737,13 @@ fn try_give(
         .ok_or(
             "Send the coordinator a message first, so that Misty knows what its chats may do.",
         )?;
-    let most = parse_mode(&above.mode);
+    let most = parse_permission_mode(&above.mode);
     if part.started || part.joined_chat {
         // The owner can have made the coordinator stricter since the chat began.
         if let Some(mut own) = control.wakes.load_chat_wake_context(&part.conversation)? {
-            let mode = parse_mode(&own.mode).stricter(most);
-            if mode != parse_mode(&own.mode) {
-                own.mode = mode_word(mode).to_owned();
+            let mode = parse_permission_mode(&own.mode).stricter(most);
+            if mode != parse_permission_mode(&own.mode) {
+                own.mode = mode_to_str(mode).to_owned();
                 control.wakes.save_chat_wake_context(&own)?;
             }
         }
@@ -1779,7 +1771,7 @@ fn try_give(
         engine: part.engine.clone(),
         model: part.model.clone(),
         effort: swarm.setup.effort.clone(),
-        mode: mode_word(most).to_owned(),
+        mode: mode_to_str(most).to_owned(),
         folder: swarm.folder.clone(),
         checkout: part.checkout.clone(),
         branch: part.branch.clone(),

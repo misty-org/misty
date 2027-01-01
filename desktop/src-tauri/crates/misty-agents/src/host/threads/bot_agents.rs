@@ -16,25 +16,33 @@ use serde_json::{json, Value};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::ticket::{Setup, State, Ticket, Work, WritingAgent, WrittenBy};
-use super::tools::{mode_name, task_for};
+use super::tools::task_for;
+use super::worker::NoStart;
 use super::{is_id, lock};
 use crate::engine::harness::RequestAnswer;
 use crate::engine::items::{Item, ItemBody};
 use crate::engine::output::EngineOutput;
 use crate::engine::{EngineKind, ItemId, TurnId};
-use crate::host::bots::bot_card::{CardError, VerifiedBotCard};
+use crate::host::bots::bot_card::{parse_permission_mode, CardError, VerifiedBotCard};
+use crate::host::bots::bot_exchanges::mode_to_str;
 use crate::host::bots::bot_helpers::HelperPlan;
-use crate::host::bots::bot_jobs::RecordedFact;
+use crate::host::bots::bot_jobs::{today_day_key, RecordedFact};
 use crate::host::bots::bot_turns::{Asked, InWork};
 use crate::host::mcp::mcp_server::{ApprovalOutcome, HostMcpRun, OwnerQuestion};
+use crate::host::remote::remote_control::queued::Problem;
 use crate::host::remote::remote_control::{normalize_request_answer, random_id, RemoteControl};
-use crate::host::runs::run_family::encoded;
+use crate::host::runs::run_family::{encoded, narrow_spaces};
 use crate::host::runs::wakes::WakeSources;
 use crate::tools::{BotCardScope, CallerKind, PermissionMode};
 
 /// How long an agent of a Bot may work. Nobody may be there to notice one that never ends.
-pub(super) const LONGEST: Duration = Duration::from_secs(45 * 60);
+pub(super) const LONGEST: Duration = if cfg!(test) {
+    Duration::from_secs(10)
+} else {
+    Duration::from_secs(45 * 60)
+};
 pub(super) const TOO_LONG: &str = "It worked for too long and was stopped.";
+const CARD_AGAIN_MS: i64 = 5_000;
 const NOBODY_ANSWERS: &str =
     "The agent stopped to ask a question, and there is no one to answer it here. Give it a task \
 that says everything it needs.";
@@ -133,6 +141,11 @@ impl Ticket {
         let started = self.setup.started_for.as_ref()?;
         let agent = self.written_by.agent.as_ref();
         agent.filter(|_| self.started_by == "ticket" && !started.is_far())
+    }
+
+    /// Whether a Bot started this agent, or is asked something here. `Stop all Bots` ends it like a Bot's job.
+    pub(crate) fn is_done_for_a_bot(&self) -> bool {
+        self.bot_over_it().is_some() || self.setup.question.is_some()
     }
 
     /// The Bot that started the agent of this ticket, here or on another computer.
@@ -280,7 +293,7 @@ impl RemoteControl {
                 run: AgentRun {
                     title: far.title,
                     // What the other computer's agent may do isn't known here, so this one asks for everything.
-                    mode: mode_name(PermissionMode::Ask).to_owned(),
+                    mode: mode_to_str(PermissionMode::Ask).to_owned(),
                     folder: Some(far.folder),
                     space_ids: far.spaces,
                     ..AgentRun::default()
@@ -300,13 +313,18 @@ impl RemoteControl {
         self.add_ticket(ticket, &[], false)
     }
 
-    /// The agents of Bots, and those of other computers, that aren't done yet.
-    pub(crate) fn open_bot_agents(&self) -> Vec<Ticket> {
+    /// Everything in the queue that isn't over.
+    pub(crate) fn open_tickets(&self) -> Vec<Ticket> {
         let open = self
             .threads
             .store()
             .and_then(|store| store.open(&self.threads_account(), None));
-        let mut open = open.unwrap_or_default();
+        open.unwrap_or_default()
+    }
+
+    /// The agents of Bots, and those of other computers, that aren't done yet.
+    pub(crate) fn open_bot_agents(&self) -> Vec<Ticket> {
+        let mut open = self.open_tickets();
         open.retain(|ticket| ticket.setup.started_for.is_some());
         open
     }
@@ -318,6 +336,43 @@ impl RemoteControl {
             ticket.work.own_family == family
                 && asker.is_some_and(|asker| asker.thread == conversation)
         })
+    }
+
+    /// Reads the Bot's card again when its agent's turn comes. What its owner took off it meanwhile, the agent doesn't
+    /// get either.
+    pub(super) async fn read_card_again(&self, ticket: &mut Ticket) -> Result<(), NoStart> {
+        let Some(started) = ticket.setup.started_for.as_mut() else {
+            return Ok(());
+        };
+        if started.bot.is_empty() {
+            return Ok(());
+        }
+        let card = self
+            .fetch_verified_card("", Some(&started.bot), None)
+            .await
+            .map_err(|problem| match problem {
+                Problem::Later(why) => NoStart::later(why, CARD_AGAIN_MS),
+                Problem::Refused(why) => NoStart::failed(why),
+            })?;
+        // One that another computer asked for works in a folder that was checked when it came.
+        let folders = &self.project_bridge.folders;
+        let may_work_there = started.is_far()
+            || card.scope.allowed_projects.iter().any(|project| {
+                let project = folders.open(Path::new(project));
+                project.is_ok_and(|project| Path::new(&ticket.folder).starts_with(project))
+            });
+        if !may_work_there {
+            return Err(NoStart::failed(
+                "This folder isn't on the Bot's card anymore.",
+            ));
+        }
+        let mode = parse_permission_mode(&ticket.setup.run.mode).stricter(card.permission_mode);
+        mode_to_str(mode).clone_into(&mut ticket.setup.run.mode);
+        started.card = BotCardScope {
+            allowed_spaces: narrow_spaces(started.spaces(), &card.scope.allowed_spaces),
+            ..card.scope
+        };
+        Ok(())
     }
 
     /// Looks again, right before an agent is started, at what can have changed while it waited.
@@ -539,12 +594,18 @@ impl RemoteControl {
         });
     }
 
-    /// What an agent of a Bot used counts for the Bot's job, and so for its daily limit, as long as that job goes on.
+    /// What an agent of a Bot used counts for the Bot's job, and so for its daily limit. Once that job is over, it counts
+    /// for the limit by itself.
     pub(super) fn charge_to_bot(&self, ticket: &Ticket, used: (i64, i64)) -> (i64, i64) {
-        let job = ticket
-            .bot_over_it()
-            .and_then(|_| self.active_jobs.get(&ticket.parent));
-        let Some(job) = job else {
+        let Some(started) = ticket.bot_over_it() else {
+            return used;
+        };
+        let Some(job) = self.active_jobs.get(&ticket.parent) else {
+            let day = today_day_key();
+            let kept = self.local_db.add_daily_usage(&started.bot, &day, 0, used.1);
+            if let Err(why) = kept {
+                tracing::warn!(ticket = %ticket.id, %why, "what a Bot's agent used couldn't be counted");
+            }
             return used;
         };
         let mut job = lock(&job);
@@ -574,8 +635,8 @@ pub(super) fn write_for(ticket: &mut Ticket, config: &HostMcpRun) {
     let Some(started) = ticket.setup.started_for.as_mut() else {
         return;
     };
-    let mode = crate::host::runs::agent_runs::parse_mode(&ticket.setup.run.mode);
-    mode_name(mode.stricter(config.mode)).clone_into(&mut ticket.setup.run.mode);
+    let mode = parse_permission_mode(&ticket.setup.run.mode);
+    mode_to_str(mode.stricter(config.mode)).clone_into(&mut ticket.setup.run.mode);
     started.depth = started.depth.max(config.depth + 1);
     ticket.parent.clone_from(&config.job_id);
     config.family().clone_into(&mut ticket.work.own_family);

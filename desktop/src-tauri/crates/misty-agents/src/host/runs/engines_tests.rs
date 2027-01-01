@@ -43,7 +43,9 @@ fn watch(clients: &Clients, id: u64) -> UnboundedReceiver<HostEvent> {
     events
 }
 
+/// The first line asks it to show its steps, and the second is the message.
 const SCRIPT: &str = r#"#!/bin/sh
+read line
 read line
 echo '{"type":"system","subtype":"init","session_id":"sess-h","model":"haiku","tools":[],"mcp_servers":[]}'
 echo '{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"python3 -c 1","description":"Run python"},"tool_use_id":"toolu_1","display_name":"Bash"}}'

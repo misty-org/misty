@@ -801,14 +801,16 @@ impl RemoteControl {
         if waiting.is_empty() {
             return;
         }
-        let Ok(queue) = self
+        let queue = self
             .realtime
             .get(&format!("{}/queue", path_of(known)))
-            .await
-        else {
-            return;
+            .await;
+        let queue = match &queue {
+            Ok(queue) => queue["turns"].as_array().map(Vec::as_slice),
+            // The person isn't in it anymore, so nothing of theirs gets its turn.
+            Err(why) => matches!(why.status(), Some(403 | 404 | 410)).then_some(&[][..]),
         };
-        let Some(queue) = queue["turns"].as_array() else {
+        let Some(queue) = queue else {
             return;
         };
         for ticket in waiting {

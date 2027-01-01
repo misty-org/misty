@@ -39,7 +39,7 @@ fn mode_of(ticket: &Ticket) -> MistyMode {
     if ticket.setup.run.planning {
         return MistyMode::Plan;
     }
-    match crate::host::runs::agent_runs::parse_mode(&ticket.setup.run.mode) {
+    match crate::host::bots::bot_card::parse_permission_mode(&ticket.setup.run.mode) {
         crate::tools::PermissionMode::Bypass => MistyMode::FullAccess,
         crate::tools::PermissionMode::ApprovedAhead => MistyMode::AcceptEdits,
         crate::tools::PermissionMode::Ask => MistyMode::Supervised,

@@ -138,7 +138,9 @@ fn an_agent_writes_to_a_bot_within_its_own_rights() {
         }
     );
     assert_eq!(done.work.own_family, "run-one");
-    assert!(job.brings().labels.contains(&"bot:bot-1".to_owned()));
+    assert!(brings(&job.read, &job.bot)
+        .labels
+        .contains(&"bot:bot-1".to_owned()));
 
     // A Bot doesn't write to itself, and agents don't start each other deeper and deeper.
     let itself = HostMcpRun {
@@ -202,4 +204,38 @@ fn a_workflow_hears_its_bot_and_gives_up_what_hasnt_begun() {
         ticket(&world, &id).state == State::Failed
     });
     assert_eq!(world.agent_heard().len(), 1);
+}
+
+#[test]
+fn a_job_that_is_stopped_while_it_cant_start_doesnt_begin_later() {
+    let world = World::new();
+    lock(&world.server).fail_bots_503 = true;
+    has_no_workers(&world);
+    world.queue(world.bot("first", "never mind"));
+    world.read();
+    until("it is saved", || jobs(&world).len() == 1);
+    // The stop comes right when the Bot's card can't be read.
+    lock(&world.remote.threads.stopped).insert("queued_first".to_owned());
+    let_workers_go(&world);
+    until("it is over", || {
+        ticket(&world, "queued_first").state == State::Stopped
+    });
+    assert!(world.agent_heard().is_empty());
+}
+
+#[test]
+fn a_job_whose_worker_crashed_ends_as_a_job() {
+    let world = World::new();
+    world.queue(world.bot("first", "take your time"));
+    world.read();
+    until("the Bot works", || world.agent_heard().len() == 1);
+    until("it is known", || {
+        ticket(&world, "queued_first").state == State::Running
+    });
+    world
+        .runtime
+        .block_on(world.remote.take_over("queued_first"));
+    // Its words come from the Bot's own follower, so nobody reads them as an ordinary chat.
+    let over = ticket(&world, "queued_first");
+    assert_eq!((over.state, over.why.as_str()), (State::Unknown, CRASHED));
 }

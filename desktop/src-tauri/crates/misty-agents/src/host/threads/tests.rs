@@ -268,6 +268,34 @@ fn a_message_waits_for_what_it_needs_and_for_its_time() {
 }
 
 #[test]
+fn a_message_that_has_to_wait_keeps_its_place() {
+    let queue = queue_without_workers();
+    let store = queue.store();
+    queue.leave("first", "one", "first");
+    queue.leave("second", "one", "second");
+    assert_eq!(taken(&store).as_deref(), Some("first"));
+    // It couldn't start and is tried again in a while. What was written after it doesn't go before it.
+    store
+        .wait_again("first", "not now", "", now_ms() + 60_000)
+        .unwrap();
+    assert_eq!(taken(&store), None);
+    store.wait_again("first", "", "", 0).unwrap();
+    assert_eq!(taken(&store).as_deref(), Some("first"));
+    store.set_state("first", State::Done, "").unwrap();
+
+    // What only goes on by itself later holds up nobody.
+    let later = Ticket {
+        id: "later".to_owned(),
+        thread: "one".to_owned(),
+        started_by: "limit_reset".to_owned(),
+        not_before: now_ms() + 60_000,
+        ..queue.remote.empty_ticket()
+    };
+    store.add(&later, &[], true).unwrap();
+    assert_eq!(taken(&store).as_deref(), Some("second"));
+}
+
+#[test]
 fn an_agent_gets_each_message_once_and_in_order() {
     let queue = Queue::new();
     for (id, text) in [("a", "first"), ("b", "second"), ("c", "third")] {
@@ -343,6 +371,40 @@ fn after_a_crash_nothing_is_lost_and_nothing_runs_twice() {
     assert_eq!(after.heard().len(), 2);
 }
 
+#[test]
+fn a_stop_that_a_crash_cut_short_is_still_a_stop() {
+    let before = queue_without_workers();
+    before.leave("a", "one", "never mind");
+    before
+        .store()
+        .change_waiting("a", |ticket| "stopped".clone_into(&mut ticket.held))
+        .unwrap();
+    let dir = before.dir.clone();
+    drop(before);
+    let after = Queue::on(dir);
+    assert_eq!(after.ticket("a")["state"], "stopped");
+    assert!(after.heard().is_empty());
+}
+
+#[test]
+fn a_chat_that_begins_without_a_connection_keeps_its_spaces() {
+    let queue = queue_without_workers();
+    let mut message = queue.message("a", "one", "take your time");
+    message["run"] = serde_json::to_value(AgentRun {
+        space_ids: vec!["sp-1".to_owned()],
+        ..AgentRun::default()
+    })
+    .unwrap();
+    queue.ask(message);
+    queue.gets_workers();
+    queue.until_state("a", "running");
+    // An empty list would be every Space, for its tools and for the agents it starts once it is connected.
+    let run = queue.remote.mcp_server.run_by_id("a").unwrap();
+    assert_eq!(run.card.allowed_spaces, ["sp-1"]);
+    let known = queue.remote.wakes.load_chat_wake_context("one").unwrap();
+    assert_eq!(known.unwrap().space_ids, ["sp-1"]);
+}
+
 /// An agent that works in a chat here, as its tools know it.
 pub(crate) fn agent_in(thread: &str) -> HostMcpRun {
     HostMcpRun {
@@ -405,6 +467,9 @@ fn an_agents_message_is_saved_waits_survives_a_crash_and_is_held_by_stop() {
     before.remote.take_relayed_message(&far).unwrap();
     before.remote.take_relayed_message(&far).unwrap();
     assert_eq!(before.ticket("far-1")["device"], "dev-laptop");
+    // Nobody here knows what the agent over there had read.
+    let far = before.store().get("far-1").unwrap().unwrap();
+    assert!(far.work.sources.taint_outside);
     assert_eq!(before.store().open("owner", None).unwrap().len(), 3);
     assert!(before.heard().is_empty());
     let dir = before.dir.clone();
@@ -443,4 +508,62 @@ fn an_agents_message_is_saved_waits_survives_a_crash_and_is_held_by_stop() {
     let answer = after.runtime.block_on(asked).unwrap();
     assert_eq!(answer["status"], "replied", "{answer}");
     assert_eq!(answer["reply_body"], "Done.");
+}
+
+#[test]
+fn an_agent_cant_start_a_chat_again_that_the_person_stopped() {
+    let queue = Queue::new();
+    queue.say("a", "two", "take your time");
+    queue.until_state("a", "running");
+    queue.ask(json!({ "ask": "stop", "id": "a" }));
+    queue.until_state("a", "stopped");
+    // Nothing waited there, so nothing else says that it was stopped.
+    let one = agent_in("one");
+    let sent = queue.remote.message_chat(&one, &["two"], "go on", None);
+    let sent = queue.runtime.block_on(sent).unwrap();
+    let id = sent["turn_id"].as_str().unwrap();
+    assert_eq!(queue.ticket(id)["held"], "paused");
+    queue.say("b", "two", "now this");
+    queue.until_state(id, "done");
+    assert_eq!(queue.heard().len(), 3);
+}
+
+#[test]
+fn agents_cant_keep_each_other_going_without_their_person() {
+    let queue = queue_without_workers();
+    queue.say("one", "one", "ask the other");
+    queue.say("two", "two", "answer the first");
+    let write = |from: &str, run: &str, to: &str| {
+        let config = HostMcpRun {
+            job_id: run.to_owned(),
+            ..agent_in(from)
+        };
+        let named = [to];
+        let sent = queue.remote.message_chat(&config, &named, "and you?", None);
+        let sent = queue.runtime.block_on(sent);
+        sent.map(|sent| sent["turn_id"].as_str().unwrap().to_owned())
+    };
+    let (mut from, mut to, mut run) = ("one", "two", "one".to_owned());
+    for _ in 0..messages::MOST_HOPS {
+        run = write(from, &run, to).unwrap();
+        (from, to) = (to, from);
+    }
+    let refused = write(from, &run, to).unwrap_err();
+    assert!(refused.contains("without their person"), "{refused}");
+    // What the chat goes on with by itself counts from there too, and what the person writes starts afresh.
+    let news = queue.remote.next_in_thread(from, "an agent is done");
+    queue
+        .store()
+        .add(
+            &Ticket {
+                id: "news".to_owned(),
+                ..news.unwrap()
+            },
+            &[],
+            false,
+        )
+        .unwrap();
+    assert!(write(from, "news", to).is_err());
+    queue.say("again", from, "once more");
+    assert!(write(from, "again", to).is_ok());
 }

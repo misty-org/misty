@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use crate::engine::bot_lockdown::{apply_to_hosted_spec, BotLockdownConfig};
 use crate::engine::history_seed::SavedTurn;
-use crate::tools::{CallerKind, Page, PermissionMode, ReadSource, RuleValue, TaintState};
+use crate::tools::{CallerKind, Page, ReadSource, RuleValue, TaintState};
 use misty_core::protocol::agent_runs::AppAsk;
 use misty_core::protocol::Reply;
 use serde_json::{json, Value};
@@ -22,6 +22,7 @@ use super::{
     MAX_LEDGER_ENTRIES,
 };
 use crate::host::bots::bot_card::CardError;
+use crate::host::bots::bot_exchanges::mode_to_str;
 use crate::host::bots::bot_jobs::{
     build_fresh_job_seed, create_job_scratch_dir, sweep_expired_scratch_dirs, today_day_key,
     ActiveBotJob, JobStepDecision, SCRATCH_RETENTION,
@@ -401,14 +402,6 @@ impl RemoteControl {
         let (daily_minutes, daily_usd) = (card.daily_minutes_limit, card.daily_usd_limit_cents);
         if let Some(ceiling) = extra.mode_ceiling {
             mode = mode.stricter(ceiling);
-            params.approval_policy = Some(
-                match mode {
-                    PermissionMode::Bypass => "full_access",
-                    PermissionMode::ApprovedAhead => "accept_edits",
-                    PermissionMode::Ask => "supervised",
-                }
-                .to_owned(),
-            );
         }
         let active_job = self.active_jobs.register(ActiveBotJob::new(
             job_id.clone(),
@@ -627,12 +620,7 @@ impl RemoteControl {
             });
         }
         let bot_skills = resolved_extensions.skills;
-        let perm_mode_str = match mode {
-            PermissionMode::Bypass => "bypass",
-            PermissionMode::ApprovedAhead => "approved_ahead",
-            PermissionMode::Ask => "ask",
-        };
-        let lockdown = BotLockdownConfig::for_bot(perm_mode_str, isolated_config_dir.clone())
+        let lockdown = BotLockdownConfig::for_bot(mode_to_str(mode), isolated_config_dir.clone())
             .with_extra_mcp_servers(resolved_extensions.extra_mcp_names)
             .with_skills_enabled(!bot_skills.is_empty());
 

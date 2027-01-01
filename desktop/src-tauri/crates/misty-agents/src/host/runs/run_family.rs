@@ -157,6 +157,9 @@ impl RemoteControl {
         if self.wakes.is_family_stopped(&family) {
             return Err(("stopped", "This job was stopped.".into()));
         }
+        // Both Bots and ordinary chats keep working offline for local/personal tools (with no run pass, so every Space
+        // call still fails closed). They keep the Spaces they are limited to, since an empty list is every Space. What the
+        // server does answer counts either way.
         let without_server = RunGrant {
             family_id: family.clone(),
             parent_run_id: run.parent_run_id.clone(),
@@ -166,25 +169,11 @@ impl RemoteControl {
         };
         let status = self.realtime.status();
         if !status.signed_in {
-            return Ok(RunGrant {
-                spaces: Vec::new(),
-                ..without_server
-            });
+            return Ok(without_server);
         }
         if !self.lost_runs_ended.load(Ordering::SeqCst) {
             lock(&self.begun_runs).insert(run.id.clone());
         }
-        // Both Bots and ordinary chats keep working offline for local/personal tools (with no
-        // run pass and no Spaces, so every Space call still fails closed). What the server does
-        // answer counts either way.
-        let local_fallback = RunGrant {
-            spaces: if run.bot.is_some() {
-                without_server.spaces.clone()
-            } else {
-                Vec::new()
-            },
-            ..without_server
-        };
         let is_bot = run.bot.is_some();
         let asked = self.ask_for_run(run, family);
         let wait = if !status.connected && !is_bot {
@@ -195,7 +184,7 @@ impl RemoteControl {
             std::time::Duration::from_secs(12)
         };
         match tokio::time::timeout(wait, asked).await {
-            Err(_) | Ok(Err(("unavailable", _))) => Ok(local_fallback),
+            Err(_) | Ok(Err(("unavailable", _))) => Ok(without_server),
             Ok(answered) => answered,
         }
     }

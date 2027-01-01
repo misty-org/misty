@@ -10,6 +10,7 @@ use misty_core::protocol::agent_runs::AgentRun;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use super::jobs::brings;
 use super::lock;
 use super::ticket::{Prepared, Setup, Staged, State, Ticket, Work, WrittenBy};
 use super::transcript::Transcript;
@@ -197,7 +198,7 @@ impl RemoteControl {
             State::Done => {
                 // The answer brings along everything the Bot had read for it.
                 self.mcp_server
-                    .carry_sources(&config.run_token, &answered.brings());
+                    .carry_sources(&config.run_token, &brings(&answered.read, &answered.bot));
                 Ok(json!({
                     "from": name, "answer": answered.reply, "exchangeId": question.exchange_id,
                 }))
@@ -481,25 +482,13 @@ impl RemoteControl {
             .to_string(),
             run: ticket.id.clone(),
             family: ticket.work.own_family.clone(),
-            sources: question.brings(),
+            sources: brings(&question.read, &question.bot),
         });
         if let Err(why) = saved {
             tracing::warn!(ticket = %ticket.id, %why, "a Bot's answer couldn't be written down");
             return;
         }
         self.deliver_wakes_for(&asker.thread);
-    }
-}
-
-impl BotQuestion {
-    /// What an agent has read that reads the answer.
-    fn brings(&self) -> WakeSources {
-        let mut sources = self.read.clone();
-        let label = format!("bot:{}", self.bot);
-        if !sources.labels.contains(&label) {
-            sources.labels.push(label);
-        }
-        sources
     }
 }
 

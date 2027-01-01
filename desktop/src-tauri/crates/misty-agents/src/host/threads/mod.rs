@@ -42,8 +42,8 @@ pub(crate) use self::elsewhere::{Sent, OVER_SSH};
 use self::runner::Runner;
 pub(crate) use self::runner::RUNNER_CLIENT;
 use self::store::TicketStore;
-use self::ticket::{Setup, Ticket, Work, WrittenBy};
-pub(crate) use self::ticket::{State, WritingAgent};
+use self::ticket::{Setup, Work, WrittenBy};
+pub(crate) use self::ticket::{State, Ticket, WritingAgent};
 use self::worker::{Tell, TurnNow};
 use crate::engine::harness::RequestAnswer;
 use crate::engine::items::Attachment;
@@ -595,7 +595,9 @@ impl RemoteControl {
     fn next_in_thread(&self, thread: &str, text: &str) -> Result<Ticket, String> {
         let store = self.threads.store()?;
         let mut next = self.empty_ticket();
+        let mut hops = 0;
         if let Some(last) = store.newest(&next.account, thread)? {
+            hops = last.work.hops;
             next.engine = last.engine;
             next.folder = last.folder;
             next.setup = last.setup;
@@ -633,6 +635,7 @@ impl RemoteControl {
             shown: text.to_owned(),
             text: text.to_owned(),
             by_itself: true,
+            hops,
             ..Work::default()
         };
         Ok(next)

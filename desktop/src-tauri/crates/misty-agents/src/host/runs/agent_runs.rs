@@ -8,6 +8,7 @@ use crate::tools::{BotCardScope, CallerKind, PermissionMode};
 use misty_core::protocol::agent_runs::{self, AgentNotice, AgentRun};
 use misty_core::protocol::HostEvent;
 
+use crate::host::bots::bot_card::parse_permission_mode;
 use crate::host::mcp::mcp_server::HostMcpRun;
 use crate::host::remote::remote_control::RemoteControl;
 use crate::host::runs::run_family::{narrow_spaces, NewRun};
@@ -19,16 +20,6 @@ const ENDED_KEPT: usize = 200;
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-pub(crate) fn parse_mode(raw: &str) -> PermissionMode {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "bypass" | "full_access" | "full-access" => PermissionMode::Bypass,
-        "approved_ahead" | "approved-ahead" | "accept_edits" | "accept-edits" => {
-            PermissionMode::ApprovedAhead
-        }
-        _ => PermissionMode::Ask,
-    }
 }
 
 /// What a turn that goes on by itself brings with it.
@@ -114,7 +105,7 @@ impl RemoteControl {
         let run_id = run.run_id.trim();
         let session = run.session_id.trim();
         let parent_id = run.parent_run_id.trim();
-        let mut mode = parse_mode(&run.mode);
+        let mut mode = parse_permission_mode(&run.mode);
         let mut spaces = run.space_ids.clone();
         let mut parent_session = String::new();
         let mut family_id = String::new();
@@ -386,10 +377,13 @@ mod tests {
 
     #[test]
     fn parses_permission_modes_conservatively() {
-        assert_eq!(parse_mode("bypass"), PermissionMode::Bypass);
-        assert_eq!(parse_mode("approved_ahead"), PermissionMode::ApprovedAhead);
-        assert_eq!(parse_mode("ask"), PermissionMode::Ask);
-        assert_eq!(parse_mode("unknown"), PermissionMode::Ask);
+        assert_eq!(parse_permission_mode("bypass"), PermissionMode::Bypass);
+        assert_eq!(
+            parse_permission_mode("approved_ahead"),
+            PermissionMode::ApprovedAhead
+        );
+        assert_eq!(parse_permission_mode("ask"), PermissionMode::Ask);
+        assert_eq!(parse_permission_mode("unknown"), PermissionMode::Ask);
     }
 
     #[test]

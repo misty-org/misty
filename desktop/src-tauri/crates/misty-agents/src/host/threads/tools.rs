@@ -19,11 +19,12 @@ use super::ticket::{Setup, State, Ticket, Work, WritingAgent, WrittenBy};
 use super::worker::Tell;
 use crate::engine::items::{Item, ItemBody, ItemStatus};
 use crate::engine::{EngineKind, ThreadId, TurnId};
+use crate::host::bots::bot_exchanges::mode_to_str;
 use crate::host::bots::bot_helpers::HelperPlan;
 use crate::host::mcp::mcp_server::HostMcpRun;
 use crate::host::remote::remote_control::{random_id, RemoteControl};
 use crate::host::runs::wakes::{NewWakeEvent, WakeEvent, WakeKind, WakeTargetKind};
-use crate::tools::{CallerKind, PermissionMode};
+use crate::tools::CallerKind;
 
 /// How many agents may be started for one message of the person.
 const PER_JOB: usize = 16;
@@ -44,14 +45,6 @@ leave your changes uncommitted."
         "You are doing one part of a larger job. Finish it completely on your own; there is no one to ask. {place}\n\nYour \
 part:\n{task}\n\nEnd with one or two plain sentences that say what you did."
     )
-}
-
-pub(super) fn mode_name(mode: PermissionMode) -> &'static str {
-    match mode {
-        PermissionMode::Bypass => "bypass",
-        PermissionMode::ApprovedAhead => "approved_ahead",
-        PermissionMode::Ask => "ask",
-    }
 }
 
 /// The word an agent reads.
@@ -211,16 +204,13 @@ impl RemoteControl {
                     agent: Some(self.writer(config)),
                 },
                 work: Work {
-                    shown: entry.task.task.clone(),
                     text: task_for(&entry.task.task, own_copy.is_some()),
-                    sources: self.sources_of(config),
-                    own_family: config.family().to_owned(),
-                    ..Work::default()
+                    ..self.work_from(config, &entry.task.task)
                 },
                 setup: Setup {
                     run: AgentRun {
                         title: entry.task.title.clone(),
-                        mode: mode_name(config.mode).to_owned(),
+                        mode: mode_to_str(config.mode).to_owned(),
                         folder: Some(folder),
                         space_ids: config.card.allowed_spaces.clone(),
                         ..AgentRun::default()
@@ -243,6 +233,27 @@ impl RemoteControl {
             "next": "Call agents_wait to wait up to a minute for results, or finish your reply. Each result comes back to \
         this chat by itself.",
         }))
+    }
+
+    /// What an agent gives another one to do, with everything that comes along from its own run.
+    pub(super) fn work_from(&self, config: &HostMcpRun, text: &str) -> Work {
+        Work {
+            shown: text.to_owned(),
+            text: text.to_owned(),
+            sources: self.sources_of(config),
+            own_family: config.family().to_owned(),
+            hops: self.hops_of(config) + 1,
+            ..Work::default()
+        }
+    }
+
+    /// How far a run is from what its person wrote, in messages that agents sent each other.
+    pub(super) fn hops_of(&self, config: &HostMcpRun) -> usize {
+        let ticket = self
+            .threads
+            .store()
+            .and_then(|store| store.get(&config.job_id));
+        ticket.ok().flatten().map_or(0, |ticket| ticket.work.hops)
     }
 
     /// Who the message is from, as this computer knows it and not as the agent says.
@@ -359,7 +370,7 @@ impl RemoteControl {
         let mut last = self.started_agent(config, to)?;
         if let Some(started_for) = self.started_for(config)? {
             last.setup.started_for = Some(started_for);
-            mode_name(config.mode).clone_into(&mut last.setup.run.mode);
+            mode_to_str(config.mode).clone_into(&mut last.setup.run.mode);
         }
         let empty = self.empty_ticket();
         let ticket = Ticket {
@@ -373,13 +384,7 @@ impl RemoteControl {
                 human: empty.account.clone(),
                 agent: Some(self.writer(config)),
             },
-            work: Work {
-                shown: body.to_owned(),
-                text: body.to_owned(),
-                sources: self.sources_of(config),
-                own_family: config.family().to_owned(),
-                ..Work::default()
-            },
+            work: self.work_from(config, body),
             setup: last.setup,
             ..empty
         };

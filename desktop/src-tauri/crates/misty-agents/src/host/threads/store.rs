@@ -184,7 +184,8 @@ impl TicketStore {
     }
 
     /// Takes the next ticket that may start, for one worker only: the first of a thread nobody works in, once the
-    /// tickets it needs are over and its time has come.
+    /// tickets it needs are over and its time has come. One that couldn't start keeps its place until it is tried again.
+    /// Only what goes on by itself lets others go first.
     pub(crate) fn take_next(&self, account: &str) -> Result<Option<Ticket>, String> {
         self.write(|db| {
             let id: Option<String> = db
@@ -193,7 +194,10 @@ impl TicketStore {
                      WHERE t.account = ?1 AND t.state = 'waiting' AND t.held = '' AND t.not_before <= ?2
                        AND NOT EXISTS (
                            SELECT 1 FROM tickets o WHERE o.account = t.account AND o.thread = t.thread
-                             AND o.state IN ('checking', 'sending', 'running', 'needs_you'))
+                             AND (o.state IN ('checking', 'sending', 'running', 'needs_you')
+                               OR (o.state = 'waiting' AND o.held = '' AND o.not_before > ?2
+                                 AND o.position < t.position
+                                 AND o.started_by NOT IN ('wake', 'result', 'limit_reset'))))
                        AND NOT EXISTS (
                            SELECT 1 FROM ticket_needs n JOIN tickets d ON d.id = n.needs
                            WHERE n.ticket = t.id AND d.state NOT IN ('done', 'failed', 'stopped', 'unknown'))
@@ -441,7 +445,8 @@ impl TicketStore {
             .map_err(text)
     }
 
-    /// Tickets that this program was in the middle of when it last ended. What hadn't reached its agent waits again.
+    /// Tickets that this program was in the middle of when it last ended, or was stopping. What hadn't reached its agent
+    /// waits again.
     pub(crate) fn left_open(&self) -> Result<Vec<Ticket>, String> {
         self.write(|db| {
             db.execute(
@@ -449,7 +454,8 @@ impl TicketStore {
                 [],
             )?;
             let mut read_all = db.prepare(&format!(
-                "SELECT {COLUMNS} FROM tickets WHERE state IN ('sending', 'running', 'needs_you')"
+                "SELECT {COLUMNS} FROM tickets WHERE state IN ('sending', 'running', 'needs_you')
+                   OR (state = 'waiting' AND held = 'stopped')"
             ))?;
             let rows = read_all.query_map([], read)?;
             rows.collect()

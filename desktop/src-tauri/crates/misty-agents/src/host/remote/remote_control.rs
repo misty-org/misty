@@ -340,8 +340,8 @@ impl RemoteControl {
         control
     }
 
-    /// Stops every Bot on this computer at once, also without the server: their jobs, the agents they started, what waits
-    /// to wake them and what they asked each other for. Ordinary chats go on.
+    /// Stops every Bot on this computer at once, also without the server: their jobs, the agents they started, the
+    /// questions they answer, what waits to wake them and what they asked each other for. Ordinary chats go on.
     pub(crate) async fn stop_all_bots(self: &Arc<Self>) -> Result<Value, String> {
         // Everything stops also when that can't be written down. No Bot starts again before the program ends either way.
         let epoch = self
@@ -351,7 +351,8 @@ impl RemoteControl {
         if let Err(why) = self.wakes.stop_all_bots_waiting("stop_all_bots") {
             tracing::warn!(%why, "what waits to wake Bots couldn't be stopped");
         }
-        let agents = self.open_bot_agents();
+        let mut agents = self.open_tickets();
+        agents.retain(crate::host::threads::Ticket::is_done_for_a_bot);
         self.stop_waiting_jobs().await;
         let canceled = self.exchanges.cancel_all();
         let jobs = self.active_jobs.all_sessions();
@@ -366,10 +367,6 @@ impl RemoteControl {
                 sessions.push(session);
             }
         }
-        let agents: Vec<_> = agents
-            .into_iter()
-            .filter(|agent| agent.bot_over_it().is_some())
-            .collect();
         sessions.extend(agents.iter().map(|agent| agent.session_key()));
         let by = self.owner_actor_id("stop-all-bots");
         let stopped_jobs = stopped.len();

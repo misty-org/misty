@@ -42,6 +42,8 @@ struct Server {
     /// What it answers while a turn runs.
     stop: bool,
     over: bool,
+    /// The person was taken out of the Space.
+    removed: bool,
     lose_finish: bool,
     /// What the Space's rules for Work say about sending changes to the shared branch.
     push: &'static str,
@@ -81,6 +83,9 @@ impl Server {
         let Some(rest) = path.strip_prefix(AT) else {
             return (404, Value::Null);
         };
+        if self.removed {
+            return (403, Value::Null);
+        }
         let turn = rest.strip_prefix("/turns/");
         if turn.is_some_and(|turn| turn.ends_with("/finish")) && self.lose_finish {
             return (503, Value::Null);
@@ -250,6 +255,7 @@ impl World {
             chat: Vec::new(),
             stop: false,
             over: false,
+            removed: false,
             lose_finish: false,
             push: "yes",
             heard: Vec::new(),
@@ -784,12 +790,23 @@ fn an_agent_can_write_in_a_shared_chat_as_far_as_its_person_lets_it() {
     let gone = world.ticket(sent["turn_id"].as_str().unwrap()).unwrap();
     assert_eq!(gone.state, State::Stopped);
 
+    // So is one whose person is taken out of the Space meanwhile.
+    let sent = send("Too late", None).unwrap();
+    lock(&world.server).removed = true;
+    world
+        .runtime
+        .block_on(world.remote.settle_shared(&world.known));
+    lock(&world.server).removed = false;
+    lock(&world.server).queue.clear();
+    let gone = world.ticket(sent["turn_id"].as_str().unwrap()).unwrap();
+    assert_eq!(gone.state, State::Stopped);
+
     // What it read somewhere else doesn't reach the others without its person's yes.
     world
         .remote
         .mcp_server
         .record_outside_read(&one.run_token, "a website");
     assert!(send("Look at this", None).is_err());
-    assert_eq!(world.heard("POST /turns").len(), 2);
+    assert_eq!(world.heard("POST /turns").len(), 3);
     assert_eq!(world.agent_heard().lines().count(), 1);
 }

@@ -7,9 +7,9 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use super::bot_agents::write_for;
+use super::bot_agents::{sources_from_far, write_for};
 use super::bot_questions::Rests;
-use super::jobs::chat_of;
+use super::jobs::{brings, chat_of};
 use super::ticket::{State, Ticket, WritingAgent};
 use super::{is_id, switching, ticket};
 use crate::host::bots::bot_exchanges::relay::{
@@ -20,6 +20,8 @@ use crate::host::remote::remote_control::{random_id, RemoteControl};
 
 /// What started a ticket that holds a message from an agent in another chat.
 pub(super) const BY_MESSAGE: &str = "message";
+/// How often agents may pass messages on before their person has to write something.
+pub(super) const MOST_HOPS: usize = 24;
 
 impl RemoteControl {
     /// The chat an agent means: one of this person's that is open here, by its own name or that of one of its messages
@@ -65,13 +67,11 @@ impl RemoteControl {
         next.work.by_itself = false;
         fill(&mut next);
         // An agent doesn't wake a chat that the person stopped.
-        if self
-            .threads
-            .store()?
-            .open(&next.account, Some(thread))?
-            .iter()
-            .any(|other| other.held == "paused")
-        {
+        let was_stopped = self
+            .newest_in(thread)?
+            .is_some_and(|last| last.state == State::Stopped && last.started_at.is_some());
+        let open = self.threads.store()?.open(&next.account, Some(thread))?;
+        if was_stopped || open.iter().any(|other| other.held == "paused") {
             "paused".clone_into(&mut next.held);
         }
         self.add_ticket(next, &[], false)
@@ -85,6 +85,12 @@ impl RemoteControl {
         body: &str,
         wait: Option<Duration>,
     ) -> Result<Value, String> {
+        if self.hops_of(config) >= MOST_HOPS {
+            return Err(format!(
+                "Agents have passed on {MOST_HOPS} messages here without their person. Finish your reply and say what is \
+still needed."
+            ));
+        }
         let (mut shared, mut bot) = (None, None);
         let thread = if let Some(thread) = self.open_chat(named)? {
             thread
@@ -123,6 +129,7 @@ Send it without waiting for the answer."
                     ticket.id = random_id("msg_");
                     ticket.written_by.agent = Some(self.writer(config));
                     ticket.work.sources = self.sources_of(config);
+                    ticket.work.hops = self.hops_of(config) + 1;
                     write_for(ticket, config);
                 })?
             }
@@ -146,7 +153,7 @@ Send it without waiting for the answer."
         }
         if let Some(job) = &over.setup.job {
             self.mcp_server
-                .carry_sources(&config.run_token, &job.brings());
+                .carry_sources(&config.run_token, &brings(&job.read, &job.bot));
         }
         if let Ok(Some(known)) = self.wakes.load_chat_wake_context(&over.conversation()) {
             self.mcp_server
@@ -161,7 +168,7 @@ Send it without waiting for the answer."
         Ok(told)
     }
 
-    fn newest_in(&self, thread: &str) -> Result<Option<Ticket>, String> {
+    pub(super) fn newest_in(&self, thread: &str) -> Result<Option<Ticket>, String> {
         let account = self.threads_account();
         self.threads.store()?.newest(&account, thread)
     }
@@ -189,6 +196,7 @@ Send it without waiting for the answer."
         self.add_message(&thread, &message.body, |ticket| {
             message.id.clone_into(&mut ticket.id);
             message.from_device_id.clone_into(&mut ticket.device);
+            ticket.work.sources = sources_from_far(&Value::Null);
             ticket.written_by.agent = Some(WritingAgent {
                 engine: message.from_label.clone(),
                 name: String::new(),

@@ -42,13 +42,13 @@ const CRASHED: &str =
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BotJob {
     /// The Bot. Its card says everything else about it when the ticket's turn comes.
-    bot: String,
+    pub(super) bot: String,
     from: Asker,
     /// What the Bot said in the end, and everything it had read for that.
     #[serde(default)]
     pub(super) reply: String,
     #[serde(default)]
-    read: WakeSources,
+    pub(super) read: WakeSources,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -182,6 +182,7 @@ impl RemoteControl {
         ticket.work.by_itself = true;
         ticket.work.own_family = family.to_owned();
         ticket.work.sources = sources;
+        ticket.work.hops = self.newest_in(thread)?.map_or(0, |last| last.work.hops);
         self.add_ticket(ticket, &[], false).map(|_| ())
     }
 
@@ -300,8 +301,7 @@ impl RemoteControl {
             self.job_ticket(&random_id("msg_"), &chat_of(card), &card.bot_id, from, body);
         ticket.started_by = BY_MESSAGE.to_owned();
         ticket.parent.clone_from(&config.job_id);
-        ticket.work.own_family = config.family().to_owned();
-        ticket.work.sources = self.sources_of(config);
+        ticket.work = self.work_from(config, body);
         ticket.written_by = WrittenBy {
             human: ticket.account.clone(),
             agent: Some(self.writer(config)),
@@ -381,7 +381,9 @@ impl RemoteControl {
             Err(no) => Err(no),
         };
         let ended = started.map_err(|(code, why)| {
-            self.was_stopped(ticket);
+            if self.was_stopped(ticket) {
+                return NoStart::stopped();
+            }
             if let (Asker::News, "limit_reached" | "daily_limit" | "too_deep" | "refused") =
                 (&job.from, code)
             {
@@ -598,30 +600,24 @@ impl RemoteControl {
 
     /// Nothing that waits for a Bot or for an agent it started, or is being started for one, begins anymore.
     pub(crate) async fn stop_waiting_jobs(self: &Arc<Self>) {
-        let open = self
-            .threads
-            .store()
-            .and_then(|store| store.open(&self.threads_account(), None))
-            .unwrap_or_default();
-        for ticket in open {
-            let is_bots = ticket.setup.job.is_some() || ticket.bot_over_it().is_some();
-            if is_bots && !matches!(ticket.state, State::Running | State::NeedsYou) {
+        for ticket in self.open_tickets() {
+            if (ticket.setup.job.is_some() || ticket.is_done_for_a_bot())
+                && !matches!(ticket.state, State::Running | State::NeedsYou)
+            {
                 self.stop_ticket(&ticket, false).await;
             }
         }
     }
 }
 
-impl BotJob {
-    /// What an agent has read that reads the Bot's answer.
-    pub(super) fn brings(&self) -> WakeSources {
-        let mut sources = self.read.clone();
-        let label = format!("bot:{}", self.bot);
-        if !sources.labels.contains(&label) {
-            sources.labels.push(label);
-        }
-        sources
+/// What an agent has read that reads a Bot's answer.
+pub(super) fn brings(read: &WakeSources, bot: &str) -> WakeSources {
+    let mut sources = read.clone();
+    let label = format!("bot:{bot}");
+    if !sources.labels.contains(&label) {
+        sources.labels.push(label);
     }
+    sources
 }
 
 #[cfg(all(test, unix))]

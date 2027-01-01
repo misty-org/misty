@@ -256,7 +256,7 @@ fn resume(control: &Arc<RemoteControl>, asked: &Value) -> Result<Value, String> 
     // A chat with full access asks nobody, so what it is told comes from a window of Misty's own.
     let context = control.wakes.load_chat_wake_context(&chat.id)?;
     if context.is_some_and(|chat| {
-        crate::host::runs::agent_runs::parse_mode(&chat.mode)
+        crate::host::bots::bot_card::parse_permission_mode(&chat.mode)
             == crate::tools::PermissionMode::Bypass
     }) {
         return Err("This chat has full access. Write to it in Misty itself.".into());

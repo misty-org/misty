@@ -169,10 +169,8 @@ there can write in it."
                 started_by: super::messages::BY_MESSAGE.to_owned(),
                 held: FOR_ITS_TURN.to_owned(),
                 work: Work {
-                    shown: text.clone(),
-                    text: text.clone(),
-                    sources: self.sources_of(config),
-                    ..Work::default()
+                    own_family: String::new(),
+                    ..self.work_from(config, &text)
                 },
                 setup: Setup {
                     shared: Some(Shared {

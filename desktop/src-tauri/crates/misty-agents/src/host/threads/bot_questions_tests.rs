@@ -118,3 +118,16 @@ fn a_question_is_saved_waits_survives_a_crash_and_is_held_by_stop() {
     assert_eq!(told(&world, "ex-3").unwrap()["state"], "canceled");
     assert_eq!(world.agent_heard().len(), 2);
 }
+
+#[test]
+fn stop_all_bots_ends_an_answer_on_its_way() {
+    let world = World::new();
+    let asking = ask(&world, "ex-1", "take your time");
+    until("the Bot answers", || world.agent_heard().len() == 1);
+    world
+        .runtime
+        .block_on(world.remote.stop_all_bots())
+        .unwrap();
+    let stopped = world.runtime.block_on(asking).unwrap();
+    assert_eq!(stopped.unwrap_err(), "This was stopped.");
+}

@@ -156,7 +156,7 @@ fn an_agent_writes_to_a_bots_agent_within_its_own_rights() {
         ("run-one", "run-one")
     );
     assert_eq!(message.bot_over_it().unwrap().bot, "bot-1");
-    assert_eq!(message.setup.run.mode, mode_name(PermissionMode::Ask));
+    assert_eq!(message.setup.run.mode, mode_to_str(PermissionMode::Ask));
     assert!(message.shown_in().is_none());
 
     let_workers_go(&world);
@@ -235,6 +235,203 @@ fn an_agent_a_bot_starts_on_another_computer_counts_as_that_bot_there() {
     });
     assert_eq!(ticket(&world, "relay_2").state, State::Stopped);
     assert_eq!(world.agent_heard().len(), 1);
+}
+
+#[test]
+fn what_an_agent_wants_to_do_is_asked_of_the_owner_and_waits() {
+    let world = World::new();
+    let bot = bot_at_work(&world);
+    let ids = start(&world, &bot, &["ask me first", "ask me first, please"]).unwrap();
+    let asked = |id: &str| {
+        let server = lock(&world.server);
+        let mut asked = server.questions.values();
+        asked.find(|asked| asked["job_id"] == id).cloned()
+    };
+    for id in &ids {
+        until("the owner is asked", || asked(id).is_some());
+        until("it waits", || ticket(&world, id).state == State::NeedsYou);
+        let question = asked(id).unwrap();
+        assert_eq!(
+            (&question["action"], &question["audience"]),
+            (&json!("agents.permission"), &json!("owner"))
+        );
+        assert!(question["details_json"]["Wants to"]
+            .as_str()
+            .is_some_and(|wants| !wants.is_empty()));
+    }
+    let answers = || {
+        let heard = world.agent_heard().into_iter();
+        let answers = heard.filter(|line| line.contains("control_response"));
+        answers.collect::<Vec<_>>()
+    };
+    assert!(answers().is_empty());
+    // A yes counts only with the signature of one of the owner's devices.
+    let id_of = |id: &str| asked(id).unwrap()["id"].as_str().unwrap().to_owned();
+    world.answer(&id_of(&ids[0]), "allowed_once", false);
+    until("it is done", || {
+        ticket(&world, &ids[0]).state == State::Done
+    });
+    assert!(
+        answers()[0].contains(r#""behavior":"deny""#),
+        "{:?}",
+        answers()
+    );
+    world.answer(&id_of(&ids[1]), "allowed_once", true);
+    until("the other one is done", || {
+        ticket(&world, &ids[1]).state == State::Done
+    });
+    assert!(
+        answers()[1].contains(r#""behavior":"allow""#),
+        "{:?}",
+        answers()
+    );
+}
+
+#[test]
+fn an_agent_that_never_ends_is_stopped_and_the_bot_hears_why() {
+    let world = World::new();
+    let bot = bot_at_work(&world);
+    let id = start(&world, &bot, &["never stop"]).unwrap().remove(0);
+    until("it is given up", || {
+        ticket(&world, &id).state == State::Failed
+    });
+    assert_eq!(ticket(&world, &id).why, TOO_LONG);
+    until("its program is closed", || {
+        world
+            .remote
+            .engines
+            .list()
+            .iter()
+            .all(|open| open.session != ticket(&world, &id).session_key())
+    });
+    until("the Bot hears why", || {
+        world
+            .agent_heard()
+            .iter()
+            .any(|line| line.contains(TOO_LONG))
+    });
+}
+
+#[test]
+fn what_an_agent_costs_counts_for_its_bot() {
+    let world = World::new();
+    let spent = || {
+        let today = crate::host::bots::bot_jobs::today_day_key();
+        let used = world.remote.local_db.daily_usage("bot-1", &today);
+        used.unwrap().cost_cents
+    };
+    let bot = bot_at_work(&world);
+    start(&world, &bot, &["costs money"]).unwrap();
+    until("it counts for the Bot's job", || spent() == 150);
+    // The Bot may be done long before its agent is.
+    until("the Bot rests", || {
+        world.remote.active_jobs.all_sessions().is_empty()
+    });
+    world.queue(world.bot("second", "take your time"));
+    world.read();
+    until("the Bot works", || {
+        world.remote.mcp_server.run_by_id("queued_second").is_some()
+    });
+    has_no_workers(&world);
+    let bot = world.remote.mcp_server.run_by_id("queued_second").unwrap();
+    start(&world, &bot, &["this costs money too"]).unwrap();
+    until("the Bot is done", || {
+        ticket(&world, "queued_second").state == State::Done
+    });
+    let_workers_go(&world);
+    until("it counts for the Bot", || spent() == 300);
+}
+
+#[test]
+fn an_agents_chat_is_kept_on_the_server() {
+    let world = World::new();
+    let bot = bot_at_work(&world);
+    let id = start(&world, &bot, &["count the files"]).unwrap().remove(0);
+    let kept = |path: &str, says: &str| {
+        let server = lock(&world.server);
+        let mut kept = server.kept.iter();
+        kept.any(|(at, body)| at.contains(path) && body.to_string().contains(says))
+    };
+    until("it has a thread", || {
+        kept("/me/workspaces/ws-1/threads", &format!("thr_{id}"))
+    });
+    until("its turn is there", || {
+        let path = format!("/me/agent-sessions/chat_{id}/turns");
+        kept(&path, "count the files") && kept(&path, "Done.") && kept(&path, "completed")
+    });
+    // The owner sees who started it.
+    assert!(kept("/me/workspaces/ws-1/threads", r#""bot_id":"bot-1""#));
+}
+
+#[test]
+fn stop_all_bots_ends_an_agent_that_works() {
+    let world = World::new();
+    let bot = bot_at_work(&world);
+    let id = start(&world, &bot, &["never stop"]).unwrap().remove(0);
+    until("it works", || world.agent_heard().len() == 2);
+    until("it has its tools", || {
+        world.remote.mcp_server.run_by_id(&id).is_some()
+    });
+    world
+        .runtime
+        .block_on(world.remote.stop_all_bots())
+        .unwrap();
+    assert!(world.remote.mcp_server.run_by_id(&id).is_none());
+    until("it is over", || ticket(&world, &id).state == State::Stopped);
+    until("every program is closed", || {
+        world.remote.engines.list().is_empty()
+    });
+    assert!(!world.remote.agents_work_for("bot-1", bot.family()));
+    // Nothing of it goes on, and the Bot isn't woken with news of it.
+    assert!(start(&world, &bot, &["one more"]).is_err());
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    assert_eq!(world.agent_heard().len(), 2);
+}
+
+#[test]
+fn an_agent_that_waited_goes_by_the_card_as_it_is_now() {
+    let world = World::new();
+    world.change_card(|card| {
+        card["allowed_spaces"] = json!(["sp-1", "sp-2"]);
+        card["allowed_network_hosts"] = json!(["example.com"]);
+    });
+    let bot = bot_at_work(&world);
+    has_no_workers(&world);
+    let id = start(&world, &bot, &["take your time"]).unwrap().remove(0);
+    // Its owner takes a Space and a website off the card before the agent's turn comes.
+    world.change_card(|card| {
+        card["allowed_spaces"] = json!(["sp-1"]);
+        card["allowed_network_hosts"] = json!([]);
+    });
+    let_workers_go(&world);
+    until("it has its tools", || {
+        world.remote.mcp_server.run_by_id(&id).is_some()
+    });
+    let run = world.remote.mcp_server.run_by_id(&id).unwrap();
+    assert_eq!(run.card.allowed_spaces, ["sp-1"]);
+    assert!(run.card.allowed_network_hosts.is_empty());
+
+    // And one whose folder is off the card doesn't start at all.
+    until("the Bot is done", || {
+        world.remote.active_jobs.all_sessions().is_empty()
+    });
+    world.queue(world.bot("second", "take your time"));
+    world.read();
+    until("the Bot works", || {
+        world.remote.mcp_server.run_by_id("queued_second").is_some()
+    });
+    has_no_workers(&world);
+    let bot = world.remote.mcp_server.run_by_id("queued_second").unwrap();
+    let id = start(&world, &bot, &["never mind this"]).unwrap().remove(0);
+    world.change_card(|card| card["allowed_projects"] = json!([]));
+    let_workers_go(&world);
+    until("it is refused", || {
+        ticket(&world, &id).state == State::Failed
+    });
+    assert!(!world
+        .agent_heard()
+        .iter()
+        .any(|line| line.contains("never mind this")));
 }
 
 #[test]

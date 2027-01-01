@@ -114,6 +114,11 @@ pub(crate) struct WritingAgent {
     pub ticket: String,
 }
 
+#[allow(clippy::trivially_copy_pass_by_ref, reason = "serde asks for it")]
+fn is_zero(number: &usize) -> bool {
+    *number == 0
+}
+
 /// What the agent is asked to do.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -138,6 +143,9 @@ pub(crate) struct Work {
     /// The family of runs Misty itself started it for, such as a goal.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub own_family: String,
+    /// How many messages agents passed on to each other since their person last wrote one.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub hops: usize,
     /// The message of an agent on another computer that waits for this answer.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub answers: String,
