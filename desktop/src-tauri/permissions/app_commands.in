@@ -66,6 +66,8 @@
     "vault_store",
     "vault_remove",
     "auth_session_restore",
+    "browser_agent_pacing_get",
+    "browser_agent_pacing_set",
     "browser_agent_set_locked",
     "browser_agent_tone_text",
     "browser_devtools_toggle",

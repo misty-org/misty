@@ -305,6 +305,8 @@ permissions = [
 identifier = "action-browser"
 description = "Browse: agents' tabs, pages and downloads"
 permissions = [
+  "allow-browser-agent-pacing-get",
+  "allow-browser-agent-pacing-set",
   "allow-browser-agent-set-locked",
   "allow-browser-agent-tone-text",
   "allow-browser-shortcuts-update",
