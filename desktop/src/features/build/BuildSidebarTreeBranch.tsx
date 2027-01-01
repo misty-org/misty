@@ -202,11 +202,11 @@ export function BuildThreadTreeBranch({
                 childrenOpen={childrenOpen}
                 collapsedStatus={node.subtreeStatus}
                 onToggleChildren={hasChildren ? () => onToggleChildren(node) : undefined}
-                onSelect={() => onOpenThread(node.thread!)}
-                onSplit={(place) => onSplitThread(node.thread!, place)}
-                onRename={() => onRenameThread(node.thread!)}
-                onArchive={() => onArchiveThread(node.thread!)}
-                onDelete={() => onDeleteThread(node.thread!)}
+                onSelect={onOpenThread}
+                onSplit={onSplitThread}
+                onRename={onRenameThread}
+                onArchive={onArchiveThread}
+                onDelete={onDeleteThread}
               />
             ) : (
               <BuildChildAgentRow

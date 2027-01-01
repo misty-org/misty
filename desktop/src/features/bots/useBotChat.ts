@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { notify } from "@misty-ui/desktop";
 import { createBotJobsApi } from "@misty/agent-kit/bots/botJobsApi";
 import type { BotApprovalQuestion, BotJobRecord } from "@misty/agent-kit/bots/botJobTypes";
@@ -23,12 +23,9 @@ import { subscribeAccountEvents } from "@api/accountEvents";
 import { apiRequest } from "@api/client/request";
 import { signHostRequest } from "@features/account/remoteDevices";
 import type { StoredBotRecord } from "@features/agents/sessions";
-import { invoke } from "@api/native/invoke";
 import { errorText } from "@shared/lib/format";
-import { hasTauriInternals } from "@shared/platform/tauri";
 import { markSeen, readChat, useBotChats } from "./botChats";
 import { useBotControllerStore } from "./botController";
-import { savedTurnRuns, type SavedTurn } from "./botThreadTranscript";
 import type { BotComputer } from "./useComputers";
 
 const EMPTY_RUNS: BotThreadRun[] = [];
@@ -117,22 +114,6 @@ function useFollowedChat(bot: StoredBotRecord, chatId: string) {
     };
   }, [account, botId, chatId]);
 
-  // A Bot from before conversations kept its first one on this computer.
-  const first = chatId === bot.sessionId;
-  const latest = useRef(bot);
-  latest.current = bot;
-  useEffect(() => {
-    if (!first || !hasTauriInternals()) return;
-    void invoke<SavedTurn[]>("bot_turns_list", { sessionId: chatId })
-      .then((saved) => {
-        if (saved.length)
-          useBotControllerStore
-            .getState()
-            .seedBotRuns(chatId, savedTurnRuns(latest.current, saved));
-      })
-      .catch(() => undefined);
-  }, [chatId, first]);
-
   const loadOlder = useCallback(async () => {
     if (!oldest) return;
     const page = await listTurns(apiRequest, chatId, oldest);
@@ -195,7 +176,10 @@ export function useBotChat(bot: StoredBotRecord, chatId: string, computer: BotCo
       const text = words.trim();
       if (!text) return false;
       // Its computer reads the other commands. This one would look like a job that never starts.
-      if (/^\/stop$/i.test(text) && !useBotControllerStore.getState().threads[chatId]?.activeRunId) {
+      if (
+        /^\/stop$/i.test(text) &&
+        !useBotControllerStore.getState().threads[chatId]?.activeRunId
+      ) {
         tellError("Nothing is running.");
         return true;
       }

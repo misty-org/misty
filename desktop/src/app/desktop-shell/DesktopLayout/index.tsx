@@ -43,11 +43,11 @@ import { WindowsTitlebarControls } from "./window/WindowsTitlebarControls";
 import { useCaptionSlot } from "./window/useCaptionSlot";
 import { WorkspaceCanvas } from "./panes/WorkspaceCanvas";
 
-const CallDock = lazy(() =>
-  loadCallDock().then((module) => ({ default: module.CallDock })),
-);
+const CallDock = lazy(() => loadCallDock().then((module) => ({ default: module.CallDock })));
 const PresenceRoot = lazy(() =>
-  import("@features/spaces/presence/PresenceRoot").then((module) => ({ default: module.PresenceRoot })),
+  import("@features/spaces/presence/PresenceRoot").then((module) => ({
+    default: module.PresenceRoot,
+  })),
 );
 const WorktreeAutoCleanup = lazy(() =>
   import("@features/build/WorktreeAutoCleanup").then((module) => ({
@@ -67,6 +67,23 @@ const DeviceApprovalDialog = lazy(() =>
 const DesktopShellOverlays = lazy(() =>
   import("./DesktopShellOverlays").then((module) => ({ default: module.DesktopShellOverlays })),
 );
+
+// React's compiler leaves a component with an import() in it as it is, so these stay out here.
+const warmSpacePages = () =>
+  import("@features/spaces/overview/SpaceSectionView")
+    .then((mod) =>
+      Promise.all([
+        mod.preloadSpaceSection("chat"),
+        mod.preloadSpaceSection("tasks"),
+        mod.preloadSpaceSection("artifacts"),
+      ]),
+    )
+    .catch(() => undefined);
+const warmLibrary = () =>
+  import("@features/spaces/library/libraryWarmup")
+    .then((mod) => mod.warmLibraryAll())
+    .catch(() => undefined);
+
 export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab }) {
   useStrayBrowserPages();
   useEffect(() => {
@@ -128,22 +145,8 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
   // so opening Chat, Projects, or Library never pays cold lazy-load latency.
   useEffect(() => {
     if (!user) return;
-    const chunksTimer = window.setTimeout(() => {
-      void import("@features/spaces/overview/SpaceSectionView")
-        .then((mod) =>
-          Promise.all([
-            mod.preloadSpaceSection("chat"),
-            mod.preloadSpaceSection("tasks"),
-            mod.preloadSpaceSection("artifacts"),
-          ]),
-        )
-        .catch(() => undefined);
-    }, 300);
-    const timer = window.setTimeout(() => {
-      void import("@features/spaces/library/libraryWarmup")
-        .then((mod) => mod.warmLibraryAll())
-        .catch(() => undefined);
-    }, 1500);
+    const chunksTimer = window.setTimeout(() => void warmSpacePages(), 300);
+    const timer = window.setTimeout(() => void warmLibrary(), 1500);
     return () => {
       window.clearTimeout(chunksTimer);
       window.clearTimeout(timer);

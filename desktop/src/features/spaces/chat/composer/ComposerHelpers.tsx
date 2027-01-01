@@ -18,14 +18,13 @@ export const FORMATTING_PATTERN =
 
 export function applySelectionWrap(
   area: HTMLTextAreaElement | null,
-  fallback: { start: number; end: number },
   current: string,
   before: string,
   after: string,
   placeholder: string,
 ): { next: string; start: number; end: number } {
-  const start = area?.selectionStart ?? fallback.start;
-  const end = area?.selectionEnd ?? fallback.end;
+  const start = area?.selectionStart ?? current.length;
+  const end = area?.selectionEnd ?? current.length;
   const picked = current.slice(start, end) || placeholder;
   const next = `${current.slice(0, start)}${before}${picked}${after}${current.slice(end)}`;
   const nextStart = start + before.length;
@@ -34,12 +33,11 @@ export function applySelectionWrap(
 
 export function applyLinePrefix(
   area: HTMLTextAreaElement | null,
-  fallback: { start: number; end: number },
   current: string,
   prefix: string,
 ): { next: string; start: number; end: number } {
-  const start = area?.selectionStart ?? fallback.start;
-  const end = area?.selectionEnd ?? fallback.end;
+  const start = area?.selectionStart ?? current.length;
+  const end = area?.selectionEnd ?? current.length;
   const formatted = current
     .slice(start, end)
     .split("\n")

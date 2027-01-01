@@ -4,10 +4,10 @@ import { showStartupFailure } from "@app/setup/startupFailure";
 
 const view: unknown = Reflect.get(window, "__MISTY_VIEW__");
 
-if (import.meta.env.DEV) {
-  // React's development build times every render, and the browser would keep each one for good: over
-  // 100,000 in two minutes. A recording in the developer tools has them either way.
-  new PerformanceObserver(() => performance.clearMeasures()).observe({ type: "measure" });
+if (import.meta.env.DEV && !localStorage.getItem("misty:profile")) {
+  // React's development build writes what changed in every render to the performance timeline, which costs more than
+  // the render itself. It only does when this exists. Set `misty:profile` in local storage to record with it.
+  Reflect.deleteProperty(console, "timeStamp");
 }
 
 function startDesktop() {

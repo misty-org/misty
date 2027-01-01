@@ -78,14 +78,18 @@ export function useSidebarThreads(account: string, scope: string, activeThreadId
   const everyThread = useBuildThreadsState(scope).threads;
   // Text left behind in a chat that was never sent keeps its row, named after that text.
   const unsent = useUnsentTexts(account, activeThreadId);
+  // Only an automation's chat is listed for being open, so going between others changes no list and draws no rows.
+  const openAutomationId = everyThread.find(
+    (thread) => thread.id === activeThreadId && thread.origin === "automation",
+  )?.id;
   const listed = useCallback(
     (all: readonly BuildThread[]) =>
       all.flatMap((thread) => {
-        if (isListed(thread, view, activeThreadId)) return [thread];
+        if (isListed(thread, view, openAutomationId)) return [thread];
         const text = isEmptyChat(thread) ? unsent[thread.id] : undefined;
         return text ? [{ ...thread, title: autoTitleFromPrompt(text) }] : [];
       }),
-    [activeThreadId, unsent, view],
+    [openAutomationId, unsent, view],
   );
   const allBuildThreads = useMemo(() => listed(everyThread), [everyThread, listed]);
   const unarchivedThreads = useBuildThreads(scope);

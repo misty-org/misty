@@ -1,9 +1,3 @@
-import { hasTauriInternals } from "@shared/platform/tauri";
-import {
-  isLocalGrant,
-  localAppsAPI,
-  localGrantHolder,
-} from "@features/agents/connected-apps/localApi";
 import { liveAgents } from "@shared/lib/liveAgentsPort";
 import {
   localSiteGrants,
@@ -25,24 +19,13 @@ export interface AgentGrant {
   use_count: number;
 }
 
-async function localGrants(): Promise<AgentGrant[]> {
-  if (!hasTauriInternals()) return [];
-  return (await localAppsAPI.grants()).grants;
-}
-
 export const grantsAPI = {
   list: async () => {
-    const [sites, local] = await Promise.allSettled([localSiteGrants(), localGrants()]);
-    const here = local.status === "fulfilled" ? local.value : [];
-    if (sites.status === "rejected" && !here.length) throw sites.reason;
     const names = new Map(liveAgents().map((agent) => [agent.id, agent.name]));
-    return {
-      grants: [...namedGrants(sites.status === "fulfilled" ? sites.value : [], names), ...here],
-    };
+    return { grants: namedGrants(await localSiteGrants(), names) };
   },
-  revoke: (id: string) => (isLocalGrant(id) ? localAppsAPI.revokeGrant(id) : revokeSiteGrant(id)),
-  revokeAll: (agentId: string) =>
-    agentId === localGrantHolder ? localAppsAPI.revokeAllGrants() : revokeAgentSiteGrants(agentId),
+  revoke: revokeSiteGrant,
+  revokeAll: revokeAgentSiteGrants,
 };
 
 export function groupGrants(grants: AgentGrant[]) {

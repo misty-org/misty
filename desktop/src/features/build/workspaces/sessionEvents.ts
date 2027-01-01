@@ -9,6 +9,7 @@ import { terminalStatus } from "@misty/agent-kit/turns/turnItems";
 import type { Item } from "@misty/agent-kit/turns/turnItemTypes";
 import type { AiInvocationEvent, EngineOutput } from "@features/agents/transcript";
 import { useSessionRegistry, type UnifiedSessionStatus } from "@features/agents/sessions";
+import { batchStream } from "@shared/lib/streamBatch";
 import {
   runStreamedLength,
   useWorkspaceStructuredSessionStore,
@@ -37,92 +38,41 @@ const askedOnScreen = (runId: string) => runId.startsWith("buddy-");
 const withoutScreen = (item: Item): Item =>
   item.type === "tool" ? { ...item, output: null, pictures: [] } : item;
 
-type PendingTextDelta = {
+interface StreamedText {
   conversationId: string;
-  runId: string;
   kind: "text_delta" | "reasoning_delta";
   itemId?: string;
   delta: string;
-};
-
-const pendingStreamDeltas = new Map<string, PendingTextDelta[]>();
-let streamDeltaFrame = 0;
-
-function flushStreamDeltas(onlyRunId?: string) {
-  const store = useWorkspaceStructuredSessionStore.getState();
-  if (onlyRunId !== undefined) {
-    const queued = pendingStreamDeltas.get(onlyRunId);
-    if (!queued?.length) return;
-    pendingStreamDeltas.delete(onlyRunId);
-    for (const item of queued) {
-      store.appendEvent(
-        item.conversationId,
-        item.runId,
-        item.kind,
-        item.kind === "reasoning_delta"
-          ? { item_id: item.itemId, delta: item.delta }
-          : { delta: item.delta },
-        { status: "running" },
-      );
-    }
-    return;
-  }
-  streamDeltaFrame = 0;
-  if (pendingStreamDeltas.size === 0) return;
-  const entries = [...pendingStreamDeltas.entries()];
-  pendingStreamDeltas.clear();
-  for (const [, queued] of entries) {
-    for (const item of queued) {
-      store.appendEvent(
-        item.conversationId,
-        item.runId,
-        item.kind,
-        item.kind === "reasoning_delta"
-          ? { item_id: item.itemId, delta: item.delta }
-          : { delta: item.delta },
-        { status: "running" },
-      );
-    }
-  }
 }
 
-function queueStreamDelta(entry: PendingTextDelta) {
-  if (typeof requestAnimationFrame !== "function") {
-    useWorkspaceStructuredSessionStore
-      .getState()
-      .appendEvent(
-        entry.conversationId,
-        entry.runId,
-        entry.kind,
-        entry.kind === "reasoning_delta"
-          ? { item_id: entry.itemId, delta: entry.delta }
-          : { delta: entry.delta },
-        { status: "running" },
-      );
-    return;
-  }
-  let list = pendingStreamDeltas.get(entry.runId);
-  if (!list) {
-    list = [];
-    pendingStreamDeltas.set(entry.runId, list);
-  }
-  const last = list[list.length - 1];
-  if (
-    last &&
-    last.conversationId === entry.conversationId &&
-    last.kind === entry.kind &&
-    last.itemId === entry.itemId
-  ) {
-    last.delta += entry.delta;
-  } else {
-    list.push({ ...entry });
-  }
-  if (!streamDeltaFrame) streamDeltaFrame = requestAnimationFrame(() => flushStreamDeltas());
-}
+const streamed = batchStream<StreamedText>(
+  (last, next) => {
+    if (
+      last.conversationId !== next.conversationId ||
+      last.kind !== next.kind ||
+      last.itemId !== next.itemId
+    )
+      return false;
+    last.delta += next.delta;
+    return true;
+  },
+  (pieces) => {
+    const { appendEvent } = useWorkspaceStructuredSessionStore.getState();
+    for (const [runId, texts] of pieces)
+      for (const { conversationId, kind, itemId, delta } of texts)
+        appendEvent(
+          conversationId,
+          runId,
+          kind,
+          kind === "reasoning_delta" ? { item_id: itemId, delta } : { delta },
+          { status: "running" },
+        );
+  },
+);
 
 /** How much of one thought its run already holds. */
 const thoughtLength = (conversationId: string, runId: string, itemId: string) => {
-  flushStreamDeltas(runId);
+  streamed.flush(runId);
   return (
     useWorkspaceStructuredSessionStore
       .getState()
@@ -192,9 +142,8 @@ function handleEngineOutput(
       output.data.chunk &&
       !helperThoughts.has(output.data.itemId)
     ) {
-      queueStreamDelta({
+      streamed.add(runId, {
         conversationId,
-        runId,
         kind: "reasoning_delta",
         itemId: output.data.itemId,
         delta: output.data.chunk,
@@ -202,7 +151,7 @@ function handleEngineOutput(
     }
     return;
   }
-  flushStreamDeltas(runId);
+  streamed.flush(runId);
   if (output.type === "item_upserted") {
     const item = output.data;
     if (item.type === "assistant_message" && !item.parentId) {
@@ -293,9 +242,8 @@ export function handleInvocationEvent(
       if (event.delta) {
         const prevLen = runStreamedLength.get(runId) ?? 0;
         runStreamedLength.set(runId, prevLen + event.delta.length);
-        queueStreamDelta({
+        streamed.add(runId, {
           conversationId,
-          runId,
           kind: "text_delta",
           delta: event.delta,
         });
@@ -303,7 +251,7 @@ export function handleInvocationEvent(
       break;
     }
     case "assistant.message": {
-      flushStreamDeltas(runId);
+      streamed.flush(runId);
       if (event.text) {
         const prevLen = runStreamedLength.get(runId) ?? 0;
         if (event.text.length > prevLen) {
@@ -316,7 +264,7 @@ export function handleInvocationEvent(
     }
     case "tool.completed":
     case "tool.failed": {
-      flushStreamDeltas(runId);
+      streamed.flush(runId);
       // An agent that reports its steps whole sends each one here too.
       const run = store.sessions[conversationId]?.runs.find((entry) => entry.run.id === runId);
       if (run && recordedSteps(run.events).has(event.toolCallId)) break;
@@ -334,7 +282,7 @@ export function handleInvocationEvent(
       break;
     }
     case "invocation.completed": {
-      flushStreamDeltas(runId);
+      streamed.flush(runId);
       runStreamedLength.delete(runId);
       drafts.delete(runId);
       store.appendEvent(
@@ -348,7 +296,7 @@ export function handleInvocationEvent(
       break;
     }
     case "invocation.failed": {
-      flushStreamDeltas(runId);
+      streamed.flush(runId);
       runStreamedLength.delete(runId);
       drafts.delete(runId);
       store.appendEvent(
@@ -362,7 +310,7 @@ export function handleInvocationEvent(
       break;
     }
     case "invocation.canceled": {
-      flushStreamDeltas(runId);
+      streamed.flush(runId);
       runStreamedLength.delete(runId);
       drafts.delete(runId);
       store.appendEvent(

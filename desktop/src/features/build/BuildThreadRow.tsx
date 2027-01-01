@@ -130,11 +130,12 @@ export const BuildThreadRow = memo(function BuildThreadRow({
   childrenOpen?: boolean;
   collapsedStatus?: UnifiedSessionStatus;
   onToggleChildren?: () => void;
-  onSelect(): void;
-  onSplit(place: OpenPlace): void;
-  onRename(): void;
-  onArchive(): void;
-  onDelete(): void;
+  // These are given the thread, so a list can hand every row the same function and only the rows that changed are drawn.
+  onSelect(thread: BuildThread): void;
+  onSplit(thread: BuildThread, place: OpenPlace): void;
+  onRename(thread: BuildThread): void;
+  onArchive(thread: BuildThread): void;
+  onDelete(thread: BuildThread): void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const selection = useContext(ChatSelectionContext);
@@ -167,7 +168,7 @@ export const BuildThreadRow = memo(function BuildThreadRow({
             ))}
           </MenuSubmenu>
           <MenuSeparator />
-          <ChatItems scope={scope} thread={thread} onOpen={onSelect} />
+          <ChatItems scope={scope} thread={thread} onOpen={() => onSelect(thread)} />
         </>
       ) : null}
       <MenuItem
@@ -176,10 +177,10 @@ export const BuildThreadRow = memo(function BuildThreadRow({
         onSelect={() => requestOpenRoute(buildThreadPath(thread.id), true)}
       />
       <MenuSubmenu icon={Columns2} label="Split">
-        <MenuItem icon={PanelRight} label="Split right" onSelect={() => onSplit("right")} />
-        <MenuItem icon={PanelLeft} label="Split left" onSelect={() => onSplit("left")} />
-        <MenuItem icon={PanelBottom} label="Split down" onSelect={() => onSplit("down")} />
-        <MenuItem icon={PanelTop} label="Split up" onSelect={() => onSplit("up")} />
+        <MenuItem icon={PanelRight} label="Split right" onSelect={() => onSplit(thread, "right")} />
+        <MenuItem icon={PanelLeft} label="Split left" onSelect={() => onSplit(thread, "left")} />
+        <MenuItem icon={PanelBottom} label="Split down" onSelect={() => onSplit(thread, "down")} />
+        <MenuItem icon={PanelTop} label="Split up" onSelect={() => onSplit(thread, "up")} />
       </MenuSubmenu>
       <MenuItem
         icon={ExternalLink}
@@ -189,9 +190,9 @@ export const BuildThreadRow = memo(function BuildThreadRow({
       <MenuSeparator />
       <BuildThreadItems
         archived={thread.archived}
-        onRename={onRename}
-        onArchive={onArchive}
-        onDelete={onDelete}
+        onRename={() => onRename(thread)}
+        onArchive={() => onArchive(thread)}
+        onDelete={() => onDelete(thread)}
       />
     </>
   );
@@ -240,7 +241,7 @@ export const BuildThreadRow = memo(function BuildThreadRow({
           data-reorder-handle={selection ? undefined : ""}
           data-reorder-preview=""
           onPointerDown={selection ? undefined : drag}
-          onClick={() => (selection ? selection.toggle(thread.id) : onSelect())}
+          onClick={() => (selection ? selection.toggle(thread.id) : onSelect(thread))}
           aria-label={rowAriaLabel}
         >
           <span className="flex shrink-0 items-center justify-center">

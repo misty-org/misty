@@ -51,18 +51,4 @@ describe("what a window shows of a Bot's conversations", () => {
     expect(entry?.status).toBe("failed");
     expect(entry?.events.at(-1)?.payload).toEqual({ error: "Its card isn't signed." });
   });
-
-  it("puts turns kept on this computer before the server's, once", () => {
-    store().showSavedTurns("chat", [turn("queued_1", "completed")]);
-    const old = {
-      run: { ...run("hist_1"), created_at: "2026-12-01T10:00:00Z" },
-      requestId: "h1",
-      events: [],
-      nextSeq: 1,
-      status: "completed" as const,
-    };
-    store().seedBotRuns("chat", [old]);
-    store().seedBotRuns("chat", [old]);
-    expect(store().threads.chat?.runs.map((entry) => entry.run.id)).toEqual(["hist_1", "queued_1"]);
-  });
 });

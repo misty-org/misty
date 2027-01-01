@@ -123,7 +123,13 @@ export function usePreviewHistory(
     if (!account || !viewId || !root) return;
     let current = true;
     void scopeKeys({ scope, workspaceId, account, viewId, root }).then((keys) => {
-      if (current && keys) setStorage({ owner, account, key: keys.view });
+      if (!current || !keys) return;
+      // Asked again each time the chat is shown. The same answer must not draw the whole chat again.
+      setStorage((known) =>
+        known?.owner === owner && known.account === account && known.key === keys.view
+          ? known
+          : { owner, account, key: keys.view },
+      );
     });
     return () => {
       current = false;

@@ -8,48 +8,6 @@ import {
 } from "@features/agents/transcript";
 import type { BotRecord } from "@features/agents/sessions";
 
-/** A finished turn this computer kept before Bots' threads were on the server. */
-export interface SavedTurn {
-  sessionId: string;
-  turnSeq: number;
-  userPrompt: string;
-  assistantReply: string;
-  createdAt: number;
-}
-
-/** Saved turns as the runs of the Bot's thread. */
-export function savedTurnRuns(bot: BotRecord, saved: readonly SavedTurn[]): BotThreadRun[] {
-  return saved.map((turn) => {
-    const runId = `hist_${bot.sessionId}_${turn.turnSeq}`;
-    const iso = new Date(turn.createdAt || Date.now()).toISOString();
-    return {
-      run: {
-        id: runId,
-        request_id: `hist_req_${turn.turnSeq}`,
-        owner_user_id: bot.account || "local",
-        actor_kind: "human",
-        session_id: bot.sessionId,
-        device_id: bot.deviceId ?? undefined,
-        prompt: turn.userPrompt,
-        created_at: iso,
-      },
-      requestId: `hist_req_${turn.turnSeq}`,
-      events: [
-        { run_id: runId, seq: 1, kind: "accepted", timestamp: iso, payload: {} },
-        {
-          run_id: runId,
-          seq: 2,
-          kind: "completed",
-          timestamp: iso,
-          payload: { text: turn.assistantReply },
-        },
-      ],
-      nextSeq: 3,
-      status: "completed",
-    };
-  });
-}
-
 /** What the owner sees of what was sent: for a mention, the message itself without the notes around it. */
 export const shownPrompt = (prompt: string) => mentionOf(prompt)?.text ?? prompt;
 

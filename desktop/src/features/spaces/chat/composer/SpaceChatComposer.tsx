@@ -89,7 +89,7 @@ export function SpaceChatComposer(props: {
   const [remindOpen, setRemindOpen] = useState(false);
   const [remindAt, setRemindAt] = useState<number | null>(null);
   const [remindNote, setRemindNote] = useState("");
-  const [selection, setSelection] = useState<{ start: number; end: number }>({ start: 0, end: 0 });
+  const [textSelected, setTextSelected] = useState(false);
   const [previewDismissed, setPreviewDismissed] = useState(false);
   const gifEnabled = useGifSearchEnabled(emojiOpen);
   const pendingAutoSubmit = useRef<string | null>(null);
@@ -111,22 +111,14 @@ export function SpaceChatComposer(props: {
     });
 
   const replyTo = props.messages.find((item) => item.id === draft.replyToMessageId);
-  const remindTarget =
-    replyTo ?? [...props.messages].reverse().find((item) => !item.local_delivery_state);
-  const hasSelection = props.canWrite && selection.end > selection.start;
+  const remindTarget = replyTo ?? props.messages.findLast((item) => !item.local_delivery_state);
+  const hasSelection = props.canWrite && textSelected;
   const hasFormatting = Boolean(draft.text.trim()) && FORMATTING_PATTERN.test(draft.text);
 
   const wrapSelection = (before: string, after = before, placeholder = "text") => {
-    const res = applySelectionWrap(
-      textarea.current,
-      selection,
-      draft.text,
-      before,
-      after,
-      placeholder,
-    );
+    const res = applySelectionWrap(textarea.current, draft.text, before, after, placeholder);
     draft.setText(res.next);
-    setSelection({ start: res.start, end: res.end });
+    setTextSelected(res.end > res.start);
     requestAnimationFrame(() => {
       textarea.current?.focus();
       textarea.current?.setSelectionRange(res.start, res.end);
@@ -134,7 +126,7 @@ export function SpaceChatComposer(props: {
   };
 
   const prefixLines = (prefix: string) => {
-    const res = applyLinePrefix(textarea.current, selection, draft.text, prefix);
+    const res = applyLinePrefix(textarea.current, draft.text, prefix);
     draft.setText(res.next);
     requestAnimationFrame(() => {
       textarea.current?.focus();
@@ -366,22 +358,9 @@ export function SpaceChatComposer(props: {
             },
             onKeyDown,
             onPaste,
-            onSelect: (e) =>
-              setSelection({
-                start: e.currentTarget.selectionStart,
-                end: e.currentTarget.selectionEnd,
-              }),
-            onKeyUp: (e) =>
-              setSelection({
-                start: e.currentTarget.selectionStart,
-                end: e.currentTarget.selectionEnd,
-              }),
-            onMouseUp: (e) =>
-              setSelection({
-                start: e.currentTarget.selectionStart,
-                end: e.currentTarget.selectionEnd,
-              }),
-            onBlur: () => setSelection({ start: 0, end: 0 }),
+            onSelect: ({ currentTarget }) =>
+              setTextSelected(currentTarget.selectionEnd > currentTarget.selectionStart),
+            onBlur: () => setTextSelected(false),
           }}
           status={<ComposerStatusBanner replyTo={replyTo} draft={draft} />}
           context={

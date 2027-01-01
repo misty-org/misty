@@ -12,6 +12,7 @@ import {
 } from "@misty/agent-kit/turns/turnItems";
 import { engineOutputOf, itemsOfEvents } from "@misty/agent-kit/turns/runItems";
 import { turnView, type TurnView } from "@misty/agent-kit/turns/turnView";
+import { batchStream } from "@shared/lib/streamBatch";
 
 /** A turn's items, whether they were rebuilt from saved events, and whether live engine deltas feed them. */
 type StoredTurnItems = TurnItems & {
@@ -146,40 +147,29 @@ export function useTurnItems(runId: string | undefined): TurnItems | undefined {
   return useTurnItemsStore((state) => (runId ? state.byRun[runId] : undefined));
 }
 
-let watching = false;
-type BufferedDelta = Extract<EngineOutput, { type: "item_delta" }>;
-const pendingDeltas = new Map<string, BufferedDelta[]>();
-let deltaFrame = 0;
+type ItemDelta = Extract<EngineOutput, { type: "item_delta" }>;
 
-function flushPendingDeltas(onlyRunId?: string) {
-  if (onlyRunId !== undefined) {
-    const queued = pendingDeltas.get(onlyRunId);
-    if (!queued?.length) return;
-    pendingDeltas.delete(onlyRunId);
-    change(onlyRunId, (current) => {
-      let next = current;
-      for (const delta of queued) next = applyOutput(next, delta);
-      return next === current && current.liveStream ? current : { ...next, liveStream: true };
-    });
-    return;
-  }
-  deltaFrame = 0;
-  if (pendingDeltas.size === 0) return;
-  const entries = [...pendingDeltas.entries()];
-  pendingDeltas.clear();
-  useTurnItemsStore.setState((state) => {
-    let nextState = state;
-    for (const [runId, queued] of entries) {
-      const current = nextState.byRun[runId] ?? emptyTurnItems();
-      let next = current;
-      for (const delta of queued) next = applyOutput(next, delta);
-      if (next !== current || !current.liveStream) {
-        nextState = updateRunEntry(nextState, runId, { ...next, liveStream: true });
+const deltas = batchStream<ItemDelta>(
+  (last, { data }) => {
+    if (last.data.itemId !== data.itemId || last.data.field !== data.field) return false;
+    last.data = { ...last.data, chunk: last.data.chunk + data.chunk };
+    return true;
+  },
+  (pieces) =>
+    useTurnItemsStore.setState((state) => {
+      let nextState = state;
+      for (const [runId, queued] of pieces) {
+        const current = nextState.byRun[runId] ?? emptyTurnItems();
+        let next = current;
+        for (const delta of queued) next = applyOutput(next, delta);
+        if (next !== current || !current.liveStream)
+          nextState = updateRunEntry(nextState, runId, { ...next, liveStream: true });
       }
-    }
-    return nextState;
-  });
-}
+      return nextState;
+    }),
+);
+
+let watching = false;
 
 export function watchTurnItems() {
   if (watching) return;
@@ -188,26 +178,11 @@ export function watchTurnItems() {
     watchAllRunEvents((runId, event) => {
       const output = engineOutputOf(event);
       if (!output) return;
-      if (output.type === "item_delta" && typeof requestAnimationFrame === "function") {
-        let list = pendingDeltas.get(runId);
-        if (!list) {
-          list = [];
-          pendingDeltas.set(runId, list);
-        }
-        const prev = list[list.length - 1];
-        if (
-          prev &&
-          prev.data.itemId === output.data.itemId &&
-          prev.data.field === output.data.field
-        ) {
-          prev.data = { ...prev.data, chunk: prev.data.chunk + output.data.chunk };
-        } else {
-          list.push({ type: "item_delta", data: { ...output.data } });
-        }
-        if (!deltaFrame) deltaFrame = requestAnimationFrame(() => flushPendingDeltas());
+      if (output.type === "item_delta") {
+        deltas.add(runId, { ...output });
         return;
       }
-      flushPendingDeltas(runId);
+      deltas.flush(runId);
       applyTurnOutput(runId, output);
     });
   } catch {

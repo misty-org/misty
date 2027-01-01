@@ -71,11 +71,11 @@ export function StateGroups({
                     level={0}
                     hostOffline={isOffline(thread)}
                     hostOfflineName={offlineName(thread)}
-                    onSelect={() => onOpen(thread)}
-                    onSplit={(place) => onSplit(thread, place)}
-                    onRename={() => onRename(thread)}
-                    onArchive={() => onArchive(thread)}
-                    onDelete={() => onDelete(thread)}
+                    onSelect={onOpen}
+                    onSplit={onSplit}
+                    onRename={onRename}
+                    onArchive={onArchive}
+                    onDelete={onDelete}
                   />
                 ))
               : null}

@@ -3,7 +3,6 @@ import {
   withEvent,
   withSavedRuns,
   withSentRun,
-  type BotThreadRun,
   type BotThreadState,
 } from "@misty/agent-kit/bots/botRuns";
 import type { BotApprovalQuestion, BotJobRecord } from "@misty/agent-kit/bots/botJobTypes";
@@ -21,8 +20,6 @@ interface BotControllerStoreState {
   /** The run that was asked to stop. */
   stopping: Record<string, string | null>;
 
-  /** Puts in what this computer kept from before Bots' threads were on the server. */
-  seedBotRuns: (chatId: string, runs: BotThreadRun[]) => void;
   /** Puts in the turns the server has, from every device. */
   showSavedTurns: (chatId: string, turns: readonly ConversationTurn[]) => void;
   /** Shows a message at once, before the Bot's computer has started on it. */
@@ -62,16 +59,6 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
     questions: {},
     queues: {},
     stopping: {},
-
-    seedBotRuns: (chatId, runs) =>
-      changeThread(chatId, (thread) => {
-        const known = new Set(thread.runs.map((entry) => entry.run.id));
-        const first = thread.runs[0]?.run.created_at ?? "9";
-        const missing = runs.filter(
-          ({ run }) => !known.has(run.id) && (run.created_at ?? "") < first,
-        );
-        return missing.length ? { ...thread, runs: [...missing, ...thread.runs] } : thread;
-      }),
 
     showSavedTurns: (chatId, turns) => {
       if (turns.length) changeThread(chatId, (thread) => withSavedRuns(thread, turns));

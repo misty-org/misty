@@ -14,6 +14,8 @@
     "lint:fix": "oxlint --config .config/oxlint.json --fix desktop/src",
     "test": "vitest run --config .config/vitest.config.ts",
     "test:desktop:geometry": "node --test desktop/src/tests/geometry/framedBar.test.mjs desktop/src/tests/geometry/review.test.mjs desktop/src/tests/geometry/simulatorVideo.test.mjs",
+    "test:desktop:speed": "node --test desktop/src/tests/speed/renders.test.mjs",
+    "bench:desktop": "node desktop/src/tests/speed/bench.mjs",
     "test:coverage": "vitest run --coverage --config .config/vitest.config.ts",
     "test:scripts": "node --test scripts/*.test.ts",
     "audit:production": "npm audit --omit=dev --audit-level=high",

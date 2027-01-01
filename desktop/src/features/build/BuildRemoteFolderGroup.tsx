@@ -114,11 +114,11 @@ export const BuildRemoteFolderGroup = memo(function BuildRemoteFolderGroup({
               active={thread.id === activeThreadId}
               hostOffline={group.offline}
               hostOfflineName={group.hostDeviceName}
-              onSelect={() => onOpenThread(thread)}
-              onSplit={(place) => onSplitThread(thread, place)}
-              onRename={() => onRenameThread(thread)}
-              onArchive={() => onArchiveThread(thread)}
-              onDelete={() => onDeleteThread(thread)}
+              onSelect={onOpenThread}
+              onSplit={onSplitThread}
+              onRename={onRenameThread}
+              onArchive={onArchiveThread}
+              onDelete={onDeleteThread}
             />
           ))}
         </NavBranch>

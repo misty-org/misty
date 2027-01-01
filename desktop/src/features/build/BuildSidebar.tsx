@@ -1,15 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NavGroupHeading, Text, type WorkbenchRow, type WorkbenchSection } from "@misty-ui/desktop";
 import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@app/windows";
 import type { TerminalAgentId } from "@features/agents";
 import { useWindowSpace } from "@features/spaces";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { useBotsSidebarSection } from "@features/bots/BotsSidebar";
-import {
-  openWorkPage,
-  openWorkspaceRouteIn,
-  type OpenPlace,
-} from "@app/shell/spaceNavigation";
+import { openWorkPage, openWorkspaceRouteIn, type OpenPlace } from "@app/shell/spaceNavigation";
 import {
   buildThreadPath,
   buildThreadRouteId,
@@ -154,11 +150,24 @@ export function BuildSidebar({
     sharedRows: shared.rows,
   });
 
-  const splitThread = (thread: BuildThread, place: OpenPlace) =>
-    openWorkspaceRouteIn(buildThreadPath(thread.id), place, onOpen);
-  const renameThread = (thread: BuildThread) =>
-    dialogsRef.current?.openRename({ kind: "thread", thread });
-  const deleteThread = (thread: BuildThread) => dialogsRef.current?.openDeleteThread(thread);
+  // The same between renders, so a row is drawn again only when its own chat changed.
+  const splitThread = useCallback(
+    (thread: BuildThread, place: OpenPlace) =>
+      openWorkspaceRouteIn(buildThreadPath(thread.id), place, onOpen),
+    [onOpen],
+  );
+  const renameThread = useCallback(
+    (thread: BuildThread) => dialogsRef.current?.openRename({ kind: "thread", thread }),
+    [],
+  );
+  const archiveThread = useCallback(
+    (thread: BuildThread) => archiveChats(scope, [thread]),
+    [scope],
+  );
+  const deleteThread = useCallback(
+    (thread: BuildThread) => dialogsRef.current?.openDeleteThread(thread),
+    [],
+  );
 
   const folderRows: WorkbenchRow[] = [];
   if (pinnedThreads.length > 0) {
@@ -185,6 +194,7 @@ export function BuildSidebar({
           onOpenChildNode={openChildNode}
           onSplitThread={splitThread}
           onRenameThread={renameThread}
+          onArchiveThread={archiveThread}
           onDeleteThread={deleteThread}
         />
       ),
@@ -304,7 +314,7 @@ export function BuildSidebar({
             onOpenChildNode={(node) => openChildNode(repo, node)}
             onSplitThread={splitThread}
             onRenameThread={renameThread}
-            onArchiveThread={(thread) => archiveChats(scope, [thread])}
+            onArchiveThread={archiveThread}
             onDeleteThread={deleteThread}
             onShowInFolder={() => void visitLocalFolder(account, repo.path)}
             onStartFromPullRequest={() => setStartFrom(repo)}
@@ -339,7 +349,7 @@ export function BuildSidebar({
           onOpenThread={openThread}
           onSplitThread={splitThread}
           onRenameThread={renameThread}
-          onArchiveThread={(thread) => archiveChats(scope, [thread])}
+          onArchiveThread={archiveThread}
           onDeleteThread={deleteThread}
         />
       ),

@@ -8,7 +8,6 @@ import { reorderPinnedBuildThreads } from "./buildThreadActions";
 import { BuildThreadRow } from "./BuildThreadRow";
 import { BuildSideChatItem, BuildThreadTreeBranch } from "./BuildSidebarTreeBranch";
 import { useSideQuestionStore } from "@features/agents/transcript";
-import { archiveChats } from "./list/ArchiveChat";
 import type { LocalRepositoryEntry } from "./repositoryRegistry";
 
 /** The pinned chats, each with the agents it started, in the order the person gave them. */
@@ -27,6 +26,7 @@ export function BuildPinnedThreads({
   onOpenChildNode,
   onSplitThread,
   onRenameThread,
+  onArchiveThread,
   onDeleteThread,
 }: {
   scope: string;
@@ -43,6 +43,7 @@ export function BuildPinnedThreads({
   onOpenChildNode(repo: LocalRepositoryEntry, node: BuildSidebarThreadNode): void;
   onSplitThread(thread: BuildThread, place: OpenPlace): void;
   onRenameThread(thread: BuildThread): void;
+  onArchiveThread(thread: BuildThread): void;
   onDeleteThread(thread: BuildThread): void;
 }) {
   const sideChats = useSideQuestionStore((state) => state.byConversation);
@@ -92,11 +93,11 @@ export function BuildPinnedThreads({
                   childrenOpen={childrenOpen}
                   collapsedStatus={node?.subtreeStatus}
                   onToggleChildren={node ? () => onToggleChildren(node) : undefined}
-                  onSelect={() => onOpenThread(thread)}
-                  onSplit={(place) => onSplitThread(thread, place)}
-                  onRename={() => onRenameThread(thread)}
-                  onArchive={() => archiveChats(scope, [thread])}
-                  onDelete={() => onDeleteThread(thread)}
+                  onSelect={onOpenThread}
+                  onSplit={onSplitThread}
+                  onRename={onRenameThread}
+                  onArchive={onArchiveThread}
+                  onDelete={onDeleteThread}
                 />
               </div>
               {(node && childrenOpen) || sideChats[thread.id]?.open ? (
@@ -124,7 +125,7 @@ export function BuildPinnedThreads({
                   onOpenChildNode={repo ? (child) => onOpenChildNode(repo, child) : undefined}
                   onSplitThread={onSplitThread}
                   onRenameThread={onRenameThread}
-                  onArchiveThread={(item) => archiveChats(scope, [item])}
+                  onArchiveThread={onArchiveThread}
                   onDeleteThread={onDeleteThread}
                 />
               ) : null}

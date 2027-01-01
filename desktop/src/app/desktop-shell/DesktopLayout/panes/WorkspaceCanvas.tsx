@@ -28,22 +28,25 @@ import {
 } from "@app/windows";
 import type { DockSplitDirection } from "@app/windows";
 import type { NativeDomainHandler } from "@misty/agent-kit";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { WorkspaceDockTree } from "./WorkspaceDockTree";
 import { PageTabBar } from "./PaneTabs";
 import { SidebarDrawer } from "@shell/navbar/SidebarDrawer";
 import { WorkspaceSidebar } from "@shell/navbar/WorkspaceSidebar";
-import {
-  AppBadgeSync,
-  useSpaceMentionCounting,
-} from "@shell/bottom-bar/attention";
+import { AppBadgeSync, useSpaceMentionCounting } from "@shell/bottom-bar/attention";
 import { WorkspaceTabPanels } from "./WorkspaceTabPanels";
 import { TopEdge } from "@shell/window/TopEdge";
-import {
-  BottomBarModeContext,
-  BottomBarOpenContext,
-} from "@app/shell/bottomBarOpenContext";
+import { BottomBarModeContext, BottomBarOpenContext } from "@app/shell/bottomBarOpenContext";
 import { AgentDashboardHost } from "@features/agents/usage/AgentDashboardHost";
 import { WorkspaceBottomBar } from "@shell/bottom-bar/WorkspaceBottomBar";
 import { WindowBar } from "@shell/window/WindowBar";
@@ -75,6 +78,9 @@ const BuddyPanel = lazy(() =>
 const SpaceToolHost = lazy(() =>
   import("@features/spaces/rooms/SpaceToolHost").then((m) => ({ default: m.SpaceToolHost })),
 );
+
+// React's compiler leaves a component with an import() in it as it is, so this stays out here.
+const loadBuildTools = () => import("@features/build/buildDomainHandler");
 
 export function WorkspaceCanvas(props: {
   tabPosition?: TabSide;
@@ -109,6 +115,12 @@ export function WorkspaceCanvas(props: {
     });
   }, []);
 
+  // Kept apart, so what opens tabs stays the same while the address changes and the pages aren't drawn for it.
+  const locationRef = useRef(location);
+  useLayoutEffect(() => {
+    locationRef.current = location;
+  }, [location]);
+
   const navigateToActiveLayoutTab = useCallback(() => {
     const state = useWorkspaceStore.getState();
     const pane =
@@ -117,12 +129,10 @@ export function WorkspaceCanvas(props: {
     const tab =
       pane?.views.find((candidate) => candidate.id === pane.activeViewId) ?? pane?.views[0];
     const route = tab?.route ?? (allLayoutViews(state.layout).length ? null : routes.newTab);
-    if (route && `${location.pathname}${location.search}` !== route)
+    const current = locationRef.current;
+    if (route && `${current.pathname}${current.search}` !== route)
       navigate(route, { replace: true });
-  }, [location.pathname, location.search, navigate]);
-
-  const locationRef = useRef(location);
-  locationRef.current = location;
+  }, [navigate]);
 
   const openTab = useCallback(
     (tab: WorkspaceView) => {
@@ -185,11 +195,12 @@ export function WorkspaceCanvas(props: {
   const windowSpace = useWindowSpace();
   const navigation = useShellNavigation(openTab);
   const buildScopeRef = useRef(navigation.scope);
-  buildScopeRef.current = navigation.scope;
+  useLayoutEffect(() => {
+    buildScopeRef.current = navigation.scope;
+  }, [navigation.scope]);
   const buildToolHandler = useMemo<NativeDomainHandler>(
     () => async (action, input, context) => {
-      const { createBuildDomainHandler } =
-        await import("@features/build/buildDomainHandler");
+      const { createBuildDomainHandler } = await loadBuildTools();
       return createBuildDomainHandler(() => buildScopeRef.current)(action, input, context);
     },
     [],
