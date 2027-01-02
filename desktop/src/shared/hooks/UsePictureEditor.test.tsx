@@ -74,7 +74,7 @@ describe("changing a face's picture", () => {
     vi.unstubAllGlobals();
   });
 
-  function open(props: Partial<Props> = {}) {
+  async function open(props: Partial<Props> = {}) {
     const all = {
       uploadPicture: vi.fn(async () => undefined),
       saveOutline: vi.fn(async () => undefined),
@@ -84,12 +84,12 @@ describe("changing a face's picture", () => {
     render(<Face {...all} />);
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Change picture" }));
-    expect(screen.getByRole("dialog", { name: "Your picture" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Your picture" })).toBeTruthy();
     return all;
   }
 
   it("shows the new picture at once, uploads it and then lets the saved one show", async () => {
-    const props = open();
+    const props = await open();
     const png = new Blob(["png"], { type: "image/png" });
     await act(() => ui.dialog!.onSave({ picture: png, outline: "#aabbcc" }));
     expect(screen.getByTestId("preview").textContent).toBe("blob:new");
@@ -100,7 +100,7 @@ describe("changing a face's picture", () => {
   });
 
   it("saves only the outline when the picture stays", async () => {
-    const props = open();
+    const props = await open();
     await act(() => ui.dialog!.onSave({ picture: null, outline: null }));
     expect(props.showOutline).toHaveBeenCalledWith(null);
     await flush();
@@ -109,7 +109,7 @@ describe("changing a face's picture", () => {
   });
 
   it("puts everything back and says so when saving fails", async () => {
-    const props = open({
+    const props = await open({
       saveOutline: vi.fn(async () => {
         throw new Error("The server is away.");
       }),
@@ -122,7 +122,7 @@ describe("changing a face's picture", () => {
   });
 
   it("falls back to a plain line when the failure says nothing", async () => {
-    open({
+    await open({
       uploadPicture: vi.fn(async () => {
         throw "nope";
       }),
@@ -136,7 +136,7 @@ describe("changing a face's picture", () => {
   });
 
   it("refuses a picture that is too large", async () => {
-    const props = open();
+    const props = await open();
     const huge = { size: MAX_PICTURE_BYTES + 1 } as Blob;
     await expect(ui.dialog!.onSave({ picture: huge, outline: "#aabbcc" })).rejects.toThrow(
       "That image is too large.",
@@ -145,7 +145,7 @@ describe("changing a face's picture", () => {
   });
 
   it("picks the new picture with Misty's own picker and closes", async () => {
-    open();
+    await open();
     picks.pickFile.mockResolvedValueOnce(undefined);
     await ui.dialog!.onChoose();
     expect(picks.pickFile).toHaveBeenCalledWith({

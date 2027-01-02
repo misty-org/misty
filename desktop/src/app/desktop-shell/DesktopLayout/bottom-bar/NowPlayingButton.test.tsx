@@ -107,7 +107,7 @@ describe("now playing in the top bar", () => {
     expect(media.follow).toHaveBeenCalled();
   });
 
-  it("shows a page's song and controls it", () => {
+  it("shows a page's song and controls it", async () => {
     media.agentTabs = {
       "scope-song": { viewId: "view-song", url: "https://radio.example", title: "" },
     };
@@ -127,7 +127,7 @@ describe("now playing in the top bar", () => {
       },
     });
     show();
-    const card = screen.getByRole("region", { name: "Blue in green" });
+    const card = await screen.findByRole("region", { name: "Blue in green" });
     fireEvent.click(within(card).getByRole("button", { name: "Pause Blue in green" }));
     expect(media.act).toHaveBeenCalledWith(expect.objectContaining({ key: "song" }), "pause");
     fireEvent.pointerEnter(card);
@@ -140,7 +140,7 @@ describe("now playing in the top bar", () => {
     fireEvent.pointerLeave(card);
   });
 
-  it("plays a paused page and finds an app's tab by its Space and app", () => {
+  it("plays a paused page and finds an app's tab by its Space and app", async () => {
     open("/spaces/team/app/beepbox");
     media.store.setState({
       pages: {
@@ -155,12 +155,12 @@ describe("now playing in the top bar", () => {
       },
     });
     show();
-    expect(screen.getAllByRole("region")).toHaveLength(1);
+    expect(await screen.findAllByRole("region")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Play Chiptune" }));
     expect(media.act).toHaveBeenCalledWith(expect.objectContaining({ key: "app" }), "play");
   });
 
-  it("names an agent's browser tab, which has no page of its own to show", () => {
+  it("names an agent's browser tab, which has no page of its own to show", async () => {
     media.agentTabs = {
       "scope-1": { viewId: "view-agent", url: "https://video.example", title: "Talk" },
     };
@@ -168,11 +168,11 @@ describe("now playing in the top bar", () => {
       pages: { agent: page("agent", { id: "view-agent", media: { playing: true } }) },
     });
     show();
-    expect(screen.getByRole("region", { name: "Talk" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Talk" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Show Talk" })).toBeNull();
   });
 
-  it("puts playing pages first, shows three at most and leaves closed ones out", () => {
+  it("puts playing pages first, shows three at most and leaves closed ones out", async () => {
     media.agentTabs = Object.fromEntries(
       ["a", "b", "c", "d", "e"].map((id) => [
         `scope-${id}`,
@@ -190,7 +190,7 @@ describe("now playing in the top bar", () => {
     });
     show();
     expect(
-      screen.getAllByRole("region").map((region) => region.getAttribute("aria-label")),
+      (await screen.findAllByRole("region")).map((region) => region.getAttribute("aria-label")),
     ).toEqual(["Tab c", "Tab b", "Tab e"]);
     act(() => media.store.setState({ muted: { c: true } }));
     fireEvent.click(

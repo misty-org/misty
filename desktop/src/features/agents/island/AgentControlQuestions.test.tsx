@@ -9,6 +9,8 @@ vi.mock("@shared/lib/liveAgentsPort", () => ({ liveAgentName: () => "Atlas" }));
 
 const { useFolderQuestion } = await import("./folderQuestions");
 const { AgentControlQuestions } = await import("./AgentControlQuestions");
+// They load when there is something to ask; loaded here so the fake clock needn't wait for them.
+await Promise.all([import("./AgentActionQuestions"), import("./AgentFolderQuestion")]);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -41,6 +43,8 @@ it("still says why an answer didn't count once the question is gone", async () =
     </TooltipProvider>,
   );
   const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(600)));
+  // The card loads first, and takes clicks only after it has been on screen for a moment.
+  await settle();
   await settle();
   fireEvent.click(screen.getByRole("button", { name: "Allow" }));
   await settle();

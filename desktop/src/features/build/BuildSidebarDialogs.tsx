@@ -1,6 +1,6 @@
-import { type Ref, useImperativeHandle, useState } from "react";
+import { lazy, type Ref, Suspense, useImperativeHandle, useState } from "react";
 import { ConfirmDeleteDialog } from "@misty-ui/desktop";
-import { AddProjectDialog } from "./AddProjectDialog";
+import { useOnceOpen } from "@shared/hooks/useOnceOpen";
 import { removeThreadsForFolder, updateBuildThread, type BuildThread } from "./buildThreads";
 import { DeleteBuildThreadDialog, RenameBuildItemDialog } from "./BuildThreadDialogs";
 import {
@@ -9,11 +9,16 @@ import {
   type LocalRepositoryEntry,
 } from "./repositoryRegistry";
 
+const AddProjectDialog = lazy(() =>
+  import("./AddProjectDialog").then((module) => ({ default: module.AddProjectDialog })),
+);
+
 export type BuildSidebarDialogsHandle = {
   openAdd(): void;
   openRename(
     target:
-      { kind: "folder"; repo: LocalRepositoryEntry } | { kind: "thread"; thread: BuildThread },
+      | { kind: "folder"; repo: LocalRepositoryEntry }
+      | { kind: "thread"; thread: BuildThread },
   ): void;
   openDeleteThread(thread: BuildThread): void;
   openRemoveFolder(repo: LocalRepositoryEntry): void;
@@ -37,6 +42,8 @@ export function BuildSidebarDialogs({
   const [deletingThread, setDeletingThread] = useState<BuildThread | null>(null);
   const [removingFolder, setRemovingFolder] = useState<LocalRepositoryEntry | null>(null);
 
+  const addLoaded = useOnceOpen(adding);
+
   useImperativeHandle(
     ref,
     () => ({
@@ -50,13 +57,17 @@ export function BuildSidebarDialogs({
 
   return (
     <>
-      <AddProjectDialog
-        open={adding}
-        account={account}
-        scope={scope}
-        onClose={() => setAdding(false)}
-        onAdded={onAdded}
-      />
+      {addLoaded ? (
+        <Suspense fallback={null}>
+          <AddProjectDialog
+            open={adding}
+            account={account}
+            scope={scope}
+            onClose={() => setAdding(false)}
+            onAdded={onAdded}
+          />
+        </Suspense>
+      ) : null}
       <RenameBuildItemDialog
         open={Boolean(renaming)}
         title={renaming?.kind === "folder" ? "Rename folder" : "Rename thread"}

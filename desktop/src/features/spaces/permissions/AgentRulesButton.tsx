@@ -1,8 +1,12 @@
 import { ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { IconButton } from "@misty-ui/desktop";
 import { isSpacePage, type RulePage, type SpacePage } from "@misty/live/permissions/pageRules";
-import { PageRulesDialog, type RuleSide } from "./PageRulesDialog";
+import type { RuleSide } from "./PageRulesDialog";
+
+const PageRulesDialog = lazy(() =>
+  import("./PageRulesDialog").then((module) => ({ default: module.PageRulesDialog })),
+);
 
 type RuleSpace = { id: string; name: string } | null | undefined;
 
@@ -50,11 +54,13 @@ export function AgentRulesButton({ page, space }: { page: RulePage; space?: Rule
         <ShieldCheck />
       </IconButton>
       {open ? (
-        <PageRulesDialog
-          initialPage={page}
-          resolveSides={(selected) => ruleSides(selected, space)}
-          onClose={() => setOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <PageRulesDialog
+            initialPage={page}
+            resolveSides={(selected) => ruleSides(selected, space)}
+            onClose={() => setOpen(false)}
+          />
+        </Suspense>
       ) : null}
     </>
   );

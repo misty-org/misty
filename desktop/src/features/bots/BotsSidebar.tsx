@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import {
   Archive,
   BarChart3,
@@ -36,9 +36,17 @@ import {
 import { archiveBot, cloneBot, removeBot } from "./botCards";
 import { botsPath, botsPlace, isBotsRoute, useBotChats } from "./botChats";
 import { BotItems, RenameBotDialog } from "./BotItems";
-import { BotWorkersOverviewDialog } from "./BotWorkersPanel";
-import { BotResultsDashboardDialog } from "./BotResultsDashboard";
-import { BotTemplatesDialog } from "./BotTemplatesAndAssistant";
+import { useOnceOpen } from "@shared/hooks/useOnceOpen";
+
+const BotWorkersOverviewDialog = lazy(() =>
+  import("./BotWorkersPanel").then((module) => ({ default: module.BotWorkersOverviewDialog })),
+);
+const BotResultsDashboardDialog = lazy(() =>
+  import("./BotResultsDashboard").then((module) => ({ default: module.BotResultsDashboardDialog })),
+);
+const BotTemplatesDialog = lazy(() =>
+  import("./BotTemplatesAndAssistant").then((module) => ({ default: module.BotTemplatesDialog })),
+);
 
 const faceOf = (state: BotConversation["state"]): BotIconState =>
   state === "waiting" ? "needs_you" : state === "working" ? "working" : "idle";
@@ -192,19 +200,30 @@ export function useBotsSidebarSection({
     ),
   };
 
+  const templatesLoaded = useOnceOpen(templatesOpen);
+  const workersLoaded = useOnceOpen(workersOpen);
+  const resultsLoaded = useOnceOpen(resultsOpen);
   const dialogs = (
     <>
       {renamingBot ? (
         <RenameBotDialog bot={renamingBot} onClose={() => setRenamingBot(null)} />
       ) : null}
-      <BotTemplatesDialog
-        open={templatesOpen}
-        account={account}
-        onCreated={(created) => go({ bot: created.botId })}
-        onClose={() => setTemplatesOpen(false)}
-      />
-      <BotWorkersOverviewDialog open={workersOpen} onClose={() => setWorkersOpen(false)} />
-      <BotResultsDashboardDialog open={resultsOpen} onClose={() => setResultsOpen(false)} />
+      <Suspense fallback={null}>
+        {templatesLoaded ? (
+          <BotTemplatesDialog
+            open={templatesOpen}
+            account={account}
+            onCreated={(created) => go({ bot: created.botId })}
+            onClose={() => setTemplatesOpen(false)}
+          />
+        ) : null}
+        {workersLoaded ? (
+          <BotWorkersOverviewDialog open={workersOpen} onClose={() => setWorkersOpen(false)} />
+        ) : null}
+        {resultsLoaded ? (
+          <BotResultsDashboardDialog open={resultsOpen} onClose={() => setResultsOpen(false)} />
+        ) : null}
+      </Suspense>
     </>
   );
 

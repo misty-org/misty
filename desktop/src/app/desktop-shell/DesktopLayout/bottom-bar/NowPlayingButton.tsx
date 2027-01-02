@@ -1,28 +1,19 @@
-import { X } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import {
   AudioLinesIcon,
   IconButton,
-  MediaPlayerCard,
   Popover,
   PopoverContent,
   PopoverTrigger,
   Text,
 } from "@misty-ui/desktop";
 import type { WorkspaceView } from "@app/windows";
-import {
-  actOnPageMedia,
-  closePageMedia,
-  followPageMedia,
-  setPageMuted,
-  SiteIcon,
-  usePageMedia,
-} from "@features/browser";
-import {
-  usePlayingSources,
-  type PlayingSource,
-} from "@shell/panes/pageMediaViews";
-import { WorkspaceTabIcon } from "@shell/panes/WorkspaceTabIcon";
+import { followPageMedia, usePageMedia } from "@features/browser";
+import { usePlayingSources } from "@shell/panes/pageMediaViews";
+
+const PagePlayer = lazy(() =>
+  import("./PagePlayer").then((module) => ({ default: module.PagePlayer })),
+);
 
 const MOST_SHOWN = 3;
 
@@ -72,9 +63,11 @@ export function NowPlayingButton(props: {
       <PopoverContent side={side} align="end" size="md" aria-label="Now playing">
         {hasSources ? (
           <div className="flex flex-col gap-2">
-            {shown.map((source) => (
-              <PopupPlayer key={source.page.key} source={source} onOpen={props.onOpen} />
-            ))}
+            <Suspense fallback={null}>
+              {shown.map((source) => (
+                <PagePlayer key={source.page.key} source={source} onOpen={props.onOpen} />
+              ))}
+            </Suspense>
           </div>
         ) : (
           <div className="flex flex-col gap-0.5 text-center">
@@ -88,79 +81,5 @@ export function NowPlayingButton(props: {
         )}
       </PopoverContent>
     </Popover>
-  );
-}
-
-function PopupPlayer({
-  source,
-  onOpen,
-}: {
-  source: PlayingSource;
-  onOpen(view: WorkspaceView): void;
-}) {
-  const muted = usePageMedia((state) => Boolean(state.muted[source.page.key]));
-  return (
-    <section aria-label={source.page.media.title || source.name}>
-      <PlayerCard source={source} onOpen={onOpen} muted={muted} />
-    </section>
-  );
-}
-
-function PlayerCard({
-  source,
-  onOpen,
-  muted,
-}: {
-  source: PlayingSource;
-  onOpen(view: WorkspaceView): void;
-  muted: boolean;
-}) {
-  const { page, view, name, show } = source;
-  const { media } = page;
-  const title = media.title || name;
-  return (
-    <MediaPlayerCard
-      title={title}
-      detail={media.artist || (media.title ? name : undefined)}
-      artwork={media.artwork || undefined}
-      playing={media.playing}
-      position={media.position}
-      length={media.duration}
-      muted={muted}
-      canPrevious={media.canPrevious}
-      canNext={media.canNext}
-      onPlay={() => actOnPageMedia(page, "play")}
-      onPause={() => actOnPageMedia(page, "pause")}
-      onPrevious={() => actOnPageMedia(page, "previoustrack")}
-      onNext={() => actOnPageMedia(page, "nexttrack")}
-      onSeek={media.canSeek ? (seconds) => actOnPageMedia(page, "seekto", seconds) : undefined}
-      onToggleMute={() => setPageMuted(page, !muted)}
-      source={
-        view || show ? (
-          <IconButton
-            label={`Show ${name || title}`}
-            onClick={() => {
-              if (show) show(onOpen);
-              else if (view) onOpen(view);
-            }}
-          >
-            {source.site ? (
-              <SiteIcon
-                url={source.site.url}
-                icon={source.site.icon}
-                className="size-4 shrink-0 rounded-xs"
-              />
-            ) : (
-              <WorkspaceTabIcon view={view} />
-            )}
-          </IconButton>
-        ) : null
-      }
-      actions={
-        <IconButton size="sm" label="Close player" onClick={() => closePageMedia(page)}>
-          <X aria-hidden="true" />
-        </IconButton>
-      }
-    />
   );
 }

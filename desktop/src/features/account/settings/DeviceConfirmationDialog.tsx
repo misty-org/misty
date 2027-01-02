@@ -19,6 +19,8 @@ import {
   PaneLoading,
   Surface,
   Text,
+  ToolSuspense,
+  lazyTool,
   notify,
 } from "@misty-ui/desktop";
 import {
@@ -30,7 +32,12 @@ import { APIRequestError } from "@api/client/errors";
 import { deviceTrustAPI } from "@features/account/api/deviceTrust";
 import { useThisDevice } from "@features/account/devices/confirmThisDevice";
 import { errorText } from "@shared/lib/format";
-import { AccountRecoverySection } from "./AccountRecoverySection";
+
+const AccountRecoverySection = lazyTool(() =>
+  import("./AccountRecoverySection").then((module) => ({
+    default: module.AccountRecoverySection,
+  })),
+);
 
 function formatShortCode(raw: string): string {
   const clean = raw.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
@@ -74,7 +81,11 @@ export function ConfirmThisDevice() {
         <DialogBody className="grid gap-4">
           <ConfirmationCode code={waiting.code} />
           <PaneLoading inline label="Waiting for your other device" />
-          {lost ? <AccountRecoverySection signingIn={waiting.accountId} /> : null}
+          {lost ? (
+            <ToolSuspense inline label="Loading account recovery" what="account recovery">
+              <AccountRecoverySection signingIn={waiting.accountId} />
+            </ToolSuspense>
+          ) : null}
         </DialogBody>
         <DialogFooter
           start={

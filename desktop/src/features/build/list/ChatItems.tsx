@@ -1,10 +1,7 @@
 import { GitMerge, Gauge, StickyNote } from "lucide-react";
 import { MenuCheckItem, MenuItem, MenuSeparator } from "@misty-ui/desktop";
-import {
-  updateBuildThread,
-  type BuildThread,
-} from "@features/build/buildThreads";
-import { openChatLimit } from "./ChatLimit";
+import { updateBuildThread, type BuildThread } from "@features/build/buildThreads";
+import { openChatLimit } from "./openChatLimit";
 import { writeChatNote } from "./ChatNote";
 
 /** What Misty keeps for one chat: its note, its limit and when it leaves the list. In its row's menu. */

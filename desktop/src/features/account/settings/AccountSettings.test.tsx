@@ -165,7 +165,7 @@ describe("the account's settings", () => {
       render(signedIn(<AccountSection />));
       fireEvent.click(screen.getByRole("button", { name: "Edit picture" }));
       mocks.api.removeAvatar.mockResolvedValueOnce({ avatar_version: 0 });
-      fireEvent.click(screen.getByRole("button", { name: "Remove picture" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Remove picture" }));
       await flush();
       expect(useUserStore.getState().me?.avatar_version).toBe(0);
       mocks.api.removeBanner.mockRejectedValueOnce(new Error("Couldn't remove it."));
@@ -178,7 +178,7 @@ describe("the account's settings", () => {
       render(signedIn(<AccountSection />));
       fireEvent.click(screen.getByRole("button", { name: "Edit picture" }));
       mocks.api.removeAvatar.mockRejectedValueOnce(new Error("The picture is still there."));
-      fireEvent.click(screen.getByRole("button", { name: "Remove picture" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Remove picture" }));
       await flush();
       expect(screen.getByText("The picture is still there.")).toBeTruthy();
     });
@@ -191,10 +191,10 @@ describe("the account's settings", () => {
       expect(screen.getByRole("dialog", { name: "Banner sky.png" })).toBeTruthy();
     });
 
-    it("opens the picture editor", () => {
+    it("opens the picture editor", async () => {
       render(signedIn(<AccountSection />));
       fireEvent.click(screen.getByRole("button", { name: "Edit picture" }));
-      expect(screen.getByRole("dialog")).toBeTruthy();
+      expect(await screen.findByRole("dialog")).toBeTruthy();
     });
 
     it("asks before deleting the account and signs out once it is", async () => {

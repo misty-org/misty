@@ -1,9 +1,15 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { cn, Surface } from "@misty-ui/desktop";
-import { AgentActionQuestions, type AskOfBot } from "./AgentActionQuestions";
-import { AgentFolderQuestion } from "./AgentFolderQuestion";
+import type { AskOfBot } from "./AgentActionQuestions";
 import { listenForFolderQuestions, useFolderQuestion } from "./folderQuestions";
 import { listenForActionQuestions, useFloatingQuestions } from "./actionQuestions";
+
+const AgentActionQuestions = lazy(() =>
+  import("./AgentActionQuestions").then((module) => ({ default: module.AgentActionQuestions })),
+);
+const AgentFolderQuestion = lazy(() =>
+  import("./AgentFolderQuestion").then((module) => ({ default: module.AgentFolderQuestion })),
+);
 
 const islandClass = cn(
   "pointer-events-auto fixed inset-x-0 bottom-4 layer-workspace-overlay mx-auto flex flex-col gap-2",
@@ -19,15 +25,17 @@ export function AgentControlQuestions({ ofBot }: { ofBot: AskOfBot }) {
   }, []);
   if (!questions && !folder) return null;
   return (
-    <Surface
-      as="aside"
-      tone="card"
-      edge="hairline"
-      aria-label="Agent questions"
-      className={islandClass}
-    >
-      <AgentActionQuestions ofBot={ofBot} />
-      <AgentFolderQuestion />
-    </Surface>
+    <Suspense fallback={null}>
+      <Surface
+        as="aside"
+        tone="card"
+        edge="hairline"
+        aria-label="Agent questions"
+        className={islandClass}
+      >
+        <AgentActionQuestions ofBot={ofBot} />
+        <AgentFolderQuestion />
+      </Surface>
+    </Suspense>
   );
 }

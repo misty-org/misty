@@ -1,14 +1,17 @@
-import {
-  useNavigationOwner,
-  globalScopeKey,
-} from "@app/shell/shellModes";
+import { lazy, Suspense } from "react";
+import { useNavigationOwner, globalScopeKey } from "@app/shell/shellModes";
 import { ArchiveChatDialog, useArchiveMerged } from "./ArchiveChat";
 import { useBetterTitles } from "./betterTitles";
 import { useChatFactsWatch } from "./chatFacts";
-import { ChatLimitDialog } from "./ChatLimit";
 import { useHandedSessions } from "./handedSessions";
 import { useNewChats } from "./newChats";
+import { useLimitDialog } from "./openChatLimit";
+import { useOnceOpen } from "@shared/hooks/useOnceOpen";
 import { StartSwarmDialog } from "@features/build/swarm/StartSwarmDialog";
+
+const ChatLimitDialog = lazy(() =>
+  import("./ChatLimitDialog").then((module) => ({ default: module.ChatLimitDialog })),
+);
 
 /**
  * What has to go on for the Build list on every page of a window: chats Misty started appear, titles follow the work,
@@ -26,10 +29,11 @@ function Keeper({ account, scope }: { account: string; scope: string }) {
   useHandedSessions(account, scope);
   useBetterTitles(scope);
   useArchiveMerged(scope);
+  const limitLoaded = useOnceOpen(useLimitDialog((state) => state.thread !== null));
   return (
     <>
       <ArchiveChatDialog />
-      <ChatLimitDialog />
+      <Suspense fallback={null}>{limitLoaded ? <ChatLimitDialog /> : null}</Suspense>
       <StartSwarmDialog scope={scope} />
     </>
   );

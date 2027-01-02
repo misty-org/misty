@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { notify, PictureEditorDialog, type PictureEditorResult } from "@misty-ui/desktop";
+import { lazy, Suspense, useState } from "react";
+import { notify, type PictureEditorResult } from "@misty-ui/desktop";
 import { pickFile } from "@shared/lib/filePick";
 import { decodedPictureUrl, showPicturePreview } from "@shared/lib/picturePreviews";
 import { MAX_PICTURE_BYTES, PICTURE_TYPES } from "@shared/lib/squarePng";
+
+const PictureEditorDialog = lazy(() => import("./pictureEditorDialog"));
 
 function nextFrame() {
   return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -56,19 +58,21 @@ export function usePictureEditor({
     })();
   };
   const dialog = open ? (
-    <PictureEditorDialog
-      key={previewKey}
-      portraits={portraits}
-      title={title}
-      shape={shape}
-      src={src}
-      outline={outline}
-      accept={PICTURE_TYPES}
-      onChoose={() => pickFile({ title: "Choose a picture", accept: PICTURE_TYPES })}
-      onSave={save}
-      onRemove={removePicture}
-      onClose={() => setOpen(false)}
-    />
+    <Suspense fallback={null}>
+      <PictureEditorDialog
+        key={previewKey}
+        portraits={portraits}
+        title={title}
+        shape={shape}
+        src={src}
+        outline={outline}
+        accept={PICTURE_TYPES}
+        onChoose={() => pickFile({ title: "Choose a picture", accept: PICTURE_TYPES })}
+        onSave={save}
+        onRemove={removePicture}
+        onClose={() => setOpen(false)}
+      />
+    </Suspense>
   ) : null;
   return { open: () => setOpen(true), dialog };
 }

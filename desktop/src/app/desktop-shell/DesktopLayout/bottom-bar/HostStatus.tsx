@@ -1,5 +1,14 @@
 import { sessionDestination } from "@features/build/workspaces/openWorkspaceSession";
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { ResourceManager, notify } from "@misty-ui/desktop";
 import { controlResourceSession, readResourceSessions } from "@features/agents";
 import { useSpaceWindowStore } from "@app/windows";
@@ -8,13 +17,15 @@ import { readHostResources } from "@api/native/hostResources";
 import { formatBytes } from "@shared/lib/format";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { AgentDashboardContext, useBottomBarOpen } from "@app/shell/bottomBarOpenContext";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import { workspaceThreadPath } from "@features/build/workspaces/workspaceThread";
-import { WorkspaceStorage } from "@features/settings/shell/WorkspaceStorage";
 import { revealDestination } from "@app/shell/pageDestinations";
+
+const WorkspaceStorage = lazy(() =>
+  import("@features/settings/shell/WorkspaceStorage").then((module) => ({
+    default: module.WorkspaceStorage,
+  })),
+);
 
 function useSample<T>(read: () => Promise<T>, interval: number, paused = false) {
   const [value, setValue] = useState<T>();
@@ -94,14 +105,16 @@ function Resources({ scope }: { scope: string }) {
       }
       storage={
         open ? (
-          <WorkspaceStorage
-            scope={scope}
-            onOpen={(id) => {
-              if (!active.current) return;
-              setOpen(false);
-              revealDestination(workspaceThreadPath(scope, id) ?? "/build", openView);
-            }}
-          />
+          <Suspense fallback={null}>
+            <WorkspaceStorage
+              scope={scope}
+              onOpen={(id) => {
+                if (!active.current) return;
+                setOpen(false);
+                revealDestination(workspaceThreadPath(scope, id) ?? "/build", openView);
+              }}
+            />
+          </Suspense>
         ) : undefined
       }
       sessions={terminals.value}

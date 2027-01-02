@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { CheckCheck, Clock, Compass, Eye, EyeOff, FolderPlus, ListChecks } from "lucide-react";
 import {
   CountMark,
@@ -11,10 +12,22 @@ import {
   RowTools,
 } from "@misty-ui/desktop";
 import type { SpaceConversation } from "@features/spaces/api/dto/entities";
-import { BrowseChannelsDialog } from "./BrowseChannelsDialog";
-import { DraftsAndScheduledDialog } from "./DraftsAndScheduledDialog";
-import { ChannelsAndRolesDialog } from "@features/spaces/chat/components/SpaceWelcomeBanner";
+import { useOnceOpen } from "@shared/hooks/useOnceOpen";
 import { sidebarMarkSlotClass } from "./styles";
+
+const BrowseChannelsDialog = lazy(() =>
+  import("./BrowseChannelsDialog").then((module) => ({ default: module.BrowseChannelsDialog })),
+);
+const DraftsAndScheduledDialog = lazy(() =>
+  import("./DraftsAndScheduledDialog").then((module) => ({
+    default: module.DraftsAndScheduledDialog,
+  })),
+);
+const ChannelsAndRolesDialog = lazy(() =>
+  import("@features/spaces/chat/components/SpaceWelcomeBanner").then((module) => ({
+    default: module.ChannelsAndRolesDialog,
+  })),
+);
 
 export function SpaceSidebarTopRows(props: {
   hideMuted: boolean;
@@ -95,28 +108,39 @@ export function SpaceSidebarDialogs(props: {
   onNavigate(path: string): void;
   onSaveSection(mode: "create" | "rename", name: string, id?: string): Promise<void>;
 }) {
+  const browseLoaded = useOnceOpen(props.browseOpen);
+  const draftsLoaded = useOnceOpen(props.draftsOpen);
+  const onboardingLoaded = useOnceOpen(props.onboardingOpen);
   return (
     <>
-      <BrowseChannelsDialog
-        spaceId={props.spaceId}
-        open={props.browseOpen}
-        onOpenChange={props.setBrowseOpen}
-        onOpenChannel={props.onOpenChannel}
-      />
-      <DraftsAndScheduledDialog
-        spaceId={props.spaceId}
-        generalName={props.generalName}
-        conversations={props.conversations}
-        currentUserId={props.currentUserId}
-        open={props.draftsOpen}
-        onOpenChange={props.setDraftsOpen}
-        onNavigate={props.onNavigate}
-      />
-      <ChannelsAndRolesDialog
-        spaceId={props.spaceId}
-        open={props.onboardingOpen}
-        onOpenChange={props.setOnboardingOpen}
-      />
+      <Suspense fallback={null}>
+        {browseLoaded ? (
+          <BrowseChannelsDialog
+            spaceId={props.spaceId}
+            open={props.browseOpen}
+            onOpenChange={props.setBrowseOpen}
+            onOpenChannel={props.onOpenChannel}
+          />
+        ) : null}
+        {draftsLoaded ? (
+          <DraftsAndScheduledDialog
+            spaceId={props.spaceId}
+            generalName={props.generalName}
+            conversations={props.conversations}
+            currentUserId={props.currentUserId}
+            open={props.draftsOpen}
+            onOpenChange={props.setDraftsOpen}
+            onNavigate={props.onNavigate}
+          />
+        ) : null}
+        {onboardingLoaded ? (
+          <ChannelsAndRolesDialog
+            spaceId={props.spaceId}
+            open={props.onboardingOpen}
+            onOpenChange={props.setOnboardingOpen}
+          />
+        ) : null}
+      </Suspense>
       {props.sectionDialog ? (
         <RenameItemDialog
           key={props.sectionDialog.id ?? "new-section"}
