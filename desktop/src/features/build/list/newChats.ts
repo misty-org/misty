@@ -4,10 +4,7 @@ import type { TerminalAgentId } from "@features/agents";
 import { useComposerChoices } from "@features/agents/composerControls";
 import { followBuild } from "@api/native/build";
 import { hasTauriInternals } from "@shared/platform/tauri";
-import {
-  ensureChildBuildThread,
-  getBuildThread,
-} from "@features/build/buildThreads";
+import { ensureChildBuildThread, getBuildThread } from "@features/build/buildThreads";
 import {
   addLocalRepository,
   getLocalRepositories,

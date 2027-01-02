@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  detectTaskImportFormat,
-  parseCsvRecords,
-  parseTaskImportText,
-} from "./teamTransfer";
+import { detectTaskImportFormat, parseCsvRecords, parseTaskImportText } from "./teamTransfer";
 
 const labels = [
   { id: "lbl-bug", name: "Bug" },
@@ -25,9 +21,7 @@ describe("team_transfer multi-format task parsers", () => {
         { id: "l1", name: "In Progress" },
         { id: "l2", name: "Done" },
       ],
-      checklists: [
-        { idCard: "c1", checkItems: [{ name: "Ship tests", state: "complete" }] },
-      ],
+      checklists: [{ idCard: "c1", checkItems: [{ name: "Ship tests", state: "complete" }] }],
       cards: [
         {
           id: "c1",

@@ -16,10 +16,7 @@ import {
   swapDockLeaves,
   updateDockSplitRatio,
 } from "./dockTree";
-import {
-  canCloseWorkspaceView,
-  removeDockView,
-} from "@app/windows/tabs/workspaceViewOperations";
+import { canCloseWorkspaceView, removeDockView } from "@app/windows/tabs/workspaceViewOperations";
 import { maxWorkspacePanes } from "@app/windows/tabs/workspaceViews";
 import {
   pushClosedWorkspaceItem,

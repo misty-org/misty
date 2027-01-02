@@ -147,7 +147,8 @@ pub(crate) fn parse_launchagent_plist(xml: &str, path: &Path) -> Option<Discover
             format!("0 */{hours} * * *")
         }
     } else if safe_xml.contains("<key>StartCalendarInterval</key>") {
-        let minute = extract_plist_tag(&safe_xml, "Minute", "integer").unwrap_or_else(|| "0".into());
+        let minute =
+            extract_plist_tag(&safe_xml, "Minute", "integer").unwrap_or_else(|| "0".into());
         let hour = extract_plist_tag(&safe_xml, "Hour", "integer").unwrap_or_else(|| "*".into());
         let day = extract_plist_tag(&safe_xml, "Day", "integer").unwrap_or_else(|| "*".into());
         let weekday =

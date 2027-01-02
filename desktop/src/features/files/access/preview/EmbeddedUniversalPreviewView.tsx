@@ -95,25 +95,11 @@ export function EmbeddedUniversalPreviewView(props: {
       />
     );
   if (isImage && props.url)
-    return (
-      <ZoomableImage
-        name={props.name}
-        url={props.url}
-        compact={props.compact}
-      />
-    );
+    return <ZoomableImage name={props.name} url={props.url} compact={props.compact} />;
   if (isVideo && props.url)
-    return (
-      <PreviewVideo
-        key={props.url}
-        url={props.url}
-        placeholder={props.placeholder}
-      />
-    );
+    return <PreviewVideo key={props.url} url={props.url} placeholder={props.placeholder} />;
   if (isAudio && props.url)
-    return (
-      <PreviewAudio key={props.url} url={props.url} name={props.name} />
-    );
+    return <PreviewAudio key={props.url} url={props.url} name={props.name} />;
   if (isRichOffice && props.url)
     return (
       <OfficeDocumentPreview
@@ -193,10 +179,7 @@ export function EmbeddedUniversalPreviewView(props: {
   );
 }
 
-function PreviewVideo(props: {
-  url: string;
-  placeholder?: string;
-}) {
+function PreviewVideo(props: { url: string; placeholder?: string }) {
   const [ready, setReady] = useState(false);
   const [placeholderShown, setPlaceholderShown] = useState(Boolean(props.placeholder));
   return (
@@ -226,11 +209,7 @@ function PreviewVideo(props: {
   );
 }
 
-function PreviewImage(props: {
-  name: string;
-  url: string;
-  placeholder: string;
-}) {
+function PreviewImage(props: { name: string; url: string; placeholder: string }) {
   const [ready, setReady] = useState(false);
   const [placeholderShown, setPlaceholderShown] = useState(true);
   return (
@@ -333,15 +312,7 @@ interface EmbeddedPreviewRuntime {
 
 const IMAGE_ZOOM_LEVELS = [0.5, 1, 1.5, 2, 3, 4];
 
-function ZoomableImage({
-  name,
-  url,
-  compact,
-}: {
-  name: string;
-  url: string;
-  compact?: boolean;
-}) {
+function ZoomableImage({ name, url, compact }: { name: string; url: string; compact?: boolean }) {
   const [zoom, setZoom] = useState(1);
   if (compact) {
     return (

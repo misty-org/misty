@@ -101,9 +101,7 @@ export function McpCliServerRow({
         <RowTools reveal="always">
           <IconButton
             label={expanded ? `Hide tools for ${entry.name}` : `Show tools for ${entry.name}`}
-            onClick={() =>
-              probes.toggleExpanded(key, () => void probes.runProbe(key))
-            }
+            onClick={() => probes.toggleExpanded(key, () => void probes.runProbe(key))}
           >
             {expanded ? <ChevronDown /> : <ChevronRight />}
           </IconButton>

@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 it("binds Space tools to the originating window without adding a screen grant", async () => {
-  await rememberRun("run", undefined, request({ spaceId: "space"  }));
+  await rememberRun("run", undefined, request({ spaceId: "space" }));
   expect(await loadRunEntry("run")).toMatchObject({
     toolsWindowLabel: "tools-host",
   });

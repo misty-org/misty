@@ -85,7 +85,12 @@ export interface HostStreamHandle<TInitial> {
 }
 
 export type ApprovalDecisionValue =
-  "allow_once" | "allow_thread" | "allow_always" | "deny" | "deny_with_note" | "cancel";
+  | "allow_once"
+  | "allow_thread"
+  | "allow_always"
+  | "deny"
+  | "deny_with_note"
+  | "cancel";
 
 export type PlanAnswer = { plan: "approve" } | { plan: "keep_planning"; note?: string };
 

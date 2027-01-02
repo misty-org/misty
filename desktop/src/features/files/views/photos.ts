@@ -1,11 +1,6 @@
 import { sourcesAPI, type ShownItem } from "@features/files/access";
 import { invoke } from "@shared/platform/nativeInvoke";
-import {
-  shownItem,
-  sourceItem,
-  type FileItem,
-  type FilesPlace,
-} from "@features/files/model";
+import { shownItem, sourceItem, type FileItem, type FilesPlace } from "@features/files/model";
 
 type PhotosPlace = Extract<FilesPlace, { kind: "source" }>;
 

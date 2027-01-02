@@ -3,8 +3,8 @@ export interface PreferenceWriteOptions {
   stage?: boolean;
 }
 let writer:
-  ((id: string, value: PreferenceValue, options?: PreferenceWriteOptions) => Promise<void>) | null =
-  null;
+  | ((id: string, value: PreferenceValue, options?: PreferenceWriteOptions) => Promise<void>)
+  | null = null;
 export function registerPreferenceWriter(next: typeof writer) {
   writer = next;
 }

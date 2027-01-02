@@ -1,10 +1,7 @@
 import { clearRequestTraces, followRequestTraces } from "@api/client/requestTraces";
 import { useUserStore } from "@features/account/core";
 import { provideBuildHere } from "@api/native/build";
-import {
-  accountResets,
-  deviceDataErasers,
-} from "@features/account";
+import { accountResets, deviceDataErasers } from "@features/account";
 import {
   dockLeaves,
   spacesDirectory,

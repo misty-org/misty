@@ -23,14 +23,8 @@ import {
   watchWorkspaceFile,
 } from "@features/build/workspaces/files/workspaceFilesHelpers";
 import { readWorkspaceFolder } from "@features/build/workspaces/workspaceFolder";
-import {
-  isScriptConfigTrusted,
-  trustScriptConfig,
-} from "@features/build/scriptTrust";
-import {
-  readWorktreeSetup,
-  runWorktreeSetup,
-} from "@features/build/worktreeSetup";
+import { isScriptConfigTrusted, trustScriptConfig } from "@features/build/scriptTrust";
+import { readWorktreeSetup, runWorktreeSetup } from "@features/build/worktreeSetup";
 import { filesAPI } from "@features/agents/context-panel/files/filesApi";
 import { addWorktree, listWorktrees } from "@features/build/worktrees";
 import type { ProjectRequest } from "./projectAccess";

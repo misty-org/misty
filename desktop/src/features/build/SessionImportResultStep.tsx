@@ -1,12 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  Badge,
-  Button,
-  ListRow,
-  Progress,
-  RowGroup,
-  Text,
-} from "@misty-ui/desktop";
+import { Badge, Button, ListRow, Progress, RowGroup, Text } from "@misty-ui/desktop";
 import { cliEngineDisplayName, type ImportedSessionResult } from "@api/native/sessionImport";
 
 export function SessionImportResultStep(props: {

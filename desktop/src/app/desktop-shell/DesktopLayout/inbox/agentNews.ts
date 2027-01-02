@@ -2,11 +2,7 @@ import { useEffect } from "react";
 import { engineDisplayName } from "@features/agents/engineCatalog";
 import { activeLayoutView, useWorkspaceStore } from "@app/windows";
 import { markRouteRead, recordNotification } from "@features/settings/notifications";
-import {
-  buildThreadPath,
-  buildThreadRouteId,
-  getBuildThread,
-} from "@features/build/buildThreads";
+import { buildThreadPath, buildThreadRouteId, getBuildThread } from "@features/build/buildThreads";
 import { useWorkspaceStructuredSessionStore } from "@features/build/workspaces/workspaceStructuredSessionStore";
 
 const openRoute = () => activeLayoutView(useWorkspaceStore.getState().layout)?.route;

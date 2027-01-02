@@ -5,7 +5,9 @@ import { disk, type DiskAccess } from "@features/files/access";
 import { messageOf } from "@features/files/format";
 
 export type DiskGrant =
-  { status: "checking" } | { status: "failed"; message: string } | { status: DiskAccess };
+  | { status: "checking" }
+  | { status: "failed"; message: string }
+  | { status: DiskAccess };
 
 // Shared, so turning access off in Settings closes the page that is already open.
 export const useGrantStore = create<{ grant: DiskGrant; asking: boolean }>(() => ({

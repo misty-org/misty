@@ -28,11 +28,7 @@ import {
   usePointerReorder,
 } from "@misty-ui/desktop";
 import { spacesAPI } from "@features/spaces/api/api";
-import type {
-  ChannelOverwrite,
-  Space,
-  SpaceConversation,
-} from "@features/spaces/api/dto/entities";
+import type { ChannelOverwrite, Space, SpaceConversation } from "@features/spaces/api/dto/entities";
 import { channelLayout } from "@misty/live/spaces/channelLayout";
 import { channelAudience } from "@misty/live/spaces/channelAudience";
 import { useSpaceConversations } from "@features/spaces/chat/sidebar/useSpaceConversations";

@@ -184,11 +184,7 @@ export function TasksMigrationDialog({ s }: { s: TasksPageState }) {
               >
                 Fetch issues
               </Button>
-              <Button
-                variant="quiet"
-                icon={Upload}
-                onClick={() => fileInputRef.current?.click()}
-              >
+              <Button variant="quiet" icon={Upload} onClick={() => fileInputRef.current?.click()}>
                 Or upload CSV / JSON
               </Button>
             </div>
@@ -225,11 +221,7 @@ export function TasksMigrationDialog({ s }: { s: TasksPageState }) {
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              icon={Upload}
-              onClick={() => fileInputRef.current?.click()}
-            >
+            <Button variant="secondary" icon={Upload} onClick={() => fileInputRef.current?.click()}>
               Choose export file
             </Button>
             {m.detectedFormat ? <Badge>{m.detectedFormat}</Badge> : null}
@@ -324,7 +316,11 @@ export function TasksMigrationDialog({ s }: { s: TasksPageState }) {
                       </Text>
                     </div>
                     <Text size="caption" tone="muted">
-                      {[row.status, row.priority && row.priority !== "none" ? row.priority : null, row.due_on]
+                      {[
+                        row.status,
+                        row.priority && row.priority !== "none" ? row.priority : null,
+                        row.due_on,
+                      ]
                         .filter(Boolean)
                         .join(", ")}
                     </Text>

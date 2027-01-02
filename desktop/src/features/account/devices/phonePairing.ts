@@ -23,7 +23,12 @@ export interface PhonePairingClaim {
 }
 
 export type PhonePairingState =
-  "waiting" | "claimed" | "approved" | "refused" | "expired" | "superseded";
+  | "waiting"
+  | "claimed"
+  | "approved"
+  | "refused"
+  | "expired"
+  | "superseded";
 
 export interface PhonePairingStatus {
   id: string;

@@ -29,11 +29,7 @@ import { errorText } from "@shared/lib/format";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { calendarAPI } from "./api/calendarApi";
 import { useCalendarStore } from "./calendarStore";
-import {
-  parseIcsText,
-  useCalendarFeedsStore,
-  type ParsedIcsEvent,
-} from "./icsParser";
+import { parseIcsText, useCalendarFeedsStore, type ParsedIcsEvent } from "./icsParser";
 
 type CalendarSourceId = "ics-file" | "ics-feed" | "apple-calendar";
 
@@ -348,7 +344,8 @@ export function CalendarMigrationDialog() {
             </div>
             {feeds.length > 0 ? (
               <Text size="caption" tone="muted">
-                {feeds.length} saved local feed subscription{feeds.length === 1 ? "" : "s"} on this computer.
+                {feeds.length} saved local feed subscription{feeds.length === 1 ? "" : "s"} on this
+                computer.
               </Text>
             ) : null}
           </div>
@@ -368,7 +365,8 @@ export function CalendarMigrationDialog() {
         {lastBatchId ? (
           <Surface tone="faint" radius="md" className="p-3">
             <Text size="meta" tone="bright">
-              Imported {createdIds.length} event{createdIds.length === 1 ? "" : "s"} into your Calendar.
+              Imported {createdIds.length} event{createdIds.length === 1 ? "" : "s"} into your
+              Calendar.
             </Text>
           </Surface>
         ) : events.length > 0 ? (

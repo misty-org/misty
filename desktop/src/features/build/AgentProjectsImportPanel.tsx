@@ -34,7 +34,9 @@ function sourceSummary(project: DiscoveredAgentProject): string {
   const parts: string[] = [];
   if (project.sources.length) parts.push(`From ${project.sources.join(", ")}`);
   if (project.worktreeCount > 0) {
-    parts.push(`${project.worktreeCount} worktree${project.worktreeCount === 1 ? "" : "s"} collapsed`);
+    parts.push(
+      `${project.worktreeCount} worktree${project.worktreeCount === 1 ? "" : "s"} collapsed`,
+    );
   }
   if (project.instructionFiles.length > 0) {
     parts.push(project.instructionFiles.slice(0, 2).join(", "));
@@ -59,7 +61,8 @@ export function AgentProjectsImportPanel({
   const q = query.trim().toLowerCase();
   const visible = projects.filter((project) => {
     if (!q) return true;
-    const hay = `${project.name} ${project.path} ${project.sources.join(" ")} ${project.instructionFiles.join(" ")}`.toLowerCase();
+    const hay =
+      `${project.name} ${project.path} ${project.sources.join(" ")} ${project.instructionFiles.join(" ")}`.toLowerCase();
     return hay.includes(q);
   });
   const importable = visible.filter((p) => !existingPaths.has(p.path));
@@ -163,7 +166,8 @@ export function AgentProjectsImportPanel({
           {selectedPaths.size > 0 ? (
             <Surface tone="faint" radius="md" className="p-2.5">
               <Text size="meta" tone="muted" wrap>
-                Adding selected projects grants Misty access to those folders on this computer. External tool files are never modified.
+                Adding selected projects grants Misty access to those folders on this computer.
+                External tool files are never modified.
               </Text>
             </Surface>
           ) : null}

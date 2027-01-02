@@ -29,13 +29,7 @@ import { thumbnailFor } from "@features/files/views/FileItems";
 import { leftOutLine, useLeftOutStore } from "@features/files/views/leftOut";
 import { diskItem, sourceItem } from "@features/files/model";
 import { forgetFailedSignIn, startSignIn } from "@features/files/settings/signIns";
-import {
-  entry,
-  openHome,
-  page,
-  readyFiles,
-  row,
-} from "@features/files/tests/FilesPageSetup";
+import { entry, openHome, page, readyFiles, row } from "@features/files/tests/FilesPageSetup";
 
 const cloud = (id: string, service: string, name: string): Source => ({
   id,

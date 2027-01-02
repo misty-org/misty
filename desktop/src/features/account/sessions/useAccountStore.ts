@@ -1,10 +1,6 @@
 import { clearAPICache } from "@api/cache/apiCache";
 import { captureAccountCookies, forgetAccountCookies } from "@api/client/cookieSession";
-import {
-  accountAPI,
-  AccountAPIError,
-  isAccountUnauthorizedError,
-} from "@features/account/api/api";
+import { accountAPI, AccountAPIError, isAccountUnauthorizedError } from "@features/account/api/api";
 import type {
   AccountAuthUser,
   AccountMeResponse,

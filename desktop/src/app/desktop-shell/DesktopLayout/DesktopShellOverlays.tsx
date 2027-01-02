@@ -19,8 +19,14 @@ import {
   SocialMigrationDialog,
 } from "@features/spaces/spaceScreens";
 import { UnsavedCloseGuard } from "@features/account/sync";
-import { openWhatsNewTourDialog, WhatsNewTourDialog } from "@features/account/updater/WhatsNewTourDialog";
-import { openReportProblemDialog, ReportProblemDialog } from "@features/agents/engine-config/performance";
+import {
+  openWhatsNewTourDialog,
+  WhatsNewTourDialog,
+} from "@features/account/updater/WhatsNewTourDialog";
+import {
+  openReportProblemDialog,
+  ReportProblemDialog,
+} from "@features/agents/engine-config/performance";
 import { ambientMusic } from "@app/windows/core";
 import "@app/windows/core";
 import { syncNotificationPreferencesFromServer } from "@shared/lib/notificationPreferences";

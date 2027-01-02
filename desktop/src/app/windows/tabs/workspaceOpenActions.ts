@@ -8,12 +8,7 @@ import {
   mapLayoutViews,
   singleViewTab,
 } from "@app/windows/panes/layoutTabs";
-import {
-  createDockId,
-  dockLeaves,
-  findDockLeaf,
-  mapDockLeaf,
-} from "@app/windows/panes/dockTree";
+import { createDockId, dockLeaves, findDockLeaf, mapDockLeaf } from "@app/windows/panes/dockTree";
 import type {
   OpenWorkspaceSurfaceRequest,
   WorkspaceLayout,

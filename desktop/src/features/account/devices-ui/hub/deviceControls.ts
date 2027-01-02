@@ -1,6 +1,9 @@
 // Device identity and lifecycle.
 import type { HubDevice } from "@misty-ui/desktop";
-import type { SimulatorDevice, SimulatorAction } from "@features/account/devices-ui/api/simulatorsApi";
+import type {
+  SimulatorDevice,
+  SimulatorAction,
+} from "@features/account/devices-ui/api/simulatorsApi";
 
 export const deviceKey = (d: SimulatorDevice) =>
   JSON.stringify([d.hostDeviceId ?? "local", d.platform, d.id]);

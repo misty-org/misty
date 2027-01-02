@@ -1,7 +1,11 @@
 import { lazyPart } from "@shared/lib/LazyPart";
 import { openExternalLink } from "@shared/platform/openExternalLink";
 import { useState } from "react";
-import { ENGINE_DOCS_URLS, ENGINE_NAMES, type EngineId } from "@features/agents/engine-config/channels";
+import {
+  ENGINE_DOCS_URLS,
+  ENGINE_NAMES,
+  type EngineId,
+} from "@features/agents/engine-config/channels";
 import { SignInButton } from "@features/agents/engine-config/clis";
 import { Button, notify } from "@misty-ui/desktop";
 import type { EngineSetupState, useEngineReadiness } from "./engineReadiness";

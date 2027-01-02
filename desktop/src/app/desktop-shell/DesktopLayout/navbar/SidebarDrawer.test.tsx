@@ -69,12 +69,7 @@ describe("the sidebar drawer", () => {
     "reserves only the %s rail while preserving the saved sidebar preference",
     (side) => {
       const drawerWith = (railOnly: boolean) => (
-        <SidebarDrawer
-          railOnly={railOnly}
-          side={side}
-          gridColumn={1}
-          rail={<button>Modes</button>}
-        >
+        <SidebarDrawer railOnly={railOnly} side={side} gridColumn={1} rail={<button>Modes</button>}>
           <span>Sidebar rows</span>
         </SidebarDrawer>
       );
@@ -97,21 +92,18 @@ describe("the sidebar drawer", () => {
     expect(screen.getByRole("separator", { name: "Resize sidebar" })).toBeTruthy();
   });
 
-  it.each(["left", "right"] as const)(
-    "peeks from the %s edge while collapsed",
-    (side) => {
-      const { container } = show(side);
-      act(() => useSidebarCollapsedStore.setState({ collapsed: true }));
-      expect(screen.getByText("Sidebar rows").closest("[inert]")).not.toBeNull();
-      const edge = side === "left" ? 3 : 297;
-      pointer(edge);
-      expect(drawer(container).dataset.revealed).toBe("true");
-      pointer(600);
-      act(() => void vi.advanceTimersByTime(200));
-      expect(drawer(container).dataset.revealed).toBeUndefined();
-      act(() => useSidebarCollapsedStore.setState({ collapsed: false }));
-    },
-  );
+  it.each(["left", "right"] as const)("peeks from the %s edge while collapsed", (side) => {
+    const { container } = show(side);
+    act(() => useSidebarCollapsedStore.setState({ collapsed: true }));
+    expect(screen.getByText("Sidebar rows").closest("[inert]")).not.toBeNull();
+    const edge = side === "left" ? 3 : 297;
+    pointer(edge);
+    expect(drawer(container).dataset.revealed).toBe("true");
+    pointer(600);
+    act(() => void vi.advanceTimersByTime(200));
+    expect(drawer(container).dataset.revealed).toBeUndefined();
+    act(() => useSidebarCollapsedStore.setState({ collapsed: false }));
+  });
 
   it("slides out from the window's edge while hidden, and back once the pointer leaves", () => {
     useSidebarCollapsedStore.setState({ collapsed: true });

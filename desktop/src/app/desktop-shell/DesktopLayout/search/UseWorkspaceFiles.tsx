@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileNameIcon } from "@features/files/access";
-import {
-  buildThreadPath,
-  buildThreadRouteId,
-} from "@features/build/buildThreads";
+import { buildThreadPath, buildThreadRouteId } from "@features/build/buildThreads";
 import { sharedRouteOf } from "@features/build/shared/sharedRoute";
 import {
   indexWorkspaceFiles,

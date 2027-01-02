@@ -17,10 +17,7 @@ import {
   notify,
 } from "@misty-ui/desktop";
 import { computerDevicesOf, useHostsStore } from "@features/account/devices/remoteControl";
-import {
-  hostEnvironmentApply,
-  hostEnvironmentGet,
-} from "@features/account/devices/hostTransport";
+import { hostEnvironmentApply, hostEnvironmentGet } from "@features/account/devices/hostTransport";
 import { directAppsAPI } from "@api/directApps";
 import { mcpAPI } from "@features/agents/engine-config/mcp";
 import { loadExtensionHubState } from "@features/settings/extensions/githubRepos";

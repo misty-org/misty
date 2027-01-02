@@ -1,9 +1,6 @@
 // A display label or a patch header is never a grant.
 import type { TurnReviewFile, TurnWorkingFileResolver } from "@misty-ui/desktop";
-import {
-  chatActivityAPI,
-  type ChatChanges,
-} from "@features/agents/context-panel/chatActivityApi";
+import { chatActivityAPI, type ChatChanges } from "@features/agents/context-panel/chatActivityApi";
 import { useEditorReveal } from "@features/agents/context-panel/editor/editorReveal";
 import { useFilesStore } from "@features/agents/context-panel/files/filesStore";
 import { openInWorkspace, openTool } from "@features/agents/toolHost";

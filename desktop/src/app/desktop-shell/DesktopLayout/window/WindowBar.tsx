@@ -1,43 +1,40 @@
 import { useEffect } from "react";
 import { Search } from "lucide-react";
 import {
-activeLayoutView,
-useWorkspaceStore,
-type MistyPage,
-type WorkspaceView,
+  activeLayoutView,
+  useWorkspaceStore,
+  type MistyPage,
+  type WorkspaceView,
 } from "@app/windows";
 import { BrowserTravel } from "@features/browser";
 import {
-Button,
-IconButton,
-OverflowFadeText,
-cn,
-Popover,
-PopoverContent,
-PopoverTrigger,
-Text,
-WorkspaceToolbar,
+  Button,
+  IconButton,
+  OverflowFadeText,
+  cn,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Text,
+  WorkspaceToolbar,
 } from "@misty-ui/desktop";
 import { avatarOutline } from "@shared/lib/avatarDecoration";
 import { platform } from "@shared/platform/os";
 import { useShortcutLabel } from "@features/settings/shortcuts";
-import {
-BuddyPanelButton,
-SidebarButton,
-} from "@shell/bottom-bar/BottomBarButtons";
+import { BuddyPanelButton, SidebarButton } from "@shell/bottom-bar/BottomBarButtons";
 import { InboxButton } from "@shell/inbox/InboxButton";
 import { PageAgentsButton } from "@features/agents/page-agents/PageAgentsButton";
 import { SidebarNav } from "@shell/navbar/SidebarNav";
 import { SpaceSwitcher } from "@shell/navbar/SpaceSwitcher";
 import { useSearchDialog } from "@app/shell/searchStore";
 import {
-type PresencePlace,
-setViewingPlace,
-artifactIdFromRoute,
-ChatAvatar,
-useMemberPicture,
-useSpacesStore,
-useWindowSpace,
+  type PresencePlace,
+  setViewingPlace,
+  artifactIdFromRoute,
+  ChatAvatar,
+  useMemberPicture,
+  useSpacesStore,
+  useWindowSpace,
 } from "@features/spaces";
 import { useUserStore } from "@features/account/core";
 import { openWorkspaceRoute } from "@app/shell/spaceNavigation";

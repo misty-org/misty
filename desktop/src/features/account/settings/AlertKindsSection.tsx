@@ -24,10 +24,7 @@ import {
 } from "@features/settings";
 import { DropdownControl, SwitchControl } from "@features/settings/SettingsControls";
 import { CHIME_OPTIONS, playChime, type SoundChoice } from "@shared/lib/chimes";
-import {
-  severitiesForHost,
-  useNotificationPreferences,
-} from "@shared/lib/notificationPreferences";
+import { severitiesForHost, useNotificationPreferences } from "@shared/lib/notificationPreferences";
 import { setKindSound, useSoundPreferences } from "@shared/lib/soundPreferences";
 
 const THIS_COMPUTER = "__this_computer__";

@@ -52,13 +52,7 @@ const copied = (of: VersionsOf, id: number) => disk.versionCopy(of.path, id);
 
 const restored = (of: VersionsOf, id: number) => disk.restoreVersion(of.path, id);
 
-export function FileVersions({
-  of,
-  onRestored,
-}: {
-  of: VersionsOf;
-  onRestored?(): void;
-}) {
+export function FileVersions({ of, onRestored }: { of: VersionsOf; onRestored?(): void }) {
   const [versions, setVersions] = useState<Shown[]>([]);
   const [busy, setBusy] = useState(false);
   const [round, setRound] = useState(0);

@@ -51,7 +51,8 @@ export const MIGRATION_SURFACES: Record<MigrationSurface, MigrationSurfaceSpec> 
       "cline",
     ],
     cardTitle: "Bring your projects to Misty",
-    cardDescription: "Import local repositories, sessions, skills, and rules from other agent tools.",
+    cardDescription:
+      "Import local repositories, sessions, skills, and rules from other agent tools.",
     ctaLabel: "Import projects",
     dialogTitle: "Import projects & agents",
     commandTitle: "Import projects & agents",
@@ -128,7 +129,8 @@ export const MIGRATION_SURFACES: Record<MigrationSurface, MigrationSurfaceSpec> 
     scope: "personal",
     marks: ["google-calendar", "apple-calendar", "outlook"],
     cardTitle: "Bring your calendar to Misty",
-    cardDescription: "Import .ics files, subscribe to read-only feeds, or copy from Apple Calendar.",
+    cardDescription:
+      "Import .ics files, subscribe to read-only feeds, or copy from Apple Calendar.",
     ctaLabel: "Import calendar",
     dialogTitle: "Import calendar",
     commandTitle: "Import calendar",
@@ -286,16 +288,17 @@ export const useMigrationHistoryStore = createDeviceSetting<MigrationBatchRecord
 
 export function recordMigrationBatch(batch: Omit<MigrationBatchRecord, "at" | "undone">): void {
   const entry: MigrationBatchRecord = { ...batch, at: Date.now(), undone: false };
-  useMigrationHistoryStore.getState().set((current) => [
-    entry,
-    ...current.filter((item) => item.id !== entry.id),
-  ].slice(0, 100));
+  useMigrationHistoryStore
+    .getState()
+    .set((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 100));
 }
 
 export function markMigrationBatchUndone(batchId: string): void {
-  useMigrationHistoryStore.getState().set((current) =>
-    current.map((item) => (item.id === batchId ? { ...item, undone: true } : item)),
-  );
+  useMigrationHistoryStore
+    .getState()
+    .set((current) =>
+      current.map((item) => (item.id === batchId ? { ...item, undone: true } : item)),
+    );
 }
 
 export type MigrationUndoHandler = (batch: MigrationBatchRecord) => Promise<void>;

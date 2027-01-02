@@ -12,17 +12,8 @@ import {
   Text,
 } from "@misty-ui/desktop";
 import { errorText } from "@shared/lib/format";
-import {
-  atText,
-  runState,
-  tookText,
-  triggerWords,
-} from "@features/automations/runWords";
-import {
-  RunQuestions,
-  StepDetails,
-  StepList,
-} from "@features/automations/RunSteps";
+import { atText, runState, tookText, triggerWords } from "@features/automations/runWords";
+import { RunQuestions, StepDetails, StepList } from "@features/automations/RunSteps";
 import { ValueView } from "@features/automations/ValueView";
 import {
   askHost,

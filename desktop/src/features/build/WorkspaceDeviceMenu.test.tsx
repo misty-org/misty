@@ -181,9 +181,7 @@ describe("WorkspaceDeviceMenu", () => {
   it("sends to the paired computer a folder is on before that computer reports its projects", async () => {
     const onReadinessChange = vi.fn<(r: DeviceReadiness) => void>();
     const studio = makeTrusted({ device_id: "dev_studio", name: "Studio" });
-    account.devices = [
-      { ...studio, capabilities: { ...studio.capabilities, workspace_ids: [] } },
-    ];
+    account.devices = [{ ...studio, capabilities: { ...studio.capabilities, workspace_ids: [] } }];
     render(
       <WorkspaceDeviceMenu
         scope="scope_1"

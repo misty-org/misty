@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  DOMAIN_DEVICE_CONFIRM,
-  deviceConfirmSignPayload,
-} from "@misty/core/devices/signedRecords";
+import { DOMAIN_DEVICE_CONFIRM, deviceConfirmSignPayload } from "@misty/core/devices/signedRecords";
 import { notify } from "@misty-ui/desktop";
 import { APIRequestError } from "@api/client/errors";
 import {

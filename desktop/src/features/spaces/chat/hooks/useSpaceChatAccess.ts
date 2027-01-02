@@ -1,9 +1,6 @@
 import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { spaceCan, useSpaceRoles } from "@features/spaces/roles/useSpaceRoles";
-import {
-  previewRolePermissions,
-  usePreviewRoleId,
-} from "@features/spaces/roles/rolePreviewStore";
+import { previewRolePermissions, usePreviewRoleId } from "@features/spaces/roles/rolePreviewStore";
 import type { Space, SpaceConversation, SpacePermission } from "@features/spaces/api/dto/entities";
 
 export interface SpaceChatAccess {

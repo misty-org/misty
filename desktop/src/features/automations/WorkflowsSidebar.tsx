@@ -302,7 +302,11 @@ export function WorkflowsSidebar({ onOpen }: { onOpen?(view: WorkspaceView): voi
                       {open && inside.length ? (
                         <NavBranch under="glyph">
                           {inside.map((each) => (
-                            <WorkRowItem key={each.id} row={buildWorkflowRow(each, rowCtx)} nested />
+                            <WorkRowItem
+                              key={each.id}
+                              row={buildWorkflowRow(each, rowCtx)}
+                              nested
+                            />
                           ))}
                         </NavBranch>
                       ) : null}

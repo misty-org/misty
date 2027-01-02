@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 import { notify } from "@misty-ui/desktop";
-import { handedSessions, handedSessionsTaken, type HandedSession } from "@misty/agent-kit/build/chats";
+import {
+  handedSessions,
+  handedSessionsTaken,
+  type HandedSession,
+} from "@misty/agent-kit/build/chats";
 import type { TerminalAgentId } from "@features/agents";
 import { followBuild } from "@api/native/build";
 import {

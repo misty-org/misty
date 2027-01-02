@@ -11,10 +11,7 @@ import {
 import { setBrowserWebviewsSuspended } from "@app/windows";
 import { cn, Surface } from "@misty-ui/desktop";
 import { designPx } from "@misty-ui/desktop";
-import {
-  dockingMotion,
-  windowToolbarCenter,
-} from "@shell/panes/dockingGeometry";
+import { dockingMotion, windowToolbarCenter } from "@shell/panes/dockingGeometry";
 
 const lightsInset = 2;
 

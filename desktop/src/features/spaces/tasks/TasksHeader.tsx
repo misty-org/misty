@@ -153,10 +153,7 @@ export function TasksHeader({
       <FramedBar
         start={
           <div className="flex min-w-0 items-center gap-0.5">
-            <PathLine
-              label="Where you are"
-              segments={trail}
-            />
+            <PathLine label="Where you are" segments={trail} />
             {star ? (
               <IconButton
                 label={starred ? "Remove from favorites" : "Add to favorites"}

@@ -24,7 +24,8 @@ interface FakeFrame {
 }
 
 const tick = async (rounds = 3) => {
-  for (let round = 0; round < rounds; round += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+  for (let round = 0; round < rounds; round += 1)
+    await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
 function fakeDom(href = "https://app.example/index.html") {
@@ -51,7 +52,10 @@ function fakeDom(href = "https://app.example/index.html") {
       srcdoc: "",
       removed: false,
       sent: [],
-      contentWindow: { postMessage: (message, target) => frame.sent.push({ message: message as Record<string, unknown>, target }) },
+      contentWindow: {
+        postMessage: (message, target) =>
+          frame.sent.push({ message: message as Record<string, unknown>, target }),
+      },
       setAttribute(name, value) {
         frame.attributes[name] = value;
       },
@@ -70,7 +74,12 @@ function fakeDom(href = "https://app.example/index.html") {
     clientHeight: 240,
     appendChild: (child: unknown) => children.push(child),
   } as unknown as HTMLElement;
-  const say = (frame: FakeFrame, data: unknown, origin = "null", source: unknown = frame.contentWindow) => {
+  const say = (
+    frame: FakeFrame,
+    data: unknown,
+    origin = "null",
+    source: unknown = frame.contentWindow,
+  ) => {
     for (const listener of [...listeners]) listener({ source, origin, data });
   };
   return { win, doc, container, children, frames, listeners, say };
@@ -91,7 +100,12 @@ const server = (over: Partial<McpAppsServer> = {}): McpAppsServer => ({
 
 function mount(over: Partial<McpAppOptions> = {}) {
   const dom = fakeDom();
-  const view = mountMcpApp({ container: dom.container, server: server(), resource: resource(), ...over });
+  const view = mountMcpApp({
+    container: dom.container,
+    server: server(),
+    resource: resource(),
+    ...over,
+  });
   const frame = dom.frames[0];
   let id = 100;
   const ask = async (method: string, params?: unknown) => {
@@ -100,7 +114,8 @@ function mount(over: Partial<McpAppOptions> = {}) {
     await tick();
     return frame.sent.find((each) => each.message.id === asked)?.message;
   };
-  const tell = (method: string, params?: unknown) => dom.say(frame, { jsonrpc: "2.0", method, params });
+  const tell = (method: string, params?: unknown) =>
+    dom.say(frame, { jsonrpc: "2.0", method, params });
   const methods = () => frame.sent.map((each) => each.message.method).filter(Boolean);
   return { dom, view, frame, ask, tell, methods };
 }
@@ -119,7 +134,12 @@ describe("MCP Apps helpers", () => {
     expect(strict).toContain("base-uri 'self'");
     expect(strict).toContain("script-src 'self' 'unsafe-inline';");
     const open = mcpAppCsp({
-      resourceDomains: ["https://cdn.example", "javascript:alert(1)", "https://x; script-src *", 5 as never],
+      resourceDomains: [
+        "https://cdn.example",
+        "javascript:alert(1)",
+        "https://x; script-src *",
+        5 as never,
+      ],
       connectDomains: ["wss://live.example:443"],
       frameDomains: ["https://*.maps.example"],
       baseUriDomains: ["https://base.example/path"],
@@ -134,7 +154,10 @@ describe("MCP Apps helpers", () => {
   });
 
   it("grants only permissions both declared and granted, as the frame's allow", () => {
-    const granted = grantedPermissions({ camera: {}, microphone: {}, clipboardWrite: {} }, { camera: {}, geolocation: {}, clipboardWrite: {} });
+    const granted = grantedPermissions(
+      { camera: {}, microphone: {}, clipboardWrite: {} },
+      { camera: {}, geolocation: {}, clipboardWrite: {} },
+    );
     expect(granted).toEqual({ camera: {}, clipboardWrite: {} });
     expect(mcpAppAllow(granted)).toBe("camera; clipboard-write");
     expect(mcpAppAllow(undefined)).toBe("");
@@ -144,21 +167,30 @@ describe("MCP Apps helpers", () => {
 
 describe("mountMcpApp", () => {
   it("draws a sandboxed frame with the resource's policy at the top of its head", () => {
-    const { dom, frame } = mount({ resource: resource({ meta: { permissions: { camera: {} } } }), grant: { camera: {} } });
+    const { dom, frame } = mount({
+      resource: resource({ meta: { permissions: { camera: {} } } }),
+      grant: { camera: {} },
+    });
     expect(dom.children).toEqual([frame]);
     expect(frame.attributes.sandbox).toBe("allow-scripts allow-forms");
     expect(frame.attributes.allow).toBe("camera");
     expect(frame.title).toBe("ui://weather/view");
-    expect(frame.srcdoc.startsWith('<html><head><meta http-equiv="Content-Security-Policy"')).toBe(true);
+    expect(frame.srcdoc.startsWith('<html><head><meta http-equiv="Content-Security-Policy"')).toBe(
+      true,
+    );
     expect(frame.srcdoc).toContain("default-src 'none'");
     expect(frame.style.width).toBe("100%");
   });
 
   it("puts the policy in a head of its own when the page has none", () => {
     const withHtml = mount({ resource: resource({ html: "<html lang=en><body>x</body></html>" }) });
-    expect(withHtml.frame.srcdoc).toMatch(/^<html lang=en><head><meta http-equiv="Content-Security-Policy"[^>]*><\/head><body>/);
+    expect(withHtml.frame.srcdoc).toMatch(
+      /^<html lang=en><head><meta http-equiv="Content-Security-Policy"[^>]*><\/head><body>/,
+    );
     const bare = mount({ resource: resource({ html: "<p>x</p>" }), title: "Weather" });
-    expect(bare.frame.srcdoc).toMatch(/^<meta http-equiv="Content-Security-Policy"[^>]*><p>x<\/p>$/);
+    expect(bare.frame.srcdoc).toMatch(
+      /^<meta http-equiv="Content-Security-Policy"[^>]*><p>x<\/p>$/,
+    );
     expect(bare.frame.title).toBe("Weather");
     expect(bare.frame.attributes.allow).toBeUndefined();
   });
@@ -186,7 +218,12 @@ describe("mountMcpApp", () => {
           openLinks: {},
           sandbox: { permissions: {}, csp: { connectDomains: ["https://api.example"] } },
         },
-        hostContext: { theme: "dark", displayMode: "inline", availableDisplayModes: ["inline"], toolInfo: { tool } },
+        hostContext: {
+          theme: "dark",
+          displayMode: "inline",
+          availableDisplayModes: ["inline"],
+          toolInfo: { tool },
+        },
       },
     });
     expect(methods()).toEqual([]);
@@ -198,7 +235,10 @@ describe("mountMcpApp", () => {
     expect(frame.sent[1].target).toBe("*");
     view.toolCancelled();
     view.toolCancelled("Stopped");
-    expect(frame.sent.slice(-2).map((each) => each.message.params)).toEqual([{ reason: "" }, { reason: "Stopped" }]);
+    expect(frame.sent.slice(-2).map((each) => each.message.params)).toEqual([
+      { reason: "" },
+      { reason: "Stopped" },
+    ]);
   });
 
   it("sends a partial input only until the full one, and an empty input before a bare result", async () => {
@@ -220,10 +260,15 @@ describe("mountMcpApp", () => {
     const calls = server();
     const { ask } = mount({ server: calls });
     expect(await ask("ping")).toMatchObject({ result: {} });
-    expect(await ask("tools/call", { name: "get_weather", arguments: { location: "Porto" } })).toMatchObject({
+    expect(
+      await ask("tools/call", { name: "get_weather", arguments: { location: "Porto" } }),
+    ).toMatchObject({
       result: { content: [{ type: "text", text: "ran get_weather" }] },
     });
-    expect(calls.callTool).toHaveBeenCalledWith({ name: "get_weather", arguments: { location: "Porto" } });
+    expect(calls.callTool).toHaveBeenCalledWith({
+      name: "get_weather",
+      arguments: { location: "Porto" },
+    });
     await ask("tools/call", { name: "refresh", arguments: [1] });
     expect(calls.callTool).toHaveBeenLastCalledWith({ name: "refresh", arguments: {} });
     expect(await ask("resources/read", { uri: "ui://weather/data" })).toMatchObject({
@@ -258,24 +303,36 @@ describe("mountMcpApp", () => {
     expect(await ask("tools/call", { name: "get_weather" })).toMatchObject({
       error: { code: -32000, message: "Weather service down" },
     });
-    expect(await ask("resources/read", { uri: "ui://x" })).toMatchObject({ error: { code: -32000, message: "gone" } });
+    expect(await ask("resources/read", { uri: "ui://x" })).toMatchObject({
+      error: { code: -32000, message: "gone" },
+    });
   });
 
   it("opens only web links, through the host, and says when the host offers none", async () => {
     const opened: string[] = [];
     const host = mount({ onOpenLink: (url) => void opened.push(url) });
-    expect(await host.ask("ui/open-link", { url: "https://example.com/a" })).toMatchObject({ result: {} });
+    expect(await host.ask("ui/open-link", { url: "https://example.com/a" })).toMatchObject({
+      result: {},
+    });
     expect(await host.ask("ui/open-link", { url: "mailto:a@b.c" })).toMatchObject({ result: {} });
-    expect(await host.ask("ui/open-link", { url: "javascript:alert(1)" })).toMatchObject({ error: { code: -32602 } });
-    expect(await host.ask("ui/open-link", { url: "not a url" })).toMatchObject({ error: { code: -32602 } });
+    expect(await host.ask("ui/open-link", { url: "javascript:alert(1)" })).toMatchObject({
+      error: { code: -32602 },
+    });
+    expect(await host.ask("ui/open-link", { url: "not a url" })).toMatchObject({
+      error: { code: -32602 },
+    });
     expect(await host.ask("ui/open-link", { url: 5 })).toMatchObject({ error: { code: -32602 } });
     expect(opened).toEqual(["https://example.com/a", "mailto:a@b.c"]);
     const none = mount();
     expect(await none.ask("ui/open-link", { url: "https://example.com" })).toMatchObject({
       error: { code: -32601, message: "Misty doesn't offer this here." },
     });
-    expect(await none.ask("ui/message", { content: [] })).toMatchObject({ error: { code: -32601 } });
-    expect(await none.ask("ui/update-model-context", {})).toMatchObject({ error: { code: -32601 } });
+    expect(await none.ask("ui/message", { content: [] })).toMatchObject({
+      error: { code: -32601 },
+    });
+    expect(await none.ask("ui/update-model-context", {})).toMatchObject({
+      error: { code: -32601 },
+    });
   });
 
   it("hands messages and model context to the host", async () => {
@@ -288,7 +345,9 @@ describe("mountMcpApp", () => {
       { role: "user", content: [{ type: "text", text: "Plan my trip" }] },
       { role: "assistant", content: "x" },
     ]);
-    expect(await ask("ui/update-model-context", { structuredContent: { city: "Lisbon" } })).toMatchObject({ result: {} });
+    expect(
+      await ask("ui/update-model-context", { structuredContent: { city: "Lisbon" } }),
+    ).toMatchObject({ result: {} });
     expect(onModelContext).toHaveBeenCalledWith({ structuredContent: { city: "Lisbon" } });
   });
 
@@ -300,14 +359,25 @@ describe("mountMcpApp", () => {
     await ask("ui/initialize", {});
     tell("ui/notifications/initialized");
     await view.ready;
-    expect(await ask("ui/request-display-mode", { mode: "fullscreen" })).toMatchObject({ result: { mode: "fullscreen" } });
-    expect(frame.sent.find((each) => each.message.method === "ui/notifications/host-context-changed")?.message.params).toEqual({
+    expect(await ask("ui/request-display-mode", { mode: "fullscreen" })).toMatchObject({
+      result: { mode: "fullscreen" },
+    });
+    expect(
+      frame.sent.find((each) => each.message.method === "ui/notifications/host-context-changed")
+        ?.message.params,
+    ).toEqual({
       displayMode: "fullscreen",
     });
-    expect(await ask("ui/request-display-mode", { mode: "pip" })).toMatchObject({ result: { mode: "inline" } });
-    expect(await ask("ui/request-display-mode", { mode: "huge" })).toMatchObject({ error: { code: -32602 } });
+    expect(await ask("ui/request-display-mode", { mode: "pip" })).toMatchObject({
+      result: { mode: "inline" },
+    });
+    expect(await ask("ui/request-display-mode", { mode: "huge" })).toMatchObject({
+      error: { code: -32602 },
+    });
     const fixed = mount();
-    expect(await fixed.ask("ui/request-display-mode", { mode: "fullscreen" })).toMatchObject({ result: { mode: "inline" } });
+    expect(await fixed.ask("ui/request-display-mode", { mode: "fullscreen" })).toMatchObject({
+      result: { mode: "inline" },
+    });
   });
 
   it("sizes the frame to the view, up to a fixed height the host sets", () => {
@@ -378,7 +448,9 @@ describe("mountMcpApp", () => {
     await view.ready;
     const closing = view.close("Done");
     await tick(1);
-    const teardown = frame.sent.find((each) => each.message.method === "ui/resource-teardown")!.message;
+    const teardown = frame.sent.find(
+      (each) => each.message.method === "ui/resource-teardown",
+    )!.message;
     expect(teardown.params).toEqual({ reason: "Done" });
     dom.say(frame, { jsonrpc: "2.0", id: teardown.id, result: {} });
     await closing;
@@ -407,7 +479,11 @@ describe("mountMcpApp", () => {
     const ending = refusing.view.close();
     await tick(1);
     const asked = refusing.frame.sent.at(-1)!.message;
-    refusing.dom.say(refusing.frame, { jsonrpc: "2.0", id: asked.id, error: { code: -1, message: "no" } });
+    refusing.dom.say(refusing.frame, {
+      jsonrpc: "2.0",
+      id: asked.id,
+      error: { code: -1, message: "no" },
+    });
     await ending;
     expect(refusing.frame.removed).toBe(true);
   });
@@ -422,14 +498,20 @@ describe("mountMcpApp", () => {
   it("runs the page through a sandbox proxy on another origin, handing it the HTML once", async () => {
     const { dom, frame, view, ask } = mount({
       sandbox: { url: "https://sandbox.example/proxy.html" },
-      resource: resource({ meta: { csp: { connectDomains: ["https://api.example"] }, permissions: { camera: {} } } }),
+      resource: resource({
+        meta: { csp: { connectDomains: ["https://api.example"] }, permissions: { camera: {} } },
+      }),
       grant: { camera: {} },
     });
     expect(frame.src).toBe("https://sandbox.example/proxy.html");
     expect(frame.srcdoc).toBe("");
     expect(frame.attributes.sandbox).toBe("allow-scripts allow-same-origin allow-forms");
     expect(frame.attributes.allow).toBeUndefined();
-    dom.say(frame, { jsonrpc: "2.0", method: "ui/notifications/sandbox-proxy-ready" }, "https://elsewhere.example");
+    dom.say(
+      frame,
+      { jsonrpc: "2.0", method: "ui/notifications/sandbox-proxy-ready" },
+      "https://elsewhere.example",
+    );
     expect(frame.sent).toEqual([]);
     const ready = { jsonrpc: "2.0", method: "ui/notifications/sandbox-proxy-ready" };
     dom.say(frame, ready, "https://sandbox.example");
@@ -440,11 +522,19 @@ describe("mountMcpApp", () => {
         message: {
           jsonrpc: "2.0",
           method: "ui/notifications/sandbox-resource-ready",
-          params: { html: resource().html, csp: { connectDomains: ["https://api.example"] }, permissions: { camera: {} } },
+          params: {
+            html: resource().html,
+            csp: { connectDomains: ["https://api.example"] },
+            permissions: { camera: {} },
+          },
         },
       },
     ]);
-    dom.say(frame, { jsonrpc: "2.0", method: "ui/notifications/initialized" }, "https://sandbox.example");
+    dom.say(
+      frame,
+      { jsonrpc: "2.0", method: "ui/notifications/initialized" },
+      "https://sandbox.example",
+    );
     await view.ready;
     expect(await ask("ping")).toBeUndefined();
   });

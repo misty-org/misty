@@ -6,7 +6,10 @@ describe("social_migration_parser", () => {
   it("parses Slack workspace zip, resolves mentions & threads, and skips DMs", async () => {
     const zip = new JSZip();
     zip.file("users.json", JSON.stringify([{ id: "U1", profile: { display_name: "Alice" } }]));
-    zip.file("channels.json", JSON.stringify([{ id: "C1", name: "engineering", is_archived: false }]));
+    zip.file(
+      "channels.json",
+      JSON.stringify([{ id: "C1", name: "engineering", is_archived: false }]),
+    );
     zip.file("dms.json", JSON.stringify([{ id: "D1" }, { id: "D2" }]));
     zip.file(
       "engineering/2026-01-01.json",

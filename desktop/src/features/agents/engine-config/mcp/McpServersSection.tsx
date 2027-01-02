@@ -242,7 +242,6 @@ export function McpServersSection({
           notify({ message: `Removed MCP server ${target.name}.` });
         }}
       />
-
     </>
   );
 }

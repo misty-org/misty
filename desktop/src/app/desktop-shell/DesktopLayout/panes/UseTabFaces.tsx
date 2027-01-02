@@ -6,10 +6,7 @@ import { useAuth } from "@features/account";
 import { useBotsStore } from "@features/agents/sessions";
 import { conversationName, isPrivateAudience, useSpaceConversationList } from "@features/spaces";
 import { botsPlace } from "@features/bots/botChats";
-import {
-  buildThreadRouteId,
-  useBuildThreads,
-} from "@features/build/buildThreads";
+import { buildThreadRouteId, useBuildThreads } from "@features/build/buildThreads";
 import { engineIcon } from "@features/build/workspaces/WorkspaceEngineIcon";
 import { hubParts, hubPlace } from "@features/hub/hubParts";
 import { WorkspaceTabIcon } from "./WorkspaceTabIcon";

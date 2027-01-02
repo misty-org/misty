@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 /// One DevTools event of a page.
 #[derive(Debug, Clone, PartialEq)]

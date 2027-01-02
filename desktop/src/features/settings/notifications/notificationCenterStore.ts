@@ -11,7 +11,12 @@ export const MAX_NOTIFICATION_HISTORY = 200;
 const DEDUPE_WINDOW_MS = 60_000;
 
 export type NotificationSource =
-  "agent" | "bot" | "shared_workspace" | "mention" | "task" | "system";
+  | "agent"
+  | "bot"
+  | "shared_workspace"
+  | "mention"
+  | "task"
+  | "system";
 
 const VALID_SOURCES = new Set<string>([
   "agent",

@@ -1,16 +1,8 @@
-import {
-Bell,
-BellOff,
-MessagesSquare,
-Pin,
-Search,
-TextSearch,
-Users
-} from "lucide-react";
-import { IconButton,IndicatorDot,type ActionBarItem } from "@misty-ui/desktop";
-import { chatCallItems,type ChatBarCalls } from "@shared/hooks/ChatBarItems";
+import { Bell, BellOff, MessagesSquare, Pin, Search, TextSearch, Users } from "lucide-react";
+import { IconButton, IndicatorDot, type ActionBarItem } from "@misty-ui/desktop";
+import { chatCallItems, type ChatBarCalls } from "@shared/hooks/ChatBarItems";
 import { useMuted } from "@shared/lib/messageNotices";
-import { spaceChatFindKey,useChatFindStore } from "@features/agents/chat-find";
+import { spaceChatFindKey, useChatFindStore } from "@features/agents/chat-find";
 import { useScopedChatPanel } from "@features/spaces/chat/chatSidePanelStore";
 import { useChatSidebarPreferences } from "@features/spaces/chat/sidebar/chatSidebarPreferences";
 
@@ -66,10 +58,7 @@ export function chatPinnedItem(props: { open: boolean; toggle(): void }): Action
   };
 }
 
-function chatMembersItem(props: {
-  open: boolean;
-  toggle(): void;
-}): ActionBarItem {
+function chatMembersItem(props: { open: boolean; toggle(): void }): ActionBarItem {
   return {
     id: "side",
     icon: Users,

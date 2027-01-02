@@ -3,7 +3,8 @@ import type { FileEntry } from "./disk";
 import type { SourceStat } from "./sources";
 
 export type AlbumItemRef =
-  { kind: "disk"; path: string } | { kind: "place"; source: string; path: string };
+  | { kind: "disk"; path: string }
+  | { kind: "place"; source: string; path: string };
 
 export interface Album {
   id: string;

@@ -99,10 +99,7 @@ function sharedChatOf(chatId: string) {
 
 /** Resolves human-readable title, folder/context label, and route for a draft target. */
 export function resolveDraftMetadata(
-  input: Pick<
-    StoredDraftEntry,
-    "scope" | "workspaceId" | "target" | "targetKind" | "targetId"
-  >,
+  input: Pick<StoredDraftEntry, "scope" | "workspaceId" | "target" | "targetKind" | "targetId">,
 ): DraftMetadata {
   const scope = input.scope || currentWorkScope();
 

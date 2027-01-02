@@ -100,11 +100,7 @@ export function TaskListPage({
   const alone = list.tabs.length === 1;
   const narrowing = s.searching || Boolean(s.filter.query) || filterCount(s.filter) > 0;
   const toolbar = [
-    <TasksHeader
-      key="header"
-      s={s}
-      menu={hasMenu(s) ? <ListMenu s={s} a={a} /> : undefined}
-    >
+    <TasksHeader key="header" s={s} menu={hasMenu(s) ? <ListMenu s={s} a={a} /> : undefined}>
       <TriageTools s={s} a={a} />
       {alone ? <TaskViewTools {...viewBar} /> : null}
     </TasksHeader>,

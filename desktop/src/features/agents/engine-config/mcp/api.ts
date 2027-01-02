@@ -54,14 +54,12 @@ export interface McpAddRequest {
 
 export const mcpAPI = {
   add: (request: McpAddRequest): Promise<void> => call<void>("engine_mcp_add", { request }),
-  inventory: (): Promise<McpInventory> =>
-    call<McpInventory>("engine_mcp_inventory", {}),
+  inventory: (): Promise<McpInventory> => call<McpInventory>("engine_mcp_inventory", {}),
   setEnabled: (entry: McpConfigEntry, enabled: boolean): Promise<McpConfigEntry> =>
     call<McpConfigEntry>("engine_mcp_set_enabled", {
       request: { entryId: entry.id, enabled, version: entry.version },
     }),
-  reveal: (path: string): Promise<void> =>
-    call<void>("engine_mcp_reveal", { request: { path } }),
+  reveal: (path: string): Promise<void> => call<void>("engine_mcp_reveal", { request: { path } }),
   managedList: (): Promise<McpManagedListResponse> =>
     call<McpManagedListResponse>("engine_mcp_managed_list", {}),
   inspect: (entryId: string): Promise<McpInspectResult> =>

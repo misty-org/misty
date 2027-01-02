@@ -1,12 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import * as Y from "yjs";
-import {
-  bodyBytes,
-  bodyJson,
-  errorResponse,
-  jsonResponse,
-  type NoteApiContext,
-} from "./noteApi";
+import { bodyBytes, bodyJson, errorResponse, jsonResponse, type NoteApiContext } from "./noteApi";
 
 const SERVER_ORIGIN = "canvas-server";
 

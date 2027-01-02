@@ -13,11 +13,7 @@ import { useSpaceWindowStore } from "@app/windows";
 import { useWindowSpace } from "@features/spaces";
 import { hubSectionRoute } from "@shared/lib/hubRoute";
 import { hasTauriInternals } from "@shared/platform/tauri";
-import {
-  globalScopeKey,
-  navigationKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, navigationKey, useNavigationOwner } from "@app/shell/shellModes";
 import { workspaceThreadPath } from "@features/build/workspaces/workspaceThread";
 import { WorkspaceStorage } from "./WorkspaceStorage";
 

@@ -5,7 +5,9 @@ import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 
 export type PinnedList =
-  { status: "loading" } | { status: "failed" } | { status: "done"; messages: SpaceMessage[] };
+  | { status: "loading" }
+  | { status: "failed" }
+  | { status: "done"; messages: SpaceMessage[] };
 
 interface PinnedState {
   byChat: Record<string, PinnedList>;

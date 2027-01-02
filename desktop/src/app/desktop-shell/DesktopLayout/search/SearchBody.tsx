@@ -18,16 +18,9 @@ import type { WorkspaceView } from "@app/windows";
 import { openSettings } from "@features/settings";
 import { spaceNavigationName, useWindowSpace } from "@features/spaces";
 import { CommandPalette, Separator, Text } from "@misty-ui/desktop";
-import {
-  openWorkspaceRoute,
-  openWorkspaceRouteIn,
-} from "@app/shell/spaceNavigation";
+import { openWorkspaceRoute, openWorkspaceRouteIn } from "@app/shell/spaceNavigation";
 import { matchScore } from "@shared/search";
-import {
-  parseInitialFilter,
-  SearchControls,
-  type FilterKind,
-} from "./SearchControls";
+import { parseInitialFilter, SearchControls, type FilterKind } from "./SearchControls";
 import { grouped } from "@misty/core/search/searchGroups";
 import { icon } from "./SearchIcons";
 import { usePinnedCommands, useSearchDialog, useSearchUses } from "@app/shell/searchStore";

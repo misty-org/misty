@@ -11,10 +11,7 @@ import { useWorkspaceStore } from "@app/windows/tabs/useWorkspaceStore";
 import { partialWorkspaceStore } from "@app/windows/tabs/workspaceStorePersistence";
 import { mergeRecoveredWorkspace } from "./mergeRecoveredWorkspace";
 import { SaveRetryBackoff } from "./saveRetryBackoff";
-import {
-  currentWindowId,
-  refreshProfileWindow,
-} from "@app/windows/profiles/profileWindow";
+import { currentWindowId, refreshProfileWindow } from "@app/windows/profiles/profileWindow";
 import { startProfileTabs } from "@app/windows/tabs/profileTabs";
 import { startWindowOrphans } from "./windowOrphans";
 import { parseWorkspaceRecord } from "@app/windows/tabs/workspaceRecord";

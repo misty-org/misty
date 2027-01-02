@@ -255,8 +255,7 @@ export function workHits({
           id: "archive-thread",
           label: thread.archived ? "Restore thread" : "Archive thread",
           mark: icon(thread.archived ? ArchiveRestore : Archive),
-          run: () =>
-            thread.archived ? bringBack() : archiveBuildThread(buildScope, thread.id),
+          run: () => (thread.archived ? bringBack() : archiveBuildThread(buildScope, thread.id)),
         },
       ],
       open: () => {

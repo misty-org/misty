@@ -14,9 +14,7 @@ const commit = (sha: string) => ({
   dateIso: "",
   subject: `Change ${sha}`,
 });
-const view = (
-  <ProjectCommitsView checkout="/fixture" repoLabel="repo" branchLabel="main" />
-);
+const view = <ProjectCommitsView checkout="/fixture" repoLabel="repo" branchLabel="main" />;
 beforeEach(() => {
   vi.resetAllMocks();
   api.commits.mockResolvedValue([commit("aaa"), commit("bbb")]);

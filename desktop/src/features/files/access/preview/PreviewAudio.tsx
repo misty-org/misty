@@ -2,13 +2,7 @@ import { Music } from "lucide-react";
 import { useRef, useState } from "react";
 import { MediaPlayerCard, Surface } from "@misty-ui/desktop";
 
-export function PreviewAudio({
-  url,
-  name,
-}: {
-  url: string;
-  name: string;
-}) {
+export function PreviewAudio({ url, name }: { url: string; name: string }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);

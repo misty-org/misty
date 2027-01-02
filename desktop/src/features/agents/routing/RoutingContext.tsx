@@ -213,12 +213,7 @@ export function AgentRoutingProvider({
   );
 
   const startWaitForReset = useCallback(
-    async (input: {
-      resetAtMs: number;
-      prompt: string;
-      reason: string;
-      failedRunId?: string;
-    }) => {
+    async (input: { resetAtMs: number; prompt: string; reason: string; failedRunId?: string }) => {
       const noticeMessage = await createPersistedThreadWait({
         conversationId,
         engine: engine ?? "claude",

@@ -15,7 +15,10 @@ export interface BotOutcomeEntry {
 }
 
 export type BotMetricFormula =
-  "defects_per_delivery" | "cost_per_delivery" | "revisions_per_delivery" | "clean_rate";
+  | "defects_per_delivery"
+  | "cost_per_delivery"
+  | "revisions_per_delivery"
+  | "clean_rate";
 
 export interface BotCustomMetric {
   id: string;

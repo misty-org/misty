@@ -1,12 +1,5 @@
-import {
-  initialWorkspaceLayout,
-  normalizeWorkspaceLayout,
-} from "@app/windows/profiles/windows";
-import {
-  activateTab,
-  activeLayoutView,
-  layoutTabs,
-} from "@app/windows/panes/layoutTabs";
+import { initialWorkspaceLayout, normalizeWorkspaceLayout } from "@app/windows/profiles/windows";
+import { activateTab, activeLayoutView, layoutTabs } from "@app/windows/panes/layoutTabs";
 import type { ClosedWorkspaceItem } from "./closedWorkspaceItems";
 import { spaceOfRoute } from "./routeSpace";
 import { spaceWorkspaceToolFromRoute, workspaceSurfaceFromRoute } from "./routeSurface";

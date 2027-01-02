@@ -38,12 +38,7 @@ import {
   runNow,
 } from "./workflowActions";
 import type { ServiceInfo } from "@misty/agent-kit/workflows";
-import {
-  askHost,
-  type Account,
-  type Folder,
-  type WorkflowRow,
-} from "./workflowHost";
+import { askHost, type Account, type Folder, type WorkflowRow } from "./workflowHost";
 import type { WorkflowPlace, WorkflowView } from "./workflowPaths";
 
 export type NamingState = { kind: "workflow" | "folder"; id?: string; name: string };

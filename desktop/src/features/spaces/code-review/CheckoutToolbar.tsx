@@ -41,22 +41,21 @@ export function CheckoutToolbar({
     () => repositoryForgeAPI.branches(checkout, account ?? ""),
     [account, checkout],
   );
-  const branch =
-    account ? (
-      <GitBranchPicker
-        branch={status?.branch || "HEAD"}
-        disabled={!status || controls.busy || loading}
-        load={readBranches}
-        onPick={onSwitch}
-      />
-    ) : (
-      <>
-        <GitBranch aria-hidden="true" />
-        <Text size="control" tone="bright" weight="medium" full>
-          {status?.branch || defaultBranch || "HEAD"}
-        </Text>
-      </>
-    );
+  const branch = account ? (
+    <GitBranchPicker
+      branch={status?.branch || "HEAD"}
+      disabled={!status || controls.busy || loading}
+      load={readBranches}
+      onPick={onSwitch}
+    />
+  ) : (
+    <>
+      <GitBranch aria-hidden="true" />
+      <Text size="control" tone="bright" weight="medium" full>
+        {status?.branch || defaultBranch || "HEAD"}
+      </Text>
+    </>
+  );
   const toolbar = { ...controls, branch, ahead: status?.ahead, behind: status?.behind };
   const standard = <WorkingTreeToolbar {...toolbar} />;
   if (

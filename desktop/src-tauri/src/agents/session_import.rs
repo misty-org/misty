@@ -13,8 +13,6 @@
 
 #[path = "session_import_parse.rs"]
 mod parse;
-#[path = "session_import_transcripts.rs"]
-mod transcripts;
 #[path = "session_import_record.rs"]
 pub mod record;
 #[path = "session_import_setup.rs"]
@@ -22,6 +20,8 @@ pub mod setup;
 #[cfg(test)]
 #[path = "session_import_tests.rs"]
 mod tests;
+#[path = "session_import_transcripts.rs"]
+mod transcripts;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -372,51 +372,52 @@ fn discover_sessions_blocking(
     scan_engine(CliSessionEngine::Codex, roots.codex_sessions.as_deref(), 4);
 
     // Read-only transcript sources (Gemini CLI, OpenCode, Cline, Cursor composer history)
-    let mut push_readonly = |engine: CliSessionEngine, rel: String, parsed: parse::ParsedSession| {
-        if parsed.turns.is_empty() || !seen_keys.insert((engine, parsed.session_id.clone())) {
-            return;
-        }
-        let (folder, folder_name, folder_exists, folder_linked, is_git) = inspect_folder(
-            parsed.cwd.as_deref().unwrap_or(""),
-            protected,
-            home.as_deref(),
-            &linked_folders,
-        );
-        let repository = Some(Path::new(&folder))
-            .filter(|_| folder_exists && is_git)
-            .and_then(misty_core::files::looks::repository_folder)
-            .map(|main| plain_path(&main))
-            .filter(|main| check_root(main, protected, home.as_deref()).is_ok())
-            .map(|main| main.to_string_lossy().into_owned());
-        let existing_conversation_id = existing
-            .get(&(engine.as_str().to_owned(), parsed.session_id.clone()))
-            .cloned();
-        let message_count = parsed
-            .turns
-            .iter()
-            .map(|turn| 1 + usize::from(!turn.assistant_parts.is_empty()))
-            .sum();
-        sessions.push(DiscoveredCliSession {
-            engine,
-            session_id: parsed.session_id,
-            relative_path: rel,
-            folder,
-            folder_name,
-            folder_exists,
-            folder_linked,
-            is_git,
-            repository,
-            title: parsed.title,
-            first_prompt: parsed.first_prompt,
-            turn_count: parsed.turns.len(),
-            message_count,
-            created_at_ms: parsed.created_at_ms,
-            updated_at_ms: parsed.updated_at_ms,
-            model: parsed.model,
-            already_imported: existing_conversation_id.is_some(),
-            existing_conversation_id,
-        });
-    };
+    let mut push_readonly =
+        |engine: CliSessionEngine, rel: String, parsed: parse::ParsedSession| {
+            if parsed.turns.is_empty() || !seen_keys.insert((engine, parsed.session_id.clone())) {
+                return;
+            }
+            let (folder, folder_name, folder_exists, folder_linked, is_git) = inspect_folder(
+                parsed.cwd.as_deref().unwrap_or(""),
+                protected,
+                home.as_deref(),
+                &linked_folders,
+            );
+            let repository = Some(Path::new(&folder))
+                .filter(|_| folder_exists && is_git)
+                .and_then(misty_core::files::looks::repository_folder)
+                .map(|main| plain_path(&main))
+                .filter(|main| check_root(main, protected, home.as_deref()).is_ok())
+                .map(|main| main.to_string_lossy().into_owned());
+            let existing_conversation_id = existing
+                .get(&(engine.as_str().to_owned(), parsed.session_id.clone()))
+                .cloned();
+            let message_count = parsed
+                .turns
+                .iter()
+                .map(|turn| 1 + usize::from(!turn.assistant_parts.is_empty()))
+                .sum();
+            sessions.push(DiscoveredCliSession {
+                engine,
+                session_id: parsed.session_id,
+                relative_path: rel,
+                folder,
+                folder_name,
+                folder_exists,
+                folder_linked,
+                is_git,
+                repository,
+                title: parsed.title,
+                first_prompt: parsed.first_prompt,
+                turn_count: parsed.turns.len(),
+                message_count,
+                created_at_ms: parsed.created_at_ms,
+                updated_at_ms: parsed.updated_at_ms,
+                model: parsed.model,
+                already_imported: existing_conversation_id.is_some(),
+                existing_conversation_id,
+            });
+        };
 
     for (engine, depth) in [
         (CliSessionEngine::Gemini, 4usize),
@@ -447,7 +448,9 @@ fn discover_sessions_blocking(
 
     if engines.contains(&CliSessionEngine::Cursor) {
         if let Some(cursor_root) = transcripts::extra_transcript_root(CliSessionEngine::Cursor) {
-            for (composer_key, parsed) in transcripts::discover_cursor_composer_sessions(&cursor_root) {
+            for (composer_key, parsed) in
+                transcripts::discover_cursor_composer_sessions(&cursor_root)
+            {
                 push_readonly(CliSessionEngine::Cursor, composer_key, parsed);
             }
         }

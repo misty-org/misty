@@ -11,7 +11,13 @@ describe("explorer_transfers", () => {
         "https://example.com/nope.txt",
         "file://remote-host/share/file.txt",
       ].join("\n"),
-      filePaths: ["/Users/dev/a.ts", "/Users/dev/../etc/passwd", "relative/file.ts", "/Users/dev/b.ts", "/Users/dev/bad\0path"],
+      filePaths: [
+        "/Users/dev/a.ts",
+        "/Users/dev/../etc/passwd",
+        "relative/file.ts",
+        "/Users/dev/b.ts",
+        "/Users/dev/bad\0path",
+      ],
     });
     expect(paths).toEqual(["/Users/dev/a.ts", "/Users/dev/b.ts", "/Users/dev/my doc.md"]);
   });

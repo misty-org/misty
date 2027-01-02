@@ -7,7 +7,9 @@ const spokenHere = () => (navigator.language || "en").split("-")[0]!.toLowerCase
 export const callModelId = () => (spokenHere() === "en" ? "ggml-base.en" : "ggml-base");
 
 export type CallHearing =
-  { state: "ready"; language?: string } | { state: "no-model" } | { state: "no-program" };
+  | { state: "ready"; language?: string }
+  | { state: "no-model" }
+  | { state: "no-program" };
 
 /** Whether this computer can turn speech into words, and what a call still needs if it can't. */
 export async function readCallHearing(): Promise<CallHearing> {

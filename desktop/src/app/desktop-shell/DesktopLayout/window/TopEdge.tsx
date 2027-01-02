@@ -1,9 +1,5 @@
 import { cn, Surface, windowToolbarClass } from "@misty-ui/desktop";
-import {
-  barHeight,
-  closedHeight,
-  openHeight,
-} from "@shell/navbar/spaceBarTiming";
+import { barHeight, closedHeight, openHeight } from "@shell/navbar/spaceBarTiming";
 import { useWindowButtonsOnBar } from "./useWindowButtonsOnBar";
 
 export function TopEdge(props: { gridColumn: number | string; side?: "left" | "right" }) {

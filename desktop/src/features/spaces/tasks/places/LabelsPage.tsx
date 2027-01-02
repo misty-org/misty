@@ -5,16 +5,10 @@ import { LabelsList } from "@features/spaces/code-review/LabelsList";
 import { TasksHeader } from "@features/spaces/tasks/TasksHeader";
 import type { TaskPageActions } from "@features/spaces/tasks/useTaskPageActions";
 import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
-import { PlaceColumn,PlaceFrame } from "./PlaceFrame";
+import { PlaceColumn, PlaceFrame } from "./PlaceFrame";
 
 /** The Space's labels, which every team's tasks share. */
-export function LabelsPage({
-  s,
-  a,
-}: {
-  s: TasksPageState;
-  a: TaskPageActions;
-}) {
+export function LabelsPage({ s, a }: { s: TasksPageState; a: TaskPageActions }) {
   const [making, setMaking] = useState(false);
   return (
     <PlaceFrame

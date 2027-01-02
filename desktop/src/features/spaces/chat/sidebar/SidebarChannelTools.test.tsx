@@ -76,10 +76,7 @@ function Listing() {
   );
 }
 
-function show(
-  conversation: SpaceConversation | undefined,
-  space: Partial<Space> = {},
-) {
+function show(conversation: SpaceConversation | undefined, space: Partial<Space> = {}) {
   useSpacesStore.setState({
     spaces: [{ id: spaceId, role: "owner", ...space } as Space],
     referenceOnly: false,
@@ -88,11 +85,7 @@ function show(
   render(
     <>
       <Listing />
-      <ChannelRowMenu
-        spaceId={spaceId}
-        conversation={conversation}
-        onDeleted={onDeleted}
-      >
+      <ChannelRowMenu spaceId={spaceId} conversation={conversation} onDeleted={onDeleted}>
         <Button>Row</Button>
       </ChannelRowMenu>
     </>,

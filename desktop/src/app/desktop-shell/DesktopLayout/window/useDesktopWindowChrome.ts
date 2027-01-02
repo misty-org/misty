@@ -1,10 +1,7 @@
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback } from "react";
-import {
-  useDesktopPlatform,
-  useWindowStyleSetup,
-} from "@shell/startup/useDesktopPlatformSetup";
+import { useDesktopPlatform, useWindowStyleSetup } from "@shell/startup/useDesktopPlatformSetup";
 import { useTitlebarPointerHandlers } from "./useTitlebarPointerHandlers";
 import { useTitlebarZoom } from "./useTitlebarZoom";
 import { useWindowMaximizedState } from "./useWindowMaximizedState";

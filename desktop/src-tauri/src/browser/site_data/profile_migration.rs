@@ -106,7 +106,11 @@ fn scan_known_profiles() -> Vec<ProfileLocation> {
 
     if let Some(support) = app_support_dir() {
         let chromium_roots: &[(&str, &str, PathBuf)] = &[
-            ("chrome", "Google Chrome", support.join("Google").join("Chrome")),
+            (
+                "chrome",
+                "Google Chrome",
+                support.join("Google").join("Chrome"),
+            ),
             ("arc", "Arc", support.join("Arc").join("User Data")),
             (
                 "brave",
@@ -348,7 +352,10 @@ fn read_chromium_history(profile_dir: &Path) -> Vec<ImportedBrowserHistoryItem> 
 
 fn read_firefox_data(
     profile_dir: &Path,
-) -> (Vec<ImportedBrowserBookmark>, Vec<ImportedBrowserHistoryItem>) {
+) -> (
+    Vec<ImportedBrowserBookmark>,
+    Vec<ImportedBrowserHistoryItem>,
+) {
     read_sqlite_readonly_snapshot(&profile_dir.join("places.sqlite"), |conn| {
         let mut bookmarks = Vec::new();
         if let Ok(mut stmt) = conn.prepare(

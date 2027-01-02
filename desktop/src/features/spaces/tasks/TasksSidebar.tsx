@@ -1,37 +1,40 @@
 import {
-Box,
-CircleUserRound,
-Ellipsis,
-GitPullRequest,
-House,
-Inbox,
-Layers,
-ListTodo,Search,
-SquarePen,
-Tag,
-Users,
-type LucideIcon
+  Box,
+  CircleUserRound,
+  Ellipsis,
+  GitPullRequest,
+  House,
+  Inbox,
+  Layers,
+  ListTodo,
+  Search,
+  SquarePen,
+  Tag,
+  Users,
+  type LucideIcon,
 } from "lucide-react";
 import {
-DropdownMenu,
-DropdownMenuContent,
-DropdownMenuTrigger,IconButton,
-MenuCheckItem,
-MenuItem,
-MenuSeparator,
-MenuSubmenu,
-NavRow,
-NavRowLabel,RowTools,
-Text
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  IconButton,
+  MenuCheckItem,
+  MenuItem,
+  MenuSeparator,
+  MenuSubmenu,
+  NavRow,
+  NavRowLabel,
+  RowTools,
+  Text,
 } from "@misty-ui/desktop";
 import { SidebarMigrationCard } from "@features/account/migrations";
-import { chatSectionClass,sidebarMarkSlotClass } from "@features/spaces/sidebar";
+import { chatSectionClass, sidebarMarkSlotClass } from "@features/spaces/sidebar";
 import { inboxUnread } from "@misty/core/tasks/inboxWords";
 import { SidebarFavorites } from "./TasksFavorites";
-import { PlaceRow,PlaceSection } from "./TasksSidebarRow";
+import { PlaceRow, PlaceSection } from "./TasksSidebarRow";
 import { SidebarTeams } from "./TasksSidebarTeams";
-import { optionalPlaces,sidebarPlaces } from "./tasksSidebarHelpers";
-import { placeShortcut,type OwnPlace,type SpacePlace } from "./taskScope";
+import { optionalPlaces, sidebarPlaces } from "./tasksSidebarHelpers";
+import { placeShortcut, type OwnPlace, type SpacePlace } from "./taskScope";
 import type { TaskPageActions } from "./useTaskPageActions";
 import type { TasksPageState } from "./useTasksPageState";
 

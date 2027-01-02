@@ -42,10 +42,7 @@ import { useSpaceSidebarPrefs } from "./useSidebarPrefs";
 import { useSpaceChatDraftList } from "@features/spaces/chat/composer/useSpaceChatDraft";
 import { isPrivateAudience } from "@misty/live/spaces/channelAudience";
 import { spaceThreadPath } from "@features/spaces/chat/chatRoute";
-import {
-  previewRolePermissions,
-  usePreviewRoleId,
-} from "@features/spaces/roles/rolePreviewStore";
+import { previewRolePermissions, usePreviewRoleId } from "@features/spaces/roles/rolePreviewStore";
 import { useSpaceRoles } from "@features/spaces/roles/useSpaceRoles";
 import { chatSectionClass, sidebarMarkSlotClass } from "./styles";
 

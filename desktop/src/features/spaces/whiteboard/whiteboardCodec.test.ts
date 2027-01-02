@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import {
-  artifactDisplayTitle,
-  artifactVisualKind,
-} from "@features/spaces/artifacts/artifactKinds";
+import { artifactDisplayTitle, artifactVisualKind } from "@features/spaces/artifacts/artifactKinds";
 import { roomKinds, roomOf } from "@features/spaces/rooms/roomKinds";
 import {
   ELEMENTS_MAP,

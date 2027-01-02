@@ -120,8 +120,7 @@ async function authenticatedResponse(
     finish?.(response.status);
     const text = await response.text();
     assertStableAPISession(accountGeneration);
-    if (response.status === 401 && !token)
-      notifyAPISessionInvalid();
+    if (response.status === 401 && !token) notifyAPISessionInvalid();
     const decoded = decodeAPIError(text);
     throw new APIRequestError(
       decoded.message,

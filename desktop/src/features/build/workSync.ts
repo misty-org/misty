@@ -1,10 +1,7 @@
 import { useEffect, useRef } from "react";
 import { apiResponse } from "@api/client/request";
 import { readAPIAuthToken } from "@api/client/session";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import {
   getWorkspaceCatalog,
   replaceWorkspaceCatalog,
@@ -30,7 +27,8 @@ export interface WorkSyncSnapshot extends WorkSyncPayload {
 }
 
 export type PushWorkSyncResult =
-  { ok: true; snapshot: WorkSyncSnapshot } | { ok: false; conflict: WorkSyncSnapshot };
+  | { ok: true; snapshot: WorkSyncSnapshot }
+  | { ok: false; conflict: WorkSyncSnapshot };
 
 const PUSH_DEBOUNCE_MS = 2_500;
 const FOCUS_REFRESH_MIN_MS = 15_000;

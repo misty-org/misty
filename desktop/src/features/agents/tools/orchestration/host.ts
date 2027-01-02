@@ -7,29 +7,29 @@ import { readDeviceSetting } from "@shared/lib/deviceSetting";
 import { localDocuments } from "@features/agents/conversations/state/localChats";
 import { assertDelegationScope } from "@features/agents/runs/local-run/delegationTarget";
 import { readRunFollow } from "@features/agents/runs/invocations/invocationSubscription";
-import { loadRunEntry,recordedRuns,type RunEntry } from "@features/agents/tools/runContexts";
-import { LocalToolRejected,type LocalToolRequest } from "@features/agents/tools/host";
-import { childrenOf,clip,type Child } from "@features/agents/tools/delegationTools";
-import { launchDelegation,stopWorker } from "@features/agents/tools/delegationRuns";
-import { archiveMessages,archiveBudget,pageMessages } from "./workerOutput";
-import { assignment,callFor,matchesPlacement,recoverChild } from "./dispatchRecovery";
-import { sameWorkerSelection,selectedWorkerRef } from "./workerSelection";
-import { commands,reads,workerActions,type Command } from "./contract";
+import { loadRunEntry, recordedRuns, type RunEntry } from "@features/agents/tools/runContexts";
+import { LocalToolRejected, type LocalToolRequest } from "@features/agents/tools/host";
+import { childrenOf, clip, type Child } from "@features/agents/tools/delegationTools";
+import { launchDelegation, stopWorker } from "@features/agents/tools/delegationRuns";
+import { archiveMessages, archiveBudget, pageMessages } from "./workerOutput";
+import { assignment, callFor, matchesPlacement, recoverChild } from "./dispatchRecovery";
+import { sameWorkerSelection, selectedWorkerRef } from "./workerSelection";
+import { commands, reads, workerActions, type Command } from "./contract";
 import {
-active,
-unsettled,
-applyCommand,
-deny,
-empty,
-requested,
-settle,
-workerInfo,
-workerForRead,
-type Caller,
-type Ledger,
-type Receipt,
-type Run,
-type Dispatch,
+  active,
+  unsettled,
+  applyCommand,
+  deny,
+  empty,
+  requested,
+  settle,
+  workerInfo,
+  workerForRead,
+  type Caller,
+  type Ledger,
+  type Receipt,
+  type Run,
+  type Dispatch,
 } from "./state";
 
 async function digest(value: unknown) {

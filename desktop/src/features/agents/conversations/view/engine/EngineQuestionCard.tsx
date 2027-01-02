@@ -1,10 +1,4 @@
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useState,
-  type KeyboardEvent,
-} from "react";
+import { lazy, Suspense, useEffect, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronUp, List, ListOrdered } from "lucide-react";
 import {
   BackButton,
@@ -132,8 +126,7 @@ function QuestionRequest({
   };
 
   const send = async (skip: boolean) => {
-    if (closed || sending || (!skip && (!progress.complete || progress.guided)))
-      return;
+    if (closed || sending || (!skip && (!progress.complete || progress.guided))) return;
     progress.cancel();
     setSending(true);
     setError("");
@@ -301,7 +294,11 @@ function QuestionRequest({
             {guided ? (
               <>
                 {progress.index > 0 && (
-                  <BackButton label="Previous question" disabled={sending} onClick={progress.back} />
+                  <BackButton
+                    label="Previous question"
+                    disabled={sending}
+                    onClick={progress.back}
+                  />
                 )}
                 <Button
                   variant="primary"

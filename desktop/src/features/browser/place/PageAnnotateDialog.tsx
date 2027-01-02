@@ -24,11 +24,7 @@ import {
   type Point,
   type ToneChoice,
 } from "./pageAnnotateCanvas";
-import {
-  closePageAnnotation,
-  usePageAnnotate,
-  type AnnotatingSnapshot,
-} from "./pageAnnotateStore";
+import { closePageAnnotation, usePageAnnotate, type AnnotatingSnapshot } from "./pageAnnotateStore";
 import { formatAnnotatedSnapshotText, sendToActiveComposer } from "./sendToChat";
 
 interface PendingText {

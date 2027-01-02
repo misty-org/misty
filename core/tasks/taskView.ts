@@ -71,7 +71,8 @@ function fieldMatches(
 }
 
 export type DateCondition =
-  { kind: "on" | "before" | "after"; day: string } | { kind: "between"; from: string; to: string };
+  | { kind: "on" | "before" | "after"; day: string }
+  | { kind: "between"; from: string; to: string };
 
 export interface SubjectFilter {
   subject: FilterSubject;

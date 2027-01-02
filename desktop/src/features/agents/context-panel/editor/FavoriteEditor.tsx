@@ -60,13 +60,7 @@ export function openPathInEditor(account: string, path: string, target: string) 
   return invoke<void>("project_open_in", { account, path, target });
 }
 
-export function OpenInEditorSubmenu({
-  path,
-  disabled,
-}: {
-  path: string;
-  disabled?: boolean;
-}) {
+export function OpenInEditorSubmenu({ path, disabled }: { path: string; disabled?: boolean }) {
   const editors = useInstalledEditors();
   const account = agentAccountId();
   if (!hasTauriInternals() || !account || !path) return null;

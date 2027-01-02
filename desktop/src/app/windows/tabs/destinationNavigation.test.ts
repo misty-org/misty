@@ -1,11 +1,7 @@
 import { beforeEach, expect, it } from "vitest";
 import { useWorkspaceStore } from "./useWorkspaceStore";
 import { workspaceSurfaceFromRoute } from "./routeSurface";
-import {
-  activeLayoutView,
-  allLayoutViews,
-  layoutTabs,
-} from "@app/windows/panes/layoutTabs";
+import { activeLayoutView, allLayoutViews, layoutTabs } from "@app/windows/panes/layoutTabs";
 import { dockLeaves, findDockLeaf } from "@app/windows/panes/dockTree";
 import { partialWorkspaceStore, migrateWorkspaceStore } from "./workspaceStorePersistence";
 import { browserWorkspaceStoreVersion } from "@app/windows/recovery/workspaceRecoveryStorage";

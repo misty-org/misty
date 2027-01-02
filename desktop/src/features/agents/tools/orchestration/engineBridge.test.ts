@@ -415,12 +415,11 @@ it("does not recover a deterministic ID with a different recorded owner", async 
     state: "uncertain",
   });
   const [id] = fixture.starts.keys();
-  await rememberRun(
-    id!,
-    "",
-    { agentId: "ada", spaceId: "alpha" } as AiInvocationRequest,
-    { account: "other", parentRunId: "p", engineId: "claude" },
-  );
+  await rememberRun(id!, "", { agentId: "ada", spaceId: "alpha" } as AiInvocationRequest, {
+    account: "other",
+    parentRunId: "p",
+    engineId: "claude",
+  });
   expect(await call("request-show", { requestId: "fence" })).toMatchObject({
     result: { state: "pending" },
   });

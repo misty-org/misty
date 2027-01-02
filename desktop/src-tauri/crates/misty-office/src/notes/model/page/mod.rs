@@ -45,7 +45,9 @@ pub enum PageError {
         "That passage appears {0} times. Include more of the words around it, or pass `all` to replace all of them."
     )]
     Ambiguous(usize),
-    #[error("This table has {0} columns. Write rows with as many cells, or rewrite the page to change its columns.")]
+    #[error(
+        "This table has {0} columns. Write rows with as many cells, or rewrite the page to change its columns."
+    )]
     TooWide(usize),
     #[error(
         "Those are rows of a table. Write what takes their place as rows too, or nothing to remove them."

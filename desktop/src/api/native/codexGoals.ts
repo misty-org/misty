@@ -3,7 +3,13 @@ import { hasTauriInternals } from "@shared/platform/tauri";
 import { invoke } from "./invoke";
 
 export type CodexGoalStatus =
-  "active" | "paused" | "blocked" | "usageLimited" | "budgetLimited" | "complete" | "unknown";
+  | "active"
+  | "paused"
+  | "blocked"
+  | "usageLimited"
+  | "budgetLimited"
+  | "complete"
+  | "unknown";
 
 export interface CodexGoalRecord {
   conversationId: string;

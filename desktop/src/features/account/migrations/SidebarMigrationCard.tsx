@@ -13,10 +13,7 @@ export interface SidebarMigrationCardProps {
   badge?: string;
 }
 
-export function SidebarMigrationCard({
-  surface,
-  badge,
-}: SidebarMigrationCardProps) {
+export function SidebarMigrationCard({ surface, badge }: SidebarMigrationCardProps) {
   const dismissed = useMigrationCardsStore((state) => state.value[surface] === true);
   if (dismissed) return null;
 

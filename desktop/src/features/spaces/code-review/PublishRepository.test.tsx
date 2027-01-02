@@ -304,11 +304,7 @@ it("requires explicit no-remotes and a live Space the person is in", async () =>
     { hasRemotes: true },
     { hasRemotes: undefined },
   ]) {
-    Object.assign(
-      api,
-      { ready: true, referenceOnly: false, space: owner.spaceId },
-      overrides,
-    );
+    Object.assign(api, { ready: true, referenceOnly: false, space: owner.spaceId }, overrides);
     api.status.mockResolvedValue({ ...status, ...overrides });
     const surface = render(view());
     await screen.findByText("Working tree is clean.");

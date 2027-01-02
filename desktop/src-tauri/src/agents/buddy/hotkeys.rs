@@ -376,7 +376,8 @@ fn dispatch_actions(actions: Vec<HotkeyAction>) {
                     let _ = handle.emit("misty://call-ptt", serde_json::json!({ "pressed": true }));
                 }
                 HotkeyAction::CallPttStop => {
-                    let _ = handle.emit("misty://call-ptt", serde_json::json!({ "pressed": false }));
+                    let _ =
+                        handle.emit("misty://call-ptt", serde_json::json!({ "pressed": false }));
                 }
             }
         });

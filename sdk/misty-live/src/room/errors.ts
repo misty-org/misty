@@ -35,7 +35,11 @@ export function asMistyError(cause: unknown, fallback: ErrorCode = "internal"): 
       return new MistyError(code as ErrorCode, typeof message === "string" ? message : "");
   }
   const message =
-    cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "Something went wrong.";
+    cause instanceof Error
+      ? cause.message
+      : typeof cause === "string"
+        ? cause
+        : "Something went wrong.";
   return new MistyError(fallback, message || "Something went wrong.");
 }
 

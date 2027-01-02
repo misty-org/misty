@@ -61,7 +61,6 @@ export function SpaceChatBanners(props: {
             spaceId={props.spaceId}
             isOwner={props.isOwner}
             showInvitation={props.showInvitation}
-           
           />
           {!props.panel ? <SpaceWelcomeBanner spaceId={props.spaceId} /> : null}
         </>

@@ -16,10 +16,7 @@ import type {
   WorkspaceGroupKey,
   WorkspaceView,
 } from "./workspaceViews";
-import {
-  initialWorkspaceWindow,
-  type WorkspaceWindowsState,
-} from "@app/windows/profiles/windows";
+import { initialWorkspaceWindow, type WorkspaceWindowsState } from "@app/windows/profiles/windows";
 import { type ClosedWorkspaceItem } from "./closedWorkspaceItems";
 import type { AsideWorkspace, WorkspaceSide } from "./workspaceSides";
 import { migrateWorkspaceStore, partialWorkspaceStore } from "./workspaceStorePersistence";

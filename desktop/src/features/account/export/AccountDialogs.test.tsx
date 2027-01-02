@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
   apiRequest: vi.fn(),
   notices: [] as string[],
   google: undefined as
-    undefined | { reauthenticate: (token: string) => Promise<void>; disabled?: boolean },
+    | undefined
+    | { reauthenticate: (token: string) => Promise<void>; disabled?: boolean },
 }));
 
 vi.mock("@api/client/request", () => ({ apiRequest: mocks.apiRequest }));

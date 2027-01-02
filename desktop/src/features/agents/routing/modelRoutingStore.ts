@@ -261,8 +261,7 @@ export const setFallbackTierId = (tierId: string | null) =>
     fallbackTierId: tiers.find((tier) => tier.id === tierId)?.id ?? null,
   }));
 
-export const setMaxWaitMs = (ms: number) =>
-  change(() => ({ maxWaitMs: clampWaitDurationMs(ms) }));
+export const setMaxWaitMs = (ms: number) => change(() => ({ maxWaitMs: clampWaitDurationMs(ms) }));
 
 export const setSwitchBackPolicy = (switchBack: SwitchBackPolicy) => change(() => ({ switchBack }));
 

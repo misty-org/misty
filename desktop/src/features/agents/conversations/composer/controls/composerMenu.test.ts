@@ -6,7 +6,12 @@ import { useMenuChoice } from "./composerMenu";
 it("moves over what is off, takes what is picked and closes", () => {
   const onChoose = vi.fn();
   const onClose = vi.fn();
-  const items = [{ id: "a", disabled: true }, { id: "b" }, { id: "c", disabled: true }, { id: "d" }];
+  const items = [
+    { id: "a", disabled: true },
+    { id: "b" },
+    { id: "c", disabled: true },
+    { id: "d" },
+  ];
   const { result } = renderHook(() =>
     useMenuChoice({ items, restartOn: "query", onChoose, onClose }),
   );

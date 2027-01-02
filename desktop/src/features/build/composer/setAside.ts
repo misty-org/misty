@@ -6,10 +6,7 @@ import {
   readDocument,
   useAgentAccountId,
 } from "@features/agents/composerControls";
-import {
-  chatFileToBlob,
-  type ChatFile,
-} from "@features/build/workspaces/chatFiles";
+import { chatFileToBlob, type ChatFile } from "@features/build/workspaces/chatFiles";
 
 interface AsideFile extends Pick<ChatFile, "name" | "mimeType" | "byteSize" | "savedPath"> {
   /** The document that holds what is in it. A large file is in the chat's media folder instead. */

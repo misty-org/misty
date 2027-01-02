@@ -124,11 +124,7 @@ export function SessionImportSelectStep(props: {
           <EmptyState
             inline
             icon={History}
-            title={
-              props.totalSessions === 0
-                ? "No agent sessions found"
-                : "No matching sessions"
-            }
+            title={props.totalSessions === 0 ? "No agent sessions found" : "No matching sessions"}
           />
         ) : (
           props.groups.map((group) => {

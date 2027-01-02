@@ -147,8 +147,8 @@ pub mod run_control;
 #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
 mod tests;
 
-pub(crate) mod engines;
-pub(crate) mod sessions;
-pub(crate) mod host;
 #[cfg(any(target_os = "macos", windows))]
 pub(crate) mod buddy;
+pub(crate) mod engines;
+pub(crate) mod host;
+pub(crate) mod sessions;

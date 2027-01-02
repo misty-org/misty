@@ -9,11 +9,7 @@ import {
   accountWaitForConfirmation,
 } from "@features/account/sessions/useAccountStore";
 import { passwordProblem } from "@features/account/sessions/passwordRules";
-import {
-  emailProblem,
-  usernameOf,
-  usernameProblem,
-} from "@features/account/sessions/signUpRules";
+import { emailProblem, usernameOf, usernameProblem } from "@features/account/sessions/signUpRules";
 import AuthField from "./AuthField";
 import AuthSubmitButton from "./AuthSubmitButton";
 import GoogleSignInButton from "./GoogleSignInButton";

@@ -6,10 +6,7 @@ import {
   trafficLightRestY,
 } from "@api/native";
 import { useWindowDockingLayout } from "@app/windows";
-import {
-  dockingMetrics,
-  windowToolbarCenter,
-} from "@shell/panes/dockingGeometry";
+import { dockingMetrics, windowToolbarCenter } from "@shell/panes/dockingGeometry";
 import { uiPx } from "@misty-ui/desktop";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { getCurrentWebview } from "@tauri-apps/api/webview";

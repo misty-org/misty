@@ -4,12 +4,7 @@ import {
   isAPISessionTransitioning,
   readAPIAccountId,
 } from "@api/client/session";
-import {
-  currentProfile,
-  currentWindowId,
-  onSpaceWindowSwitch,
-  spaceWindow,
-} from "@app/windows";
+import { currentProfile, currentWindowId, onSpaceWindowSwitch, spaceWindow } from "@app/windows";
 import type { IssueTemplates } from "@misty/core/git/issueDraft";
 import { invoke } from "@api/native/invoke";
 import { reviewThreadOwner } from "./inlineReviewThreads";

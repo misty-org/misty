@@ -18,9 +18,7 @@ const desktopLayoutPromise = import("@app/desktop-shell/DesktopLayout").then((la
   default: layout.DesktopLayout,
 }));
 const DesktopLayout = lazy(() => desktopLayoutPromise);
-const FloatingBotQuestion = lazy(
-  () => import("@features/bots/FloatingBotQuestion"),
-);
+const FloatingBotQuestion = lazy(() => import("@features/bots/FloatingBotQuestion"));
 
 export function AppFrameLayout() {
   const { user, transitioning } = useAuth();

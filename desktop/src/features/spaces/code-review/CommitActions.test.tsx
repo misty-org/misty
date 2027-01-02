@@ -22,12 +22,7 @@ vi.mock("@shared/platform/openExternalLink", () => ({ openExternalLink: api.open
 const sha = "a".repeat(40);
 const target = { id: "w1", name: "Launch" };
 const view = (
-  <ProjectCommitsView
-    spaceId="s1"
-    checkout="/local"
-    repoLabel="myrepo"
-    branchLabel="trunk"
-  />
+  <ProjectCommitsView spaceId="s1" checkout="/local" repoLabel="myrepo" branchLabel="trunk" />
 );
 beforeEach(() => {
   vi.resetAllMocks();

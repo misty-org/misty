@@ -1,22 +1,22 @@
 import { useState } from "react";
-import { Pencil,Settings2,Star,StarOff } from "lucide-react";
+import { Pencil, Settings2, Star, StarOff } from "lucide-react";
 import {
-EmptyState,
-ListRow,
-MenuItem,
-PaneLoading,
-RenameItemDialog,
-RingMeter,
-RowGroupSection,
-Text,
+  EmptyState,
+  ListRow,
+  MenuItem,
+  PaneLoading,
+  RenameItemDialog,
+  RingMeter,
+  RowGroupSection,
+  Text,
 } from "@misty-ui/desktop";
-import { cycleDays,cycleName,cyclesInOrder,shareOf } from "@misty/core/tasks/cycles";
+import { cycleDays, cycleName, cyclesInOrder, shareOf } from "@misty/core/tasks/cycles";
 import type { TeamCycle } from "@misty/core/tasks/projectTypes";
 import { TasksHeader } from "@features/spaces/tasks/TasksHeader";
 import { CycleIcon } from "@features/spaces/tasks/ToneIcon";
 import { tasksAPI } from "@features/spaces/tasks/tasksApi";
 import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
-import { PlaceColumn,PlaceFrame } from "./PlaceFrame";
+import { PlaceColumn, PlaceFrame } from "./PlaceFrame";
 
 /** How much of a cycle is done, as a ring and its count. */
 export const CycleProgress = ({ cycle }: { cycle: TeamCycle }) => (

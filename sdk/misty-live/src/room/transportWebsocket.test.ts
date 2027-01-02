@@ -27,7 +27,9 @@ interface FakeSocket {
   drop(code: number, reason?: string): void;
 }
 
-function socketKind(behave: { onSend?: (socket: FakeSocket, data: unknown) => void; fail?: Error } = {}) {
+function socketKind(
+  behave: { onSend?: (socket: FakeSocket, data: unknown) => void; fail?: Error } = {},
+) {
   const made: FakeSocket[] = [];
   class Socket implements FakeSocket {
     readyState = 0;
@@ -65,7 +67,15 @@ function socketKind(behave: { onSend?: (socket: FakeSocket, data: unknown) => vo
   return { Socket: Socket as unknown as WebSocketConstructor, made };
 }
 
-const said = { type: "opened", room: "rm_deck", role: "view", options: { history: false, gc: true, file: "f1", mode: "yjs" }, seats: 2, max_bytes: 9, identity: { kind: "integration", id: "int_1", name: "Bot" } };
+const said = {
+  type: "opened",
+  room: "rm_deck",
+  role: "view",
+  options: { history: false, gc: true, file: "f1", mode: "yjs" },
+  seats: 2,
+  max_bytes: 9,
+  identity: { kind: "integration", id: "int_1", name: "Bot" },
+};
 
 function recorder() {
   const events: unknown[][] = [];
@@ -91,7 +101,10 @@ describe("webSocketTransport", () => {
     const { Socket, made } = socketKind();
     const token = vi.fn(async () => "tok_1");
     const { sink } = recorder();
-    webSocketTransport({ url: "https://misty.example/v1/collab/", token, WebSocket: Socket }).open(request, sink);
+    webSocketTransport({ url: "https://misty.example/v1/collab/", token, WebSocket: Socket }).open(
+      request,
+      sink,
+    );
     await settle();
     expect(token).toHaveBeenCalledWith(undefined);
     const socket = made[0];
@@ -123,7 +136,11 @@ describe("webSocketTransport", () => {
   it("is admitted once, then passes frames and messages both ways", async () => {
     const { Socket, made } = socketKind();
     const { events, sink } = recorder();
-    const link = webSocketTransport({ url: "https://s.example", token: async () => "t", WebSocket: Socket }).open(request, sink);
+    const link = webSocketTransport({
+      url: "https://s.example",
+      token: async () => "t",
+      WebSocket: Socket,
+    }).open(request, sink);
     await settle();
     const socket = made[0];
     socket.open();
@@ -138,18 +155,33 @@ describe("webSocketTransport", () => {
     link.sendBinary(new Uint8Array([8]));
     link.sendText({ type: "file_save" });
     expect(events).toEqual([
-      ["opened", { ...said, role: "view", options: { history: false, gc: true }, identity: { kind: "integration", id: "int_1", name: "Bot" } }],
+      [
+        "opened",
+        {
+          ...said,
+          role: "view",
+          options: { history: false, gc: true },
+          identity: { kind: "integration", id: "int_1", name: "Bot" },
+        },
+      ],
       ["text", said],
       ["binary", [1, 2, 3]],
       ["binary", [4, 5]],
     ]);
-    expect(socket.sent.slice(1)).toEqual([new Uint8Array([8]), JSON.stringify({ type: "file_save" })]);
+    expect(socket.sent.slice(1)).toEqual([
+      new Uint8Array([8]),
+      JSON.stringify({ type: "file_save" }),
+    ]);
   });
 
   it("reports the socket's close code once, and a lost link when there is none", async () => {
     const { Socket, made } = socketKind();
     const { events, sink } = recorder();
-    webSocketTransport({ url: "https://s.example", token: async () => "t", WebSocket: Socket }).open(request, sink);
+    webSocketTransport({
+      url: "https://s.example",
+      token: async () => "t",
+      WebSocket: Socket,
+    }).open(request, sink);
     await settle();
     made[0].open();
     made[0].drop(4003, "forbidden");
@@ -159,7 +191,11 @@ describe("webSocketTransport", () => {
 
     const second = socketKind();
     const other = recorder();
-    webSocketTransport({ url: "https://s.example", token: async () => "t", WebSocket: second.Socket }).open(request, other.sink);
+    webSocketTransport({
+      url: "https://s.example",
+      token: async () => "t",
+      WebSocket: second.Socket,
+    }).open(request, other.sink);
     await settle();
     second.made[0].drop(0);
     expect(other.events).toEqual([["closed", 1006, ""]]);
@@ -193,13 +229,20 @@ describe("webSocketTransport", () => {
     vi.stubGlobal("WebSocket", undefined);
     expect(socketConstructor()).toBeUndefined();
     const missing = recorder();
-    webSocketTransport({ url: "https://s.example", token: async () => "t" }).open(request, missing.sink);
+    webSocketTransport({ url: "https://s.example", token: async () => "t" }).open(
+      request,
+      missing.sink,
+    );
     await settle();
     expect(missing.events).toEqual([["closed", 1011, expect.stringContaining("no WebSocket")]]);
 
     const { Socket } = socketKind({ fail: new Error("bad url") });
     const broken = recorder();
-    webSocketTransport({ url: "https://s.example", token: async () => "t", WebSocket: Socket }).open(request, broken.sink);
+    webSocketTransport({
+      url: "https://s.example",
+      token: async () => "t",
+      WebSocket: Socket,
+    }).open(request, broken.sink);
     await settle();
     expect(broken.events).toEqual([["closed", 1006, "bad url"]]);
   });
@@ -208,14 +251,21 @@ describe("webSocketTransport", () => {
     const { Socket, made } = socketKind();
     vi.stubGlobal("WebSocket", Socket);
     expect(socketConstructor()).toBe(Socket);
-    webSocketTransport({ url: "https://s.example", token: async () => "t" }).open(request, recorder().sink);
+    webSocketTransport({ url: "https://s.example", token: async () => "t" }).open(
+      request,
+      recorder().sink,
+    );
     await settle();
     expect(made).toHaveLength(1);
   });
 
   it("closes a socket that is still connecting once it opens, and an open one at once", async () => {
     const { Socket, made } = socketKind();
-    const transport = webSocketTransport({ url: "https://s.example", token: async () => "t", WebSocket: Socket });
+    const transport = webSocketTransport({
+      url: "https://s.example",
+      token: async () => "t",
+      WebSocket: Socket,
+    });
     const connecting = transport.open(request, recorder().sink);
     await settle();
     connecting.close();
@@ -266,7 +316,11 @@ describe("webSocketTransport", () => {
           links.set(
             socket,
             server.transport.open(
-              { space: message.space as string, key: message.key as string, options: message.options as object },
+              {
+                space: message.space as string,
+                key: message.key as string,
+                options: message.options as object,
+              },
               {
                 opened: (opened) => socket.receive(JSON.stringify(opened)),
                 binary: (frame) => socket.receive(frame.slice().buffer),
@@ -284,19 +338,27 @@ describe("webSocketTransport", () => {
       for (const socket of made) if (socket.readyState === 0) socket.open();
     }, 1);
     const client = openRoomClient({
-      transport: webSocketTransport({ url: "https://s.example", token: async () => "t", WebSocket: Socket }),
+      transport: webSocketTransport({
+        url: "https://s.example",
+        token: async () => "t",
+        WebSocket: Socket,
+      }),
       space: "space-1",
       key: "board",
     });
     try {
       await client.synced;
       client.doc.getText("t").insert(0, "hi");
-      await vi.waitFor(() => expect(server.rooms.get("board")!.doc.getText("t").toString()).toBe("hi"));
+      await vi.waitFor(() =>
+        expect(server.rooms.get("board")!.doc.getText("t").toString()).toBe("hi"),
+      );
       server.opens[0].close(CLOSE_CODES.internal);
       await vi.waitFor(() => expect(client.connected).toBe(false));
       client.doc.getText("t").insert(2, "!");
       await vi.waitFor(() => expect(made.length).toBeGreaterThan(1), { timeout: 3_000 });
-      await vi.waitFor(() => expect(server.rooms.get("board")!.doc.getText("t").toString()).toBe("hi!"));
+      await vi.waitFor(() =>
+        expect(server.rooms.get("board")!.doc.getText("t").toString()).toBe("hi!"),
+      );
     } finally {
       clearInterval(opening);
       client.close();

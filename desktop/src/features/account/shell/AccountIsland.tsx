@@ -46,46 +46,45 @@ export function AccountIsland(props: {
     onDismiss: () => setNoticeDismissed(true),
   });
   const warmSettings = () => void preloadSettingsWorkspace().catch(() => undefined);
-  const accountControl =
-    expired ? (
-      <IconButton label="Sign in" onClick={() => props.onSignIn(true)}>
-        <LogIn />
-      </IconButton>
-    ) : (
-      <DropdownMenu open={props.open} onOpenChange={props.onOpenChange} modal={false}>
-        <span className="relative flex min-w-0 shrink">
-          <Tooltip content="Account">
-            <DropdownMenuTrigger asChild>
-              <AccountNavButton
-                open={props.open}
-                presence={presence}
-                onPointerEnter={warmSettings}
-                onFocus={warmSettings}
-              />
-            </DropdownMenuTrigger>
-          </Tooltip>
-        </span>
-        <AccountMenu
-          onClose={() => props.onOpenChange(false)}
-          onOpenAccountSettings={props.onOpenAccountSettings}
-          onOpenSettings={props.onSettingsClick}
-          onChangeBanner={() => {
-            props.onOpenChange(false);
-            void pickFile({ title: "Choose a banner", accept: PICTURE_TYPES }).then(
-              (file) => file && setBannerFile(file),
-            );
-          }}
-          onChangePicture={() => {
-            props.onOpenChange(false);
-            picture.open();
-          }}
-          onCustomStatus={() => {
-            props.onOpenChange(false);
-            setStatusOpen(true);
-          }}
-        />
-      </DropdownMenu>
-    );
+  const accountControl = expired ? (
+    <IconButton label="Sign in" onClick={() => props.onSignIn(true)}>
+      <LogIn />
+    </IconButton>
+  ) : (
+    <DropdownMenu open={props.open} onOpenChange={props.onOpenChange} modal={false}>
+      <span className="relative flex min-w-0 shrink">
+        <Tooltip content="Account">
+          <DropdownMenuTrigger asChild>
+            <AccountNavButton
+              open={props.open}
+              presence={presence}
+              onPointerEnter={warmSettings}
+              onFocus={warmSettings}
+            />
+          </DropdownMenuTrigger>
+        </Tooltip>
+      </span>
+      <AccountMenu
+        onClose={() => props.onOpenChange(false)}
+        onOpenAccountSettings={props.onOpenAccountSettings}
+        onOpenSettings={props.onSettingsClick}
+        onChangeBanner={() => {
+          props.onOpenChange(false);
+          void pickFile({ title: "Choose a banner", accept: PICTURE_TYPES }).then(
+            (file) => file && setBannerFile(file),
+          );
+        }}
+        onChangePicture={() => {
+          props.onOpenChange(false);
+          picture.open();
+        }}
+        onCustomStatus={() => {
+          props.onOpenChange(false);
+          setStatusOpen(true);
+        }}
+      />
+    </DropdownMenu>
+  );
 
   return (
     <div

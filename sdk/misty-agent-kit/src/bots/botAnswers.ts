@@ -94,7 +94,8 @@ export function answersFor(question: BotApprovalQuestion): { value: BotAnswer; l
 export const questionDetails = (question: BotApprovalQuestion) =>
   Object.entries(question.details ?? {})
     .filter(
-      ([key, value]) => key !== "add" && key !== "lasts" && value !== "" && value !== null && value !== undefined,
+      ([key, value]) =>
+        key !== "add" && key !== "lasts" && value !== "" && value !== null && value !== undefined,
     )
     .map(([key, value]) => ({
       label: key.replace(/_/g, " ").replace(/^./, (letter) => letter.toUpperCase()),

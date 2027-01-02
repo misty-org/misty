@@ -29,7 +29,9 @@ const SHOWN_MOST = 500;
 const STREAMED = new Set(["image", "video", "audio", "pdf"]);
 
 type Loaded<T> =
-  { status: "loading" } | { status: "failed"; message: string } | { status: "ready"; value: T };
+  | { status: "loading" }
+  | { status: "failed"; message: string }
+  | { status: "ready"; value: T };
 
 function useLook(path: string, stamp: number, attempt: number): Loaded<ArchiveLook> {
   const [look, setLook] = useState<Loaded<ArchiveLook>>({ status: "loading" });

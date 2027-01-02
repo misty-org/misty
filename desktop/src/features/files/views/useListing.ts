@@ -11,12 +11,7 @@ import {
 } from "@features/files/access";
 import { endedEarly, searchFolder } from "@features/files/search/folderSearch";
 import { messageOf } from "@features/files/format";
-import {
-  diskItem,
-  sourceItem,
-  type FileItem,
-  type FilesPlace,
-} from "@features/files/model";
+import { diskItem, sourceItem, type FileItem, type FilesPlace } from "@features/files/model";
 import { searchInTurn } from "@features/files/search/searchTurns";
 
 export type SearchState =

@@ -123,7 +123,7 @@ pub(crate) fn failed(path: &Path, error: impl std::fmt::Display) -> String {
     format!("{}: {error}", display_name(path))
 }
 
+pub(crate) mod artifacts;
 pub(crate) mod project;
 pub(crate) mod repository;
 pub(crate) mod sources_app;
-pub(crate) mod artifacts;

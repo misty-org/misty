@@ -99,7 +99,9 @@ export const TableGridRow = memo(function TableGridRow({
                   event.stopPropagation();
                   if (event.nativeEvent.isComposing) return;
                   const how = { Enter: "down", Escape: "undo" }[event.key] as
-                    "down" | "undo" | undefined;
+                    | "down"
+                    | "undo"
+                    | undefined;
                   if (event.key === "Tab") {
                     event.preventDefault();
                     onEnd(event.shiftKey ? "left" : "right");

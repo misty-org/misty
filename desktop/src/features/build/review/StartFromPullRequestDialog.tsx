@@ -13,16 +13,9 @@ import {
   SearchablePicker,
 } from "@misty-ui/desktop";
 import { fetchBranch, linkPull, pullChoices, type PullChoice } from "@misty/agent-kit/build/fixes";
-import {
-  createBuildThread,
-  type BuildThread,
-} from "@features/build/buildThreads";
+import { createBuildThread, type BuildThread } from "@features/build/buildThreads";
 import type { LocalRepositoryEntry } from "@features/build/repositoryRegistry";
-import {
-  addRepoWorktree,
-  failureText,
-  listWorktrees,
-} from "@features/build/worktrees";
+import { addRepoWorktree, failureText, listWorktrees } from "@features/build/worktrees";
 import { tellFailure } from "./useReview";
 
 /** Opens a branch in a folder of its own, or finds where it is open already. */

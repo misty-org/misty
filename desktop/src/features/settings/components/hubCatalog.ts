@@ -32,7 +32,16 @@ export const hubCatalog: readonly HubCatalogEntry[] = [
     key: "permits.reach",
     label: "Where agents may go",
     section: "agents-reach",
-    keywords: ["permits", "websites", "screen", "terminals", "signed-in tabs", "other computers", "mcp", "localhost"],
+    keywords: [
+      "permits",
+      "websites",
+      "screen",
+      "terminals",
+      "signed-in tabs",
+      "other computers",
+      "mcp",
+      "localhost",
+    ],
   },
   {
     key: "permits.spending",

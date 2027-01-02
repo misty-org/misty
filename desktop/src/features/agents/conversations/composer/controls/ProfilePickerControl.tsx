@@ -183,7 +183,11 @@ function ProfileMenuRows({
         ))}
       </MenuRadioGroup>
       <MenuSeparator />
-      <MenuItem icon={Settings2} label="Manage accounts" onSelect={() => openHubSection("engines-channels")} />
+      <MenuItem
+        icon={Settings2}
+        label="Manage accounts"
+        onSelect={() => openHubSection("engines-channels")}
+      />
     </>
   );
 }
@@ -228,11 +232,7 @@ export function ProfilePickerControl({
         />
       )}
       <DropdownMenuContent align="end" side="top" width="md" data-misty-layer-portal>
-        <ProfileMenuRows
-          profiles={profiles}
-          selectedValue={selectedValue}
-          onSelect={onSelect}
-        />
+        <ProfileMenuRows profiles={profiles} selectedValue={selectedValue} onSelect={onSelect} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -246,13 +246,7 @@ export function profilePickerItem(props: {
   onSelect: (profileId: string | null) => void;
   disabled?: boolean;
 }): ActionBarItem | null {
-  const {
-    engine,
-    profiles,
-    selectedProfileId,
-    onSelect,
-    disabled = false,
-  } = props;
+  const { engine, profiles, selectedProfileId, onSelect, disabled = false } = props;
   if (!engine || !supportsAccountProfiles(engine) || profiles.length === 0) return null;
 
   const activeProfile = selectedProfileId
@@ -270,13 +264,7 @@ export function profilePickerItem(props: {
     priority: 4,
     place: "end",
     disabled,
-    menu: (
-      <ProfileMenuRows
-        profiles={profiles}
-        selectedValue={selectedValue}
-        onSelect={onSelect}
-      />
-    ),
+    menu: <ProfileMenuRows profiles={profiles} selectedValue={selectedValue} onSelect={onSelect} />,
     render: (mode: ActionBarMode) => (
       <ProfilePickerControl
         profiles={profiles}

@@ -12,8 +12,7 @@ export function ExtensionToolsSection({ item }: { item: UnifiedExtensionItem }) 
   const [mcpToolsResult, setMcpToolsResult] = useState<McpToolsListResult | null>(null);
   const [probingMcpTools, setProbingMcpTools] = useState(false);
   const [resolvedMcpKey, setResolvedMcpKey] = useState<string | null>(null);
-  const { managedServers, disabledToolsByServer, saveServer, setToolEnabled } =
-    useMcpInventory();
+  const { managedServers, disabledToolsByServer, saveServer, setToolEnabled } = useMcpInventory();
 
   const normalizedItemUrl = item.url?.trim().replace(/\/+$/, "").toLowerCase() ?? "";
   const matchedManagedServer = normalizedItemUrl

@@ -7,11 +7,7 @@ import {
   workspaceSurfaceFromRoute,
   type WorkspaceView,
 } from "@app/windows";
-import {
-  spaceTasksPath,
-  useSpaceConversationList,
-  type SpaceConversation,
-} from "@features/spaces";
+import { spaceTasksPath, useSpaceConversationList, type SpaceConversation } from "@features/spaces";
 import { openWorkspaceRoute } from "@app/shell/spaceNavigation";
 
 export function spaceLanding(

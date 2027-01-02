@@ -2,7 +2,14 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke } from "@api/native/invoke";
 
 export type ServerWizardStep =
-  "start" | "server" | "domain" | "cloudflare" | "install" | "calls" | "recovery" | "owner";
+  | "start"
+  | "server"
+  | "domain"
+  | "cloudflare"
+  | "install"
+  | "calls"
+  | "recovery"
+  | "owner";
 
 /** Where somebody is with a server they set up from this computer. It never holds a token or a code. */
 export interface ServerWizardProgress {
@@ -107,7 +114,13 @@ export type ServerCheckStep = keyof CheckFacts;
 
 export type ServerWizardAction = "install" | "update" | "backup" | "google";
 export type ServerWizardStage =
-  "server" | "docker" | "code" | "settings" | "backup" | "start" | "connect";
+  | "server"
+  | "docker"
+  | "code"
+  | "settings"
+  | "backup"
+  | "start"
+  | "connect";
 
 export interface ServerWizardEvent {
   address: string;

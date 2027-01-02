@@ -1,7 +1,4 @@
-import type {
-  DockSplitDirection,
-  WorkspaceDockNode,
-} from "@app/windows/tabs/workspaceViews";
+import type { DockSplitDirection, WorkspaceDockNode } from "@app/windows/tabs/workspaceViews";
 
 export function canFitDockSplit(
   available: { width: number; height: number },

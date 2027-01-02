@@ -15,17 +15,17 @@ mod config;
 pub(crate) use account::devices;
 pub(crate) use agents::engines;
 mod files;
-pub(crate) use agents::host;
 pub(crate) use account::permissions;
-pub(crate) use config::settings;
+pub(crate) use account::server_api;
+pub(crate) use agents::host;
+pub(crate) use agents::sessions;
+pub(crate) use audio::voice;
 #[cfg(test)]
 pub(crate) use config::known_names;
+pub(crate) use config::settings;
 pub(crate) use files::project;
 pub(crate) use files::repository;
-pub(crate) use account::server_api;
-pub(crate) use agents::sessions;
 pub(crate) use files::sources_app;
-pub(crate) use audio::voice;
 
 pub fn run() {
     app::lifecycle::init_launch_flags();

@@ -1,8 +1,4 @@
-import {
-  activateTab,
-  activeLayoutView,
-  layoutTabs,
-} from "@app/windows/panes/layoutTabs";
+import { activateTab, activeLayoutView, layoutTabs } from "@app/windows/panes/layoutTabs";
 import { dockLeaves, dockTreeViews, mapDockLeaf } from "@app/windows/panes/dockTree";
 import { workspaceViewHasUnsavedChanges } from "@app/windows/recovery/unsavedChanges";
 import { desktopPageFromRoute, isLibraryPath } from "./routeSurface";

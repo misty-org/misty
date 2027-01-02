@@ -11,11 +11,7 @@ import {
   Input,
 } from "@misty-ui/desktop";
 import { accountExtras, type ServiceInfo } from "@misty/agent-kit/workflows";
-import {
-  askHost,
-  attempt,
-  type Account,
-} from "@features/automations/workflowHost";
+import { askHost, attempt, type Account } from "@features/automations/workflowHost";
 
 /** Connects an account of a service, or puts a new key in one. What is typed is sealed on this computer. */
 export function AccountDialog({

@@ -338,7 +338,15 @@ export function planRoutingAction(context: RoutingPlanContext): RoutingPlanResul
     engine?: string,
   ) => {
     const stepLabel = ROUTING_STEP_META[stepId].label;
-    trace.push({ id, stepId, stepLabel, candidateLabel, ...(engine ? { engine } : {}), status, why });
+    trace.push({
+      id,
+      stepId,
+      stepLabel,
+      candidateLabel,
+      ...(engine ? { engine } : {}),
+      status,
+      why,
+    });
   };
   /** Takes the first option that works; the ones after it are only listed. */
   const offer = (
@@ -350,7 +358,14 @@ export function planRoutingAction(context: RoutingPlanContext): RoutingPlanResul
     engine?: string,
   ) => {
     if (chosen) {
-      note(stepId, id, "skipped", candidateLabel, "Earlier fallback option already matched.", engine);
+      note(
+        stepId,
+        id,
+        "skipped",
+        candidateLabel,
+        "Earlier fallback option already matched.",
+        engine,
+      );
       return;
     }
     chosen = action;
@@ -364,10 +379,7 @@ export function planRoutingAction(context: RoutingPlanContext): RoutingPlanResul
       return skip("step-account-wait-here", "This chat is set to wait it out here.");
     if (!enabled) return skip("step-account-disabled", "Step is turned off.");
     if (!ACCOUNT_HOP_FIXES.has(problem))
-      return skip(
-        "step-account-inapplicable",
-        `Switching accounts does not fix ${problemWords}.`,
-      );
+      return skip("step-account-inapplicable", `Switching accounts does not fix ${problemWords}.`);
     if (!supportsAccountProfiles(current.engine))
       return note(
         "another_account",

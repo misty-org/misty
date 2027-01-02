@@ -43,12 +43,7 @@ export function useAccountFace() {
 export function AccountAvatar({ size }: { size?: AvatarSize }) {
   const face = useAccountFace();
   return (
-    <Avatar
-      shape="circle"
-      size={size}
-      outline={face.outline}
-      className="shrink-0"
-    >
+    <Avatar shape="circle" size={size} outline={face.outline} className="shrink-0">
       {face.avatarUrl ? (
         <AvatarImage src={face.avatarUrl} alt={`${face.displayName} profile picture`} />
       ) : null}

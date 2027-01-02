@@ -134,13 +134,14 @@ export function BrowserMigrationDialog() {
     const items: MigrationSourceItem[] = profiles.map((p) => ({
       id: p.id,
       title: `${p.browserLabel} (${p.profileName})`,
-      subtitle: [
-        p.hasBookmarks ? "Bookmarks" : null,
-        p.hasExtensions ? "Extensions" : null,
-        p.hasHistory ? "Recent history" : null,
-      ]
-        .filter(Boolean)
-        .join(", ") || "Local profile",
+      subtitle:
+        [
+          p.hasBookmarks ? "Bookmarks" : null,
+          p.hasExtensions ? "Extensions" : null,
+          p.hasHistory ? "Recent history" : null,
+        ]
+          .filter(Boolean)
+          .join(", ") || "Local profile",
       mark: p.browser,
     }));
     items.push({
@@ -160,7 +161,9 @@ export function BrowserMigrationDialog() {
     return cookieSources.find(
       (c) =>
         c.available &&
-        c.browser.toLowerCase().includes(profileData.browser.replace("microsoft-", "").toLowerCase()),
+        c.browser
+          .toLowerCase()
+          .includes(profileData.browser.replace("microsoft-", "").toLowerCase()),
     );
   }, [cookieSources, profileData]);
 
@@ -305,9 +308,7 @@ export function BrowserMigrationDialog() {
             <Button variant="secondary" icon={Upload} onClick={() => fileRef.current?.click()}>
               Choose bookmarks.html
             </Button>
-            {htmlBookmarks.length > 0 ? (
-              <Badge>{htmlBookmarks.length} bookmarks</Badge>
-            ) : null}
+            {htmlBookmarks.length > 0 ? <Badge>{htmlBookmarks.length} bookmarks</Badge> : null}
           </div>
         ) : loading ? (
           <PaneLoading label="Reading browser profile" inline />
@@ -358,7 +359,8 @@ export function BrowserMigrationDialog() {
                       Opt-in local cookies (never synced)
                     </Text>
                     <Text size="meta" tone="muted" wrap>
-                      Copy session cookies locally into this Misty CEF profile. Passwords are never read.
+                      Copy session cookies locally into this Misty CEF profile. Passwords are never
+                      read.
                     </Text>
                   </div>
                   <Switch

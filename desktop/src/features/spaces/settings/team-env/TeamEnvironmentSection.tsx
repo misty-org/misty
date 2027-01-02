@@ -19,11 +19,7 @@ import { useTeamEnvStore } from "@features/spaces/team-environment";
 
 type TeamEnvTab = "policy" | "extensions" | "guide";
 
-export function TeamEnvironmentSection({
-  space,
-}: {
-  space: Space;
-}) {
+export function TeamEnvironmentSection({ space }: { space: Space }) {
   const [tab, setTab] = useState<TeamEnvTab>("policy");
   const entry = useTeamEnvStore((state) => state.bySpace[space.id]);
   const spaceName = spaceNavigationName(space);

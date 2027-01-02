@@ -88,7 +88,10 @@ export function SpaceSwitcher({
   variant?: "rail" | "bar";
   value?: string | null;
   onSelect: (spaceId: string | null) => void;
-  counts: { total: number; bySpace: Map<string, { count: number; state?: "waiting" | "working" | "results" }> };
+  counts: {
+    total: number;
+    bySpace: Map<string, { count: number; state?: "waiting" | "working" | "results" }>;
+  };
 }) {
   const open = useSpaceSwitcher((state) => state.open);
   const setOpen = useSpaceSwitcher((state) => state.setOpen);

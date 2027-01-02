@@ -64,7 +64,11 @@ export const isSettingsSection = (value: string): value is SettingsSection =>
   (settingsSections as readonly string[]).includes(value);
 
 export type SettingValue =
-  string | number | boolean | Record<string, unknown> | Array<Record<string, unknown>>;
+  | string
+  | number
+  | boolean
+  | Record<string, unknown>
+  | Array<Record<string, unknown>>;
 
 export interface SettingsContentProps {
   document: Record<string, unknown>;

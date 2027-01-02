@@ -175,9 +175,13 @@ export function useTasksMigration(s: TasksPageState) {
         const statuses = await invoke<
           { provider: string; connected: boolean; connectionId?: string }[]
         >("repo_issue_tracker_status", { scope });
-        const conn = statuses.find((st) => st.provider === provider && st.connected && st.connectionId);
+        const conn = statuses.find(
+          (st) => st.provider === provider && st.connected && st.connectionId,
+        );
         if (!conn?.connectionId) {
-          setError(`Enter a ${provider === "linear" ? "Linear personal API token" : "Jira site, email, and API token"} to fetch issues.`);
+          setError(
+            `Enter a ${provider === "linear" ? "Linear personal API token" : "Jira site, email, and API token"} to fetch issues.`,
+          );
           return;
         }
         const found = await invoke<TrackerSearchRow[]>("repo_issue_tracker_search", {
@@ -189,9 +193,10 @@ export function useTasksMigration(s: TasksPageState) {
         });
         const mapped: ParsedTaskImportRow[] = found.map((issue) => ({
           title: issue.title.slice(0, 240),
-          description: [issue.description?.trim(), issue.url ? `Source: ${issue.url}` : ""]
-            .filter(Boolean)
-            .join("\n\n") || undefined,
+          description:
+            [issue.description?.trim(), issue.url ? `Source: ${issue.url}` : ""]
+              .filter(Boolean)
+              .join("\n\n") || undefined,
           status: mapTaskStatus(issue.state),
           priority: mapTaskPriority(issue.priority),
           sourceKey: issue.key,
@@ -216,13 +221,7 @@ export function useTasksMigration(s: TasksPageState) {
     setError(null);
     try {
       const account = agentAccountId() || "";
-      const page = await repositoryForgeAPI.trackerList(
-        account,
-        repo,
-        null,
-        "issues",
-        "open",
-      );
+      const page = await repositoryForgeAPI.trackerList(account, repo, null, "issues", "open");
       const q = searchQuery.trim().toLowerCase();
       const filtered = (page.items ?? []).filter(
         (item) => !q || item.title.toLowerCase().includes(q) || `#${item.number}`.includes(q),
@@ -253,15 +252,17 @@ export function useTasksMigration(s: TasksPageState) {
         import_batch_id: batchId,
         team_id: teamId,
         source,
-        tasks: chosen.map(({ title, description, status, priority, start_on, due_on, label_ids }) => ({
-          title,
-          description,
-          status,
-          priority,
-          start_on,
-          due_on,
-          label_ids,
-        })),
+        tasks: chosen.map(
+          ({ title, description, status, priority, start_on, due_on, label_ids }) => ({
+            title,
+            description,
+            status,
+            priority,
+            start_on,
+            due_on,
+            label_ids,
+          }),
+        ),
       });
       setLastBatchId(res.batch_id);
       setImportedCount(res.imported_count);

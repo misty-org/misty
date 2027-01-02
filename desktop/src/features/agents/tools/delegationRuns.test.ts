@@ -225,12 +225,10 @@ it("stops a helper if its parent ends before launch has returned", async () => {
 });
 
 async function workerFixture(parentRunId = "parent", spaceId = "team", account = "me") {
-  await rememberRun(
-    "worker",
-    "",
-    { agentId: "agent", spaceId } as AiInvocationRequest,
-    { account, parentRunId },
-  );
+  await rememberRun("worker", "", { agentId: "agent", spaceId } as AiInvocationRequest, {
+    account,
+    parentRunId,
+  });
   await saveChild("me", "parent", child("worker"));
   await saveChild("me", "parent", child("sibling"));
 }

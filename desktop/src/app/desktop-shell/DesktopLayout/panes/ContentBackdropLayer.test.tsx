@@ -8,9 +8,7 @@ const webviewMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@app/windows", async () => {
-  const store = await vi.importActual<object>(
-    "@app/windows/settings/contentBackdropStore",
-  );
+  const store = await vi.importActual<object>("@app/windows/settings/contentBackdropStore");
   return {
     ...store,
     hydrateContentBackdrop: vi.fn(async () => undefined),

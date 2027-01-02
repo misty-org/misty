@@ -41,7 +41,8 @@ export interface BrowserProfileDataResponse {
 export function parseNetscapeBookmarksHtml(html: string): ImportedBrowserBookmark[] {
   const out: ImportedBrowserBookmark[] = [];
   const folderStack: string[] = [];
-  const tokens = html.match(/<\/?dl\b[^>]*>|<h3\b[^>]*>[\s\S]*?<\/h3>|<a\b[^>]*>[\s\S]*?<\/a>/gi) ?? [];
+  const tokens =
+    html.match(/<\/?dl\b[^>]*>|<h3\b[^>]*>[\s\S]*?<\/h3>|<a\b[^>]*>[\s\S]*?<\/a>/gi) ?? [];
 
   for (const token of tokens) {
     if (/^<\/dl/i.test(token)) {

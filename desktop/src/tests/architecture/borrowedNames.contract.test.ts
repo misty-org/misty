@@ -7,8 +7,7 @@ const borrowed =
 
 // Copyright lines the original authors wrote have to stay, with the "adapted from" line some of
 // them start on.
-const allowed =
-  /copyright|^\/\/ .*adapted from spacedrive's crates\//i;
+const allowed = /copyright|^\/\/ .*adapted from spacedrive's crates\//i;
 
 const skipped = /(^|\/)NOTICE$|lock(?:\.json)?$|borrowedNames\.contract\.test\.ts$/;
 

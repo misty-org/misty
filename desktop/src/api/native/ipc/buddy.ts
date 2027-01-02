@@ -2,7 +2,11 @@ import { invoke } from "@api/native/invoke";
 
 export type BuddyPermissionKind = "accessibility" | "screenRecording" | "microphone";
 export type MicrophonePermissionState =
-  "granted" | "denied" | "not_determined" | "restricted" | "unknown";
+  | "granted"
+  | "denied"
+  | "not_determined"
+  | "restricted"
+  | "unknown";
 
 export interface BuddyPermissions {
   accessibility: boolean;

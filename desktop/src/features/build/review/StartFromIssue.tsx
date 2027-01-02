@@ -1,15 +1,10 @@
 import { useLayoutEffect } from "react";
 import { setBrowserWebviewsSuspended } from "@app/windows";
 import { lazyPart } from "@shared/lib/LazyPart";
-import {
-  openTrackerThread,
-  startTrackerThread,
-} from "@features/build/workspaces/taskWorkspace";
+import { openTrackerThread, startTrackerThread } from "@features/build/workspaces/taskWorkspace";
 
 const ExternalTrackerPanel = lazyPart(() =>
-  import("@features/build/workspaces/ExternalTrackerPanel").then(
-    (m) => m.ExternalTrackerPanel,
-  ),
+  import("@features/build/workspaces/ExternalTrackerPanel").then((m) => m.ExternalTrackerPanel),
 );
 
 /** Finds a Linear or Jira issue and starts its thread in a folder, or opens the one it has. */

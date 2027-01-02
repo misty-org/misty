@@ -287,24 +287,24 @@ export function ArtifactCommentsDrawer({
             />
           ) : null}
           <CommentComposer
-              spaceId={spaceId}
-              placeholder={
-                pendingAnchor ? "Write a comment for this pin…" : "Start a comment thread…"
-              }
-              submitLabel="Comment"
-              autoFocus={Boolean(pendingAnchor)}
-              busy={creating}
-              anchor={pendingAnchor ?? (htmlSelector ? effectiveAnchor : null)}
-              onClearAnchor={
-                pendingAnchor || htmlSelector
-                  ? () => {
-                      setHtmlSelector("");
-                      onClearPendingAnchor?.();
-                    }
-                  : undefined
-              }
-              onSubmit={handleCreate}
-            />
+            spaceId={spaceId}
+            placeholder={
+              pendingAnchor ? "Write a comment for this pin…" : "Start a comment thread…"
+            }
+            submitLabel="Comment"
+            autoFocus={Boolean(pendingAnchor)}
+            busy={creating}
+            anchor={pendingAnchor ?? (htmlSelector ? effectiveAnchor : null)}
+            onClearAnchor={
+              pendingAnchor || htmlSelector
+                ? () => {
+                    setHtmlSelector("");
+                    onClearPendingAnchor?.();
+                  }
+                : undefined
+            }
+            onSubmit={handleCreate}
+          />
         </Surface>
 
         {loading && !loaded ? (

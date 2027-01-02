@@ -155,11 +155,7 @@ export function buildPlaceSegments({
     {
       id: "checkout",
       icon: isNewWorktree || isExistingWorktree ? FolderGit2 : GitBranch,
-      label: isNewWorktree
-        ? worktreeLabel
-        : isExistingWorktree
-          ? existingLabel
-          : branch,
+      label: isNewWorktree ? worktreeLabel : isExistingWorktree ? existingLabel : branch,
       menu: disabled ? undefined : (
         <>
           <MenuRadioGroup

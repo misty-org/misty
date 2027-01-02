@@ -123,11 +123,7 @@ function SignOutDialog(props: { asking: Asking | null; onClose(): void }) {
 
 export function SessionsSection() {
   const user = useUserStore((state) => state.me?.id ?? state.accountId);
-  return (
-    <ScopedSessions
-      key={JSON.stringify([user, readAPISessionGeneration()])}
-    />
-  );
+  return <ScopedSessions key={JSON.stringify([user, readAPISessionGeneration()])} />;
 }
 
 function ScopedSessions() {
@@ -144,12 +140,12 @@ function ScopedSessions() {
 
   const choices = new Map<string, string>();
   for (const session of sessions ?? []) {
-      if (session.device_id && (!choices.has(session.device_id) || session.current))
-        choices.set(
-          session.device_id,
-          sessionName(session) + (session.current ? " (this device)" : ""),
-        );
-    }
+    if (session.device_id && (!choices.has(session.device_id) || session.current))
+      choices.set(
+        session.device_id,
+        sessionName(session) + (session.current ? " (this device)" : ""),
+      );
+  }
   const matches = sessions?.filter((session) => !device || session.device_id === device);
   const others = sessions?.filter((session) => !session.current) ?? [];
   const visible =

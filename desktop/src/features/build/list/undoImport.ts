@@ -1,10 +1,7 @@
 import { notify } from "@misty-ui/desktop";
 import { invoke } from "@api/native/invoke";
 import { undoImport, type ImportSummary } from "@api/native/sessionImport";
-import {
-  getBuildThreadsState,
-  removeBuildThread,
-} from "@features/build/buildThreads";
+import { getBuildThreadsState, removeBuildThread } from "@features/build/buildThreads";
 import {
   getLocalRepositories,
   normalizeRepositoryPath,

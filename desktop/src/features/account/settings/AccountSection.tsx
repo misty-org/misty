@@ -265,10 +265,7 @@ export function AccountRemovalSection() {
         />
       </Row>
       <Row label="Sign out" description="Sign out of Misty on this device.">
-        <Button
-          variant="secondary"
-          onClick={openSignOutSheet}
-        >
+        <Button variant="secondary" onClick={openSignOutSheet}>
           Sign out
         </Button>
       </Row>

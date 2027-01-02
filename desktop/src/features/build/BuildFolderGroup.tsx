@@ -180,11 +180,7 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
       />
       <MenuItem icon={Pencil} label="Rename" onSelect={onRenameFolder} />
       {repo.executionHostId === "local" ? (
-        <ShareWorkspaceItem
-          name={repo.name}
-          folder={repo.path}
-          isGit={repo.isGit}
-        />
+        <ShareWorkspaceItem name={repo.name} folder={repo.path} isGit={repo.isGit} />
       ) : null}
       {onLinkSpaceProject && allSpaceProjects.length > 0 ? (
         <MenuSubmenu icon={Link2} label="Space project">

@@ -22,10 +22,7 @@ import {
 } from "@misty/agent-kit/build/fixes";
 import { useCurrentDeviceId } from "@features/account/remoteDevices";
 import { errorText } from "@shared/lib/format";
-import {
-  useBuildThreads,
-  type BuildThread,
-} from "@features/build/buildThreads";
+import { useBuildThreads, type BuildThread } from "@features/build/buildThreads";
 import { chatHost, lookAtChat } from "@features/build/list/chatFacts";
 import { isOpenPull, pullBadge } from "./pullWords";
 import { useBuildScope, useReviewAction, useReviewRead } from "./useReview";

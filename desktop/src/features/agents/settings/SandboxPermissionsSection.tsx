@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useCachedResource } from "@api/cache/cachedResource";
-import { downloadsGrantId, sandboxPermissionSet, sandboxPermissionsList } from "@api/native/sandbox";
+import {
+  downloadsGrantId,
+  sandboxPermissionSet,
+  sandboxPermissionsList,
+} from "@api/native/sandbox";
 import { confirmAction } from "@shared/lib/confirmAction";
 import { Button, ErrorState, PaneLoading, useNotice } from "@misty-ui/desktop";
 import { DesktopSettingsRow as Row } from "@features/settings";

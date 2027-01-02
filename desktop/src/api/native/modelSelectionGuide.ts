@@ -1,6 +1,10 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { StoreApi, UseBoundStore } from "zustand";
-import { createDeviceSetting, readDeviceSetting, type DeviceSetting } from "@shared/lib/deviceSetting";
+import {
+  createDeviceSetting,
+  readDeviceSetting,
+  type DeviceSetting,
+} from "@shared/lib/deviceSetting";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { invoke } from "./invoke";
 

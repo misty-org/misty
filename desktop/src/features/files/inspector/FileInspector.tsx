@@ -21,13 +21,7 @@ import { FileVersions } from "./FileVersions";
 import { disk, type AgentChange, type FileInfo, type FolderSize } from "@features/files/access";
 import { FilePreview } from "./FilePreview";
 import { copyRows, mediaRows, useCopies, useMedia } from "./InspectorFacts";
-import {
-  countText,
-  formatBytes,
-  formatDate,
-  kindOf,
-  messageOf,
-} from "@features/files/format";
+import { countText, formatBytes, formatDate, kindOf, messageOf } from "@features/files/format";
 import { itemIcon } from "@features/files/views/FileItems";
 import {
   isOnlineOnly,

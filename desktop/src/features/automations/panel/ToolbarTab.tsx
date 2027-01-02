@@ -1,10 +1,6 @@
 import { useMemo, useState } from "react";
 import { EmptyState, ErrorState, ListRow, RowGroupSection, SearchField } from "@misty-ui/desktop";
-import {
-  kindGroups,
-  kindTitles,
-  useBlockKinds,
-} from "@features/automations/BlockKinds";
+import { kindGroups, kindTitles, useBlockKinds } from "@features/automations/BlockKinds";
 import { blockDrag } from "@features/automations/WorkflowCanvas";
 import { useEditor, useEditorState } from "@features/automations/workflowEditor";
 import { addAfter } from "@features/automations/workflowGraph";

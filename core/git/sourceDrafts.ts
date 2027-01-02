@@ -8,7 +8,9 @@ export type WritingStyle = {
 };
 type Guide = { kind: "guide"; number: number; sha?: string | null };
 export type DraftContext =
-  Guide | { kind: "commit"; staged: boolean } | { kind: "request"; base: string };
+  | Guide
+  | { kind: "commit"; staged: boolean }
+  | { kind: "request"; base: string };
 export const draftTitles = {
   guide: "Prepare review guide",
   commit: "Draft commit message",

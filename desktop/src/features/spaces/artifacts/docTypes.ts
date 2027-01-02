@@ -1,11 +1,12 @@
 import {
-BookOpen,
-ClipboardCheck,
-FileCode2,Footprints,
-Lightbulb,
-Map,
-Ticket,
-type LucideIcon
+  BookOpen,
+  ClipboardCheck,
+  FileCode2,
+  Footprints,
+  Lightbulb,
+  Map,
+  Ticket,
+  type LucideIcon,
 } from "lucide-react";
 import type { ArtifactDocType } from "./artifactTypes";
 

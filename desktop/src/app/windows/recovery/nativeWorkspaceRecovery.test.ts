@@ -105,8 +105,7 @@ afterEach(() => {
 });
 async function context() {
   const recovery = await import("./nativeWorkspaceRecovery");
-  const { useWorkspaceStore: workspace } =
-    await import("@app/windows/tabs/useWorkspaceStore");
+  const { useWorkspaceStore: workspace } = await import("@app/windows/tabs/useWorkspaceStore");
   close = recovery.closeNativeWorkspaceRecovery;
   return {
     ...recovery,

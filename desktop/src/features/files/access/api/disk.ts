@@ -45,7 +45,8 @@ export interface CloudClientsChange {
 }
 
 export type ExportFrom =
-  { kind: "disk"; path: string } | { kind: "place"; source: string; path: string };
+  | { kind: "disk"; path: string }
+  | { kind: "place"; source: string; path: string };
 
 export interface FileVersion {
   id: number;

@@ -3,7 +3,13 @@ import type { BotPermissionMode } from "./botCardTypes.js";
 export type BotExchangeKind = "ask" | "delegate";
 
 export type BotExchangeState =
-  "pending_approval" | "queued" | "running" | "completed" | "refused" | "expired" | "canceled";
+  | "pending_approval"
+  | "queued"
+  | "running"
+  | "completed"
+  | "refused"
+  | "expired"
+  | "canceled";
 
 export type BotExchangeRecord = {
   id: string;

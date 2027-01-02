@@ -7,10 +7,7 @@ import {
 } from "@features/settings";
 import { useSpaceWindowStore } from "@app/windows";
 import { hasTauriInternals } from "@shared/platform/tauri";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import { WorktreeAutoCleanupSection } from "./WorktreeAutoCleanupSection";
 import type { RepoWorktreeGroup } from "./worktreeInventory";
 import { WorktreeManagerPanel } from "./WorktreeManagerPanel";

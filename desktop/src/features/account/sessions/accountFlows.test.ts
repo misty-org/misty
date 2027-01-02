@@ -193,8 +193,7 @@ describe("signing in with Google", () => {
   });
 
   it("asks for the code shown in the browser when Google wants it confirmed", async () => {
-    const { deliverGoogleSignInCode } =
-      await import("@features/account/google/googleSignInCode");
+    const { deliverGoogleSignInCode } = await import("@features/account/google/googleSignInCode");
     let polls = 0;
     serve({
       "POST /auth/google": () => json({ url: "https://g", flow_token: "f2", expires_in: 60 }),

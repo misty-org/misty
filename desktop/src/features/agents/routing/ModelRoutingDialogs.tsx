@@ -39,7 +39,9 @@ const EFFORT_OPTIONS = [
 ];
 
 export type TierDialogState =
-  { mode: "create" } | { mode: "rename"; tierId: string; currentName: string } | null;
+  | { mode: "create" }
+  | { mode: "rename"; tierId: string; currentName: string }
+  | null;
 
 export function TierNameDialog({
   dialog,

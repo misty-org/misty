@@ -151,4 +151,3 @@ it("Jump to latest resumes following before the next chunk or scroll event", asy
   expect(log.scrollTop).toBe(height - 400);
   expect(readChatScroll("jump")?.bottom).toBe(true);
 });
-

@@ -1,11 +1,13 @@
 import type { ServerRequest } from "@misty/core/request";
 import {
-DEFAULT_DESKTOP_SEVERITIES,fetchNotificationPreferences,
-noticeKindOf,
-noticeKindOn,
-normalizeSeverityMap,
-resolveHostSeverities,type NotificationSeverity,
-type SeverityToggleMap
+  DEFAULT_DESKTOP_SEVERITIES,
+  fetchNotificationPreferences,
+  noticeKindOf,
+  noticeKindOn,
+  normalizeSeverityMap,
+  resolveHostSeverities,
+  type NotificationSeverity,
+  type SeverityToggleMap,
 } from "@misty/live/notices/phoneNotices";
 import { createDeviceSetting } from "@shared/lib/deviceSetting";
 import { useDoNotDisturb } from "@shared/lib/doNotDisturb";

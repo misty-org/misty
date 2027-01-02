@@ -30,7 +30,9 @@ vi.mock("@features/spaces/library/LibraryPage", () => ({
   LibraryPage: ({ spaceId }: { spaceId: string }) => <div>Library in {spaceId}</div>,
 }));
 vi.mock("@features/spaces/voice/calls/VoiceChannelPage", () => ({
-  VoiceChannelPage: ({ channelId }: { channelId: string }) => <div>Voice {channelId} in family</div>,
+  VoiceChannelPage: ({ channelId }: { channelId: string }) => (
+    <div>Voice {channelId} in family</div>
+  ),
 }));
 vi.mock("@features/spaces/chat/SpaceChatEntry", () => ({
   SpaceChatEntry: ({ spaceId }: { spaceId: string }) => <div>Chat in {spaceId}</div>,

@@ -28,11 +28,7 @@ import {
   restoreSpaceChatDraft,
   useSpaceChatDraftList,
 } from "@features/spaces/chat/composer/useSpaceChatDraft";
-import {
-  conversationPath,
-  spaceChatPath,
-  spaceThreadPath,
-} from "@features/spaces/chat/chatRoute";
+import { conversationPath, spaceChatPath, spaceThreadPath } from "@features/spaces/chat/chatRoute";
 import { spansToText } from "@features/spaces/chat/components/messageText";
 import { conversationName } from "./conversationGroups";
 

@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, Text, Textarea } from "@misty-ui/desktop";
 import { errorText } from "@shared/lib/format";
-import {
-  useEditor,
-  useEditorState,
-  useWorkflow,
-} from "@features/automations/workflowEditor";
+import { useEditor, useEditorState, useWorkflow } from "@features/automations/workflowEditor";
 import { asWorkflow } from "@features/automations/workflowGraph";
 import { withKept, workflowText } from "@features/automations/workflowFiles";
 

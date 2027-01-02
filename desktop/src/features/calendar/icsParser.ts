@@ -110,7 +110,12 @@ export function parseIcsRrule(raw: string, fallbackTz: string): CalendarRecurren
   if (byDayRaw) {
     const days = byDayRaw
       .split(",")
-      .map((d) => d.trim().replace(/^[-+]?\d+/, "").toUpperCase())
+      .map((d) =>
+        d
+          .trim()
+          .replace(/^[-+]?\d+/, "")
+          .toUpperCase(),
+      )
       .filter((d) => DAY_CODES.has(d));
     if (days.length > 0) {
       (out as Record<string, unknown>).by_day = days;
@@ -167,7 +172,9 @@ export function parseIcsText(rawText: string, defaultTimezone = "UTC"): ParsedIc
       allDay: start.allDay,
       timezone: start.timezone,
       recurrence,
-      location: current.LOCATION?.value ? unescapeIcsText(current.LOCATION.value).trim() : undefined,
+      location: current.LOCATION?.value
+        ? unescapeIcsText(current.LOCATION.value).trim()
+        : undefined,
       note: current.DESCRIPTION?.value
         ? unescapeIcsText(current.DESCRIPTION.value).trim().slice(0, 4000)
         : undefined,

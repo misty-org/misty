@@ -10,11 +10,7 @@ import { createIn, finderOrdered, listPlace } from "./listFolder";
 import { diskItem, sourceItem, trashedItem } from "@features/files/model";
 import { bySource, failuresOf, sourceOf } from "@features/files/sources";
 import { diskSource } from "@features/files/sources/diskSource";
-import {
-  cloudSource,
-  openRemote,
-  remoteSource,
-} from "@features/files/sources/remoteSource";
+import { cloudSource, openRemote, remoteSource } from "@features/files/sources/remoteSource";
 import { headOf } from "@features/files/sources/sourceTypes";
 import { trashSource } from "@features/files/sources/trashSource";
 

@@ -14,34 +14,31 @@ export function useMcpProbes() {
   const [probingKeys, setProbingKeys] = useState<Record<string, boolean>>({});
   const native = hasTauriInternals();
 
-  const runProbe = useCallback(
-    async (entryId: string) => {
-      setProbingKeys((prev) => ({ ...prev, [entryId]: true }));
-      try {
-        const result = await mcpAPI.toolsList(entryId);
-        setProbeResults((prev) => ({ ...prev, [entryId]: result }));
-      } catch (cause) {
-        const message = errorMessageOf(cause, "Couldn't probe this MCP server.");
-        setProbeResults((prev) => ({
-          ...prev,
-          [entryId]: {
-            status: "failed",
-            message,
-            serverName: null,
-            protocolVersion: null,
-            instructions: null,
-            tools: [],
-            toolCount: 0,
-            elapsedMs: 0,
-            supportsOauth: false,
-          },
-        }));
-      } finally {
-        setProbingKeys((prev) => ({ ...prev, [entryId]: false }));
-      }
-    },
-    [],
-  );
+  const runProbe = useCallback(async (entryId: string) => {
+    setProbingKeys((prev) => ({ ...prev, [entryId]: true }));
+    try {
+      const result = await mcpAPI.toolsList(entryId);
+      setProbeResults((prev) => ({ ...prev, [entryId]: result }));
+    } catch (cause) {
+      const message = errorMessageOf(cause, "Couldn't probe this MCP server.");
+      setProbeResults((prev) => ({
+        ...prev,
+        [entryId]: {
+          status: "failed",
+          message,
+          serverName: null,
+          protocolVersion: null,
+          instructions: null,
+          tools: [],
+          toolCount: 0,
+          elapsedMs: 0,
+          supportsOauth: false,
+        },
+      }));
+    } finally {
+      setProbingKeys((prev) => ({ ...prev, [entryId]: false }));
+    }
+  }, []);
 
   // Re-probe any server waiting on OAuth sign-in once the browser flow finishes.
   useEffect(() => {

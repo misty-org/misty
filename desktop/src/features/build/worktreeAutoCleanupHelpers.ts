@@ -1,9 +1,6 @@
 import { useEffect } from "react";
 import { hasTauriInternals } from "@shared/platform/tauri";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import { getBuildThreadsState } from "./buildThreads";
 import { getLocalRepositories } from "./repositoryRegistry";
 import {

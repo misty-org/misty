@@ -94,7 +94,11 @@ pub(crate) fn decode_file_uri(raw: &str) -> Option<PathBuf> {
     let without_scheme = trimmed
         .strip_prefix("file:///")
         .map(|rest| format!("/{rest}"))
-        .or_else(|| trimmed.strip_prefix("file://localhost/").map(|rest| format!("/{rest}")))?;
+        .or_else(|| {
+            trimmed
+                .strip_prefix("file://localhost/")
+                .map(|rest| format!("/{rest}"))
+        })?;
     let decoded = percent_decode(&without_scheme);
     #[cfg(target_os = "windows")]
     let normalized = decoded.strip_prefix('/').unwrap_or(&decoded).to_owned();
@@ -269,7 +273,7 @@ fn collect_vscode_family(user_dir: &Path) -> Vec<(PathBuf, i64)> {
                     out.push((path, file_mtime_ms(&ws_json)));
                 }
             }
-        };
+        }
     }
     out
 }
@@ -277,10 +281,29 @@ fn collect_vscode_family(user_dir: &Path) -> Vec<(PathBuf, i64)> {
 fn collect_zed_projects(home: &Path) -> Vec<(PathBuf, i64)> {
     let mut candidates = Vec::new();
     if let Some(app_support) = app_support_dir() {
-        candidates.push(app_support.join("Zed").join("db").join("0-stable").join("db.sqlite"));
-        candidates.push(app_support.join("Zed").join("db").join("0-global").join("db.sqlite"));
+        candidates.push(
+            app_support
+                .join("Zed")
+                .join("db")
+                .join("0-stable")
+                .join("db.sqlite"),
+        );
+        candidates.push(
+            app_support
+                .join("Zed")
+                .join("db")
+                .join("0-global")
+                .join("db.sqlite"),
+        );
     }
-    candidates.push(home.join(".local").join("share").join("zed").join("db").join("0-stable").join("db.sqlite"));
+    candidates.push(
+        home.join(".local")
+            .join("share")
+            .join("zed")
+            .join("db")
+            .join("0-stable")
+            .join("db.sqlite"),
+    );
 
     let mut out = Vec::new();
     for db_path in candidates {
@@ -340,7 +363,7 @@ fn collect_jetbrains_projects(home: &Path) -> Vec<(PathBuf, i64)> {
                     out.push((path, mtime));
                 }
             }
-        };
+        }
     }
     out
 }
@@ -373,7 +396,7 @@ fn collect_opencode_projects(home: &Path) -> Vec<(PathBuf, i64)> {
                     }
                 }
             }
-        };
+        }
     }
     out
 }
@@ -450,11 +473,11 @@ fn extract_first_cwd_from_jsonl(path: &Path) -> Result<String, String> {
         let Ok(val) = serde_json::from_str::<Value>(trimmed) else {
             continue;
         };
-        if let Some(cwd) = val
-            .get("cwd")
-            .and_then(Value::as_str)
-            .or_else(|| val.get("payload").and_then(|p| p.get("cwd")).and_then(Value::as_str))
-        {
+        if let Some(cwd) = val.get("cwd").and_then(Value::as_str).or_else(|| {
+            val.get("payload")
+                .and_then(|p| p.get("cwd"))
+                .and_then(Value::as_str)
+        }) {
             let clean = cwd.trim();
             if !clean.is_empty() {
                 return Ok(clean.to_owned());
@@ -539,7 +562,11 @@ pub(crate) fn discover_projects_blocking(
     let mut acc: BTreeMap<String, Accumulator> = BTreeMap::new();
     let mut warnings: Vec<String> = Vec::new();
 
-    if let Some(root_raw) = root_folder.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(root_raw) = root_folder
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let root_path = Path::new(root_raw);
         let sym = fs::symlink_metadata(root_path)
             .map_err(|_| "That folder does not exist.".to_owned())?;
@@ -596,7 +623,16 @@ pub(crate) fn discover_projects_blocking(
         }
         if let Some(home_dir) = home.as_deref() {
             for (path, mtime) in collect_zed_projects(home_dir) {
-                admit_candidate(&path, "zed", mtime, None, None, protected, home.as_deref(), &mut acc);
+                admit_candidate(
+                    &path,
+                    "zed",
+                    mtime,
+                    None,
+                    None,
+                    protected,
+                    home.as_deref(),
+                    &mut acc,
+                );
             }
             for (path, mtime) in collect_jetbrains_projects(home_dir) {
                 admit_candidate(
@@ -636,7 +672,16 @@ pub(crate) fn discover_projects_blocking(
             }
         }
         for (source, path, mtime) in collect_claude_and_codex_projects() {
-            admit_candidate(&path, source, mtime, None, None, protected, home.as_deref(), &mut acc);
+            admit_candidate(
+                &path,
+                source,
+                mtime,
+                None,
+                None,
+                protected,
+                home.as_deref(),
+                &mut acc,
+            );
         }
     }
 
@@ -696,7 +741,10 @@ pub async fn agent_projects_discover(
     let window_account = account_of_window(webview.label())
         .filter(|a| !a.trim().is_empty())
         .ok_or_else(|| "Sign in to discover local projects.".to_owned())?;
-    if let Some(asked) = account.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()) {
+    if let Some(asked) = account
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+    {
         if asked != window_account {
             return Err("Requested account does not match the active window.".into());
         }
@@ -774,10 +822,8 @@ mod tests {
 
     #[test]
     fn collapses_git_worktrees_under_main_repo_and_rejects_protected_and_symlinks() {
-        let base = std::env::temp_dir().join(format!(
-            "misty-proj-wt-{}",
-            uuid::Uuid::new_v4().simple()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("misty-proj-wt-{}", uuid::Uuid::new_v4().simple()));
         let main_repo = base.join("repo");
         let protected_dir = base.join("misty-protected");
         std::fs::create_dir_all(&main_repo).unwrap();
@@ -791,13 +837,28 @@ mod tests {
             .success());
         std::fs::write(main_repo.join("README.md"), "hello").unwrap();
         assert!(Command::new("git")
-            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com", "add", "."])
+            .args([
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.com",
+                "add",
+                "."
+            ])
             .current_dir(&main_repo)
             .status()
             .unwrap()
             .success());
         assert!(Command::new("git")
-            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "init"])
+            .args([
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.com",
+                "commit",
+                "-m",
+                "init"
+            ])
             .current_dir(&main_repo)
             .status()
             .unwrap()
@@ -818,11 +879,26 @@ mod tests {
 
         let protected = vec![std::fs::canonicalize(&protected_dir).unwrap()];
         let mut acc = BTreeMap::new();
-        admit_candidate(&main_repo, "cursor", 100, None, None, &protected, None, &mut acc);
-        admit_candidate(&wt_path, "claude", 200, None, None, &protected, None, &mut acc);
-        admit_candidate(&protected_dir, "vscode", 300, None, None, &protected, None, &mut acc);
+        admit_candidate(
+            &main_repo, "cursor", 100, None, None, &protected, None, &mut acc,
+        );
+        admit_candidate(
+            &wt_path, "claude", 200, None, None, &protected, None, &mut acc,
+        );
+        admit_candidate(
+            &protected_dir,
+            "vscode",
+            300,
+            None,
+            None,
+            &protected,
+            None,
+            &mut acc,
+        );
         #[cfg(unix)]
-        admit_candidate(&link_path, "zed", 400, None, None, &protected, None, &mut acc);
+        admit_candidate(
+            &link_path, "zed", 400, None, None, &protected, None, &mut acc,
+        );
 
         assert_eq!(acc.len(), 1);
         let item = acc.values().next().unwrap();

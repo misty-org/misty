@@ -75,8 +75,7 @@ export async function rememberRun(
 ) {
   const now = Date.now();
   // Space tools belong to the originating Space window. This is never a screen grant.
-  const toolsWindowLabel =
-    request.spaceId && hasTauriInternals() ? getCurrentWebview().label : "";
+  const toolsWindowLabel = request.spaceId && hasTauriInternals() ? getCurrentWebview().label : "";
   await change((runs) => {
     const earlier = runs[runId];
     const target = request.delegationTarget;

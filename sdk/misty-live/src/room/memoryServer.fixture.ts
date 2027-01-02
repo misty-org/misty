@@ -49,7 +49,9 @@ export function memoryServer(options: MemoryServerOptions = {}) {
     if (known) return known;
     const doc = new Y.Doc();
     const awareness = new Awareness(doc);
-    clearInterval((awareness as unknown as { _checkInterval: ReturnType<typeof setInterval> })._checkInterval);
+    clearInterval(
+      (awareness as unknown as { _checkInterval: ReturnType<typeof setInterval> })._checkInterval,
+    );
     awareness.setLocalState(null);
     const room: MemoryRoom = { doc, awareness, peers: new Set() };
     doc.on("update", (update: Uint8Array, origin: unknown) => {
@@ -59,71 +61,78 @@ export function memoryServer(options: MemoryServerOptions = {}) {
       });
       for (const peer of room.peers) if (peer !== origin) peer.sendBinary(message);
     });
-    awareness.on("update", ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => {
-      const message = frame((encoder) => {
-        encoding.writeVarUint(encoder, 1);
-        encoding.writeVarUint8Array(encoder, encodeAwarenessUpdate(awareness, [...added, ...updated, ...removed]));
-      });
-      for (const peer of room.peers) if (peer !== origin) peer.sendBinary(message);
-    });
+    awareness.on(
+      "update",
+      (
+        { added, updated, removed }: { added: number[]; updated: number[]; removed: number[] },
+        origin: unknown,
+      ) => {
+        const message = frame((encoder) => {
+          encoding.writeVarUint(encoder, 1);
+          encoding.writeVarUint8Array(
+            encoder,
+            encodeAwarenessUpdate(awareness, [...added, ...updated, ...removed]),
+          );
+        });
+        for (const peer of room.peers) if (peer !== origin) peer.sendBinary(message);
+      },
+    );
     rooms.set(key, room);
     return room;
   };
-  const transport = memoryTransport(
-    (peer) => {
-      opens.push(peer);
-      const refused = options.admit?.(peer);
-      if (typeof refused === "number") {
-        peer.close(refused);
-        return;
-      }
-      const room = roomFor(peer.request.key);
-      const given = options.opened?.(peer);
-      room.peers.add(peer);
-      peer.onClose(() => room.peers.delete(peer));
-      peer.open({
-        type: "opened",
-        room: `rm_${peer.request.key}`,
-        role: "edit",
-        options: peer.request.options,
-        seats: 40,
-        max_bytes: 8 * 1024 * 1024,
-        identity: { kind: "person", id: "ana", name: "Ana" },
-        ...given,
-      });
+  const transport = memoryTransport((peer) => {
+    opens.push(peer);
+    const refused = options.admit?.(peer);
+    if (typeof refused === "number") {
+      peer.close(refused);
+      return;
+    }
+    const room = roomFor(peer.request.key);
+    const given = options.opened?.(peer);
+    room.peers.add(peer);
+    peer.onClose(() => room.peers.delete(peer));
+    peer.open({
+      type: "opened",
+      room: `rm_${peer.request.key}`,
+      role: "edit",
+      options: peer.request.options,
+      seats: 40,
+      max_bytes: 8 * 1024 * 1024,
+      identity: { kind: "person", id: "ana", name: "Ana" },
+      ...given,
+    });
+    peer.sendBinary(
+      frame((encoder) => {
+        encoding.writeVarUint(encoder, 0);
+        syncProtocol.writeSyncStep1(encoder, room.doc);
+      }),
+    );
+    const states = [...room.awareness.getStates().keys()];
+    if (states.length)
       peer.sendBinary(
         frame((encoder) => {
-          encoding.writeVarUint(encoder, 0);
-          syncProtocol.writeSyncStep1(encoder, room.doc);
+          encoding.writeVarUint(encoder, 1);
+          encoding.writeVarUint8Array(encoder, encodeAwarenessUpdate(room.awareness, states));
         }),
       );
-      const states = [...room.awareness.getStates().keys()];
-      if (states.length)
-        peer.sendBinary(
-          frame((encoder) => {
-            encoding.writeVarUint(encoder, 1);
-            encoding.writeVarUint8Array(encoder, encodeAwarenessUpdate(room.awareness, states));
-          }),
+    peer.onBinary((data) => {
+      const decoder = decoding.createDecoder(data);
+      const type = decoding.readVarUint(decoder);
+      if (type === 0) {
+        const reply = encoding.createEncoder();
+        encoding.writeVarUint(reply, 0);
+        syncProtocol.readSyncMessage(decoder, reply, room.doc, peer);
+        if (encoding.length(reply) > 1) peer.sendBinary(encoding.toUint8Array(reply));
+      } else if (type === 1) {
+        const update = decoding.readVarUint8Array(decoder);
+        applyAwarenessUpdate(
+          room.awareness,
+          given?.identity ? stamped(update, given.identity) : update,
+          peer,
         );
-      peer.onBinary((data) => {
-        const decoder = decoding.createDecoder(data);
-        const type = decoding.readVarUint(decoder);
-        if (type === 0) {
-          const reply = encoding.createEncoder();
-          encoding.writeVarUint(reply, 0);
-          syncProtocol.readSyncMessage(decoder, reply, room.doc, peer);
-          if (encoding.length(reply) > 1) peer.sendBinary(encoding.toUint8Array(reply));
-        } else if (type === 1) {
-          const update = decoding.readVarUint8Array(decoder);
-          applyAwarenessUpdate(
-            room.awareness,
-            given?.identity ? stamped(update, given.identity) : update,
-            peer,
-          );
-        }
-      });
-      options.afterOpen?.(peer, room);
-    },
-  );
+      }
+    });
+    options.afterOpen?.(peer, room);
+  });
   return { transport, rooms, opens, roomFor };
 }

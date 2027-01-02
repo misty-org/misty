@@ -19,7 +19,9 @@ describe("the room client", () => {
     one.doc.getText("title").insert(0, "Launch");
     await vi.waitFor(() => expect(two.doc.getText("title").toString()).toBe("Launch"));
     one.awareness.setLocalStateField("cursor", 3);
-    await vi.waitFor(() => expect(two.awareness.getStates().get(one.doc.clientID)).toEqual({ cursor: 3 }));
+    await vi.waitFor(() =>
+      expect(two.awareness.getStates().get(one.doc.clientID)).toEqual({ cursor: 3 }),
+    );
     expect(server.opens[0]!.request).toMatchObject({ space: "sp_1", key: "board", options: {} });
     one.close();
     await vi.waitFor(() => expect(two.awareness.getStates().has(one.doc.clientID)).toBe(false));
@@ -36,7 +38,9 @@ describe("the room client", () => {
     await vi.waitFor(() => expect(client.connected).toBe(false));
     client.doc.getText("t").insert(0, "offline");
     await vi.waitFor(() => expect(server.opens).toHaveLength(2), { timeout: 3_000 });
-    await vi.waitFor(() => expect(server.rooms.get("notes")!.doc.getText("t").toString()).toBe("offline"));
+    await vi.waitFor(() =>
+      expect(server.rooms.get("notes")!.doc.getText("t").toString()).toBe("offline"),
+    );
     expect(changes).toEqual([false, true]);
     client.close();
   });

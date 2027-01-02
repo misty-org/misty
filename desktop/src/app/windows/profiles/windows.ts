@@ -12,10 +12,7 @@ import {
   fillEmptyDockLeaves,
   normalizeDockNode,
 } from "@app/windows/panes/dockTree";
-import {
-  maxWorkspacePanes,
-  type WorkspaceLayout,
-} from "@app/windows/tabs/workspaceViews";
+import { maxWorkspacePanes, type WorkspaceLayout } from "@app/windows/tabs/workspaceViews";
 import { createDefaultWorkspaceView } from "@app/windows/tabs/workspaceDefaultView";
 import { currentWindowId } from "./profileWindow";
 import type { DockingLayout } from "@app/shell/dockingLayout";

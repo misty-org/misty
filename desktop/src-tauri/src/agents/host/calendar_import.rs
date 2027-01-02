@@ -68,7 +68,8 @@ pub(crate) fn is_blocked_ip(ip: IpAddr) -> bool {
 /// Validates an external `.ics` feed URL: strictly HTTPS, no credentials in URL, no private hosts.
 pub(crate) fn validate_ics_feed_url(raw: &str) -> Result<url::Url, String> {
     let trimmed = raw.trim();
-    let parsed = url::Url::parse(trimmed).map_err(|_| "Enter a valid HTTPS calendar feed URL.".to_owned())?;
+    let parsed = url::Url::parse(trimmed)
+        .map_err(|_| "Enter a valid HTTPS calendar feed URL.".to_owned())?;
     if parsed.scheme() != "https" {
         return Err("Calendar feeds must use HTTPS.".into());
     }
@@ -137,7 +138,10 @@ pub async fn calendar_ics_fetch_url(
         .await
         .map_err(|e| format!("Could not reach calendar feed: {e}"))?;
     if !resp.status().is_success() {
-        return Err(format!("Calendar feed returned HTTP {}.", resp.status().as_u16()));
+        return Err(format!(
+            "Calendar feed returned HTTP {}.",
+            resp.status().as_u16()
+        ));
     }
     if let Some(len) = resp.content_length() {
         if len as usize > MAX_ICS_BYTES {
@@ -169,7 +173,10 @@ pub async fn calendar_apple_discover(
         return Ok(AppleCalendarDiscoverResponse {
             supported: false,
             events: Vec::new(),
-            note: Some("Apple Calendar import is only available on macOS. Export an .ics file instead.".into()),
+            note: Some(
+                "Apple Calendar import is only available on macOS. Export an .ics file instead."
+                    .into(),
+            ),
         });
     }
     #[cfg(target_os = "macos")]
@@ -237,7 +244,10 @@ mod tests {
 
     #[test]
     fn validates_ics_urls_and_blocks_private_networks() {
-        assert!(validate_ics_feed_url("https://calendar.google.com/calendar/ical/test/basic.ics").is_ok());
+        assert!(
+            validate_ics_feed_url("https://calendar.google.com/calendar/ical/test/basic.ics")
+                .is_ok()
+        );
         assert!(validate_ics_feed_url("http://calendar.google.com/basic.ics").is_err());
         assert!(validate_ics_feed_url("https://localhost/feed.ics").is_err());
         assert!(validate_ics_feed_url("https://127.0.0.1/feed.ics").is_err());

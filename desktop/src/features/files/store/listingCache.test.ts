@@ -1,14 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileEntry } from "@features/files/access";
-import {
-  answer,
-  emit,
-  flush,
-  refuse,
-  resetNative,
-  sent,
-} from "@features/files/tests/native";
+import { answer, emit, flush, refuse, resetNative, sent } from "@features/files/tests/native";
 
 vi.mock("@shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@features/files/tests/native")).invoke,

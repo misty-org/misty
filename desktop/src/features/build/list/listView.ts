@@ -1,8 +1,5 @@
 import { accountGlobalKey, createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
-import {
-  newThreadTitle,
-  type BuildThread,
-} from "@features/build/buildThreads";
+import { newThreadTitle, type BuildThread } from "@features/build/buildThreads";
 import { CHAT_STATES, type ChatState } from "./chatState";
 
 export type BuildListView = {

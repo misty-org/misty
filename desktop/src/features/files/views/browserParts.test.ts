@@ -8,12 +8,7 @@ vi.mock("@shared/platform/nativeInvoke", async () => ({
 
 import { enclosing, keyCommands, pathSegments, searchLocations, typedPath } from "./browserParts";
 import type { FileActions } from "@features/files/fileActions";
-import {
-  diskItem,
-  sourceItem,
-  type FileItem,
-  type FilesPlace,
-} from "@features/files/model";
+import { diskItem, sourceItem, type FileItem, type FilesPlace } from "@features/files/model";
 import type { PaneAPI } from "@features/files/paneContext";
 import { createBrowserStore } from "@features/files/store/browserStore";
 import { createTabsStore } from "@features/files/store/tabsStore";

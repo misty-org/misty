@@ -100,16 +100,14 @@ export function slugifyForWorkspaceName(input: string): string {
     .trim()
     .toLowerCase()
     .replace(/[\\/]+/g, "-");
-  return (
-    foldWorkspaceNameWhitespaceToHyphen(normalized)
-      .replace(/[^a-z0-9._-]+/g, "-")
-      .replace(/-+/g, "-")
-      // Match main’s sanitizer: git check-ref-format rejects repeated dots.
-      .replace(/\.{2,}/g, ".")
-      .replace(/^[.-]+|[.-]+$/g, "")
-      .slice(0, 48)
-      .replace(/[-._]+$/g, "")
-  );
+  return foldWorkspaceNameWhitespaceToHyphen(normalized)
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/-+/g, "-")
+    // Match main’s sanitizer: git check-ref-format rejects repeated dots.
+    .replace(/\.{2,}/g, ".")
+    .replace(/^[.-]+|[.-]+$/g, "")
+    .slice(0, 48)
+    .replace(/[-._]+$/g, "");
 }
 
 /** Names a workspace after the task, issue or pull request it is for, leaving out a key the title repeats. */

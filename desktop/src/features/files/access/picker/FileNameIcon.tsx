@@ -98,11 +98,7 @@ function EntryIcon({ icon: Icon, tone }: FileGlyph) {
   );
 }
 
-export function FileNameIcon(props: {
-  name: string;
-  kind?: "file" | "folder";
-  open?: boolean;
-}) {
+export function FileNameIcon(props: { name: string; kind?: "file" | "folder"; open?: boolean }) {
   const glyph =
     props.kind === "folder"
       ? { ...folderGlyph, icon: props.open ? FolderOpen : Folder }

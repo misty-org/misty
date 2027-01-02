@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type {
-  AccountRecoveryRequest,
-  DevicePlatform,
-} from "@misty/core/devices/deviceTrustTypes";
+import type { AccountRecoveryRequest, DevicePlatform } from "@misty/core/devices/deviceTrustTypes";
 import {
   Badge,
   Button,

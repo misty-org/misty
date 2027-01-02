@@ -23,7 +23,8 @@ const settingKey = "default_engine";
 
 export function savedDefaultEngine(): string {
   const document = useSettingsStore.getState().settings?.document as
-    Record<string, Record<string, unknown> | undefined> | undefined;
+    | Record<string, Record<string, unknown> | undefined>
+    | undefined;
   const value = document?.[settingSection]?.[settingKey];
   return typeof value === "string" ? value : "";
 }
@@ -48,7 +49,8 @@ export function useDefaultEngine() {
   const engines = useEnginesList();
   const saved = useSettingsStore((state) => {
     const document = state.settings?.document as
-      Record<string, Record<string, unknown> | undefined> | undefined;
+      | Record<string, Record<string, unknown> | undefined>
+      | undefined;
     const value = document?.[settingSection]?.[settingKey];
     return typeof value === "string" ? value : "";
   });

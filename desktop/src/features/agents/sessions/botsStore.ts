@@ -5,7 +5,11 @@ import type {
   BotPermissionMode,
   SignedBotRecord,
 } from "@misty/agent-kit/bots/botCardTypes";
-import { botWorkspaceId, parseBotWorkspaceId, type BotRecord } from "@misty/agent-kit/bots/botIdentity";
+import {
+  botWorkspaceId,
+  parseBotWorkspaceId,
+  type BotRecord,
+} from "@misty/agent-kit/bots/botIdentity";
 import { botsPersistence } from "./persistence";
 import { useSessionRegistry } from "./sessionRegistry";
 

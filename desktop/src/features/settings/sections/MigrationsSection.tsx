@@ -80,7 +80,10 @@ export function MigrationsSection() {
       if (handled) {
         notify({ message: `Undid ${batch.label}.` });
       } else {
-        notify({ tone: "error", message: `Open ${MIGRATION_SURFACES[batch.surface].label} to undo this import.` });
+        notify({
+          tone: "error",
+          message: `Open ${MIGRATION_SURFACES[batch.surface].label} to undo this import.`,
+        });
       }
     } catch (reason) {
       notify({ tone: "error", message: errorText(reason) });
@@ -99,19 +102,12 @@ export function MigrationsSection() {
             : "All sidebar import cards are currently visible."
         }
       >
-        <Button
-          variant="secondary"
-          disabled={dismissedCount === 0}
-          onClick={handleRestoreCards}
-        >
+        <Button variant="secondary" disabled={dismissedCount === 0} onClick={handleRestoreCards}>
           Restore cards
         </Button>
       </Row>
 
-      <Row
-        label="Import into Misty"
-        description="Launch any surface's migration dialog directly."
-      >
+      <Row label="Import into Misty" description="Launch any surface's migration dialog directly.">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <MenuTrigger label="Import into Misty" value="Choose surface" />

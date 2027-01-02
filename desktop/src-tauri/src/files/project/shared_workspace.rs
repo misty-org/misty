@@ -5,9 +5,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
-use misty_agents::engine::harness::RequestAnswer;
 use misty_agents::engine::approvals::ApprovalDecision;
 use misty_agents::engine::engine::EngineKind;
+use misty_agents::engine::harness::RequestAnswer;
 use misty_core::project::shared_workspace::checkout::{self, Saved, Stopped};
 use misty_core::project::shared_workspace::setup::{self, SetupView, StepEnd};
 use misty_core::project::shared_workspace::suggest::{self, Suggestion};

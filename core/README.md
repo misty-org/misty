@@ -15,7 +15,10 @@ const task = (id: string, status: string) => ({ id, title: id, status }) as Spac
 const everyone = { teams: [], labels: [], members: [], me: "ana" };
 
 for (const group of taskGroups([task("Dig", "done"), task("Plant", "todo")], "status", everyone))
-  console.log(group.title, group.tasks.map(({ title }) => title));
+  console.log(
+    group.title,
+    group.tasks.map(({ title }) => title),
+  );
 console.log(readMistyLink("misty://open/invite/abc"));
 ```
 

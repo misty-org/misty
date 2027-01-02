@@ -29,7 +29,14 @@ import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
 import { projectSubjectOptions } from "@features/spaces/tasks/WorkOptions";
 
 export type ProjectField =
-  "status" | "priority" | "lead" | "members" | "teams" | "repository" | "start" | "target";
+  | "status"
+  | "priority"
+  | "lead"
+  | "members"
+  | "teams"
+  | "repository"
+  | "start"
+  | "target";
 
 /** The facts of a project, saved already or still being made. */
 export type ProjectFactsOf = Pick<

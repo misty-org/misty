@@ -15,11 +15,7 @@ import {
 import { hasChat } from "@misty/agent-kit/engines/engineNames";
 import { useDefaultEngine } from "@features/agents";
 import { requestOpenRoute } from "@shared/lib/openRoute";
-import {
-  filesToSend,
-  useChatFiles,
-  wordsFor,
-} from "@features/build/workspaces/chatFiles";
+import { filesToSend, useChatFiles, wordsFor } from "@features/build/workspaces/chatFiles";
 import { registerNewChat } from "@features/build/workspaces/newChat";
 import { ThreadComposer } from "@features/build/workspaces/ThreadComposer";
 import { useSessionDraft } from "@features/build/workspaces/useSessionDraft";

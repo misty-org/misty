@@ -17,7 +17,9 @@ pub(in crate::files::project::server_wizard) struct FakeWeb {
 
 impl FakeWeb {
     /// `answers` go by path and query. Anything else is refused the way Cloudflare does it.
-    pub(in crate::files::project::server_wizard) async fn new(answers: &[(&str, u16, Value)]) -> Self {
+    pub(in crate::files::project::server_wizard) async fn new(
+        answers: &[(&str, u16, Value)],
+    ) -> Self {
         let answers: HashMap<String, (u16, String)> = answers
             .iter()
             .map(|(path, status, body)| ((*path).to_owned(), (*status, body.to_string())))

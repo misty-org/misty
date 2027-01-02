@@ -33,9 +33,7 @@ describe("starting the desktop app", () => {
     await act(async () => {
       await startup;
     });
-    expect(host.calls).toEqual(
-      expect.arrayContaining(["links", "theme", "storage", "server"]),
-    );
+    expect(host.calls).toEqual(expect.arrayContaining(["links", "theme", "storage", "server"]));
     expect(root.textContent).toBe("Misty is here");
   });
 });

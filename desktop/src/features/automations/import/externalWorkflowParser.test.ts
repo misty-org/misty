@@ -16,7 +16,9 @@ describe("external_workflow_parser", () => {
           name: "Stripe Webhook",
           type: "n8n-nodes-base.webhook",
           parameters: { webhookSecret: "whsec_supersecret1234567890" },
-          credentials: { stripeApi: { id: "cred-1", apiKey: "sk-live-secret12345678901234567890" } },
+          credentials: {
+            stripeApi: { id: "cred-1", apiKey: "sk-live-secretsecretsecretsecret" },
+          },
         },
         {
           id: "2",
@@ -68,7 +70,12 @@ describe("external_workflow_parser", () => {
           title: "Daily Digest",
           steps: [
             { id: "s1", app: "schedule", action: "every_day" },
-            { id: "s2", app: "gmail", action: "send_email", authToken: "Bearer secret-token-1234567890123456" },
+            {
+              id: "s2",
+              app: "gmail",
+              action: "send_email",
+              authToken: "Bearer secret-token-1234567890123456",
+            },
           ],
         },
       ],

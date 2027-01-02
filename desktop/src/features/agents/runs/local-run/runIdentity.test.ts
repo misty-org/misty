@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  conversationIdFor,
-  followAddress,
-  runIdFor,
-  runIdOfFollowAddress,
-} from "./runIdentity";
+import { conversationIdFor, followAddress, runIdFor, runIdOfFollowAddress } from "./runIdentity";
 
 describe("a run's id", () => {
   it("is the same for the same turn, and differs by turn and account", async () => {

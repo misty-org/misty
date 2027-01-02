@@ -26,10 +26,7 @@ import {
   useMigrationModalStore,
 } from "@features/account/migrations";
 import { useRepositoryRegistry } from "@features/build/repositoryRegistry";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import { invoke } from "@api/native/invoke";
 import { errorText } from "@shared/lib/format";
 import { hasTauriInternals } from "@shared/platform/tauri";
@@ -51,7 +48,12 @@ import {
 } from "./externalWorkflowParser";
 
 type AutomationSourceId =
-  "n8n" | "zapier" | "make" | "github-actions" | "local-schedules" | "misty";
+  | "n8n"
+  | "zapier"
+  | "make"
+  | "github-actions"
+  | "local-schedules"
+  | "misty";
 
 const AUTOMATION_SOURCES: readonly MigrationSourceItem[] = [
   {

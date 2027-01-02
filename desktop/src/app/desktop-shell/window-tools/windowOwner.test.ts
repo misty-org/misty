@@ -49,14 +49,13 @@ it("lets the window's own runs in, and one the window knows nothing about", asyn
   await expect(check()).resolves.toBeUndefined();
 });
 
-it.each([
-  { account: "b" },
-  { runId: "other" },
-  { toolsWindowLabel: "other" },
-])("refuses a run of somewhere else %o", async (mismatch) => {
-  host.entry.mockResolvedValue({ ...entry, ...mismatch });
-  await expect(check()).rejects.toMatchObject(refused);
-});
+it.each([{ account: "b" }, { runId: "other" }, { toolsWindowLabel: "other" }])(
+  "refuses a run of somewhere else %o",
+  async (mismatch) => {
+    host.entry.mockResolvedValue({ ...entry, ...mismatch });
+    await expect(check()).rejects.toMatchObject(refused);
+  },
+);
 
 it.each([
   { account: "b" },

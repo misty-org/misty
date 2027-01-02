@@ -209,11 +209,7 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
         title="Notifications and basics"
         line="Choose how Misty reaches you while agents work, and see how your workspace fits together."
         actions={
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={() => current() && setStep("phone")}
-          >
+          <Button variant="primary" size="lg" onClick={() => current() && setStep("phone")}>
             Continue
           </Button>
         }

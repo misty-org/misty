@@ -21,13 +21,7 @@ vi.mock("@tauri-apps/api/event", async () => ({
   listen: (await import("@features/files/tests/native")).webview.getCurrentWebview().listen,
 }));
 
-import {
-  openHome,
-  page,
-  pointer,
-  readyFiles,
-  row,
-} from "@features/files/tests/FilesPageSetup";
+import { openHome, page, pointer, readyFiles, row } from "@features/files/tests/FilesPageSetup";
 
 const pin = (id: string, name: string, path: string): Source => ({
   id,

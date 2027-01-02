@@ -33,11 +33,7 @@ import { RunChat } from "@features/automations/RunChat";
 import { chatKey, startOver } from "@features/automations/runChatHelpers";
 import { RunDialog } from "@features/automations/RunDialog";
 import { VariablesDialog } from "@features/automations/VariablesDialog";
-import {
-  download,
-  fileNameOf,
-  workflowText,
-} from "@features/automations/workflowFiles";
+import { download, fileNameOf, workflowText } from "@features/automations/workflowFiles";
 import {
   useEditor,
   useEditorState,

@@ -1,14 +1,14 @@
-import { useCallback,useEffect,useRef,useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCachedResource } from "@api/cache/cachedResource";
-import { mcpAPI,McpHubError } from "./api";
+import { mcpAPI, McpHubError } from "./api";
 import type {
-McpConfigEntry,
-McpDeleteRequest,
-McpInventory,
-McpManagedListResponse,
-McpManagedServer,
-McpSaveRequest,
-McpSetToolEnabledRequest
+  McpConfigEntry,
+  McpDeleteRequest,
+  McpInventory,
+  McpManagedListResponse,
+  McpManagedServer,
+  McpSaveRequest,
+  McpSetToolEnabledRequest,
 } from "./types";
 
 const mcpInventoryKey = "engine-config/mcp";
@@ -83,9 +83,7 @@ export function useMcpInventory(): McpInventoryStore {
 
   const setEnabled = useCallback(
     (entry: McpConfigEntry, enabled: boolean) =>
-      runPending(entry.id, () => mcpAPI.setEnabled(entry, enabled)).then(
-        () => undefined,
-      ),
+      runPending(entry.id, () => mcpAPI.setEnabled(entry, enabled)).then(() => undefined),
     [runPending],
   );
 

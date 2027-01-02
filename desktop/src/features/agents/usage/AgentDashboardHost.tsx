@@ -13,25 +13,24 @@ import { notify, type DashboardAgent, type ResourceSession } from "@misty-ui/des
 import { engineName } from "@misty/agent-kit/engines/engineNames";
 import { controlResourceSession, readResourceSessions } from "@features/agents";
 import { setBrowserWebviewsSuspended, useSpaceWindowStore } from "@app/windows";
-import { useBotsStore, useSessionRegistry, type UnifiedSessionStatus } from "@features/agents/sessions";
+import {
+  useBotsStore,
+  useSessionRegistry,
+  type UnifiedSessionStatus,
+} from "@features/agents/sessions";
 import { useWindowSpace } from "@features/spaces";
-import { claimShortcuts, shortcutBindingMatches, useShortcutHandler } from "@features/settings/shortcuts";
+import {
+  claimShortcuts,
+  shortcutBindingMatches,
+  useShortcutHandler,
+} from "@features/settings/shortcuts";
 import { apiSessionInvalidEvent } from "@api/client/session";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { botsPath, useBotChats } from "@features/bots/botChats";
-import {
-  AgentDashboardContext,
-  useBottomBarOpen,
-} from "@app/shell/bottomBarOpenContext";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { AgentDashboardContext, useBottomBarOpen } from "@app/shell/bottomBarOpenContext";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import { revealDestination } from "@app/shell/pageDestinations";
-import {
-  buildThreadPath,
-  useBuildThreads,
-} from "@features/build/buildThreads";
+import { buildThreadPath, useBuildThreads } from "@features/build/buildThreads";
 import { useRepositoryRegistry } from "@features/build/repositoryRegistry";
 import {
   sessionNeedsApproval,
@@ -39,9 +38,7 @@ import {
 } from "@features/build/workspaces/workspaceStructuredSessionStore";
 import { lazyPart } from "@shared/lib/LazyPart";
 
-const AgentDashboard = lazyPart(() =>
-  import("./agentDashboardView").then((m) => m.AgentDashboard),
-);
+const AgentDashboard = lazyPart(() => import("./agentDashboardView").then((m) => m.AgentDashboard));
 
 export function AgentDashboardHost({ children }: { children: ReactNode }) {
   return hasTauriInternals() ? <DesktopDashboard>{children}</DesktopDashboard> : children;

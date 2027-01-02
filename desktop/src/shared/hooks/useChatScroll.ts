@@ -141,18 +141,14 @@ export function useChatScroll(options: ChatScrollOptions) {
       current.top = element.scrollTop;
       current.end = element.scrollHeight - element.clientHeight;
       const size = latest.current.size;
-      if (
-        element.scrollHeight <= element.clientHeight &&
-        current.filledFor !== size
-      ) {
+      if (element.scrollHeight <= element.clientHeight && current.filledFor !== size) {
         current.filledFor = size;
         void loadMore();
       }
     };
     const place = readChatScroll(memoryKey);
     const target = latest.current.targetId;
-    const wantedId =
-      target || (place && !place.bottom ? place.id : undefined);
+    const wantedId = target || (place && !place.bottom ? place.id : undefined);
     const begin = () => {
       const stop = observeScrollContent(element, adjust);
       const intent = observeScrollIntent(element, recordPosition);

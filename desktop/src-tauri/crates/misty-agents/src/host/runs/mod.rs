@@ -14,6 +14,7 @@ pub(in crate::host) mod engines;
     reason = "the run journal lives in the host's own session folder (runs/<run>)"
 )]
 pub(in crate::host) mod journal;
+pub(in crate::host) mod late_runs;
 pub(in crate::host) mod outbox;
 pub(in crate::host) mod processes;
 #[allow(
@@ -22,7 +23,6 @@ pub(in crate::host) mod processes;
     reason = "provider_probe inspects local CLI installation and read-only auth state on the host"
 )]
 pub mod provider_probe;
-pub(in crate::host) mod late_runs;
 pub(in crate::host) mod run_family;
 #[allow(
     clippy::disallowed_methods,

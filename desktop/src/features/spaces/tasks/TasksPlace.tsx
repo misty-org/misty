@@ -1,12 +1,12 @@
-import { EmptyState,PaneLoading } from "@misty-ui/desktop";
+import { EmptyState, PaneLoading } from "@misty-ui/desktop";
 import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import { TaskBreakdown } from "./TaskBreakdown";
 import { TaskListPage } from "./TaskListPage";
-import { TaskPage,TaskPanel } from "./TaskPanel";
+import { TaskPage, TaskPanel } from "./TaskPanel";
 import type { StartRepositoryWorkspace } from "@features/spaces/code-review/ProjectRepositoryViews";
 import { TaskViewBar } from "./TaskViewBar";
 import type { taskViews } from "./TaskViewSetup";
-import { TasksHeader,trailOf } from "./TasksHeader";
+import { TasksHeader, trailOf } from "./TasksHeader";
 import { CyclesPage } from "./places/CyclesPage";
 import { HomePage } from "./places/HomePage";
 import { InboxPage } from "./places/InboxPage";
@@ -154,11 +154,7 @@ export function TasksPlace({
     case "repository":
       if (team && !team.repository_url && !checkout)
         return (
-          <PlaceFrame
-            label="Repository"
-            fill
-            toolbar={[<TasksHeader key="header" s={s} />]}
-          >
+          <PlaceFrame label="Repository" fill toolbar={[<TasksHeader key="header" s={s} />]}>
             <EmptyState
               title="No repository yet"
               action={

@@ -54,7 +54,9 @@ export async function parseSlackZipExport(
       for (const u of Array.isArray(list) ? list : []) {
         const id = String(u.id ?? "");
         const profile = (u.profile ?? {}) as Record<string, unknown>;
-        const name = String(profile.display_name || profile.real_name || u.real_name || u.name || id).trim();
+        const name = String(
+          profile.display_name || profile.real_name || u.real_name || u.name || id,
+        ).trim();
         if (id && name) users.set(id, name);
       }
     } catch {
@@ -75,7 +77,10 @@ export async function parseSlackZipExport(
     }
   }
 
-  const channelMeta = new Map<string, { id: string; name: string; topic?: string; isPrivate: boolean }>();
+  const channelMeta = new Map<
+    string,
+    { id: string; name: string; topic?: string; isPrivate: boolean }
+  >();
   const channelsFile = zip.file("channels.json");
   if (channelsFile) {
     const list = JSON.parse(await channelsFile.async("string")) as Record<string, unknown>[];
@@ -123,7 +128,11 @@ export async function parseSlackZipExport(
         continue;
       }
       for (const msg of arr) {
-        if (msg.type !== "message" || msg.subtype === "channel_join" || msg.subtype === "channel_leave") {
+        if (
+          msg.type !== "message" ||
+          msg.subtype === "channel_join" ||
+          msg.subtype === "channel_leave"
+        ) {
           continue;
         }
         const ts = typeof msg.ts === "string" ? msg.ts : "";
@@ -138,7 +147,10 @@ export async function parseSlackZipExport(
         const userId = typeof msg.user === "string" ? msg.user : "";
         const authorName =
           users.get(userId) ||
-          String((msg.user_profile as { display_name?: string; real_name?: string } | undefined)?.display_name ?? "") ||
+          String(
+            (msg.user_profile as { display_name?: string; real_name?: string } | undefined)
+              ?.display_name ?? "",
+          ) ||
           String(msg.username ?? "") ||
           "Slack member";
         messages.push({

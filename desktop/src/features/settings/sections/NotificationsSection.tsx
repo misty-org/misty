@@ -7,11 +7,7 @@ import {
 } from "@features/settings/components/DesktopSettingsUI";
 import { ChoiceControl, SwitchControl } from "@features/settings/SettingsControls";
 import { useDoNotDisturb } from "@shared/lib/doNotDisturb";
-import {
-  setGlobalNoticePrefs,
-  setQuietHours,
-  useMessageNotices,
-} from "@shared/lib/messageNotices";
+import { setGlobalNoticePrefs, setQuietHours, useMessageNotices } from "@shared/lib/messageNotices";
 import { dueReminderChoices } from "@misty/live/notices/phoneNotices";
 import { useTaskNotices, type DueReminder } from "@shared/lib/taskNotices";
 import { PreferenceRow } from "./PreferenceRow";

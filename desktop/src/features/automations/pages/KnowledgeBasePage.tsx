@@ -13,11 +13,7 @@ import {
   useConfirmDelete,
 } from "@misty-ui/desktop";
 import { atText } from "@features/automations/runWords";
-import {
-  askHost,
-  attempt,
-  onWorkflowEvent,
-} from "@features/automations/workflowHost";
+import { askHost, attempt, onWorkflowEvent } from "@features/automations/workflowHost";
 import { useList } from "@features/automations/workflowLists";
 import { openPlace } from "@features/automations/workflowPaths";
 import { documentText } from "./documentText";

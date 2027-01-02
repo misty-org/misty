@@ -19,7 +19,8 @@ export type ThingPlace = "cycle" | "project" | "view";
 
 /** Where the page is. */
 export type TaskScope =
-  { kind: OwnPlace | SpacePlace } | { kind: TeamPlace | ThingPlace; id: string };
+  | { kind: OwnPlace | SpacePlace }
+  | { kind: TeamPlace | ThingPlace; id: string };
 
 /** Where G and then a key goes, whatever the page shows. */
 export const placeKeys: Record<string, OwnPlace | SpacePlace> = {

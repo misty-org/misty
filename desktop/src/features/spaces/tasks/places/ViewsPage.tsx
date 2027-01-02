@@ -1,20 +1,20 @@
-import { Plus,SlidersHorizontal } from "lucide-react";
+import { Plus, SlidersHorizontal } from "lucide-react";
 import {
-Button,
-ChoiceGroup,
-createUiMemory,
-EmptyState,
-IconButton,
-ListRow,
-OptionSelect,
-PaneLoading,
-Popover,
-PopoverBody,
-PopoverContent,
-PopoverTrigger,
-RowGroupSection,
-SettingsRow,
-Tooltip,
+  Button,
+  ChoiceGroup,
+  createUiMemory,
+  EmptyState,
+  IconButton,
+  ListRow,
+  OptionSelect,
+  PaneLoading,
+  Popover,
+  PopoverBody,
+  PopoverContent,
+  PopoverTrigger,
+  RowGroupSection,
+  SettingsRow,
+  Tooltip,
 } from "@misty-ui/desktop";
 import { defaultProjectLook } from "@misty/core/tasks/projectLists";
 import type { SavedView } from "@misty/core/tasks/projectTypes";
@@ -26,7 +26,7 @@ import { ViewMark } from "@features/spaces/tasks/ToneIcon";
 import { ViewMenuItems } from "@features/spaces/tasks/ViewMenu";
 import { lookConfig } from "@features/spaces/tasks/taskDisplay";
 import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
-import { PlaceBar,PlaceColumn,PlaceFrame } from "./PlaceFrame";
+import { PlaceBar, PlaceColumn, PlaceFrame } from "./PlaceFrame";
 
 type ViewKind = SavedView["kind"];
 type ViewOrder = "own" | "name" | "created" | "updated";

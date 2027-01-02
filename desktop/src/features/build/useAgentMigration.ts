@@ -23,10 +23,7 @@ import {
 } from "@api/native/sessionImport";
 import { requestOpenRoute } from "@shared/lib/openRoute";
 import { hasTauriInternals } from "@shared/platform/tauri";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import { buildThreadPath } from "./buildThreads";
 import { undoWholeImport } from "./list/undoImport";
 import {
@@ -172,14 +169,7 @@ export function useAgentMigration() {
     void runDiscoverProjects();
     void runDiscoverSessions();
     void readImports();
-  }, [
-    initialSourceId,
-    open,
-    readImports,
-    runDiscoverProjects,
-    runDiscoverSessions,
-    clearSetup,
-  ]);
+  }, [initialSourceId, open, readImports, runDiscoverProjects, runDiscoverSessions, clearSetup]);
 
   const repoByPath = useMemo(() => {
     const map = new Map<string, (typeof repositories)[number]>();
@@ -215,7 +205,10 @@ export function useAgentMigration() {
     () => sessions.filter((s) => !s.alreadyImported && selectedKeys.has(cliSessionKey(s))),
     [selectedKeys, sessions],
   );
-  const selectedGroups = useMemo(() => groupDiscoveredSessions(selectedSessions), [selectedSessions]);
+  const selectedGroups = useMemo(
+    () => groupDiscoveredSessions(selectedSessions),
+    [selectedSessions],
+  );
   const remapOptions = useMemo(() => {
     const localRepos = repositories
       .filter((repo) => repo.executionHostId === "local" && !repo.hidden)
@@ -348,7 +341,13 @@ export function useAgentMigration() {
       } catch (reason) {
         const error = failureText(reason);
         setSetupResults(
-          setupToImport.map(({ id: item, kind, name }) => ({ id: item, kind, name, ok: false, error })),
+          setupToImport.map(({ id: item, kind, name }) => ({
+            id: item,
+            kind,
+            name,
+            ok: false,
+            error,
+          })),
         );
       }
       setImportProgress({ done: total, total });

@@ -1,38 +1,38 @@
-import { useEffect,useMemo,useRef,useState,type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-AgentLogo,
-Button,
-ChoiceGroup,
-Dialog,
-DialogBody,
-DialogContent,
-DialogDescription,
-DialogFooter,
-DialogHeader,
-DialogTitle,
-Field,
-FieldError,
-Input,
-Label,
-OptionSelect,
-PaneLoading,
-Text,
-notify,
+  AgentLogo,
+  Button,
+  ChoiceGroup,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  FieldError,
+  Input,
+  Label,
+  OptionSelect,
+  PaneLoading,
+  Text,
+  notify,
 } from "@misty-ui/desktop";
 import type { TerminalAgentId } from "@features/agents";
 import { engineDisplayName } from "@features/agents/engineCatalog";
 import { errorText } from "@shared/lib/format";
-import { hasChat,OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
+import { hasChat, OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
 import { allowedWorkspaceRef } from "@misty/core/workspaces/worktreeNames";
-import type { SharedChat,SharedTurn,SharedWorkspace } from "@misty/together/sharedWorkspaces";
-import { addLocalRepository,useRepositoryRegistry } from "@features/build/repositoryRegistry";
+import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/together/sharedWorkspaces";
+import { addLocalRepository, useRepositoryRegistry } from "@features/build/repositoryRegistry";
 import { pickWorkspaceFolder } from "@features/build/workspaces/workspaceFolder";
 import {
-copySharedChatToBuild,
-defaultSharedCopyBranch,
-defaultSharedCopyTitle
+  copySharedChatToBuild,
+  defaultSharedCopyBranch,
+  defaultSharedCopyTitle,
 } from "./sharedCopyToBuild";
 import type { SpacePeople } from "./sharedPeople";
 

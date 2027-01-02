@@ -1,5 +1,8 @@
 import { routes } from "@app/shell";
-import { openWhatsNewTourDialog, WhatsNewTourDialog } from "@features/account/updater/WhatsNewTourDialog";
+import {
+  openWhatsNewTourDialog,
+  WhatsNewTourDialog,
+} from "@features/account/updater/WhatsNewTourDialog";
 import { mistyPublicPage } from "@shared/platform/mistyPublicUrl";
 import { Button, HeroPage, InlineLink, MistyMark } from "@misty-ui/desktop";
 import { openUrl } from "@tauri-apps/plugin-opener";

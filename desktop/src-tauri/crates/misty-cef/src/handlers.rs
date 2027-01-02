@@ -12,7 +12,7 @@ use crate::bot_network_lock::{
 };
 use crate::downloads::{DownloadRecord, DownloadState};
 pub use crate::handlers_ui::{AgentDialogHandler, ClosingDialogHandler, MistyContextMenuHandler};
-use crate::network_guard::{is_local_server, may_reach_local, BlockDecision};
+use crate::network_guard::{BlockDecision, is_local_server, may_reach_local};
 use crate::{BrowserEngineEvent, CefBrowserManager, KeyPress};
 use cef::*;
 use chrono::Utc;

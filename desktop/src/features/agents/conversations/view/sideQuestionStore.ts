@@ -1,10 +1,10 @@
 import { create } from "zustand";
 import { saidInTurns } from "@misty/agent-kit/conversation/turnsConversation";
 import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
-import { turnIsOver,type ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
+import { turnIsOver, type ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import { mistyEngine } from "@misty/agent-kit/engines/engineModels";
-import { parseRemoteFolder,type RemoteFolder } from "@misty/core/project/remoteFolder";
-import { defaultEngineId,followEngineRun } from "@features/agents/engines/engineRun";
+import { parseRemoteFolder, type RemoteFolder } from "@misty/core/project/remoteFolder";
+import { defaultEngineId, followEngineRun } from "@features/agents/engines/engineRun";
 import { agentAccountId } from "@features/agents/personal/agentAccount";
 import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
 import { conversationIdFor } from "@features/agents/runs/local-run/runIdentity";

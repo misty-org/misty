@@ -4,9 +4,9 @@
 //! (Tauri's `app.run_on_main_thread(...)`), which is also CEF's `TID_UI` thread
 //! when running with `external_message_pump = true`.
 
+use crate::CefBrowserManager;
 use crate::handlers::{MistyClient, MistyDevToolsObserver, PendingCdpCalls};
 use crate::tab::{TabBounds, TabCreateSpec};
-use crate::CefBrowserManager;
 use cef::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 pub(crate) mod cdp_events;
-pub use cdp_events::{subscribe_cdp_events, CdpEvent};
+pub use cdp_events::{CdpEvent, subscribe_cdp_events};
 
 // CEF creates its child asynchronously. Until OnAfterCreated, keep all
 // placement and lifecycle requests together, including cancellation.

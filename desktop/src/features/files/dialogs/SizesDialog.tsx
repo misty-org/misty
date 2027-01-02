@@ -21,7 +21,8 @@ import { nameOf, parentOf } from "@features/files/model";
 import { newOpId } from "@features/files/useOperations";
 
 export type SizesRoot =
-  { kind: "disk"; path: string } | { kind: "source"; source: string; name: string; path: string };
+  | { kind: "disk"; path: string }
+  | { kind: "source"; source: string; name: string; path: string };
 
 type Part = { name: string; path: string; folder: boolean; bytes: number; items: number };
 

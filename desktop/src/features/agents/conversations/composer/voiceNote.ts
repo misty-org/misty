@@ -12,9 +12,5 @@ export const useVoiceNoteSetting = createDeviceSetting<boolean>({
 export function voiceNoteFile(wavBase64: string, at = new Date()): File {
   const two = (value: number) => String(value).padStart(2, "0");
   const name = [at.getHours(), at.getMinutes(), at.getSeconds()].map(two).join("-");
-  return new File(
-    [fromBase64(wavBase64)],
-    `voice-note-${name}.wav`,
-    { type: "audio/wav" },
-  );
+  return new File([fromBase64(wavBase64)], `voice-note-${name}.wav`, { type: "audio/wav" });
 }

@@ -68,9 +68,12 @@ export function SocialMigrationDialog() {
     return registerMigrationUndoHandler("social", async (batch) => {
       const targetSpace = batch.spaceId || space?.id;
       if (!targetSpace) return;
-      await apiRequest(`/spaces/${encodeURIComponent(targetSpace)}/channels/import/${encodeURIComponent(batch.id)}`, {
-        method: "DELETE",
-      });
+      await apiRequest(
+        `/spaces/${encodeURIComponent(targetSpace)}/channels/import/${encodeURIComponent(batch.id)}`,
+        {
+          method: "DELETE",
+        },
+      );
     });
   }, [space?.id]);
 
@@ -218,7 +221,11 @@ export function SocialMigrationDialog() {
 
         <FileInput
           ref={fileRef}
-          accept={source === "slack" ? ".zip,application/zip" : ".json,.zip,application/json,application/zip"}
+          accept={
+            source === "slack"
+              ? ".zip,application/zip"
+              : ".json,.zip,application/json,application/zip"
+          }
           onChange={(e) => {
             void handleFilePicked(e.target.files?.[0]);
             e.target.value = "";

@@ -80,7 +80,8 @@ export const saidInTurns = (turns: readonly ConversationTurn[]) =>
       });
       return {
         prompt: run.prompt,
-        reply: messages[1].content || (status === "canceled" ? "(Stopped before finishing)" : undefined),
+        reply:
+          messages[1].content || (status === "canceled" ? "(Stopped before finishing)" : undefined),
         at: run.created_at ?? new Date().toISOString(),
       };
     });

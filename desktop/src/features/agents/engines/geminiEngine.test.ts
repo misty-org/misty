@@ -6,7 +6,9 @@ import { engineSetupState } from "./engineReadiness";
 
 const native = vi.hoisted(() => vi.fn());
 vi.mock("@api/native/invoke", () => ({ invoke: native }));
-vi.mock("@features/agents/engine-config/channels", () => ({ OFFERED_ENGINES: ["claude", "gemini"] }));
+vi.mock("@features/agents/engine-config/channels", () => ({
+  OFFERED_ENGINES: ["claude", "gemini"],
+}));
 vi.mock("@features/agents/engine-config/clis", () => ({ useCliVersionStatus: vi.fn() }));
 vi.mock("@app/windows", () => ({ spaceWindow: vi.fn() }));
 vi.mock("@features/agents/personal/agentAccount", () => ({ agentAccountId: vi.fn() }));

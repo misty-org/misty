@@ -8,7 +8,14 @@ export interface ChatEmoji {
 }
 
 export type EmojiCategoryKey =
-  "people" | "nature" | "food" | "activity" | "travel" | "objects" | "symbols" | "flags";
+  | "people"
+  | "nature"
+  | "food"
+  | "activity"
+  | "travel"
+  | "objects"
+  | "symbols"
+  | "flags";
 
 export const emojiCategoryLabels: Record<EmojiCategoryKey, string> = {
   people: "People",

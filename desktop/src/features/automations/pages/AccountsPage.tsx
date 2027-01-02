@@ -13,11 +13,7 @@ import {
 import type { ServiceInfo } from "@misty/agent-kit/workflows";
 import { ServiceIcon } from "@features/automations/BlockIcon";
 import { AccountDialog } from "@features/automations/fields/AccountDialog";
-import {
-  askHost,
-  attempt,
-  type Account,
-} from "@features/automations/workflowHost";
+import { askHost, attempt, type Account } from "@features/automations/workflowHost";
 import { useList } from "@features/automations/workflowLists";
 import { Listing, Name, Quiet } from "./Listing";
 import { SignInTabs } from "./PlaceTabs";

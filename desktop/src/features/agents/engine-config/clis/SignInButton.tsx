@@ -8,10 +8,7 @@ export function SignInButton({
   onSignIn: (request: { provider?: string }) => void;
 }) {
   return (
-    <Button
-      aria-label={label}
-      onClick={() => onSignIn({})}
-    >
+    <Button aria-label={label} onClick={() => onSignIn({})}>
       Sign in
     </Button>
   );

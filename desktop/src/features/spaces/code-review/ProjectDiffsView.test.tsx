@@ -236,13 +236,7 @@ it("preserves the filter and unsent message across workspace history and graph n
     },
   ]);
   api.commitDiff.mockResolvedValue({ files: [] });
-  render(
-    <ProjectDiffsView
-      checkout="/review"
-      repoLabel="repo"
-      defaultBranch="main"
-    />,
-  );
+  render(<ProjectDiffsView checkout="/review" repoLabel="repo" defaultBranch="main" />);
   await screen.findByText("feature");
   fireEvent.change(screen.getByLabelText("Commit message"), {
     target: { value: "My unfinished change" },
@@ -390,13 +384,7 @@ it("tours Workbench patches without staging, opening an agent or reading another
     "",
   ].join("\n");
   api.workingDiff.mockResolvedValue({ files: [{ path, patch, added: 1, removed: 1 }] });
-  render(
-    <ProjectDiffsView
-      checkout="/review"
-      repoLabel="repo"
-      defaultBranch="trunk"
-    />,
-  );
+  render(<ProjectDiffsView checkout="/review" repoLabel="repo" defaultBranch="trunk" />);
   fireEvent.click(await screen.findByRole("button", { name: "Guided diff tour" }));
   expect(screen.getByRole("dialog", { name: "Guided diff tour" })).toBeTruthy();
   expect(screen.getByText("Stop 1 of 1")).toBeTruthy();

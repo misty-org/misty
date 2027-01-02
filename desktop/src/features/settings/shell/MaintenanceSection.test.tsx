@@ -35,7 +35,10 @@ vi.mock("@app/windows", async (original) => ({
   useProfileWindowStore: () => ({ profile: { id: host.profile }, windowId: host.windowId }),
   MenuBarSection: () => <div>Show menu bar</div>,
 }));
-vi.mock("@features/account/updater", async () => import("@features/account/updater/UpdatesSection"));
+vi.mock(
+  "@features/account/updater",
+  async () => import("@features/account/updater/UpdatesSection"),
+);
 vi.mock("@features/account/updater/DesktopUpdaterSettings", () => ({
   DesktopUpdaterSettings: () => <div>Version</div>,
 }));

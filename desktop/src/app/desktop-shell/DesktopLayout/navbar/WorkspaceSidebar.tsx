@@ -20,10 +20,7 @@ import {
 import { DirectMessagesSidebar } from "./DirectMessagesSidebar";
 import { SpaceNavigator } from "./SpaceNavigator";
 import { lazyPart } from "@shared/lib/LazyPart";
-import {
-  BuildModeHeader,
-  BuildSidebarNav,
-} from "@features/build/BuildModeHeader";
+import { BuildModeHeader, BuildSidebarNav } from "@features/build/BuildModeHeader";
 import { ModeSidebarHeader, WorkbenchViews } from "./ModeSidebar";
 import type { ChatsViewMode } from "./pageSpaceContext";
 import { useNavigationOwner, type ShellMode } from "@app/shell/shellModes";
@@ -35,9 +32,7 @@ const BrowserSidebar = lazyPart(() =>
   ),
 );
 const WorkflowsSidebar = lazyPart(() =>
-  import("@features/automations/WorkflowsSidebar").then(
-    (module) => module.WorkflowsSidebar,
-  ),
+  import("@features/automations/WorkflowsSidebar").then((module) => module.WorkflowsSidebar),
 );
 
 function TasksSidebarHostSlot() {

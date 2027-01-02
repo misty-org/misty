@@ -1,8 +1,5 @@
 import type { WorkspaceView } from "@app/windows";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import { BuildSidebar } from "./BuildSidebar";
 
 type Open = (view: WorkspaceView) => void;

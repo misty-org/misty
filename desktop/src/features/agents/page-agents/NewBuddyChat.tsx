@@ -21,11 +21,7 @@ import { engineName, hasChat } from "@misty/agent-kit/engines/engineNames";
 import { useDefaultEngine, type InstalledTerminalAgent } from "@features/agents";
 import { pickBuddyEngine, useBuddyState } from "@features/agents/buddy";
 import { openHubSection } from "@shared/lib/hubRoute";
-import {
-  filesToSend,
-  useChatFiles,
-  wordsFor,
-} from "@features/build/workspaces/chatFiles";
+import { filesToSend, useChatFiles, wordsFor } from "@features/build/workspaces/chatFiles";
 import { registerNewChat } from "@features/build/workspaces/newChat";
 import { ThreadComposer } from "@features/build/workspaces/ThreadComposer";
 import { useSessionDraft } from "@features/build/workspaces/useSessionDraft";

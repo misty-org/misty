@@ -82,8 +82,7 @@ export function isRaisingBotPowers(before: BotCardSpec | null, next: BotCardSpec
 
   if (!usesEverySpace(before)) {
     const prevSpaces = new Set(before.allowed_spaces);
-    if (usesEverySpace(next) || next.allowed_spaces.some((id) => !prevSpaces.has(id)))
-      return true;
+    if (usesEverySpace(next) || next.allowed_spaces.some((id) => !prevSpaces.has(id))) return true;
   }
 
   const prevProjects = new Set(before.allowed_projects);

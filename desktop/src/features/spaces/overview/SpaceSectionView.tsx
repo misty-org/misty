@@ -116,11 +116,7 @@ export function SpaceSectionView(props: {
 
   const Editor = editors[section];
   return (
-    <div
-      className={
-        "relative h-full min-h-0 overflow-hidden"
-      }
-    >
+    <div className={"relative h-full min-h-0 overflow-hidden"}>
       <ToolSuspense label="Loading page" what="the page">
         {section === "tasks" ? (
           <Tasks key={spaceId} space={space} />

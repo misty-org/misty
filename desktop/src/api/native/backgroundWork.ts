@@ -94,7 +94,13 @@ export interface StopAllBackgroundResult {
 }
 
 export type BackgroundStopKind =
-  "command" | "monitor" | "subagent" | "task" | "scheduled_job" | "wake" | "workflow";
+  | "command"
+  | "monitor"
+  | "subagent"
+  | "task"
+  | "scheduled_job"
+  | "wake"
+  | "workflow";
 
 const emptySnapshot = (conversationId: string): BackgroundWorkSnapshot => ({
   conversationId,

@@ -1,19 +1,19 @@
-import { Bell,BellOff,LogOut,Settings2,UserPlus,UsersRound } from "lucide-react";
+import { Bell, BellOff, LogOut, Settings2, UserPlus, UsersRound } from "lucide-react";
 import type { Space } from "@features/spaces/api/dto/entities";
 import {
-MenuCheckItem,
-MenuItem,
-MenuSeparator,
-MenuSubmenu,
-ProfileCardGroup
+  MenuCheckItem,
+  MenuItem,
+  MenuSeparator,
+  MenuSubmenu,
+  ProfileCardGroup,
 } from "@misty-ui/desktop";
 import {
-MUTE_DURATIONS,
-isOverrideMuted,
-setMutedWithNotice,
-setTargetNoticeLevel,
-spaceNoticeKey,
-useMessageNotices,
+  MUTE_DURATIONS,
+  isOverrideMuted,
+  setMutedWithNotice,
+  setTargetNoticeLevel,
+  spaceNoticeKey,
+  useMessageNotices,
 } from "@shared/lib/messageNotices";
 import { canManageSpaceLifecycle } from "@misty/live/spaces/spaceLifecycle";
 import { spaceSettingsPages } from "@misty/live/spaces/spaceSettingsPages";

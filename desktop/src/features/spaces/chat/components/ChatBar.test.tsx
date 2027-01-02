@@ -63,9 +63,7 @@ afterEach(cleanup);
 
 describe("the chat's bar", () => {
   function bar() {
-    return renderHook(() =>
-      useChatBar({ spaceId: "sp", conversationId: "c", muteId: "sp/c" }),
-    );
+    return renderHook(() => useChatBar({ spaceId: "sp", conversationId: "c", muteId: "sp/c" }));
   }
   const item = (result: { current: ReturnType<typeof useChatBar> }, id: string) =>
     result.current.actions.find((action) => action.id === id)!;

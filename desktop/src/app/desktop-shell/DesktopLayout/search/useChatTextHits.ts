@@ -6,19 +6,12 @@ import { excerpt, markParts } from "@shared/search";
 import { parseBotWorkspaceId, useBotsStore, useSessionRegistry } from "@features/agents/sessions";
 import { invoke } from "@api/native/invoke";
 import { botsPath, useBotChats } from "@features/bots/botChats";
-import {
-  buildThreadPath,
-  getBuildThread,
-  restoreBuildThread,
-} from "@features/build/buildThreads";
+import { buildThreadPath, getBuildThread, restoreBuildThread } from "@features/build/buildThreads";
 import { workspaceThreadPath } from "@features/build/workspaces/workspaceThread";
 import { globalPagePath } from "@app/shell/shellModes";
 import { useBuddyPanel } from "@features/agents/page-agents/buddyPanelStore";
 import { openPageAgentChat } from "@features/agents/page-agents/pageAgentsStore";
-import {
-  agentsPageOf,
-  isBuddyWorkspace,
-} from "@features/agents/page-agents/pageWorkspace";
+import { agentsPageOf, isBuddyWorkspace } from "@features/agents/page-agents/pageWorkspace";
 import { icon } from "./SearchIcons";
 import type { SearchHit } from "./searchTypes";
 
@@ -50,9 +43,7 @@ function openFoundChat(
 
   const botChat = useBotChats.getState().chats.find((chat) => chat.id === id);
   if (botChat) {
-    openRoute(
-      botsPath({ bot: botChat.bot_id, ...(botChat.group_id ? { chat: botChat.id } : {}) }),
-    );
+    openRoute(botsPath({ bot: botChat.bot_id, ...(botChat.group_id ? { chat: botChat.id } : {}) }));
     return;
   }
   const { botsById } = useBotsStore.getState();

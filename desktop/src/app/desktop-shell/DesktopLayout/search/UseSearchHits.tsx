@@ -29,10 +29,7 @@ import { useInboxState } from "@shell/inbox/InboxButton";
 import { useListStore } from "@features/automations/workflowLists";
 import { buildZeroQueryGroups } from "./zeroQueryGroups";
 import { commandIcon } from "./commandIcon";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import { usePinnedCommands, useSearchUses } from "@app/shell/searchStore";
 import { icon } from "./SearchIcons";
 import { newThreadIn, switchSpace, tabHits, workHits } from "./searchHits";
@@ -69,7 +66,9 @@ export function useSearchHits(context: SearchContext): SearchResults {
   const space = useWindowSpace();
   const spaceId = enabled ? (space?.id ?? "") : "";
   const spaces = useSpacesStore((state) => state.spaces);
-  const spaceMembers = useSpacesStore((state) => (spaceId ? state.membersBySpace?.[spaceId] : undefined));
+  const spaceMembers = useSpacesStore((state) =>
+    spaceId ? state.membersBySpace?.[spaceId] : undefined,
+  );
   const spaceConversations = useSpaceConversationList(spaceId).data;
   const gallery = useSpaceGallery(spaceId, enabled ? (user?.id ?? "") : "");
   const commands = useCommands();
@@ -260,7 +259,9 @@ export function useSearchHits(context: SearchContext): SearchResults {
           kind: "space",
           group: isDirect ? "Direct messages" : "Channels",
           title: label,
-          detail: conv.topic || (conv.kind === "voice" ? "Voice" : conv.kind === "forum" ? "Forum" : "Channel"),
+          detail:
+            conv.topic ||
+            (conv.kind === "voice" ? "Voice" : conv.kind === "forum" ? "Forum" : "Channel"),
           icon: icon(Hash),
           match,
           also: ["space"],

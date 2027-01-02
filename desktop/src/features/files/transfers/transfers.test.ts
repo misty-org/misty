@@ -1,13 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  answer,
-  emit,
-  flush,
-  refuse,
-  resetNative,
-  sent,
-} from "@features/files/tests/native";
+import { answer, emit, flush, refuse, resetNative, sent } from "@features/files/tests/native";
 
 vi.mock("@shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@features/files/tests/native")).invoke,
@@ -36,12 +29,7 @@ import {
   watchTransfers,
   type Transfer,
 } from "./transfers";
-import {
-  cancelOperation,
-  runOperation,
-  stepUndo,
-  useUndo,
-} from "@features/files/useOperations";
+import { cancelOperation, runOperation, stepUndo, useUndo } from "@features/files/useOperations";
 
 const hooks = () => ({ started: vi.fn(), ended: vi.fn() });
 const transfer = (opId: string, more: Partial<Transfer> = {}): Transfer => ({

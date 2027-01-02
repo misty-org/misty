@@ -13,7 +13,8 @@ import { chromium, webkit } from "@playwright/test";
 
 function offlineViewer() {
   let script = "const modules = {}; const require = id => modules[id];";
-  script += 'modules["@api/native/invoke"] = {invoke: (...args) => globalThis.readPacket(...args)};';
+  script +=
+    'modules["@api/native/invoke"] = {invoke: (...args) => globalThis.readPacket(...args)};';
   for (const name of ["annexB", "h264SpsPictureSize", "simulatorStream"]) {
     const path = new URL("../../features/account/devices-ui/api/" + name + ".ts", import.meta.url);
     const { outputText } = ts.transpileModule(readFileSync(path, "utf8"), {

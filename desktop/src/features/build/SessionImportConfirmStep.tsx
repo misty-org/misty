@@ -1,11 +1,4 @@
-import {
-  Badge,
-  Button,
-  ListRow,
-  OptionSelect,
-  RowGroup,
-  Text,
-} from "@misty-ui/desktop";
+import { Badge, Button, ListRow, OptionSelect, RowGroup, Text } from "@misty-ui/desktop";
 import type { CliSessionFolderGroup } from "@api/native/sessionImport";
 import { normalizeRepositoryPath } from "./repositoryRegistry";
 
@@ -76,8 +69,8 @@ export function SessionImportConfirmStep(props: {
         })}
       </RowGroup>
       <Text size="meta" tone="muted" wrap>
-        Known secrets are redacted before saving. Sessions imported into their original folder
-        keep their CLI session link so follow-up messages can resume in place.
+        Known secrets are redacted before saving. Sessions imported into their original folder keep
+        their CLI session link so follow-up messages can resume in place.
       </Text>
     </div>
   );

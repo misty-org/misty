@@ -143,8 +143,7 @@ export async function probeAndTestModelRouting(input: {
   }
 
   const now = Date.now();
-  const simulatedResetAtMs =
-    input.problem === "rate_limit" ? now + 2 * 60 * 60 * 1000 : null;
+  const simulatedResetAtMs = input.problem === "rate_limit" ? now + 2 * 60 * 60 * 1000 : null;
 
   const plan = planRoutingAction({
     config: input.config,

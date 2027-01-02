@@ -29,7 +29,10 @@ import {
   supportsAccountProfiles,
 } from "@features/agents/engine-config/channels";
 import { cliAPI, installCli, refreshCliStatus } from "@features/agents/engine-config/clis";
-import { changeEngineSettings, engineSettingsAPI } from "@features/agents/engine-config/engine-setup";
+import {
+  changeEngineSettings,
+  engineSettingsAPI,
+} from "@features/agents/engine-config/engine-setup";
 import { has, ownerPlace, plainAddress, text, waitFor, type Input } from "./shared";
 
 /** What an agent calls the program's own sign-in, among its channels. */

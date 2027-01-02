@@ -14,12 +14,7 @@ import {
 } from "@misty-ui/desktop";
 import { atText } from "@features/automations/runWords";
 import { download } from "@features/automations/workflowFiles";
-import {
-  addFile,
-  askHost,
-  attempt,
-  type StoredFile,
-} from "@features/automations/workflowHost";
+import { addFile, askHost, attempt, type StoredFile } from "@features/automations/workflowHost";
 import { useList } from "@features/automations/workflowLists";
 import { Listing, matching, Name, Quiet, sizeText } from "./Listing";
 import { DataTabs } from "./PlaceTabs";
@@ -86,8 +81,7 @@ export function FilesPage() {
               onSelect={() =>
                 void attempt(async () => {
                   const read = await askHost<Read>("file.get", { id: file.id });
-                  const bytes =
-                    read.content ?? fromBase64(read.base64 ?? "");
+                  const bytes = read.content ?? fromBase64(read.base64 ?? "");
                   // The background program shortens an answer that is too long for a window.
                   if (new Blob([bytes]).size < file.size)
                     throw new Error("This file is too large to download from here.");

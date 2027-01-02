@@ -2,11 +2,7 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Space } from "@features/spaces/api/dto/entities";
-import {
-  activeLayoutView,
-  useWorkspaceStore,
-  workspaceSurfaceFromRoute,
-} from "@app/windows";
+import { activeLayoutView, useWorkspaceStore, workspaceSurfaceFromRoute } from "@app/windows";
 import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { SpacePageShortcuts } from "./SpacePageShortcuts";
 import { WorkspaceViewRouteScope } from "@app/windows/tabs/WorkspaceViewRouteScope";

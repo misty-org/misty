@@ -55,7 +55,8 @@ class FakeRequest {
   aborted = false;
   upload: {
     onprogress:
-      ((event: { lengthComputable: boolean; loaded: number; total: number }) => void) | null;
+      | ((event: { lengthComputable: boolean; loaded: number; total: number }) => void)
+      | null;
   } = {
     onprogress: null,
   };

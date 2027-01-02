@@ -11,8 +11,8 @@ pub(crate) fn canvas_export_docx(
 ) -> Result<Vec<u8>, String> {
     person_window(&webview)?;
     let images = images.unwrap_or_default();
-    let (bytes, _notes) =
-        misty_office::notes::model::docx::to_docx(&doc_json, &images).map_err(|err| err.to_string())?;
+    let (bytes, _notes) = misty_office::notes::model::docx::to_docx(&doc_json, &images)
+        .map_err(|err| err.to_string())?;
     Ok(bytes)
 }
 

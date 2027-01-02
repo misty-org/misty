@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { History } from "lucide-react";
-import { Button,SettingsRow,SettingsSection,Text } from "@misty-ui/desktop";
+import { Button, SettingsRow, SettingsSection, Text } from "@misty-ui/desktop";
 import type { PermitPlace } from "@misty/live/permissions/pageRules";
 import { PermissionHistoryDrawer } from "@features/spaces/team-environment";
 import type { TeamHistoryPage } from "@features/spaces/team-environment";
@@ -50,14 +50,14 @@ export function PlaceRules({
           </SettingsRow>
         ) : null}
         {kind === "workspace" && native ? (
-            <SettingsRow
-              label="Plain-word Auto rules"
-              description="Repository restrictions in .misty/auto-policy.md layer with your personal Auto rules; stricter rules always win."
-            >
-              <Text size="caption" tone="muted">
-                Per repo
-              </Text>
-            </SettingsRow>
+          <SettingsRow
+            label="Plain-word Auto rules"
+            description="Repository restrictions in .misty/auto-policy.md layer with your personal Auto rules; stricter rules always win."
+          >
+            <Text size="caption" tone="muted">
+              Per repo
+            </Text>
+          </SettingsRow>
         ) : null}
         {spaceId ? (
           <PermissionHistoryDrawer

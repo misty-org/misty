@@ -10,10 +10,7 @@ import {
 } from "@features/files/access";
 import { invoke } from "@shared/platform/nativeInvoke";
 import { folderOf, nameOf, type Spot } from "@features/files/model";
-import {
-  serviceNamed,
-  type StorageService,
-} from "@features/files/settings/storageServices";
+import { serviceNamed, type StorageService } from "@features/files/settings/storageServices";
 import { usePlacesStore } from "@features/files/sidebar/useFilesPlaces";
 
 export type Op = "copy" | "move";

@@ -2,14 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { NoticeViewport, TooltipProvider } from "@misty-ui/desktop";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  answer,
-  emit,
-  flush,
-  refuse,
-  resetNative,
-  sent,
-} from "@features/files/tests/native";
+import { answer, emit, flush, refuse, resetNative, sent } from "@features/files/tests/native";
 
 vi.mock("@shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@features/files/tests/native")).invoke,

@@ -485,7 +485,6 @@ export const useTeamEnvStore = create<TeamEnvStoreState>((set, get) => ({
     }));
     return saved;
   },
-
 }));
 
 /** The team's model guide of this window's Space. */
