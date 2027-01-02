@@ -23,7 +23,7 @@ vi.mock("@app/windows", async (importOriginal) => ({
   flushWorkspaceRecovery: host.flush,
 }));
 
-const { useDockingMode, usePaneSwapMode } = await import("@app/windows");
+const { usePaneSwapMode } = await import("@app/windows");
 const { useWorkspaceCanvasShortcuts } = await import("./useWorkspaceCanvasShortcuts");
 
 const focused = () => useWorkspaceStore.getState().layout.focusedPaneId;
@@ -103,16 +103,6 @@ describe("window shortcuts", () => {
     await act(async () => undefined);
     expect(host.flush).toHaveBeenCalledTimes(1);
     expect(host.closeWindow).toHaveBeenCalledTimes(1);
-  });
-
-  it("arranges panes only on a page with tabs", () => {
-    setup();
-    expect(invokeShortcutCommand("workspace.arrange_panes")).toBe(false);
-    useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/calendar")!);
-    expect(invokeShortcutCommand("workspace.arrange_panes")).toBe(true);
-    expect(useDockingMode.getState().on).toBe(true);
-    invokeShortcutCommand("workspace.arrange_panes");
-    expect(useDockingMode.getState().on).toBe(false);
   });
 
   it("starts and cancels swapping panes", () => {

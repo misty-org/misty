@@ -1,10 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { checkBrowserOverlayTransparency } from "./browserOverlayGuard";
+import { returnKeyboardToPage } from "./browserKeyboard";
 import { notifyBrowserSettled } from "./browserSwitchHandoff";
 import {
-browserWebviewSuspensions,
-desiredVisibleRuntimeIds,
-visibleRuntimeIds,
+  browserWebviewSuspensions,
+  desiredVisibleRuntimeIds,
+  visibleRuntimeIds,
 } from "./browserRuntimeSets";
 
 let browserOverlayQueue = Promise.resolve();
@@ -91,11 +92,13 @@ function setBrowserOverlayActive(active: boolean, force = false): void {
       // never leave the native window stack out of sync with the DOM.
       const desired = browserOverlayActive;
       if (!force && lastCommittedOverlay === desired) return;
+      const uncovered = lastCommittedOverlay === true && !desired;
       lastCommittedOverlay = desired;
       await invoke<void>("browser_webviews_set_overlay_active", { active: desired }).catch(() => {
         lastCommittedOverlay = null;
       });
       if (!desired && !browserOverlayActive && typeof document !== "undefined")
         document.documentElement.toggleAttribute("data-browser-overlay-active", false);
+      if (uncovered) returnKeyboardToPage();
     });
 }

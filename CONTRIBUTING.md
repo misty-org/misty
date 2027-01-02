@@ -23,7 +23,6 @@ Setup, repo layout, checks, and PR rules. For product rules and agent guidance, 
 
 - Node.js 24.12+, npm 11+, Git, `gh` CLI
 - Rust via `rustup` (pinned in `rust-toolchain.toml`, Tauri 3 needs 1.95+)
-- Zig 0.16 (`brew install zig@0.16` on macOS) for Ghostty's terminal engine
 - Xcode CLT (macOS) or VS Build Tools C++ (Windows)
 
 ```sh

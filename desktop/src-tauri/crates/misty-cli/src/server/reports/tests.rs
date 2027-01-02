@@ -64,9 +64,7 @@ fn listing_sends_the_token_on_curls_input_alone() {
         "{shown}"
     );
     assert!(shown.contains("(number 42)\n  Reason    self harm\n  Space     Studio (space_1)\n"));
-    assert!(
-        shown.contains("  Settle    misty dev server reports settle report_1 actioned|dismissed\n")
-    );
+    assert!(shown.contains("  Settle    misty server reports settle report_1 actioned|dismissed\n"));
     assert!(shown.ends_with("\nNo older open reports.\n"), "{shown}");
     assert_eq!(
         fake.calls(),
@@ -95,7 +93,7 @@ fn a_full_page_names_the_command_for_the_next_one() {
     };
     let shown = list(&server, &options).unwrap();
     assert!(
-        shown.ends_with("\nOlder ones: misty dev server reports --ssh misty-vps --status all --space space_1 --limit 2 --before 7\n"),
+        shown.ends_with("\nOlder ones: misty server reports --ssh misty-vps --status all --space space_1 --limit 2 --before 7\n"),
         "{shown}"
     );
     assert!(fake
@@ -151,7 +149,7 @@ fn reported_text_cannot_act_on_the_terminal_or_pass_for_the_commands_own() {
         ", edited 2026-12-2",
         "    │ [31mred0m\n    │ report_2\n    │   dismissed hi @ana plan (/spaces/1)\n",
         "  Artifact  Planc.md (text/markdown, 2.1 KB)\n",
-        "  File      a[8m.txt (text/plain, 1 byte)\n            misty dev server reports --ssh misty-vps download report_1 attachment_1\n",
+        "  File      a[8m.txt (text/plain, 1 byte)\n            misty server reports --ssh misty-vps download report_1 attachment_1\n",
     ] {
         assert!(shown.contains(expected), "{expected:?} in {shown}");
     }
@@ -166,7 +164,7 @@ fn settled_reports_say_who_settled_them_and_offer_nothing_more() {
     let shown = show::report(&report, None);
     assert!(shown.contains("  Seen by   you alone: it's from a direct or group chat\n"));
     assert!(shown.contains("  Settled   by you, 2026-12-2"));
-    assert!(!shown.contains("misty dev server reports"));
+    assert!(!shown.contains("misty server reports"));
     report["settled_by"] = json!("space");
     assert!(show::report(&report, None).contains("  Settled   by a Space admin, "));
 }
@@ -226,7 +224,7 @@ fn settling_sends_the_decision_and_explains_refusals() {
     for (answer, said) in [
         (
             reply(401, json!({"code": "operator_unauthorized"})),
-            "misty dev server up",
+            "misty server up",
         ),
         (reply(404, json!({"code": "not_found"})), "no such report"),
         (
@@ -254,7 +252,7 @@ fn settling_sends_the_decision_and_explains_refusals() {
         assert!(!failure.contains(TOKEN));
     }
     fake.fail("curl", 7);
-    assert!(error(list(&server, &List::default())).contains("start it with misty dev server up"));
+    assert!(error(list(&server, &List::default())).contains("start it with misty server up"));
 }
 
 #[test]

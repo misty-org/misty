@@ -39,7 +39,7 @@ pub fn dev(workspace: &Workspace, route: Option<&str>) -> Result<()> {
     });
     fs::write(&config_path, serde_json::to_vec_pretty(&config)?)?;
 
-    let mut command = crate::zig::with_zig(CommandSpec::new("node"))
+    let mut command = CommandSpec::new("node")
         .args(["scripts/tauri.ts", "dev", "--config"])
         .arg(config_path.as_os_str())
         .env("MISTY_DESKTOP_DEV_PORT", port.to_string());

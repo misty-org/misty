@@ -23,7 +23,7 @@ pub(crate) const SHORT: &[(&str, &str, &str)] = &[
 ];
 
 /// Commands that say nothing of anyone's.
-const PLAIN: [&str; 11] = [
+const PLAIN: [&str; 20] = [
     // What it waited for was read before.
     "wait",
     "help",
@@ -35,6 +35,16 @@ const PLAIN: [&str; 11] = [
     "logout",
     "hook",
     "cloud",
+    // Work on Misty's own code.
+    "menu",
+    "setup",
+    "doctor",
+    "env",
+    "check",
+    "desktop",
+    "mobile",
+    "website",
+    "release",
     "--help",
 ];
 
@@ -344,6 +354,7 @@ mod tests {
             ("misty \"$what\"", vec![None]),
             ("misty nothing-like-it", vec![None]),
             ("misty wait", vec![]),
+            ("misty desktop dev", vec![]),
             ("misty dev server up", vec![]),
             ("cd misty && ls", vec![]),
             ("ls misty src", vec![]),

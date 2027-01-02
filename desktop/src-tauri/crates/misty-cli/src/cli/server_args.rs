@@ -19,8 +19,10 @@ pub(super) enum ServerCommand {
         #[arg(long)]
         gui: bool,
     },
-    /// Show service health and any unfinished or failed setup jobs.
-    Status,
+    /// Show service health and any unfinished or failed setup jobs. `misty server status` is about the server the app
+    /// uses.
+    #[command(alias = "status")]
+    Health,
     Url,
     /// Stop every local service.
     Down {
@@ -48,7 +50,7 @@ pub(super) enum ServerCommand {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         arguments: Vec<String>,
     },
-    /// Run goose on the server's migrations, e.g. `misty dev server goose up`.
+    /// Run goose on the server's migrations, e.g. `misty server goose up`.
     Goose {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         arguments: Vec<String>,

@@ -1,4 +1,8 @@
-use super::{run_probe_for, EngineModel};
+use super::{run_probe_for, EffortLevel, EngineModel, ModelDetails};
+use std::collections::HashMap;
+
+/// The levels `agy` puts at the end of a model's id, weakest first.
+const EFFORTS: [&str; 6] = ["minimal", "low", "medium", "high", "xhigh", "max"];
 
 pub const MANIFEST_AGY_MODELS: &[(&str, &str)] = &[
     ("gemini-4-carbon", "Gemini 4 Carbon"),
@@ -13,7 +17,7 @@ pub async fn agy_catalog(bin: &str) -> super::EngineCatalog {
     if let Ok(stdout) = run_probe_for("agy", bin, &["models"], "models").await {
         let models = parse_agy_models_tsv(&stdout);
         if !models.is_empty() {
-            return super::EngineCatalog::authoritative(models);
+            return catalog_of(models);
         }
     }
     let fallback = MANIFEST_AGY_MODELS
@@ -26,7 +30,63 @@ pub async fn agy_catalog(bin: &str) -> super::EngineCatalog {
             context_window: None,
         })
         .collect();
-    super::EngineCatalog::authoritative(fallback)
+    catalog_of(fallback)
+}
+
+fn catalog_of(listed: Vec<EngineModel>) -> super::EngineCatalog {
+    let (models, details) = grouped(listed);
+    super::EngineCatalog::authoritative(models).with_details(details)
+}
+
+/// `agy` lists each effort as a model of its own. Here each model is listed once, with its levels
+/// beside it; a turn puts the chosen level back on the id.
+pub fn grouped(listed: Vec<EngineModel>) -> (Vec<EngineModel>, HashMap<String, ModelDetails>) {
+    let mut models: Vec<EngineModel> = Vec::new();
+    let mut levels: HashMap<String, Vec<&'static str>> = HashMap::new();
+    for mut model in listed {
+        let found = model.id.rsplit_once('-').and_then(|(base, tail)| {
+            let level = EFFORTS.iter().find(|level| **level == tail)?;
+            Some((base.to_string(), *level))
+        });
+        if let Some((base, level)) = found {
+            levels.entry(base.clone()).or_default().push(level);
+            model.id = base;
+            model.description = None;
+        }
+        model.name = model.name.map(|name| without_effort(&name));
+        if !models.iter().any(|known| known.id == model.id) {
+            models.push(model);
+        }
+    }
+    let details = levels
+        .into_iter()
+        .map(|(id, mut found)| {
+            found.sort_by_key(|level| EFFORTS.iter().position(|known| known == level));
+            let default = if found.contains(&"medium") {
+                "medium"
+            } else {
+                found[0]
+            };
+            let facts = ModelDetails {
+                efforts: Some(found.iter().map(|level| EffortLevel::bare(level)).collect()),
+                default_effort: Some(default.to_string()),
+                ..ModelDetails::default()
+            };
+            (id, facts)
+        })
+        .collect();
+    (models, details)
+}
+
+/// "Gemini Neon (High)" is "Gemini Neon". Other brackets are part of the name.
+fn without_effort(name: &str) -> String {
+    name.strip_suffix(')')
+        .and_then(|rest| rest.rsplit_once(" ("))
+        .filter(|(_, tail)| {
+            tail.eq_ignore_ascii_case("thinking")
+                || EFFORTS.iter().any(|level| tail.eq_ignore_ascii_case(level))
+        })
+        .map_or_else(|| name.to_string(), |(base, _)| base.to_string())
 }
 
 pub fn parse_agy_models_tsv(stdout: &str) -> Vec<EngineModel> {

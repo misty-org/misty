@@ -23,7 +23,7 @@ pub fn run(workspace: &Workspace) -> Result<PathBuf> {
     )?;
     let website =
         std::env::var("MISTY_RELEASE_WEB_URL").unwrap_or_else(|_| DEFAULT_WEBSITE.to_owned());
-    let mut command = crate::zig::with_zig(CommandSpec::new(npm()))
+    let mut command = CommandSpec::new(npm())
         .args(["run", "tauri", "--", "build"])
         .args(bundle_arguments())
         .arg("--config")

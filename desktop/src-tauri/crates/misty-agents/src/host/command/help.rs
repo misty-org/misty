@@ -155,10 +155,10 @@ fn help(all: &[&ActionSpec], about: &[String], reader: For) -> Said {
             For::AgentWithTheTool => String::new(),
             For::Person => format!("{PERSON}\n\n"),
         };
-        let code = if reader == For::Person {
+        let code = if reader == For::Person || !misty_cli::has_code() {
             ""
         } else {
-            "\n\nTo work on Misty's own code, `misty dev --help` in a shell lists the commands that set it up, run it and check it."
+            "\n\nTo work on Misty's own code, `misty menu --help` in a shell lists the commands that set it up, run it and check it."
         };
         return Said::ok(format!("{start}{}\n\n{MORE}{code}", names(all)));
     };

@@ -15,9 +15,12 @@ pub struct Workspace {
     pub cloud: PathBuf,
 }
 
+fn is_app(path: &Path) -> bool {
+    path.join("desktop/src-tauri/tauri.conf.json").is_file()
+}
+
 impl Workspace {
     pub fn discover(start: &Path) -> Option<PathBuf> {
-        let is_app = |path: &Path| path.join("desktop/src-tauri/tauri.conf.json").is_file();
         start.ancestors().find_map(|path| {
             if is_app(path) {
                 return Some(path.to_path_buf());
@@ -53,6 +56,10 @@ impl Workspace {
             misty,
             root,
         })
+    }
+
+    pub(crate) fn has_app(&self) -> bool {
+        is_app(&self.misty)
     }
 
     pub fn ui(&self) -> PathBuf {

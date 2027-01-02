@@ -3,6 +3,7 @@ import {
   desiredVisibleRuntimeIds,
   enqueue,
   hideRequest,
+  returnKeyboardToPage,
   setBrowserPagePresented,
   visibleRuntimeIds,
 } from "@app/windows";
@@ -21,10 +22,12 @@ export async function presentReconciledPage(id: string): Promise<void> {
     await invoke("browser_webview_hide", { request: hideRequest(id) }).catch(() => undefined);
     return;
   }
+  const wasAway = !visibleRuntimeIds.has(id);
   visibleRuntimeIds.add(id);
   markBrowserPerf(id, "presented");
   setBrowserPagePresented(id, true);
   completeHandoff(id);
+  if (wasAway) returnKeyboardToPage();
 }
 
 /** `replaced` means another tab takes its place, so it stays up until that one has drawn. */

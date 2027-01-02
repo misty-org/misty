@@ -4,7 +4,6 @@ import { ChatsViewToggle } from "@shell/navbar/ModeSidebar";
 import { useStatusBarVisibility } from "@app/shell/shellModes";
 import { useShellNavigation } from "@shell/navbar/useShellNavigation";
 import { PromptLinkHost } from "@shell/PromptLinkHost";
-import { DockingMode } from "./DockingMode";
 import { PaneSwapMode } from "./PaneSwapMode";
 import { routes } from "@app/shell";
 import type { TabSide } from "@app/shell/dockingLayout";
@@ -405,7 +404,6 @@ export function WorkspaceCanvas(props: {
       </Suspense>
       <PromptLinkHost account={user?.id} spaceId={windowSpace?.id} />
       <PaneSwapMode />
-      <DockingMode page={layout.activeTabId} />
       <WorkspaceSearch
         onOpen={openTab}
         path={location.pathname}

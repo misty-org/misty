@@ -78,7 +78,7 @@ fn value(values: &BTreeMap<String, String>, name: &str) -> Result<String> {
         .ok()
         .filter(|v| !v.is_empty())
         .or_else(|| values.get(name).filter(|v| !v.is_empty()).cloned())
-        .with_context(|| format!("{name} is missing; set it in your environment or save it using misty dev env set {name} (value from stdin)"))
+        .with_context(|| format!("{name} is missing; set it in your environment or save it using misty env set {name} (value from stdin)"))
 }
 fn id(value: &str) -> Result<()> {
     if value.len() != 32 || !value.chars().all(|c| c.is_ascii_hexdigit()) {

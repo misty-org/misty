@@ -25,8 +25,8 @@ cd ../misty-workers
 node scripts/agents_program.ts dev --offline
 ```
 
-- You need the toolchain in `rust-toolchain.toml`, Zig 0.16 and the target's SDK. npm is not needed.
-- `--offline` works only when Cargo's packages are already downloaded. The first build also fetches Ghostty's source from GitHub.
+- You need the toolchain in `rust-toolchain.toml` and the target's SDK. npm is not needed.
+- `--offline` works only when Cargo's packages are already downloaded.
 - Use `build` for an optimized build. Add `--target TRIPLE` for another CPU, or `--target universal-apple-darwin` for both kinds of Mac.
 - The copy for Tauri goes to `desktop/src-tauri/target/workers`.
 

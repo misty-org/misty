@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use crate::host::environment::approval_policy_rank;
 use crate::host::runs::provider_probe::{ask_cli, find_in_path};
+use crate::starts::models::agy;
 
 const LEVELS: [&str; 3] = ["low", "medium", "high"];
 
@@ -99,13 +100,21 @@ fn codex_models(text: &str) -> Value {
 }
 
 fn listed_models(text: &str) -> Value {
-    text.lines()
-        .filter_map(|line| line.trim().split_once('\t'))
-        .map(|(id, name)| (id.trim(), name.trim()))
-        .filter(|(id, _)| !id.is_empty() && !id.contains(' '))
-        .map(|(id, name)| {
-            let label = if name.is_empty() { id } else { name };
-            json!({ "id": id, "label": label, "default": false })
+    let (models, details) = agy::grouped(agy::parse_agy_models_tsv(text));
+    models
+        .into_iter()
+        .map(|model| {
+            let facts = details.get(&model.id);
+            let mut shown = json!({
+                "id": model.id,
+                "label": model.name.as_deref().unwrap_or(&model.id),
+                "default": false,
+            });
+            if let Some(facts) = facts {
+                shown["efforts"] = json!(facts.efforts);
+                shown["defaultEffort"] = json!(facts.default_effort);
+            }
+            shown
         })
         .collect()
 }

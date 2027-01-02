@@ -10,6 +10,7 @@ const windows = vi.hoisted(() => ({
   completeHandoff: vi.fn(),
   deferHideUntilHandoff: vi.fn(),
   markBrowserPerf: vi.fn(),
+  returnKeyboardToPage: vi.fn(),
   hideRequest: (id: string) => ({ id }),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));

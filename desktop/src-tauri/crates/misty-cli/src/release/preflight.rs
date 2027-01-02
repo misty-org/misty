@@ -39,12 +39,6 @@ pub(super) fn check(workspace: &Workspace) -> Result<()> {
     CommandSpec::new("cargo")
         .args(["cyclonedx", "--version"])
         .capture(&workspace.misty)?;
-    if cfg!(target_os = "macos") && crate::zig::path().is_none() {
-        bail!(
-            "Install Zig 0.16 for misty-agents' terminal emulator first: brew install {}",
-            crate::zig::FORMULA
-        );
-    }
     let targets = CommandSpec::new("rustup")
         .args(["target", "list", "--installed"])
         .capture(&workspace.misty)?;

@@ -13,43 +13,29 @@ test("worker CRT flags stay scoped to Windows and keep caller flags", () => {
   const env = { CARGO_ENCODED_RUSTFLAGS: "-Clto=thin" };
   const args = ["build"];
   for (const target of [windowsX64, windowsArm]) {
-    const native = workerBuild(target, args, env, ".", "win32");
+    const native = workerBuild(target, args, env, "win32");
     assert.deepEqual(native.args, args);
     assert.equal(native.env.CARGO_ENCODED_RUSTFLAGS, "-Clto=thin\x1f-Ctarget-feature=+crt-static");
-    assert.equal(native.env.LIBGHOSTTY_VT_WINDOWS_LIBC, undefined);
   }
-  assert.deepEqual(workerBuild("aarch64-apple-darwin", args, env, "."), { env, args });
+  assert.deepEqual(workerBuild("aarch64-apple-darwin", args, env), { env, args });
   assert.equal(env.CARGO_ENCODED_RUSTFLAGS, "-Clto=thin");
 });
 
-test("both Windows workers use an explicitly prepared xwin SDK and a matching Zig libc file", (t) => {
+test("both Windows workers use an explicitly prepared xwin SDK", (t) => {
   const root = mkdtempSync(join(tmpdir(), "misty-win-sdk-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const sdk = join(root, "xwin");
   const env = { XWIN_CACHE_DIR: root };
-  const work = join(root, "workers");
-  const build = (target: string) => workerBuild(target, ["build"], env, work, "darwin");
+  const build = (target: string) => workerBuild(target, ["build"], env, "darwin");
   assert.throws(() => build(windowsX64), /no installed/);
   mkdirSync(sdk);
   writeFileSync(join(sdk, "DONE"), "x86_64\n");
-  assert.throws(() => build(windowsX64), /stdlib.h/);
   assert.throws(() => build(windowsArm), /no installed/);
-  for (const leaf of [
-    "sdk/include/ucrt/stdlib.h",
-    "crt/include/vcruntime.h",
-    "sdk/lib/ucrt/x86_64/ucrt.lib",
-    "crt/lib/x86_64/vcruntime.lib",
-    "sdk/lib/um/x86_64/kernel32.lib",
-  ]) {
-    mkdirSync(dirname(join(sdk, leaf)), { recursive: true });
-    writeFileSync(join(sdk, leaf), "fixture");
-  }
   for (const command of [cargoArgs]) {
     const { args, env: compiled } = workerBuild(
       windowsX64,
       command(windowsX64, true, true),
       env,
-      work,
       "darwin",
     );
     assert.deepEqual(args.slice(0, 3), ["xwin", "build", "--locked"]);
@@ -58,17 +44,6 @@ test("both Windows workers use an explicitly prepared xwin SDK and a matching Zi
       compiled.CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS,
       "-Ctarget-feature=+crt-static",
     );
-    assert.equal(compiled.LIBGHOSTTY_VT_SIMD, "false");
-    const lines = readFileSync(compiled.LIBGHOSTTY_VT_WINDOWS_LIBC!, "utf8").split("\n");
-    assert.deepEqual(lines, [
-      "include_dir=" + join(sdk, "sdk/include/ucrt"),
-      "sys_include_dir=" + join(sdk, "crt/include"),
-      "crt_dir=" + join(sdk, "sdk/lib/ucrt/x86_64"),
-      "msvc_lib_dir=" + join(sdk, "crt/lib/x86_64"),
-      "kernel32_lib_dir=" + join(sdk, "sdk/lib/um/x86_64"),
-      "gcc_dir=",
-      "",
-    ]);
   }
 });
 
@@ -180,7 +155,6 @@ test(
     const env = {
       PATH: root + ":" + dirname(process.execPath) + ":/usr/bin:/bin",
       CARGO_BUILD_TARGET: windowsX64,
-      ZIG: "zig",
     };
     const run = () =>
       execFileSync(

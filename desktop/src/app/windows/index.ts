@@ -34,7 +34,6 @@ export {
   tabLabel,
   workspaceTabsById,
 } from "./panes/layoutTabs";
-export { useDockingMode } from "./panes/dockingMode";
 export { liftPanePresentation } from "./panes/paneDragPresentation";
 export { panePlacement } from "./panes/panePlacement";
 export { usePaneSwapMode, type PaneSwapDirection } from "./panes/paneSwapMode";
@@ -118,6 +117,11 @@ export {
   collectTrackedOverlayElements,
   isOverlayRelevantNode,
 } from "./page-runtime/browserBlockingOverlay";
+export {
+  pageTookKeyboard,
+  returnKeyboardToPage,
+  watchBrowserKeyboard,
+} from "./page-runtime/browserKeyboard";
 export {
   hasBrowserWebviewSuspensions,
   isBrowserLayoutMoving,

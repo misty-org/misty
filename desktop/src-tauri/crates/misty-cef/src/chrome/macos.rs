@@ -1596,6 +1596,8 @@ unsafe fn is_descendant_window(key: Id, native: Id) -> bool {
 /// - Moving from the browser onto Misty returns `keyWindow` to Misty and refreshes its cursor.
 /// - Moving from Misty onto an unobstructed browser page hands `keyWindow` to the page and
 ///   refreshes its cursor so button/link pointers appear immediately.
+/// - Only a cursor that moves does either. When a page grows, shrinks or is given the keyboard under
+///   a still one, whoever is being typed in keeps it until the cursor moves.
 /// - If a user keeps the cursor parked over the page while typing in Misty (e.g. after `Cmd+L`),
 ///   we do not steal `keyWindow` back, only forwarding `mouseMoved` when the pointer moves so
 ///   the cursor still tracks elements under it.
@@ -1696,7 +1698,7 @@ pub fn return_to_misty_on_leave() {
                 let target = misty as usize;
                 let crossed = previous != target;
                 LAST_POINTER_WINDOW.set(target);
-                if page_has_key {
+                if page_has_key && moved {
                     let _: () = msg_send![misty, makeKeyWindow];
                     send_mouse_moved(misty, mouse);
                 } else if crossed {
@@ -1706,9 +1708,12 @@ pub fn return_to_misty_on_leave() {
             }
 
             if !below && !waiting && inside(page_frame, mouse) && top == page_num {
-                let target = native as usize;
                 let crossed_from_misty = previous == misty as usize;
-                LAST_POINTER_WINDOW.set(target);
+                if misty_has_key && crossed_from_misty && !moved {
+                    // The page came to the cursor. It still counts as crossing once it moves.
+                    return;
+                }
+                LAST_POINTER_WINDOW.set(native as usize);
                 if misty_has_key && crossed_from_misty {
                     let _: () = msg_send![native, makeKeyWindow];
                     send_mouse_moved(native, mouse);

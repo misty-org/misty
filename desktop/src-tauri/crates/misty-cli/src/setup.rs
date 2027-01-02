@@ -41,12 +41,10 @@ pub fn run(workspace: &Workspace, options: Setup) -> Result<()> {
                 for problem in problems {
                     println!("- {problem}");
                 }
-                println!(
-                    "Then: misty dev server up; misty dev doctor server; misty dev setup desktop"
-                );
+                println!("Then: misty server up; misty doctor server; misty setup desktop");
                 return Ok(());
             }
-            println!("Next: misty dev server up; misty dev doctor server");
+            println!("Next: misty server up; misty doctor server");
             if matches!(options.component, Component::All) {
                 environment::apply(workspace)?;
                 crate::server::health(workspace)?;

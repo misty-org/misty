@@ -6,7 +6,6 @@ import { usePointerDropTarget } from "@misty-ui/desktop";
 import {
   dockLeaves,
   findDockLeaf,
-  useDockingMode,
   useWorkspaceStore,
   workspaceViewHasUnsavedChanges,
   WorkspaceViewTitleProvider,
@@ -17,7 +16,6 @@ import {
 import { cn, Surface, Text } from "@misty-ui/desktop";
 import { memo, useRef, useState, type DragEvent } from "react";
 import { EmptyWorkspacePane, WorkspaceSurface } from "./WorkspaceSurface";
-import { LockedPageCover } from "./DockingMode";
 import { useShownTab } from "./useShownTab";
 import { sameRenderedView } from "./steadyTabs";
 import {
@@ -26,7 +24,6 @@ import {
   dropZoneAt,
   dropZoneLabels,
   dropZoneRect,
-  nearestSide,
 } from "./dockSplitFit";
 import { openWorkspaceRouteAt } from "@app/shell/spaceNavigation";
 import type { WorkspaceDockTreeProps } from "./WorkspaceDockTree";
@@ -81,19 +78,17 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
   const mountedTabs = pane.views
     .filter((view) => view === shownTab || workspaceViewHasUnsavedChanges(view.id))
     .sort((a, b) => a.id.localeCompare(b.id));
-  const locked = useDockingMode((state) => state.on) && props.workspaceActive !== false;
   usePointerDropTarget(sectionRef, {
     scope: "workspace-tabs",
     hit(x, y, drag) {
       if (!sectionRef.current) return null;
       const rect = sectionRef.current.getBoundingClientRect();
-      let zone = dropZoneAt(rect, x, y);
+      const zone = dropZoneAt(rect, x, y);
       const moving = allLayoutViews(useWorkspaceStore.getState().layout).find(
         (tab) => tab.id === drag.id,
       );
       if (!moving) return null;
       const own = pane.views.some((view) => view.id === moving.id);
-      if (own && locked && zone === "center") zone = nearestSide(rect, x, y);
       if (own) return null;
       if (zone !== "center" && !dockSplitFits(pane, paneSize(), zone, moving)) return null;
       return dockHit(rect, zone);
@@ -250,7 +245,6 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
       <div
         className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden"
         data-pane-layer
-        inert={locked}
       >
         {shownTab ? (
           mountedTabs.map((mountedTab) => {
@@ -280,11 +274,6 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
           <EmptyWorkspacePane />
         )}
       </div>
-      {locked ? (
-        <div className="absolute inset-0 z-10 flex flex-col">
-          <LockedPageCover pane={pane} />
-        </div>
-      ) : null}
       {dropZone ? <DockDropPreview zone={dropZone} /> : null}
     </Surface>
   );

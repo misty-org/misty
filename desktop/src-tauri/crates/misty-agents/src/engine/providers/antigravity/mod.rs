@@ -288,15 +288,21 @@ async fn settle_in(opened: Opened<'_>) -> Result<Chosen, AdapterError> {
     let (mut model, mut effort) = choices_of(result);
     let mut options = result.get("configOptions").cloned().unwrap_or(Value::Null);
     if let Some(wanted) = open.selection.model.as_deref() {
+        let mut wanted = wanted.to_owned();
         let params = json!({ "sessionId": session, "modelId": wanted });
-        let set = shared
-            .call("session/set_model", params, CALL_TIMEOUT)
-            .await?;
+        let mut set = shared.call("session/set_model", params, CALL_TIMEOUT).await;
+        // A Bot keeps no effort, and most models are only served at one.
+        if set.is_err() && !encodes_effort(&wanted) {
+            wanted = format!("{wanted}-medium");
+            let params = json!({ "sessionId": session, "modelId": wanted });
+            set = shared.call("session/set_model", params, CALL_TIMEOUT).await;
+        }
+        let set = set?;
         if let Some(updated) = set.get("configOptions").filter(|o| !o.is_null()) {
             *lock(&shared.options) = updated.clone();
             options = updated.clone();
         }
-        model = Some(wanted.to_owned());
+        model = Some(wanted);
     }
     let level = open
         .selection

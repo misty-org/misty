@@ -3,7 +3,6 @@ import {
   closeSync,
   constants,
   copyFileSync,
-  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -74,28 +73,6 @@ export function cargoArgs(
   return cargo;
 }
 
-export function zigFor(
-  env: NodeJS.ProcessEnv,
-  brewPrefix: () => string | undefined,
-): string | undefined {
-  if (env.ZIG) return env.ZIG;
-  const prefix = brewPrefix();
-  if (!prefix) return undefined;
-  const zig = join(prefix, "bin", "zig");
-  return existsSync(zig) ? zig : undefined;
-}
-
-function brewZigPrefix(): string | undefined {
-  try {
-    return execFileSync("brew", ["--prefix", "zig@0.16"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    return undefined;
-  }
-}
-
 const programs = ["misty-agents"] as const;
 type Program = (typeof programs)[number];
 type Outputs = Record<Program, readonly string[]>;
@@ -142,7 +119,7 @@ export function installDevelopmentPrograms(
   );
 }
 
-// Ghostty supports little-endian 64-bit Linux on these two architectures.
+// Misty is built for little-endian 64-bit Linux on these two architectures.
 // Accept ordinary ELF executables and position-independent executables (ET_DYN).
 function checkLinuxImage(path: string, target: string) {
   const arch = /^(x86_64|aarch64)-unknown-linux-(gnu|musl)$/.exec(target)?.[1];
@@ -293,16 +270,12 @@ export function buildAgentsProgram(
   if (args.includes("--help") || args.includes("-h")) return;
   const build = agentsBuilds(args);
   const { release, targets, bundle } = build;
-  const zig = zigFor(process.env, brewZigPrefix);
-  const env = zig ? { ...process.env, ZIG: zig } : process.env;
   const explicitTarget = Boolean(targetOf(args) || process.env.CARGO_BUILD_TARGET);
   const includeCefHelper = Boolean(options?.includeCefHelper);
   const suffix = bundle.includes("windows") ? ".exe" : "";
   const workers = join(tauri, "target", "workers");
   const outputs: Outputs = { "misty-agents": [] };
-  for (const [program, root, command] of [
-    ["misty-agents", tauri, cargoArgs],
-  ] as const) {
+  for (const [program, root, command] of [["misty-agents", tauri, cargoArgs]] as const) {
     // Share the workspace's single `target/` directory so `misty-agents`, `misty-cef-helper`,
     // and `misty-desktop` reuse compiled dependencies instead of building everything twice.
     const targetDir = join(root, "target");
@@ -312,8 +285,7 @@ export function buildAgentsProgram(
       const build = workerBuild(
         target,
         command(target, release, explicitTarget, includeCefHelper),
-        env,
-        workers,
+        process.env,
       );
       execFileSync("cargo", build.args, {
         stdio: "inherit",
@@ -347,12 +319,7 @@ export function buildAgentsProgram(
         ...(explicitTarget ? [target] : []),
         release ? "release" : "debug",
       );
-      publishPrograms(
-        desktopDir,
-        target,
-        { "misty-agents": [host] },
-        true,
-      );
+      publishPrograms(desktopDir, target, { "misty-agents": [host] }, true);
     });
   }
   return build;

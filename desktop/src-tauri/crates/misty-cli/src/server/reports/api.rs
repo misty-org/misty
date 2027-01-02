@@ -55,7 +55,7 @@ impl Server {
             .map(|token| token.trim().to_owned())
             .filter(|token| !token.is_empty())
             .context(
-                "MISTY_OPERATOR_TOKEN is missing: misty dev server up makes it (for a deployed server, add --ssh HOST)",
+                "MISTY_OPERATOR_TOKEN is missing: misty server up makes it (for a deployed server, add --ssh HOST)",
             )?;
         if !token_shaped(&token) {
             bail!("MISTY_OPERATOR_TOKEN in misty.env isn't a token");
@@ -107,7 +107,7 @@ impl Server {
                     .capture_with_input(directory, config.as_bytes())?;
                 if !output.status.success() {
                     bail!(
-                        "the development server didn't answer at {url} ({}); start it with misty dev server up",
+                        "the development server didn't answer at {url} ({}); start it with misty server up",
                         http::failure(&output.stderr)
                     );
                 }
@@ -141,7 +141,7 @@ impl Server {
             .unwrap_or_default();
         match (status, code.as_str()) {
             (401, _) => match self {
-                Self::Development { .. } => "the development server refused the operator token in misty.env; restart it with misty dev server up".to_owned(),
+                Self::Development { .. } => "the development server refused the operator token in misty.env; restart it with misty server up".to_owned(),
                 Self::Deployed { host, .. } => format!("the Misty server on {host} refused its operator token; restart the server's stack there"),
             },
             (404, "not_found") => "there is no such report or file on this server".to_owned(),

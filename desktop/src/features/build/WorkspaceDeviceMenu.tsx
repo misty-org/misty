@@ -72,7 +72,7 @@ function folderHostRecord(folderHost: FolderHost): TrustedDeviceRecord {
   };
 }
 
-/** The computer a chat runs on, in the line under its message box: "Local" for this one. */
+/** The computer a chat runs on, in the line under its message box, marked "(local)" when it is this one. */
 export function WorkspaceDeviceMenu({
   scope,
   sessionId,
@@ -152,14 +152,7 @@ export function WorkspaceDeviceMenu({
         last_seen_at: "",
       },
     ];
-  }, [
-    currentDeviceId,
-    folderHost,
-    folderServer,
-    hostRows,
-    loadedTrusted,
-    localDevice,
-  ]);
+  }, [currentDeviceId, folderHost, folderServer, hostRows, loadedTrusted, localDevice]);
 
   const effectiveSessionId = sessionId || `draft:${scope}`;
   const chosenEntry = sessionDevices.useEntry(effectiveSessionId);
@@ -239,7 +232,7 @@ export function WorkspaceDeviceMenu({
         <PathLineButton
           aria-label={`Thread execution device: ${resolved.label}`}
           icon={isCurrent ? Laptop : Monitor}
-          label={isCurrent ? "Local" : resolved.label}
+          label={isCurrent ? `${resolved.label} (local)` : resolved.label}
           disabled={disabled}
         />
       </DropdownMenuTrigger>

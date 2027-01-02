@@ -95,8 +95,8 @@ Under the MIT License (text at the end of this section)
 Under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 
   Herdr (https://github.com/herdrdev/herdr)
-    The agents host's terminals, agent state detection, sessions, worktrees and remote transport, the
-    Windows changes in desktop/src-tauri/crates/misty-core/src/pty, and the binding to libghostty-vt.
+    The agents host's terminals, agent state detection, sessions, worktrees and remote transport, and the
+    Windows changes in desktop/src-tauri/crates/misty-core/src/pty.
   CasualOffice: OpenDoc, OpenCalc, OpenPresent and OpenCanvas (https://github.com/CasualOffice)
     Copyright 2026 CasualOffice; Copyright CasualOffice contributors; Copyright 2026 the OpenSlide
     authors, CasualOffice; Copyright The opendoc Authors

@@ -8,7 +8,6 @@ import {
   dropZoneLabels,
   dropZoneRect,
   minimumForWorkspaceViews,
-  nearestSide,
 } from "./dockSplitFit";
 
 const rect = new DOMRect(100, 50, 400, 200);
@@ -31,13 +30,6 @@ describe("drop zones", () => {
     expect(dropZoneAt(rect, 300, 55)).toBe("up");
     expect(dropZoneAt(rect, 300, 245)).toBe("down");
     expect(dropZoneAt(rect, 300, 150)).toBe("center");
-  });
-
-  it("always finds a side when there is no middle", () => {
-    expect(nearestSide(rect, 200, 150)).toBe("left");
-    expect(nearestSide(rect, 400, 150)).toBe("right");
-    expect(nearestSide(rect, 300, 100)).toBe("up");
-    expect(nearestSide(rect, 300, 200)).toBe("down");
   });
 
   it("previews each half of the pane, inset from its edges", () => {

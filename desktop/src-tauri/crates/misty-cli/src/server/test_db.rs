@@ -57,7 +57,7 @@ fn bootstrap_database(
     explicit_sslmode: bool,
 ) -> Result<()> {
     if !command_exists("docker") {
-        bail!("TEST_DB_HOST is not set and Docker is not available.\nSet TEST_DB_* for an existing Postgres instance, then rerun misty dev server test.");
+        bail!("TEST_DB_HOST is not set and Docker is not available.\nSet TEST_DB_* for an existing Postgres instance, then rerun misty server test.");
     }
     let server = workspace.server.as_path();
     let database = dev_database(workspace)?;

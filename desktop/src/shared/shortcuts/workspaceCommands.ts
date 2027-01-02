@@ -49,13 +49,6 @@ export const workspaceCommands: ShortcutCommandDefinition[] = [
     windows: "Ctrl+Alt+M",
     allowInEditable: true,
   }),
-  command("workspace.arrange_panes", "Split and arrange", {
-    description:
-      "Lock the open pages and drag their tabs and panes to split, join or move them. Escape finishes.",
-    category: "Windows",
-    scope: "workspace",
-    aliases: ["split", "docking", "dock", "arrange tabs", "layout"],
-  }),
   command("workspace.new_tab", "New tab", {
     description:
       "Open a new tab in the focused pane: a new thread in Build, or a list to pick from.",

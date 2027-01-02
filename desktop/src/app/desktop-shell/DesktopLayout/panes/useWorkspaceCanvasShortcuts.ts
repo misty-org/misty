@@ -1,20 +1,17 @@
 import { useEffect } from "react";
 import { registerShortcutHandler } from "@features/settings/shortcuts";
 import {
-  activeLayoutView,
   canCloseWorkspaceView,
   canFitDockSplit,
   dockLeaves,
   findDockLeaf,
   maxWorkspacePanes,
-  pageHasTabs,
-  pageOfRoute,
   paneBoundsFromDocument,
   paneIdInDirection,
   useWorkspaceStore,
   type WorkspaceView,
 } from "@app/windows";
-import { useDockingMode, usePaneSwapMode } from "@app/windows";
+import { usePaneSwapMode } from "@app/windows";
 import type { DockSplitDirection } from "@app/windows";
 import { minimumForWorkspaceViews } from "./dockSplitFit";
 import { closeWindow, openNewWindow } from "@app/windows";
@@ -115,14 +112,6 @@ export function useWorkspaceCanvasShortcuts(actions: {
             .catch(() => undefined)
             .finally(() => void closeWindow()),
         () => canCloseWorkspaceView(),
-      ),
-      registerShortcutHandler(
-        "workspace.arrange_panes",
-        () => useDockingMode.getState().toggle(),
-        () => {
-          const view = activeLayoutView(useWorkspaceStore.getState().layout);
-          return Boolean(view && !view.placeholder && pageHasTabs(pageOfRoute(view.route)));
-        },
       ),
       registerShortcutHandler("workspace.swap_panel_next", () => {
         const mode = usePaneSwapMode.getState();

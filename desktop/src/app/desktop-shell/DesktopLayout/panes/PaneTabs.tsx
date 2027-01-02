@@ -35,7 +35,6 @@ import {
   sameTabStrip,
   spaceOfRoute,
   splitKeepsGrid,
-  useDockingMode,
   useWorkspaceStore,
   type DockSplitDirection,
   type WorkspaceTab,
@@ -90,8 +89,6 @@ function PageTabs({ tab, onOpen }: { tab: WorkspaceTab; onOpen: Open }) {
   const repos = useRepositoryRegistry(scope).filter((repo) => !repo.hidden);
   const [menuOpen, setMenuOpen] = useState(false);
   const shortcut = useShortcutLabel("workspace.new_tab");
-  const arrangeShortcut = useShortcutLabel("workspace.arrange_panes");
-  const arranging = useDockingMode((state) => state.on);
 
   const allTabs = useBarTabs();
   const hasClosed = useWorkspaceStore((state) => state.closedItems.length > 0);
@@ -339,12 +336,6 @@ function PageTabs({ tab, onOpen }: { tab: WorkspaceTab; onOpen: Open }) {
       {split > 1 ? (
         <MenuItem icon={X} label="Close active split" onSelect={() => closeSplit(focusedPaneId)} />
       ) : null}
-      <MenuItem
-        icon={Columns2}
-        label={arranging ? "Finish arranging" : "Split and arrange"}
-        shortcut={arrangeShortcut || undefined}
-        onSelect={() => useDockingMode.getState().toggle()}
-      />
       {hasClosed ? (
         <>
           <MenuSeparator />
@@ -385,7 +376,6 @@ function PageTabs({ tab, onOpen }: { tab: WorkspaceTab; onOpen: Open }) {
             active={tab.id}
             stripMenu={stripMenu}
             onSelect={(id) => {
-              if (useDockingMode.getState().on) return;
               const view = store().selectTab(id);
               if (view) onOpen(view);
             }}
@@ -451,32 +441,6 @@ function PageTabs({ tab, onOpen }: { tab: WorkspaceTab; onOpen: Open }) {
                     <X />
                   </IconButton>
                 ) : null}
-                {arranging ? (
-                  <>
-                    <IconButton
-                      label="Split right"
-                      disabled={!splitsRight || !offersNew}
-                      onClick={() => newTab("right")}
-                    >
-                      <PanelRight />
-                    </IconButton>
-                    <IconButton
-                      label="Split down"
-                      disabled={!splitsDown || !offersNew}
-                      onClick={() => newTab("down")}
-                    >
-                      <PanelBottom />
-                    </IconButton>
-                  </>
-                ) : null}
-                <IconButton
-                  label={arranging ? "Done" : "Split and arrange"}
-                  shortcut={arrangeShortcut || undefined}
-                  aria-pressed={arranging}
-                  onClick={() => useDockingMode.getState().toggle()}
-                >
-                  <Columns2 />
-                </IconButton>
               </>
             }
           />

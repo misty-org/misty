@@ -2,7 +2,7 @@
 
 ## On Windows
 
-You need npm packages installed, the Rust toolchain in `rust-toolchain.toml`, Zig 0.16, and Visual Studio's MSVC build tools with a Windows SDK. The first build fetches Ghostty's source from GitHub.
+You need npm packages installed, the Rust toolchain in `rust-toolchain.toml` and Visual Studio's MSVC build tools with a Windows SDK.
 
 - Release: `npm run tauri -- build --target x86_64-pc-windows-msvc`
 - Development: `npm run tauri -- dev`
@@ -15,7 +15,7 @@ By default Misty uses the console host built into Windows. To ship Microsoft's n
 
 ## From another system
 
-You need the Rust MSVC target, LLVM tools, Zig and cargo-xwin with the clang-cl backend. Set `XWIN_CACHE_DIR` to the prepared cache, which holds `xwin/DONE`, `xwin/sdk` and `xwin/crt`. With your own toolchain, leave it unset and set `LIBGHOSTTY_VT_WINDOWS_LIBC` to its Zig libc file.
+You need the Rust MSVC target, LLVM tools and cargo-xwin with the clang-cl backend. Set `XWIN_CACHE_DIR` to the prepared cache, which holds `xwin/DONE`, `xwin/sdk` and `xwin/crt`. With your own toolchain, leave it unset.
 
 ```sh
 node scripts/agents_program.ts build --target x86_64-pc-windows-msvc --offline

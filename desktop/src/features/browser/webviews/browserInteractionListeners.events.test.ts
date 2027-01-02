@@ -9,6 +9,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   }),
 }));
 
+import { watchBrowserKeyboard } from "@app/windows";
 import { listenBrowserInteractionEvents } from "./browserInteractionListeners";
 
 let disposed = false;
@@ -33,4 +34,23 @@ it("lets go of the window's focus when the page takes it", () => {
   disposed = true;
   fire("browser-focus", { id: "page-1" });
   expect(document.activeElement).toBe(field);
+});
+
+it("carries on in the field the page interrupted once the cursor is back", () => {
+  const stop = watchBrowserKeyboard();
+  const field = document.createElement("textarea");
+  field.value = "half a thought";
+  const page = document.createElement("div");
+  page.setAttribute("data-browser-page-host", "");
+  document.body.append(field, page);
+  field.focus();
+  field.setSelectionRange(4, 4);
+  fire("browser-focus", { id: "page-1" });
+  window.dispatchEvent(new Event("focus"));
+  page.dispatchEvent(new MouseEvent("pointermove", { bubbles: true }));
+  expect(document.activeElement).toBe(document.body);
+  field.dispatchEvent(new MouseEvent("pointermove", { bubbles: true }));
+  expect(document.activeElement).toBe(field);
+  expect(field.selectionStart).toBe(4);
+  stop();
 });

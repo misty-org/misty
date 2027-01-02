@@ -77,7 +77,7 @@ fn tauri_build(workspace: &Workspace, platform: &str, config_path: &Path) -> Res
         arguments.extend(["--target", target]);
     }
     arguments.push("--config");
-    let command = crate::zig::with_zig(CommandSpec::new(npm()))
+    let command = CommandSpec::new(npm())
         .args(arguments)
         .arg(config_path.as_os_str())
         .arg("--ci");

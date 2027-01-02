@@ -14,13 +14,7 @@ import {
 import { join } from "node:path";
 import { windowsArm, windowsX64 } from "./windowsWorkers.ts";
 import { tmpdir } from "node:os";
-import {
-  agentsBuilds,
-  cargoArgs,
-  zigFor,
-  stageDesktopPrograms,
-  workerCommand,
-} from "./agentsProgram.ts";
+import { agentsBuilds, cargoArgs, stageDesktopPrograms, workerCommand } from "./agentsProgram.ts";
 
 function pe(label: string, machine = 0x8664) {
   const header = Buffer.alloc(70);
@@ -84,7 +78,7 @@ test("dev builds misty-agents for this computer without optimizing", () => {
   assert.equal(builds.targets.length, 1);
 });
 
-test("misty-agents is its own package, so the app never needs Zig", () => {
+test("misty-agents is its own package", () => {
   const args = cargoArgs("aarch64-apple-darwin", true, true);
   assert.deepEqual(args.slice(-7), [
     "-p",
@@ -97,21 +91,6 @@ test("misty-agents is its own package, so the app never needs Zig", () => {
   ]);
   assert.ok(!args.includes("--features"));
   assert.ok(!cargoArgs("aarch64-apple-darwin", false, false).includes("--release"));
-});
-
-test("the build finds Zig 0.16 from ZIG, else from Homebrew's keg-only formula", () => {
-  assert.equal(
-    zigFor({ ZIG: "/opt/zig" }, () => "/never"),
-    "/opt/zig",
-  );
-  assert.equal(
-    zigFor({}, () => undefined),
-    undefined,
-  );
-  assert.equal(
-    zigFor({}, () => "/nowhere/zig@0.16"),
-    undefined,
-  );
 });
 
 test("the desktop bundle includes its worker beside its executable", () => {

@@ -35,7 +35,7 @@ pub fn app(workspace: &Workspace) -> Result<()> {
             "--check",
         ])
         .run(&workspace.misty)?;
-    crate::zig::with_zig(CommandSpec::new("cargo"))
+    CommandSpec::new("cargo")
         .args([
             "clippy",
             "--manifest-path",

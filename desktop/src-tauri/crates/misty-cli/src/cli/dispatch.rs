@@ -99,7 +99,7 @@ pub fn dispatch(arguments: Cli, settings: Settings) -> Result<()> {
                 }
                 Ok(())
             }
-            ServerCommand::Status => server::status(&settings.workspace),
+            ServerCommand::Health => server::status(&settings.workspace),
             ServerCommand::Url => server::url(&settings.workspace),
             ServerCommand::Down { volumes } => server::down(&settings.workspace, volumes),
             ServerCommand::Logs {

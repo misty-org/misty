@@ -102,7 +102,7 @@ impl Repo {
         runner::run(name, || self.suite(root, name))
     }
 
-    /// The suites `misty dev hook run all` stands for.
+    /// The suites `misty hook run all` stands for.
     fn expand(self, name: &str) -> Vec<&str> {
         match (self, name) {
             (Self::App, "all") => app::ALL.to_vec(),
@@ -250,7 +250,7 @@ fn install(workspace: &Workspace) -> Result<()> {
 fn hook_script(program: &Path, before: &[&str], hook: &str, arguments: &str) -> String {
     let before: String = before.iter().map(|word| format!(" {word}")).collect();
     format!(
-        "#!/bin/sh\n# Installed by `misty dev hook install`; the checks live in misty's misty-cli crate.\nexec '{}'{before} hook {hook}{arguments}\n",
+        "#!/bin/sh\n# Installed by `misty hook install`; the checks live in misty's misty-cli crate.\nexec '{}'{before} hook {hook}{arguments}\n",
         program.display().to_string().replace('\'', "'\\''")
     )
 }

@@ -15,11 +15,11 @@ pub struct Cli {
     pub(super) command: Option<Command>,
 }
 
-/// Reads the words after `called`, which is `misty dev` or `misty` itself. A mistake or --help ends the program.
-pub fn read(called: &'static str, words: &[OsString]) -> Cli {
+/// Reads the words after `misty`. A mistake or --help ends the program.
+pub fn read(words: &[OsString]) -> Cli {
     let first = std::iter::once(OsString::from("misty"));
     let matches = Cli::command()
-        .bin_name(called)
+        .bin_name("misty")
         .get_matches_from(first.chain(words.iter().cloned()));
     Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit())
 }

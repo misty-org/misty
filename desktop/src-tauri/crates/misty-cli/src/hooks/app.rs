@@ -73,12 +73,12 @@ pub fn suite(root: &Path, name: &str) -> Result<()> {
         "audit" => runner::commands(root, [npm_run("audit:production")]),
         "clippy" => runner::commands(
             root,
-            [crate::zig::with_zig(CommandSpec::new("cargo").args([
+            [CommandSpec::new("cargo").args([
                 "clippy",
                 "--manifest-path",
                 "desktop/src-tauri/Cargo.toml",
                 "--all-targets",
-            ]))],
+            ])],
         ),
         "release" => release_checks(root),
         "rust-desktop" => runner::in_turn(root, rust_desktop()),
@@ -95,7 +95,7 @@ fn npm_run(script: &str) -> CommandSpec {
 }
 
 fn cargo_test(manifest: &str) -> CommandSpec {
-    crate::zig::with_zig(CommandSpec::new("cargo")).args([
+    CommandSpec::new("cargo").args([
         "test",
         "--locked",
         "--quiet",

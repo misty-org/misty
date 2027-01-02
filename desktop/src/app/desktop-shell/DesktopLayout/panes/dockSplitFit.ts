@@ -6,7 +6,6 @@ import {
   splitKeepsGrid,
   useWorkspaceStore,
   type DockDropZone,
-  type DockSplitDirection,
   type WorkspacePane,
   type WorkspaceView,
   workspaceSurfaceFromRoute,
@@ -22,19 +21,6 @@ export function dropZoneAt(rect: DOMRect, x: number, y: number): DockDropZone {
   if (localY < edge) return "up";
   if (localY > 1 - edge) return "down";
   return "center";
-}
-
-/** The side nearest the pointer, with no middle: where a tab goes in a pane it is already in. */
-export function nearestSide(rect: DOMRect, x: number, y: number): DockSplitDirection {
-  const across = (x - rect.left) / Math.max(1, rect.width);
-  const down = (y - rect.top) / Math.max(1, rect.height);
-  const sides: [DockSplitDirection, number][] = [
-    ["left", across],
-    ["right", 1 - across],
-    ["up", down],
-    ["down", 1 - down],
-  ];
-  return sides.reduce((nearest, side) => (side[1] < nearest[1] ? side : nearest))[0];
 }
 
 export function dockSplitFits(

@@ -1,13 +1,5 @@
 // Never install tools or acquire a Windows SDK.
-import {
-  closeSync,
-  openSync,
-  readFileSync,
-  readSync,
-  statSync,
-  writeFileSync,
-  mkdirSync,
-} from "node:fs";
+import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 export const windowsX64 = "x86_64-pc-windows-msvc";
@@ -33,36 +25,10 @@ export function checkWindowsImage(path: string, target: string) {
   }
 }
 
-function sdkConfig(root: string, arch: string, work: string): string {
-  const paths = [
-    ["include_dir", "sdk/include/ucrt", "stdlib.h"],
-    ["sys_include_dir", "crt/include", "vcruntime.h"],
-    ["crt_dir", "sdk/lib/ucrt/" + arch, "ucrt.lib"],
-    ["msvc_lib_dir", "crt/lib/" + arch, "vcruntime.lib"],
-    ["kernel32_lib_dir", "sdk/lib/um/" + arch, "kernel32.lib"],
-  ];
-  const config = paths.map(([key, dir, file]) => {
-    const check = join(root, dir, file);
-    if (!statSync(check, { throwIfNoEntry: false })?.isFile())
-      throw new Error("The Windows SDK is missing " + check);
-    return key + "=" + join(root, dir);
-  });
-  mkdirSync(work, { recursive: true });
-  const file = join(work, "zig-windows-" + arch + ".txt");
-  const text = [...config, "gcc_dir=", ""].join("\n");
-  if (
-    statSync(file, { throwIfNoEntry: false }) === undefined ||
-    readFileSync(file, "utf8") !== text
-  )
-    writeFileSync(file, text);
-  return file;
-}
-
 export function workerBuild(
   target: string,
   args: string[],
   env: NodeJS.ProcessEnv,
-  work: string,
   platform = process.platform,
 ) {
   if (target !== windowsX64 && target !== windowsArm) return { args, env };
@@ -79,7 +45,6 @@ export function workerBuild(
   };
   if (platform === "win32") return { args, env: build };
 
-  // cargo-xwin and the Ghostty Zig build must see the very same MSVC kit.
   // Only opt in with an explicitly populated cache. cargo-xwin otherwise
   // tries to download a kit when its DONE marker is absent or incomplete.
   if (env.XWIN_CACHE_DIR) {
@@ -94,16 +59,7 @@ export function workerBuild(
     }
     build.XWIN_CROSS_COMPILER = "clang-cl";
     build.XWIN_ARCH = arch;
-    build.LIBGHOSTTY_VT_WINDOWS_LIBC ??= sdkConfig(root, arch, work);
     args = ["xwin", ...args];
-  }
-  if (build.LIBGHOSTTY_VT_WINDOWS_LIBC) {
-    // Ghostty invokes Zig in a nested vendor directory.
-    const file = resolve(build.LIBGHOSTTY_VT_WINDOWS_LIBC);
-    if (!statSync(file, { throwIfNoEntry: false })?.isFile())
-      throw new Error("Missing Zig Windows libc configuration " + file);
-    build.LIBGHOSTTY_VT_WINDOWS_LIBC = file;
-    build.LIBGHOSTTY_VT_SIMD ??= "false";
   }
   return { args, env: build };
 }

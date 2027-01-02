@@ -35,7 +35,6 @@ mod sign_in;
 mod test_support;
 mod website;
 mod workspace;
-mod zig;
 
 use std::ffi::OsString;
 
@@ -50,39 +49,35 @@ pub fn main() -> i32 {
 
 /// Runs `misty` with these words. `computer` carries out the commands about this computer.
 pub fn run(words: Vec<OsString>, computer: fn(&[OsString]) -> i32) -> i32 {
-    match route::place_of(&words, app::in_chat()) {
+    match route::place_of(&words, app::in_chat(), has_code()) {
         Place::App if app::in_chat() => app::run(&words),
         // The person's own commands go through Misty's program too, which the app can tell from others.
         Place::App => computer(&words),
         Place::Computer => computer(&words),
-        Place::Dev => extension::finish(here("misty dev", &words[1..])),
-        Place::Here => extension::finish(here("misty", &words)),
+        Place::Here => extension::finish(here(route::without_lead(&words))),
         Place::Help => {
-            println!("{}", route::HELP);
+            println!("{}", route::help(has_code()));
             0
         }
         Place::Version => {
             println!("misty {}", env!("CARGO_PKG_VERSION"));
             0
         }
-        Place::NeedsDev => {
-            let words: Vec<_> = words.iter().map(|word| word.to_string_lossy()).collect();
-            eprintln!(
-                "misty: work on Misty's own code is under `misty dev`. Run: misty dev {}",
-                words.join(" ")
-            );
-            2
-        }
     }
 }
 
 /// The first words that mean something without the app, for who completes what is typed.
 pub fn words() -> impl Iterator<Item = &'static str> {
-    route::words()
+    route::words(has_code())
 }
 
-fn here(called: &'static str, words: &[OsString]) -> Result<()> {
-    let arguments = cli::read(called, words);
+/// Whether Misty's own code is on this computer: around the current folder, or where it usually is.
+pub fn has_code() -> bool {
+    config::Settings::load(None).is_ok_and(|settings| settings.workspace.has_app())
+}
+
+fn here(words: &[OsString]) -> Result<()> {
+    let arguments = cli::read(words);
     misty_conf::apply_defaults("cli");
     misty_conf::point_server_env_dir();
     let settings = config::Settings::load(arguments.workspace.as_deref())?;

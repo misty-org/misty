@@ -90,7 +90,7 @@ pub(super) fn command(host: Option<&str>, rest: &str) -> String {
     let ssh = host
         .map(|host| format!(" --ssh {host}"))
         .unwrap_or_default();
-    format!("misty dev server reports{ssh}{rest}")
+    format!("misty server reports{ssh}{rest}")
 }
 
 /// Text on one line, without what a terminal would act on: control characters, which can move the
